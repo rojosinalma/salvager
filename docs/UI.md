@@ -174,8 +174,8 @@ reply must say so.
 
 23. A last-scan table (the Breakdown window's top, the Auction window's Buy tab, SDD 132): Seller | Price each | Units
     | Units up to here, cheapest first and sortable; the age of the scan in the heading ("Auction house  last scan 3
-    min ago", live); your units at a price as "+N yours" and "You" among its sellers. Never scanned: "No scan of
-    <material> yet: click Scan <material> at the auction house."
+    min ago", live); your units at a price as "+N yours" and "You" among its sellers (the Buy tab: a column "Yours"
+    after Price each). Never scanned: "No scan of <material> yet: click Scan <material> at the auction house."
 
 ## Statements
 

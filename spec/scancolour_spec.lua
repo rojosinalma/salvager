@@ -39,7 +39,12 @@ describe("Last-scan table colours (SDD 132)", function()
                         assert.are.equal(want, code and code:lower(), where .. " row " .. r .. " " .. part)
                     end
                 end
-                for i = 2, 4 do assert.are.equal(WHITE, first(row.cells[i]), where .. " row " .. r .. " cell " .. i) end
+                for i = 2, #list.columns do
+                    -- (An empty cell draws nothing: the Buy tab's Yours where you list none.)
+                    if (row.cells[i]:GetText() or "") ~= "" then
+                        assert.are.equal(WHITE, first(row.cells[i]), where .. " row " .. r .. " cell " .. i)
+                    end
+                end
             end
         end
         assert.is_true(seen >= 3, where .. ": rows shown")

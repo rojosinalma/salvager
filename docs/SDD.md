@@ -2065,6 +2065,16 @@ kind from all bands (118).
     - h. Every cell of a last-scan table has its own colour code: the client's reused font string drew a plain cell in
        the colour of the text it had before (the grey empty note), so the first row read grey. Unknown seller grey,
        names and numbers white, You gold. `spec/scancolour_spec.lua` (the note first, then lines, and back).
+    - i. After the picture review (0.4.8): the Sell tab's listings and its "Lowest listing" line come from one search
+       (`Post.ShownMarket`): the client's when it holds one ("now"); else the last scan's lines or the stored price,
+       whichever is newer, "at the last scan, <age>"; with neither, "Not searched: open the auction house." (never
+       "Nobody else lists it" without a search). Undercut lowest takes that lowest. The Your price and Your break-even
+       lines carry their price under Price each and their name after it. The counts read "N units in M price lines"
+       (Sell and Buy), one count a line. Undercut lowest and Break-even are off with the reason when there is nothing to
+       set. Buy: "Avg price each of these N" (the last scan's units it would buy) and "Price now (avg of the cheapest
+       20, scanned <age>)"; yours in a column "Yours"; the ceiling and books paragraph behind its "?"
+       (`Auction.BuyHelp`). The window is as tall as its tab's form or table needs (3 to 14 rows, then it scrolls;
+       `Auction.FitHeight`). `spec/auctionfix_spec.lua`.
 133. **The Options in tabs, sliders, the log's and the archive's bounds set there** (0.4.x, the user, 2026-11-28,
     brief-options.md, branch options). Was: one long panel under a line "Disenchant trading: what gear to buy, and what
     your materials cost you." (gone, in the window and in the game's panel), number boxes for every number, the

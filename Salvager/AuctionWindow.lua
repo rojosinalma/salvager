@@ -161,6 +161,33 @@ function Auction.BuyFacts(itemID, qty)
         qty = qty }
 end
 
+--- The Buy tab's "?" (UI.md Words 4): what a click does, and the books.
+function Auction.BuyHelp()
+    local pct = math.floor(ns.Buy.CEILING * 100 + 0.5)
+    return {
+        "Buy cheapest N buys at once, in this click: the cheapest units the other sellers list.",
+        string.format("The auction house says its price first: Salvager pays at most %d%% over the total of the last "
+            .. "search, within %d s; a dearer or later price is cancelled, and it says why.", pct, ns.Buy.QUOTE_WAIT),
+        "A material bought goes into your stock at what it cost (the books check: Materials bought).",
+        "Click a price line: the quantity becomes its Units up to here.",
+        "Avg price each of these N: what the N would cost each at the last scan. Price now: the stored price, the "
+            .. "average of the cheapest units at its scan, with its age." }
+end
+
+--- The window as tall as the tab on show needs (UI.md Tables 2: no spare room): its form down to `last` (the form's
+--- lowest text on show), or its table with `rows` rows (at least 3, at most 14, then it scrolls), and the footer.
+Auction.ROWS_MIN, Auction.ROWS_MAX, Auction.LIST_TOP, Auction.BOTTOM = 3, 14, 70, 44
+function Auction.FitHeight(panel, last, rows, listTop)
+    if not f then return end
+    local form = 300   -- (where the client has not placed the form yet)
+    local top, bottom = tonumber((panel:GetTop())), last and tonumber((last:GetBottom()))
+    if top and bottom and top > bottom then form = top - bottom end
+    local n = math.max(Auction.ROWS_MIN, math.min(Auction.ROWS_MAX, rows or 0))
+    local list = (listTop or Auction.LIST_TOP) + 20 * (n + 1) + 6
+    local h = math.ceil(Auction.TOP + math.max(form + 14, list) + Auction.BOTTOM)
+    if math.abs((tonumber((f:GetHeight())) or 0) - h) >= 1 then f:SetHeight(h) end
+end
+
 function Auction.BuildBuy(win, top)
     local p = {}
     local d = CreateFrame("Frame", "SalvagerBuyPanel", win)
@@ -183,6 +210,14 @@ function Auction.BuildBuy(win, top)
     d.qty:SetPoint("LEFT", qLabel, "LEFT", 80, 0)
     d.qty:SetScript("OnTextChanged", function(_, user) if user then p.refresh() end end)
     d.qty:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    d.qty:SetScript("OnEnter", function(self)
+        if not self.reason then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Quantity", 1, 1, 1)
+        GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true)
+        GameTooltip:Show()
+    end)
+    d.qty:SetScript("OnLeave", function() GameTooltip:Hide() end)
     d.listed = W.Label(d, "", "GameFontHighlightSmall")
     d.listed:SetPoint("LEFT", d.qty, "RIGHT", 10, 0)
 
@@ -198,12 +233,11 @@ function Auction.BuildBuy(win, top)
         l:SetJustifyH("LEFT")
         d.lines[i] = l
     end
-    d.note = W.Label(d, "", "GameFontHighlightSmall")
-    d.note:SetPoint("TOPLEFT", d.lines[5], "BOTTOMLEFT", 0, -8)
-    d.note:SetWidth(LEFT_W)
-    d.note:SetJustifyH("LEFT")
+    -- What Buy does in full is behind the "?" (UI.md Words 4); the form keeps the live lines only.
+    d.help = W.HelpButton(d, "Buy", Auction.BuyHelp, { left = true })
+    d.help:SetPoint("TOPRIGHT", d, "TOPLEFT", 16 + LEFT_W, -36)
     d.warn = W.Label(d, "", "GameFontHighlightSmall")
-    d.warn:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 16, 44)
+    d.warn:SetPoint("TOPLEFT", d.lines[5], "BOTTOMLEFT", 0, -8)
     d.warn:SetTextColor(1, 0.3, 0.3)
     d.warn:SetWidth(LEFT_W)
     d.warn:SetJustifyH("LEFT")
@@ -219,7 +253,7 @@ function Auction.BuildBuy(win, top)
         d.marketLines[i] = l
     end
     d.list = W.List(d, { rowHeight = 20 })
-    d.list:SetColumns(ns.LastScan.Columns(), "auction.buy")
+    d.list:SetColumns(ns.LastScan.Columns({ yours = true }), "auction.buy")
     d.list:SetPoint("TOPLEFT", d, "TOPLEFT", LIST_X, -70)
     d.list:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -14, 44)
     d.list.margin = LIST_X + 14   -- (the form at its left: LEFT_W px of prose that wraps, a layout constant)
@@ -288,6 +322,9 @@ function Auction.BuildBuy(win, top)
         local commodity = ns.Prices.IsCommodity(itemID)
         d.qty:SetText(tostring(commodity and (ns.db.settings.priceUnits or 20) or 1))
         d.qty:SetEnabled(commodity)
+        -- (Off with the reason, UI.md Actions 3: one auction is one purchase.)
+        d.qty.reason = not commodity and (ns.MaterialName(itemID) .. " is sold as single auctions: Buy takes the "
+            .. "cheapest one, one at a time.") or false
     end
 
     function p.refresh()
@@ -308,32 +345,36 @@ function Auction.BuildBuy(win, top)
             d.lines[1]:SetText(string.format("Cost of the cheapest %d: %s%s", c.qty, ns.Money(c.total),
                 c.short and (RED .. string.format("  (only %d listed)", c.qty) .. "|r") or ""))
         end
-        d.lines[2]:SetText("Avg price each: " .. (c and ns.Money(c.each) or "-")
+        -- (Two averages with their own names, UI.md Words 2: of the units these N would buy at the last scan, and
+        -- the stored price, the material scan's average of the cheapest N, with its age.)
+        d.lines[2]:SetText((c and string.format("Avg price each of these %d: ", c.qty) or "Avg price each of these: ")
+            .. (c and ns.Money(c.each) or "-")
             .. (c and c.top and c.top ~= c.each and ("   " .. GREY .. "the dearest " .. ns.Money(c.top) .. "|r") or ""))
         local price = ns.PriceOf(id)
+        local age = ns.Prices.Age(id)
         d.lines[3]:SetText("Price now: " .. (price and ns.Money(price) or (GREY .. "not scanned|r"))
-            .. (x.commodity and string.format("  %s(avg of the cheapest %d)|r", GREY, ns.db.settings.priceUnits or 20)
-                or ""))
+            .. (price and string.format("  %s(%s%s)|r", GREY, x.commodity and string.format("avg of the cheapest %d, ",
+                ns.db.settings.priceUnits or 20) or "", "scanned " .. ns.LastScan.AgoText(age)) or ""))
         local s = ns.db.ledger.stock[id]
         local avg = ns.Ledger.AvgCost(ns.db.ledger, id)
         d.lines[4]:SetText("In your stock: " .. (s and s.qty > 0 and (s.qty .. (avg and (" at " .. ns.Money(avg)
             .. " each") or "")) or (GREY .. (Data.MATERIAL_BY_ID[id] and "none" or "not a material: not in stock")
             .. "|r")))
         d.lines[5]:SetText("Your gold: " .. ns.Money(GetMoney()))
-        d.note:SetText(GREY .. string.format("Buy pays at most %d%% over the total of the last search: a dearer price "
-            .. "is cancelled. A material bought goes into your stock at what it cost.",
-            math.floor(ns.Buy.CEILING * 100 + 0.5)) .. "|r")
         d.warn:SetText(c and GetMoney() < c.total and "Not enough gold for all of them." or "")
         local e = ns.LastScan.Get(id)
         d.marketLines[1]:SetText(ns.LastScan.Heading(id))
-        local lines = e and #e.lines or 0
-        d.marketLines[2]:SetText(string.format("%sOthers list|r %d units in %d price lines", GOLD, x.listed, lines))
-        local rows = ns.LastScan.Rows(id, ns.Queue.open and "click Search again." or "open the auction house.")
+        local lines = 0
+        for _, l in ipairs(e and e.lines or {}) do if (l.q or 0) > 0 then lines = lines + 1 end end
+        d.marketLines[2]:SetText(string.format("%sOthers list|r %d units in %s", GOLD, x.listed,
+            lines == 1 and "1 price line" or (lines .. " price lines")))
+        local rows = ns.LastScan.Rows(id, ns.Queue.open and "click Search again." or "open the auction house.",
+            { yours = true })
         -- A click on a line buys up to it: the quantity becomes the units at or under its price.
         for _, row in ipairs(rows) do
             if row.sort and x.commodity then
                 row.onClick = function()
-                    d.qty:SetText(tostring(row.sort[4]))
+                    d.qty:SetText(tostring(row.upTo))
                     p.refresh()
                 end
             end
@@ -341,6 +382,7 @@ function Auction.BuildBuy(win, top)
         d.list:SetSource(#rows, function(i) return rows[i] end)
         d.list:Refresh()
         W.FitTables(win, { d.list }, "buy")
+        Auction.FitHeight(d, d.warn:GetText() ~= "" and d.warn or d.lines[5], #rows)
         -- Search again: off away from the auction house and while its search is on its way, with the reason.
         local swhy = not ns.Queue.open and "Open the auction house first." or (d.searching and (ns.Scanner.Buying()
             and "A purchase is on its way: the search goes out the moment it is answered."
