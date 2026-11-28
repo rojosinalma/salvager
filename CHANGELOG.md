@@ -1,5 +1,40 @@
 # Changelog
 
+## Salvager 0.4.4
+
+Restart the game after this update (a /reload does not load the new files).
+
+### Ledger
+- The Sales tables say whether a number is for one unit or for the whole row: Price each, Price total, Profit
+  total, and a new column, Profit each.
+- Accuracy has a new column, SV/EV %, next to AP/EP %: what the materials sold for against their average value. A
+  small error in value can be a big error in profit; now you see both.
+- Gear bought while the scan priced it wrongly (the two Red Mageweave Headbands that were valued as Rare) is in its
+  own section in Accuracy, "Bought under a pricing fault", and is left out of the other numbers.
+
+### Reports
+- New tab, Camp: how many pieces of gear and how much gold your next Arcane Salvager camp can take, band by band,
+  the best average profit per bag slot first, and what limits the camp (Salvagers, bag slots, gold, time or the
+  gear on offer).
+
+## Salvager 0.4.3
+
+Restart the game after this update (a /reload does not load the new file).
+
+### Arcane Salvager
+- New main window tab, Arcane Salvager: the prices, their age and the best hours for the Blueprint, the Arcane
+  Salvager, Vision Dust and Lesser Nether Essence; what one craft costs; whether it is cheaper to craft or to buy,
+  and by how much; the profit of crafting and selling one, and a stack of 20; how many crafts pay back the
+  Blueprint when you do not know the recipe yet. A Scan button reads these prices at the auction house.
+
+### Materials
+- Two new columns in the Materials tab and the Materials window, Highest at and Lowest at: the three hours of the
+  day when a material's price is highest (sell then) and lowest (buy then), from the last 14 days. With too little
+  data the cell says "few data" or "no clear time" in grey. Hover a time to see how far it is from the day's average.
+
+### Fixes
+- Clicking a row in Charts or in the Disenchant panel no longer re-sorts the list.
+
 ## Salvager 0.4.2
 
 ### Macros

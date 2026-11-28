@@ -59,7 +59,7 @@ end
 
 --- A row the player can pick; the picked one of the view shows with a band.
 local function pickRow(key, cells, itemID)
-    return { itemID = itemID, group = Market.pick[Market.view] == key, cells = cells,
+    return { itemID = itemID, picked = Market.pick[Market.view] == key, cells = cells,
         onClick = function() Market.Select(key) end }
 end
 
@@ -336,8 +336,9 @@ function Market.Rows()
                 break
             end
         end
-        for _, row in ipairs(rows) do if row.key ~= nil then row.group = row.key == picked end end
     end
+    -- (The picked row has the band, `picked`: not `group`, which the sort keeps in place as a heading.)
+    for _, row in ipairs(rows) do if row.key ~= nil then row.picked = row.key == picked end end
     if #rows == 0 then
         local n = #view.columns
         local search = Market.SearchText()
