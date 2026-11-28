@@ -14,8 +14,11 @@ local function addLines(tooltip, link)
         local info = ns.PriceInfo(id)
         local price = info and info.p
         local age = e and e.t and math.floor((time() - e.t) / 60)
+        local mark = ns.PriceMark(info)
+        local when = ns.PriceAgeText(info) or string.format("%s min ago", age or "?")
         tooltip:AddDoubleLine(COLOR .. "Salvager price|r",
-            price and string.format("%s (%s min ago)", ns.Money(price), age or "?") or "not scanned", 1, 1, 1, 1, 1, 1)
+            price and string.format("%s%s (%s)", (mark == "~" or mark == "*") and mark or "", ns.Money(price), when)
+                or "not scanned", 1, 1, 1, 1, 1, 1)
         local note = ns.PriceNote(info)
         if note then tooltip:AddLine(note, 0.6, 0.6, 0.6, true) end
         local r = ns.SellRatio(id)
