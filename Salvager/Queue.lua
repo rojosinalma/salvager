@@ -13,6 +13,8 @@
 --    holds the scan's messages until its answer or its clock.
 -- 5. Counted per kind, per Live round and per session: sent, answered, timed out, asked again, dropped, given up.
 --    A retry is never said to the player, and logged at DEBUG; a message given up for good is said once.
+-- 6. The player's click window: while Buy Top's deal can be bought at once, the scan's messages wait CLICK_GAP after
+--    the lock opens, so a Buy lights and one click buys (SDD 137k).
 local _, ns = ...
 
 local AH = C_AuctionHouse
@@ -39,6 +41,12 @@ local RESULTS_SEEN = 1
 local DROP_WINDOW = 2       -- a "message dropped" this soon after ours is about ours
 local DROP_RESENDS = 2      -- times a dropped message is sent again
 local BROWSE_QUIET = 1.5    -- after a browse given up: no browse for this long, so its late page is not the next one's
+-- The player's click window (SDD 137k): while the Gear list shows a deal that can be bought, the scan's messages wait
+-- this long after the lock opens, so every Buy is lit for a moment and one click buys. The lock reopens 0.69-0.74 s
+-- after a message; a click on a button that just lit takes a person about 0.25 s: twice that, so a click is not cut
+-- off. (Sent at once in the event that opened the lock, nothing was ever clickable during a round: BUG-12, BUG-04.)
+local CLICK_GAP = 0.5
+Queue.CLICK_GAP = CLICK_GAP
 local PRIO_CLICK, PRIO_SCAN, PRIO_BROWSE = 1, 2, 3
 
 local COMMODITY_SORTS = { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }
@@ -190,6 +198,36 @@ local function clicked(kind, name)
 end
 
 local function lockReady() return not AH.IsThrottledMessageSystemReady or AH.IsThrottledMessageSystemReady() end
+-- The click window: when the lock was last seen opening, and whether it was seen shut since.
+local openAt, seenShut = nil, false
+Queue.gapHolds, Queue.gapSeconds = 0, 0   -- times a message waited for the window, and the seconds it held
+local gapCounted   -- (the opening whose hold is counted already)
+
+local function watchOpen()
+    if lockReady() then
+        if seenShut then openAt, seenShut = GetTime(), false end
+    else
+        seenShut = true
+    end
+end
+
+--- Can a click on Buy Top buy now: the deal it is for is shown, within the player's gold, and its search is current
+--- (no browse since: a click on a stale one searches it first, SDD 105d)?
+local function buyableShown()
+    local S = ns.Scanner
+    local d = S and S.BuyTopDeal and S.BuyTopDeal()
+    if not d then return false end
+    return d.epoch == nil or d.epoch >= (S.browseEpoch or 0)
+end
+
+--- Seconds the scan's messages still wait for the player's click window, or nil (SDD 137k).
+function Queue.ClickGap()
+    if not openAt or not lockReady() then return nil end
+    local left = openAt + CLICK_GAP - GetTime()
+    if left <= 0 or not buyableShown() then return nil end
+    return left
+end
+
 local BUSY = "The auction house is answering a request: this is on again the moment it is ready."
 Queue.BUSY = BUSY
 
@@ -493,7 +531,7 @@ local function expire(task)
 end
 
 --- May this message go now (the gate free, the lock aside)?
-local function allowed(t)
+local function allowed(t, gap)
     if Queue.paused and not t.urgent then return false end
     -- A search sent while the gear browse loads its pages makes the auction house drop a page: searches wait for the
     -- browse (and for the Live scan's looks), except one the player just asked for.
@@ -509,6 +547,8 @@ local function allowed(t)
     -- A message the player clicked waits for its answer: only what the player asked for goes meanwhile.
     if #Queue.clicks > 0 and not (t.urgent or t.forBuy or t.owned) then return false end
     if (t.kind == "browse" or t.kind == "more") and GetTime() < (Queue.quietUntil or 0) then return false end
+    -- The player's click window (SDD 137k): only what the player asked for goes in it.
+    if gap and not (t.urgent or t.forBuy) then return false, true end
     return true
 end
 
@@ -527,12 +567,23 @@ function pump()
         end
     end
     -- (The search a Buy click waits for goes past one message in flight: buying first, UI.md Actions 2.)
-    local at
+    watchOpen()
+    local gap = Queue.ClickGap()
+    local at, held
     for i, t in ipairs(Queue.items) do
-        if #Queue.flying < MAX_IN_FLIGHT + (t.forBuy and 1 or 0) and allowed(t) then
-            at = i
-            break
+        if #Queue.flying < MAX_IN_FLIGHT + (t.forBuy and 1 or 0) then
+            local ok, byGap = allowed(t, gap)
+            if ok then
+                at = i
+                break
+            end
+            held = held or byGap
         end
+    end
+    if held and not at and gapCounted ~= openAt then   -- (counted once per opening: the time it holds)
+        gapCounted = openAt
+        Queue.gapHolds = Queue.gapHolds + 1
+        Queue.gapSeconds = Queue.gapSeconds + gap
     end
     if not at then   -- (nothing waits to go: the lock's shut time counts from when something does)
         shutSince = nil
