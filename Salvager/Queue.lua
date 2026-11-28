@@ -1,25 +1,40 @@
--- Salvager: the queue for auction house searches.
--- The server takes about one search every 0.7 s (IsThrottledMessageSystemReady).
--- A second SendSearchQuery for an item the client already holds results for
--- never answers, so those are refreshed instead.
--- One search at a time, except the Live scan's (`overlap`, SDD 122): when the lock opens, the next of them goes out
--- even if an earlier one has no answer yet, up to MAX_IN_FLIGHT, each on its own clock.
+-- Salvager: the request gate (SDD 137). The scans' auction house messages go through here, one at a time: item and
+-- commodity searches, your auctions, the browses (the Live looks, the full scan's passes) and their next pages.
+-- 1. One message in flight. The next one goes when the answer to the one before came (or its own clock ran out) and
+--    the lock is open (IsThrottledMessageSystemReady). A lock shut for 1.2 s lets one message go anyway, then 2 s,
+--    then 4 s, until it is seen open again (ForeverForge Auction's rule).
+-- 2. Each message is complete on its answer event or on its own timeout; a late answer is still used; per kind a
+--    number of tries. A refresh answered under 0.1 s is the client's cache, not an answer. An item the client holds
+--    results for is refreshed, never searched again (a second SendSearchQuery never answers).
+-- 3. In order: what the player clicked (a Post price, the search a Buy click needs), the scan's searches, then the
+--    looks and browses.
+-- 4. Counted per kind, per Live round and per session: sent, answered, timed out, asked again, dropped, given up.
+--    A retry is never said to the player, and logged at DEBUG; a message given up for good is said once.
 local _, ns = ...
 
 local AH = C_AuctionHouse
--- `flying`: the searches sent and not answered yet, oldest first; `current`: the newest of them (nil: none).
-local Queue = { items = {}, flying = {}, current = nil, open = false, lost = 0, late = 0 }
+-- `items`: waiting, in order; `flying`: the message sent and not answered yet (one at most); `current`: that one.
+local Queue = { items = {}, flying = {}, current = nil, open = false, lost = 0, late = 0, session = {}, round = {} }
 ns.Queue = Queue
 
--- Seconds to wait for an answer (one normally comes in about 0.3 s; while purchases are answered it can take over
--- 2 s: measured 2026-11-27 04:00-04:16, 14 of 20 searches sent again after 2 s were answered within 1 s of that).
+-- Seconds a search waits for its answer (one normally comes in about 0.3 s; while purchases are answered it can take
+-- over 2 s: measured 2026-11-27 04:00-04:16, 14 of 20 searches sent again after 2 s were answered within 1 s of that).
 local REPLY_TIMEOUT = 3
 local MAX_TRIES = 2         -- times a search is sent again after no answer
-local STUCK_WAIT = 1.5      -- seconds of "not ready" before sending anyway
 local CACHE_GAP = 0.1       -- an answer this soon after a refresh is the client's cache
-local MAX_IN_FLIGHT = 3     -- Live searches out at once (SDD 122); every other search goes alone
-local OVERLAP_RESENDS = 2   -- times a dropped Live search is sent again (SDD 122)
+-- Messages out at once. The Live searches went 3 at a time until 0.4.3; the log of 2026-11-28 19:04-21:01 (about
+-- 800 gear searches): 12 dropped by the auction house and 20 answered without their event. The lock reopens about
+-- 0.7 s after a message and an answer comes in about 0.25 s, so one at a time costs next to nothing. (Only the search
+-- a Buy click waits for may go past one in flight.)
+local MAX_IN_FLIGHT = 1
 Queue.MAX_IN_FLIGHT = MAX_IN_FLIGHT
+local LOCK_FORCE = { 1.2, 2, 4 }   -- seconds of a shut lock before one message goes anyway: then backing off
+-- Seconds after which a search whose results the client holds is taken as answered, its event or not (was 3 s).
+local RESULTS_SEEN = 1
+local DROP_WINDOW = 2       -- a "message dropped" this soon after ours is about ours
+local DROP_RESENDS = 2      -- times a dropped message is sent again
+local BROWSE_QUIET = 1.5    -- after a browse given up: no browse for this long, so its late page is not the next one's
+local PRIO_CLICK, PRIO_SCAN, PRIO_BROWSE = 1, 2, 3
 
 local COMMODITY_SORTS = { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }
 local ITEM_SORTS = {
@@ -27,25 +42,90 @@ local ITEM_SORTS = {
     { sortOrder = Enum.AuctionHouseSortOrder.Bid, reverseSort = false },
 }
 
-local notReadySince
+------------------------------------------------------------------ counts
 
-local function ready()
+local COUNTS = { "sent", "answered", "timedOut", "retried", "dropped", "givenUp", "late", "forced" }
+
+--- Counts one event of a message kind ("browse", "more", "search", "owned", "buy"), for the round and the session.
+function Queue.Count(kind, what)
+    for _, s in ipairs({ Queue.session, Queue.round }) do
+        local k = s[kind]
+        if not k then
+            k = {}
+            for _, c in ipairs(COUNTS) do k[c] = 0 end
+            s[kind] = k
+        end
+        k[what] = k[what] + 1
+    end
+end
+
+--- "browse 4 sent, 4 answered; search 10 sent, 9 answered, 1 timed out, 1 asked again" (nil: none).
+function Queue.CountText(s)
+    local parts = {}
+    for _, kind in ipairs({ "browse", "more", "search", "owned", "buy" }) do
+        local k = s[kind]
+        if k and k.sent > 0 then
+            local p = { string.format("%s %d sent, %d answered", kind == "more" and "next page" or kind, k.sent,
+                k.answered) }
+            for _, x in ipairs({ { "timedOut", "timed out" }, { "retried", "asked again" }, { "dropped", "dropped" },
+                { "givenUp", "given up" }, { "late", "late" }, { "forced", "sent with the lock shut" } }) do
+                if k[x[1]] > 0 then p[#p + 1] = k[x[1]] .. " " .. x[2] end
+            end
+            parts[#parts + 1] = table.concat(p, ", ")
+        end
+    end
+    return #parts > 0 and table.concat(parts, "; ") or nil
+end
+
+--- The same as flat log fields: { searchSent = 10, searchAnswered = 9, ... } (only the counts above zero).
+function Queue.CountFields(s, kv)
+    kv = kv or {}
+    for kind, k in pairs(s) do
+        for _, c in ipairs(COUNTS) do
+            if k[c] > 0 then kv[kind .. c:sub(1, 1):upper() .. c:sub(2)] = k[c] end
+        end
+    end
+    return kv
+end
+
+--- The counts of the round so far, and a new round starts.
+function Queue.TakeRound()
+    local r = Queue.round
+    Queue.round = {}
+    return r
+end
+
+------------------------------------------------------------------ the lock
+
+local shutSince, forced = nil, 0
+
+--- Watches the lock while a message waits to go: since when it is shut.
+local function watchLock()
     if not AH.IsThrottledMessageSystemReady or AH.IsThrottledMessageSystemReady() then
-        notReadySince = nil
+        shutSince, forced = nil, 0
         return true
     end
-    local t = GetTime()
-    notReadySince = notReadySince or t
-    if t - notReadySince >= STUCK_WAIT then
-        notReadySince = t
-        return true
+    shutSince = shutSince or GetTime()
+    return false
+end
+
+--- May a message go now? The lock is open, or it was shut for the next step of LOCK_FORCE (one goes anyway).
+local function lockOpen()
+    if watchLock() then return true end
+    local wait = LOCK_FORCE[math.min(forced + 1, #LOCK_FORCE)]
+    if GetTime() - shutSince >= wait then
+        forced = forced + 1
+        shutSince = GetTime()
+        return true, true
     end
     return false
 end
 
+------------------------------------------------------------------ the list
+
 local function setCurrent() Queue.current = Queue.flying[#Queue.flying] end
 
---- The task is no longer in flight.
+--- The message is no longer in flight.
 local function land(task)
     for i = #Queue.flying, 1, -1 do
         if Queue.flying[i] == task then table.remove(Queue.flying, i) end
@@ -57,14 +137,36 @@ function ns.KeyString(key)
     return string.format("%d:%d:%d", key.itemID or 0, key.itemLevel or 0, key.itemSuffix or 0)
 end
 
---- Adds a search. task = { commodity = itemID } or { itemKey = key }, plus
---- onResult(task) and onFail(task). A search for the same thing as a queued one is not sent twice:
---- the two become one search, and both get its answer. (The same for one in flight that was sent after the last
---- browse: a second search of it would never answer.)
---- With `urgent`, the task goes first and is sent even while the queue is paused
---- (something the player just clicked).
+local function prio(t)
+    if t.urgent or t.forBuy then return PRIO_CLICK end
+    return (t.kind == "browse" or t.kind == "more") and PRIO_BROWSE or PRIO_SCAN
+end
+
+--- Puts a task in line: at the front of its priority (`front`), else after the others of its priority.
+local function insert(task, front)
+    local p = prio(task)
+    local at = #Queue.items + 1
+    for i, t in ipairs(Queue.items) do
+        local q = prio(t)
+        if q > p or (front and q == p) then
+            at = i
+            break
+        end
+    end
+    table.insert(Queue.items, at, task)
+end
+
+local pump   -- (below)
+
+--- Adds a message. A search: { commodity = itemID } or { itemKey = key } or { owned = true }; a browse:
+--- { kind = "browse", query = ..., timeout = s, retries = n }; the next page: { kind = "more", timeout, retries }.
+--- Plus onResult(task) and onFail(task). A search for the same thing as a queued one is not sent twice: the two become
+--- one search, and both get its answer. (The same for one in flight that was sent after the last browse: a second
+--- search of it would never answer.) With `urgent`, the task goes first and is sent even while the queue is paused
+--- (something the player just clicked). A browse or a page goes out at once when the gate is free.
 function Queue.Add(task, urgent)
-    if task.itemKey then
+    task.kind = task.kind or (task.owned and "owned") or "search"
+    if task.kind == "search" and task.itemKey then
         local ks = ns.KeyString(task.itemKey)
         local browseAt = ns.Scanner and ns.Scanner.browseAt or -math.huge
         for _, t in ipairs(Queue.flying) do
@@ -75,32 +177,44 @@ function Queue.Add(task, urgent)
             end
         end
     end
-    for i, t in ipairs(Queue.items) do
-        if (task.owned and t.owned) or (task.commodity and t.commodity == task.commodity)
-            or (task.itemKey and t.itemKey and ns.KeyString(t.itemKey) == ns.KeyString(task.itemKey)) then
-            if not urgent then
-                t.others = t.others or {}
-                t.others[#t.others + 1] = task
-                return
+    if task.kind == "search" or task.kind == "owned" then
+        for i, t in ipairs(Queue.items) do
+            if (task.owned and t.owned) or (task.commodity and t.commodity == task.commodity)
+                or (task.itemKey and t.itemKey and ns.KeyString(t.itemKey) == ns.KeyString(task.itemKey)) then
+                if not urgent then
+                    t.others = t.others or {}
+                    t.others[#t.others + 1] = task
+                    return
+                end
+                -- The urgent one takes the queued one's place at the front, and answers for it too.
+                table.remove(Queue.items, i)
+                task.others = t.others or {}
+                t.others = nil
+                table.insert(task.others, 1, t)
+                break
             end
-            -- The urgent one takes the queued one's place at the front, and answers for it too.
-            table.remove(Queue.items, i)
-            task.others = t.others or {}
-            t.others = nil
-            table.insert(task.others, 1, t)
-            break
         end
     end
     if urgent then
         task.urgent = true
         table.insert(Queue.items, 1, task)
     else
-        table.insert(Queue.items, task)
+        insert(task)
     end
+    if task.kind == "browse" or task.kind == "more" then pump() end
 end
 
---- Drops the searches. With `keepUrgent`, the ones the player just clicked (a Post price) stay.
+--- Takes a message out of line (or out of flight: its answer is then not waited for). Its callbacks are not called.
+function Queue.Cancel(task)
+    for i = #Queue.items, 1, -1 do
+        if Queue.items[i] == task then table.remove(Queue.items, i) end
+    end
+    land(task)
+end
+
+--- Drops the messages. With `keepUrgent`, the ones the player just clicked (a Post price) stay.
 function Queue.Clear(keepUrgent)
+    Queue.quietUntil = nil
     if not keepUrgent then
         wipe(Queue.items)
         wipe(Queue.flying)
@@ -128,29 +242,40 @@ end
 
 local function describe(task)
     if task.owned then return "your auctions" end
+    if task.kind == "browse" then return "browse " .. (task.name or "") end
+    if task.kind == "more" then return "next page of " .. (task.name or "the browse") end
     return task.commodity and ("commodity " .. task.commodity) or ("item " .. ns.KeyString(task.itemKey))
 end
 
 Queue.Describe = describe
 
--- A search for a Log message (names, not IDs) and its fields.
+-- A message for a Log line (names, not IDs) and its fields.
 local function named(task)
     if task.owned then return "your auctions" end
+    if task.kind == "browse" then return "the look at " .. (task.name or "the gear") end
+    if task.kind == "more" then return "the next page of " .. (task.name or "the browse") end
     if task.commodity then return ns.MaterialName(task.commodity) end
     return ns.LogItem(task.itemKey and task.itemKey.itemID)
 end
 local function fields(task, more)
     local kv = more or {}
+    kv.kind = task.kind
     if task.commodity then kv.item = task.commodity
     elseif task.itemKey then kv.item, kv.key = task.itemKey.itemID, ns.KeyString(task.itemKey)
-    elseif task.owned then kv.owned = true end
+    elseif task.name then kv.target = task.name end
     return kv
 end
 
 local function send(task)
     task.sentAt = GetTime()
     task.refreshed = false
-    if task.owned then
+    if task.kind == "browse" then
+        local ok, err = ns.Scanner.SendBrowse(task.query)
+        if not ok then error(err, 0) end
+    elseif task.kind == "more" then
+        task.rows = #(AH.GetBrowseResults() or {})
+        AH.RequestMoreBrowseResults()
+    elseif task.owned then
         AH.QueryOwnedAuctions({})
     elseif task.commodity then
         local key = AH.MakeItemKey(task.commodity, 0, 0, 0)
@@ -170,29 +295,47 @@ local function send(task)
     end
 end
 
+local function triesOf(task)
+    if task.once then return 0 end
+    return task.retries or MAX_TRIES
+end
+
 local function finish(task, ok)
     if not task then return end
     land(task)
-    if not ok then
+    if ok then
+        Queue.Count(task.kind, "answered")
+    else
         Queue.lost = Queue.lost + 1
-        local again = not task.once and (task.tries or 0) < MAX_TRIES
+        Queue.Count(task.kind, "timedOut")
         local waited = GetTime() - task.sentAt
-        ns.Log("WARN", "search", string.format("no answer for %s after %.1fs%s", named(task), waited,
-            again and ", trying again" or ", skipped (another addon may be using the auction house)"),
-            fields(task, { seconds = math.floor(waited * 10 + 0.5) / 10, again = again }))
-        if again then
+        if (task.tries or 0) < triesOf(task) then
             task.tries = (task.tries or 0) + 1
             task.lateSince = task.sentAt   -- (its answer may still come before it is sent again: then it is used)
+            Queue.Count(task.kind, "retried")
+            ns.Log("DEBUG", "search", string.format("the auction house did not answer %s in %.1fs: asked again (%d of "
+                .. "%d)", named(task), waited, task.tries, triesOf(task)), fields(task, {
+                seconds = math.floor(waited * 10 + 0.5) / 10, try = task.tries }))
             -- Next in line: the item stays in its place among the best candidates.
-            table.insert(Queue.items, 1, task)
+            insert(task, true)
             return
+        end
+        Queue.Count(task.kind, "givenUp")
+        if task.kind == "browse" or task.kind == "more" then
+            Queue.quietUntil = GetTime() + BROWSE_QUIET
+            -- (The look or the scan says it: one line per round, SDD 137.)
+        else
+            ns.Log("INFO", "search", string.format("the auction house did not answer %s (asked %d times): given up%s",
+                named(task), (task.tries or 0) + 1, task.once and "" or ", the next round asks again"),
+                fields(task, { tries = (task.tries or 0) + 1 }))
         end
     end
     -- The task, then the searches for the same thing that were merged into it.
     local all = { task }
     for _, other in ipairs(task.others or {}) do all[#all + 1] = other end
     for _, t in ipairs(all) do
-        local fn = ok and t.onResult or t.onFail
+        local fn
+        if ok then fn = t.onResult else fn = t.onFail end
         if fn then
             local good, err = pcall(fn, t)
             if not good then
@@ -204,25 +347,25 @@ local function finish(task, ok)
     end
 end
 
---- Does the client hold results for this task now?
+--- Does the client hold results for this search now?
 local function hasResults(task)
-    if task.owned then return false end
+    if task.owned or task.kind ~= "search" then return false end
     if task.commodity then return (AH.GetNumCommoditySearchResults(task.commodity) or 0) > 0 end
     return AH.HasSearchResults(task.itemKey) and true or false
 end
 
---- A search whose own clock ran out (REPLY_TIMEOUT).
+--- A message whose own clock ran out (or a search whose results are there without its event).
 local function expire(task)
     if task.refreshed then
         -- A refresh that only gave the cached answer: use what the client has.
         Queue.late = Queue.late + 1
-        ns.Log("WARN", "search", string.format("the refresh of %s got no new answer in %.0fs, using what the game "
+        ns.Log("DEBUG", "search", string.format("the refresh of %s got no new answer in %.0fs, using what the game "
             .. "holds", named(task), REPLY_TIMEOUT), fields(task, { seconds = REPLY_TIMEOUT }))
         finish(task, true)
     elseif hasResults(task) then
         -- The answer came, but not the event that announces it.
         Queue.late = Queue.late + 1
-        ns.Log("WARN", "search", string.format("%s was answered without its event, using the results", named(task)),
+        ns.Log("DEBUG", "search", string.format("%s was answered without its event, using the results", named(task)),
             fields(task))
         finish(task, true)
     else
@@ -230,49 +373,73 @@ local function expire(task)
     end
 end
 
---- May the next search go out while others are in flight? Only one that may overlap (a Live search, or the one a
---- Buy click waits for), when every one in flight is a Live search, fewer than MAX_IN_FLIGHT, and the lock is open.
-local function mayOverlap(task)
-    if not (task.overlap or task.forBuy) or #Queue.flying >= MAX_IN_FLIGHT then return false end
-    for _, t in ipairs(Queue.flying) do if not t.overlap then return false end end
-    return not AH.IsThrottledMessageSystemReady or AH.IsThrottledMessageSystemReady()
+--- May this message go now (the gate free, the lock aside)?
+local function allowed(t)
+    if Queue.paused and not t.urgent then return false end
+    -- A search sent while the gear browse loads its pages makes the auction house drop a page: searches wait for the
+    -- browse (and for the Live scan's looks), except one the player just asked for.
+    local state = ns.Scanner and ns.Scanner.state
+    if (t.kind == "search" or t.kind == "owned") and (state == "browsing" or state == "looking") and not t.urgent then
+        return false
+    end
+    -- Buying first: while a purchase is on its way, waits or is offered, or Buy was clicked a moment ago, messages
+    -- wait. Not the search a Buy click waits for (SDD 105).
+    if ns.Scanner and ns.Scanner.Buying() and not t.forBuy then return false end
+    -- (Not the read of your auctions: it is how a cancel is known, SDD 77a.)
+    if ns.Listings and ns.Listings.Cancelling() and not t.owned then return false end
+    if (t.kind == "browse" or t.kind == "more") and GetTime() < (Queue.quietUntil or 0) then return false end
+    return true
 end
 
-local function pump()
+function pump()
     if not Queue.open then return end
-    -- Each search in flight on its own clock.
+    local now = GetTime()
+    -- The message in flight on its own clock.
     for i = #Queue.flying, 1, -1 do
         local t = Queue.flying[i]
-        if t and GetTime() - t.sentAt >= REPLY_TIMEOUT then expire(t) end
+        local age = now - t.sentAt
+        if age >= (t.timeout or REPLY_TIMEOUT) then
+            expire(t)
+        elseif not t.refreshed and age >= RESULTS_SEEN and hasResults(t) then
+            expire(t)
+        end
     end
-    if Queue.paused and not (Queue.items[1] and Queue.items[1].urgent) then return end
-    if #Queue.items == 0 then return end
-    if #Queue.flying > 0 and not mayOverlap(Queue.items[1]) then return end
-    -- A search sent while the gear browse loads its pages makes the auction house drop a page:
-    -- searches wait for the browse (and for the Live scan's looks), except one the player just asked for.
-    local state = ns.Scanner and ns.Scanner.state
-    if (state == "browsing" or state == "looking") and not Queue.items[1].urgent then return end
-    -- Buying first: while a purchase is on its way, waits or is offered, Buy was clicked a moment ago, or the mouse is
-    -- where Buy is clicked, searches wait. Not the search a Buy click waits for (SDD 105).
-    if ns.Scanner and ns.Scanner.Buying() and not Queue.items[1].forBuy then return end
-    -- (Not the read of your auctions: it is how a cancel is known, SDD 77a; it waited for the cancel's 8 s before.)
-    if ns.Listings and ns.Listings.Cancelling() and not Queue.items[1].owned then return end
-    if #Queue.flying == 0 and not ready() then return end
-    local task = table.remove(Queue.items, 1)
+    -- (The search a Buy click waits for goes past one message in flight: buying first, UI.md Actions 2.)
+    local at
+    for i, t in ipairs(Queue.items) do
+        if #Queue.flying < MAX_IN_FLIGHT + (t.forBuy and 1 or 0) and allowed(t) then
+            at = i
+            break
+        end
+    end
+    if not at then   -- (nothing waits to go: the lock's shut time counts from when something does)
+        shutSince = nil
+        return
+    end
+    local open, force = lockOpen()
+    if not open then return end
+    local task = table.remove(Queue.items, at)
     task.lateSince = nil
     Queue.flying[#Queue.flying + 1] = task
     setCurrent()
+    Queue.Count(task.kind, "sent")
+    if force then
+        Queue.Count(task.kind, "forced")
+        ns.Log("DEBUG", "search", string.format("the lock stayed shut: %s sent anyway", named(task)), fields(task))
+    end
     local ok, err = pcall(send, task)
     if not ok then
         ns.Print("search failed: %s", tostring(err))
-        ns.Log("ERROR", "search", string.format("the search for %s failed: %s", named(task), tostring(err)),
+        ns.Log("ERROR", "search", string.format("the request %s failed: %s", named(task), tostring(err)),
             fields(task))
+        task.once = true
         finish(task, false)
     end
 end
+Queue.Pump = pump
 
 local function answered(match)
-    -- In flight: the oldest one it answers.
+    -- In flight: the one it answers.
     for _, t in ipairs(Queue.flying) do
         if match(t) then
             if t.refreshed and GetTime() - t.sentAt < CACHE_GAP then return end
@@ -280,7 +447,7 @@ local function answered(match)
             return
         end
     end
-    -- The late answer of a search that waits to be sent again: use it, and do not send it again.
+    -- The late answer of a message that waits to be sent again: use it, and do not send it again.
     for i, t in ipairs(Queue.items) do
         if t.lateSince and match(t) then
             table.remove(Queue.items, i)
@@ -288,6 +455,7 @@ local function answered(match)
             ns.Log("DEBUG", "search", string.format("the answer for %s came late (%.1fs), not sent again", named(t),
                 late), fields(t, { seconds = math.floor(late * 10 + 0.5) / 10 }))
             Queue.late = Queue.late + 1
+            Queue.Count(t.kind, "late")
             finish(t, true)
             return
         end
@@ -306,31 +474,45 @@ local function itemAnswer(key)
             and ((key.itemSuffix or 0) == (t.itemKey.itemSuffix or 0))
     end)
 end
+-- A browse page answers the browse; the next page answers "more" (ADDED, or the list grew). The game repeats
+-- RESULTS_UPDATED when item data arrives: that is no answer to a next page.
+local function browseAnswer(added)
+    answered(function(t)
+        if t.kind == "browse" then return true end
+        return t.kind == "more" and (added or #(AH.GetBrowseResults() or {}) > (t.rows or 0))
+    end)
+end
 ns.On("OWNED_AUCTIONS_UPDATED", function() answered(function(t) return t.owned end) end)
 ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", commodityAnswer)
 ns.On("COMMODITY_SEARCH_RESULTS_ADDED", commodityAnswer)
 ns.On("ITEM_SEARCH_RESULTS_UPDATED", itemAnswer)
 ns.On("ITEM_SEARCH_RESULTS_ADDED", itemAnswer)
--- The auction house takes one request at a time from all addons together. When two arrive close
--- to each other it throws one away and says so, without saying which. If one of ours went out a
--- moment ago, it is sent again as soon as the auction house is ready, instead of waiting 3 s for
--- an answer that will not come. Only the newest search (with several in flight the drop is about the last request),
--- and not when a browse went out after it (then the drop may be the browse's); a Live search at most
--- OVERLAP_RESENDS times.
-local MAX_RESENDS = 3
+ns.On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() browseAnswer(false) end)
+ns.On("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", function() browseAnswer(true) end)
+ns.On("AUCTION_HOUSE_BROWSE_FAILURE", function()
+    local t = Queue.current
+    if t and (t.kind == "browse" or t.kind == "more") then
+        t.once = true
+        finish(t, false)
+    end
+end)
+-- The auction house takes one message at a time from all addons together. When two arrive close to each other it
+-- throws one away and says so, without saying which. If ours went out a moment ago, it is sent again as soon as the
+-- lock opens (at most DROP_RESENDS times), instead of waiting for an answer that will not come; not a search when a
+-- browse went out after it (then the drop may be the browse's).
 ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
     local task = Queue.current
-    local most = task and (task.overlap and OVERLAP_RESENDS or MAX_RESENDS)
-    if not task or GetTime() - task.sentAt > 2 or (task.resends or 0) >= most then return end
+    if not task or GetTime() - task.sentAt > DROP_WINDOW or (task.resends or 0) >= DROP_RESENDS then return end
     -- With a purchase on its way the dropped request may be the purchase: do not push more at it.
     if ns.Scanner and ns.Scanner.Buying() then return end
-    if ns.Scanner and ns.Scanner.browseAt and ns.Scanner.browseAt > task.sentAt then return end
+    if task.kind == "search" and ns.Scanner and ns.Scanner.browseAt and ns.Scanner.browseAt > task.sentAt then return end
     task.resends = (task.resends or 0) + 1
     Queue.dropped = (Queue.dropped or 0) + 1
-    ns.Log("WARN", "search", string.format("the auction house dropped the search for %s (busy with another request), "
-        .. "sending it again (%d of %d)", named(task), task.resends, most), fields(task, { resend = task.resends }))
+    Queue.Count(task.kind, "dropped")
+    ns.Log("DEBUG", "search", string.format("the auction house dropped %s (busy with another request): asked again "
+        .. "(%d of %d)", named(task), task.resends, DROP_RESENDS), fields(task, { resend = task.resends }))
     land(task)
-    table.insert(Queue.items, 1, task)
+    insert(task, true)
 end)
 ns.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function() pump() end)
 
@@ -339,6 +521,11 @@ ns.On("AUCTION_HOUSE_SHOW", function()
     ns.Log("INFO", "session", "auction house opened")
 end)
 ns.On("AUCTION_HOUSE_CLOSED", function()
+    local text = Queue.CountText(Queue.session)
+    if text then
+        ns.Log("INFO", "search", "requests while the auction house was open: " .. text, Queue.CountFields(Queue.session))
+    end
+    Queue.session, Queue.round = {}, {}
     Queue.open = false
     Queue.paused = false
     Queue.Clear()

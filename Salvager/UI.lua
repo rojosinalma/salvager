@@ -1907,28 +1907,12 @@ ns.On("AUCTION_HOUSE_CLOSED", function() UI.Refresh() end)
 ns.On("BAG_UPDATE_DELAYED", function() UI.RequestRefresh() end)
 ns.On("PLAYER_MONEY", function() UI.RequestRefresh() end)
 
--- Where the mouse is holds nothing: the scan goes on under it (0.3.142, the user; SDD 105b). Only the search of the
--- deal under the mouse goes ahead when a browse made it stale (`Scanner.Prefetch`), so the click that comes buys.
---- The deal a click would buy now: the Gear row under the mouse (a group: the auction its Buy buys), Buy Top's, or
---- the one Gear Details shows. Its gear is searched again first when a browse made its search stale (Prefetch).
-local function dealUnderMouse()
-    if f and f:IsVisible() and UI.view == "deals" then
-        if buyTop:IsMouseOver() or (topItem:IsShown() and topItem:IsMouseOver()) then return (topDeal()) end
-        for _, row in ipairs(rows or {}) do
-            local item = row:IsShown() and row:IsMouseOver() and row.item
-            if item then return item.deal or (item.group and ns.Scanner.Cheapest(item.group.deals)) end
-        end
-    end
-    local g = ns.GearWindow and ns.GearWindow.Frame()
-    if g and g:IsVisible() and g:IsMouseOver() then return ns.GearWindow.deal end
-end
-
+-- Where the mouse is holds nothing and sends nothing (SDD 105b, 137): the scan goes on under it, and no search goes
+-- out for the deal under it (the hover search flooded the auction house: 85 in the log of 2026-11-28).
 local wasBusy = false
 local statusAt = 0
 
 ns.OnTick(function()
-    -- (Anywhere over a row, Buy Top or Gear Details: the search goes ahead of the click, past every hold.)
-    ns.Scanner.Prefetch(dealUnderMouse())
     -- (The Live countdown in the status, twice a second while Play runs.)
     if ns.Scanner.auto and f and f:IsVisible() and GetTime() - statusAt >= 0.5 then
         statusAt = GetTime()
