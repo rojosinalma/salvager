@@ -274,7 +274,11 @@ function Gear.Refresh()
         part.title:SetJustifyH("LEFT")
         part.title:SetText(GOLD .. SECTIONS[key].title .. "|r" .. (key == "build" and (GREY .. "  " .. from .. "|r") or ""))
         -- A long title wraps and pushes its table down (UI.md Layout 6).
-        titleH[i] = math.max(18, math.ceil(tonumber((part.title:GetStringHeight())) or 12) + 6)
+        -- Its box is as high as its lines, set (not left to the text's own size, which the client may give a line
+        -- short with the runs of spaces in it: cut, monkey seed 404, 0.4.12).
+        local textH = math.ceil(tonumber((part.title:GetStringHeight())) or 12)
+        part.title:SetHeight(textH)
+        titleH[i] = math.max(18, textH + 6)
         if i < #ORDER then
             want[i] = (#rows[key] + 1) * ROW_H + 4
             sum = sum + want[i]
