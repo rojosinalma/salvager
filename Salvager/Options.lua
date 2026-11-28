@@ -56,16 +56,12 @@ RESCAN_STEPS[#RESCAN_STEPS + 1] = 0
 local UNIT_STEPS = steps(10, 100, 5, { 1, 2, 3, 4, 5 })
 local HIGHLIGHT_STEPS = steps(0, 200, 10)
 
--- Where TSM's prices come from (settings.tsmRealm, read by the price stream; nil = "auto").
+-- Where TSM's prices come from (settings.tsmRealm, SDD 134d).
 Options.TSM_REALMS = { { "auto", "Automatic" }, { "realm", "Your realm" }, { "alt", "TSM's other realm" },
     { "region", "Region" } }
 
---- Is TradeSkillMaster loaded (its API, or the add-on)?
-function Options.TsmLoaded()
-    if rawget(_G, "TSM_API") then return true end
-    local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or rawget(_G, "IsAddOnLoaded")
-    return type(loaded) == "function" and loaded("TradeSkillMaster") and true or false
-end
+--- Is TradeSkillMaster loaded? Its public API is what the prices read (Prices.lua, SDD 134).
+function Options.TsmLoaded() return rawget(_G, "TSM_API") ~= nil end
 
 ------------------------------------------------------------------ a tab's page: rows in two columns
 
@@ -270,12 +266,13 @@ local function scanningTab(page, s, refit)
     page.sliders = { live = live, full = full, rescan = rescan, units = units }
     for _, sl in pairs(page.sliders) do page.controls[#page.controls + 1] = { refresh = sl.Update } end
 
-    -- TradeSkillMaster as a second source of material prices (the price stream, SDD 133h): the settings are kept
-    -- here; both rows are off, with the reason, while TSM is not loaded (UI.md Actions 3).
+    -- TradeSkillMaster as a second source of material prices (SDD 133h, 134): both rows are off, with the reason,
+    -- while TSM is not loaded (UI.md Actions 3).
     page:Heading("TradeSkillMaster")
     local tsmCheck = checkBox(page, "Check and fill material prices with TSM",
-        "A material price far above TSM's market value uses the lower one, marked \"~\". A price that is missing or "
-            .. "older than a day comes from TSM, marked as TSM's. TSM's data is only read, never changed.",
+        "A material price over " .. ns.Tsm.GUARD .. " times TSM's market value uses the lower one, marked \"~\".\n\n"
+            .. "A price that is "
+            .. "missing or older than a day comes from TSM, marked \"TSM\". TSM's data is only read, never changed.",
         function(on) s.tsmPrices = on changed("tsmPrices", on) end)
     W.ReasonTip(tsmCheck)
     page:Row("Check and fill material prices with TSM", tsmCheck, 24,
@@ -288,8 +285,9 @@ local function scanningTab(page, s, refit)
             if (s.tsmRealm or "auto") == v then tsmFrom:Update() return end
             s.tsmRealm = v
             changed("tsmRealm", v)
-        end, "Automatic: your realm's TSM prices where TSM has them, else the region's. Your realm, TSM's other "
-            .. "realm (TSM keeps two per realm group) or the region: always that one.", "TSM prices from", nil, true)
+        end, "Automatic: your realm's values where TSM has them; else TSM's other realm's or the region's, whichever "
+            .. "lies closest to your last scans, checked again every few minutes.\n\nYour realm, TSM's other realm (set in "
+            .. "TSM's own settings) or Region: always that one.", "TSM prices from", nil, true)
     W.ReasonTip(tsmFrom)
     page:Row("TSM prices from", tsmFrom, 200, { "Which of TSM's market values the check above reads." })
     page.tsmCheck, page.tsmFrom = tsmCheck, tsmFrom

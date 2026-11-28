@@ -203,8 +203,8 @@ describe("The Options (SDD 133)", function()
         assert.is_false(from:IsEnabled())
         assert.are.equal("TradeSkillMaster is not loaded.", check.reason)
         assert.are.equal("TradeSkillMaster is not loaded.", from.reason)
-        -- The defaults, read where nothing is saved: on, Automatic.
-        assert.is_nil(ns.db.settings.tsmRealm)
+        -- The defaults: on, Automatic.
+        assert.are.equal("auto", ns.db.settings.tsmRealm)
         assert.is_true(check:GetChecked())
         assert.are.equal("Automatic", from:GetText())
         _G.TSM_API = {}
