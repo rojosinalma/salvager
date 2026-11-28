@@ -32,6 +32,7 @@ Report.lua
 Backup.lua
 Tooltip.lua
 Widgets.lua
+Slider.lua
 Tables.lua
 Chart.lua
 Post.lua

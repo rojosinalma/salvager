@@ -111,6 +111,17 @@ local function newMethods()
         end,
         GetDrawLayer = function(self) return rawget(self, "layer") end,
         GetScale = function() return 1 end,
+        -- A slider, as the client's: the value stays in its range, and a change fires OnValueChanged.
+        SetMinMaxValues = function(self, lo, hi) self.range = { lo, hi } end,
+        GetMinMaxValues = function(self) local r = rawget(self, "range") or { 0, 0 } return r[1], r[2] end,
+        SetValue = function(self, v)
+            local r = rawget(self, "range")
+            if r then v = math.max(r[1], math.min(r[2], v)) end
+            if v == rawget(self, "value") then return end
+            self.value = v
+            if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, v, false) end
+        end,
+        GetValue = function(self) return rawget(self, "value") or 0 end,
     }
     return setmetatable(methods, { __index = function() return noop end })
 end

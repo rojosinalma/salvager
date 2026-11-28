@@ -11,7 +11,15 @@ local Util = ns.Util
 local Log = {}
 ns.LogBook = Log
 
-Log.MAX = 5000   -- records kept; the oldest go first (Util.Cap, with its drop line)
+Log.MAX = 5000   -- records kept by default; the oldest go first (Util.Cap, with its drop line)
+
+--- The records kept: the Options' "Log lines kept" (settings.logLines, SDD 131), nil = unlimited.
+function Log.Max()
+    local n = ns.db and ns.db.settings and ns.db.settings.logLines
+    if n == nil then return Log.MAX end
+    if n <= 0 then return nil end
+    return n
+end
 Log.LEVELS = { "ERROR", "WARN", "INFO", "DEBUG" }
 Log.RANK = { ERROR = 1, WARN = 2, INFO = 3, DEBUG = 4 }
 Log.CATEGORIES = { "session", "scan", "search", "buy", "mail", "disenchant", "post", "sale", "ledger", "books", "gold",
@@ -116,7 +124,8 @@ function Log.Add(lvl, cat, msg, kv)
     -- (The drop line is a record too: it is added without a second cap.)
     if not capping then
         capping = true
-        Util.Cap(log, Log.MAX, "log records")
+        local max = Log.Max()
+        if max then Util.Cap(log, max, "log records") end
         capping = false
     end
     return rec
