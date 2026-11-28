@@ -386,7 +386,7 @@ describe("Salvager in a simulated client", function()
         -- Accuracy: AP/EP %, its filters and its headings that close.
         ns.db.windows.ledger = nil
         local acc = ns.LedgerWindow.AccuracyBandRows()
-        assert.are.equal(11, #acc[1].cells)                         -- with AP/EP %
+        assert.are.equal(12, #acc[1].cells)                         -- with AP/EP % and SV/EV %
         -- AP/EP % in percent of the expected profit (its size: it can be a loss); "-" where none.
         local realAccuracy = ns.Ledger.Accuracy
         local function vsExpected(cost, promised, sold)
@@ -447,7 +447,7 @@ describe("Salvager in a simulated client", function()
         for i, h in ipairs(byBand.headers) do if h:IsShown() then titles[#titles + 1] = h:GetText() end
             if h:IsShown() and h:GetText() == "AP/EP %" then at = i end end
         assert.are.same({ "Band", "Disenchanted", "Paid", "Average value (EV)", "Disenchant value (DV)", "DV/EV %", "Sold value (SV)",
-            "SV/DV %", "Average profit (EP)", "Actual profit (AP)", "AP/EP %" }, titles)
+            "SV/DV %", "Average profit (EP)", "Actual profit (AP)", "AP/EP %", "SV/EV %" }, titles)
         -- The help of a comparison names both values in full.
         assert.is_truthy(byBand.columns[8].help[2]:find("Sold value (SV) and Disenchant value (DV)", 1, true))
         assert.is_number(at)                                  -- the title is drawn, inside the resize bounds
@@ -478,7 +478,7 @@ describe("Salvager in a simulated client", function()
             if info.columns[10] == "Actual profit (AP)\t70" then bandList = info end
         end
         assert.is_table(bandList)
-        assert.are.equal(12, bandList.cells)
+        assert.are.equal(14, bandList.cells)          -- (Widgets.List makes 14 cells a row: the Materials' 13)
         assert.are.equal("AP/EP %\tS", bandList.headers[11]:match("^[^\t]*\t[^\t]*"))
         assert.is_true(layout.entries <= 2000 and layout.size <= 600 * 1024)
         ns.Widgets.TextWidth = realWidth
@@ -858,7 +858,8 @@ describe("Salvager window and options", function()
         local width
         frame.SetWidth = function(_, w) width = w end
         ns.db.columns = ns.db.columns or {}
-        ns.db.columns.materials = { ["Sell price ratio"] = false, ["Time to sell"] = false }
+        ns.db.columns.materials = { ["Sell price ratio"] = false, ["Time to sell"] = false, ["Highest at"] = false,
+            ["Lowest at"] = false }
         ns.Materials.Refresh()
         assert.is_number(width)
         assert.is_true(width < 800)                               -- narrower than before, as wide as it needs
@@ -2105,7 +2106,8 @@ describe("Salvager listings", function()
         assert.is_truthy(text:find("+10%", 1, true))
         local row
         for _, r in ipairs(ns.Market.Rows()) do if r.itemID == DUST then row = r end end
-        assert.is_true(row.group)                                  -- the picked one
+        assert.is_true(row.picked)                                 -- the picked one: a band, not a heading
+        assert.is_falsy(row.group)
         assert.is_truthy(row.cells[3]:find("+10%", 1, true))
         -- Every view draws, with and without data.
         for _, view in ipairs({ "value", "profit", "hour", "material" }) do
@@ -2615,14 +2617,15 @@ describe("Salvager column chooser", function()
         load(nil)
         local byBand, byMat = openAccuracy()
         assert.are.same({ "Band", "Disenchanted", "Paid", "Average value (EV)", "Disenchant value (DV)", "DV/EV %",
-            "Sold value (SV)", "SV/DV %", "Average profit (EP)", "Actual profit (AP)", "AP/EP %" }, shownTitles(byBand))
+            "Sold value (SV)", "SV/DV %", "Average profit (EP)", "Actual profit (AP)", "AP/EP %", "SV/EV %" },
+            shownTitles(byBand))
         local wide = byBand.neededWidth
         assert.is_number(wide)
         local chooser = byBand.chooser
         chooser:Click()
         local n = 0
         for _, c in ipairs(chooser.checks) do if c:IsShown() then n = n + 1 end end
-        assert.are.equal(11, n)                                     -- one row per column
+        assert.are.equal(12, n)                                     -- one row per column
         -- The first column cannot be hidden.
         local first = check(chooser, "Band")
         assert.are.same({ true, false }, { first:GetChecked(), first:IsEnabled() })
@@ -2656,7 +2659,7 @@ describe("Salvager column chooser", function()
         byBand = openAccuracy()
         assert.is_nil(hasTitle(byBand, "SV/DV %"))
         assert.are.equal(1, hasTitle(byBand, "Band"))
-        assert.are.equal(10, #shownTitles(byBand))
+        assert.are.equal(11, #shownTitles(byBand))
         local listed
         wow.fire(ns, "PLAYER_LOGOUT")
         for _, info in pairs(_G.SalvagerDB.layout.windows.ledger.lists) do
@@ -2667,7 +2670,7 @@ describe("Salvager column chooser", function()
         -- Show all brings every column back.
         byBand.chooser:Click()
         byBand.chooser.showAll:Click()
-        assert.are.equal(11, #shownTitles(byBand))
+        assert.are.equal(12, #shownTitles(byBand))
         assert.is_nil(_G.SalvagerDB.columns.accBands)
         assert.is_true(byBand.chooser.menu:IsShown())
         for _, m in ipairs(env.chat) do assert.is_nil(m:find("error", 1, true), m) end
@@ -3373,7 +3376,7 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
     it("names the main window's tabs Gear and Materials, the scans Gear, Materials, Both, and Buy Top", function()
         local names = {}
         for _, t in ipairs(ns.UI.tabBar.items) do names[#names + 1] = t:GetText() end
-        assert.are.same({ "Gear", "Materials" }, names)
+        assert.are.same({ "Gear", "Materials", "Arcane Salvager" }, names)
         assert.are.equal("Gear", ns.UI.headers[1]:GetText())                  -- the first column: the gear
         local b = ns.UI.scanButtons
         assert.are.same({ "Gear", "Materials", "Both" }, { b[1]:GetText(), b[2]:GetText(), b[3]:GetText() })
@@ -3536,14 +3539,14 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         ns.Queue.Clear()
     end)
 
-    it("has the Reports tabs Gold, Gear, Materials, Competition, Odds; Gear has Bands then History; an old Items view "
+    it("has the Reports tabs Gold, Gear, Materials, Competition, Odds, Camp; Gear has Bands then History; an old Items view "
         .. "moves over", function()
         ns.db.windows.reports = { view = "items" }                           -- saved by 0.3.128: the Items tab
         ns.Reports.Show()
         assert.are.same({ "gear", "history" }, { ns.Reports.view, ns.Reports.gearTab })
         local names = {}
         for _, t in ipairs(ns.Reports.bars.tabs.items) do names[#names + 1] = t:GetText() end
-        assert.are.same({ "Gold", "Gear", "Materials", "Competition", "Odds" }, names)
+        assert.are.same({ "Gold", "Gear", "Materials", "Competition", "Odds", "Camp" }, names)
         names = {}
         for _, t in ipairs(ns.Reports.bars.gear.items) do names[#names + 1] = t:GetText() end
         assert.are.same({ "Bands", "History" }, names)

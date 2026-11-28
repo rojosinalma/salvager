@@ -7,6 +7,7 @@
 --   Materials  what each material gave, sold for and cost, and what is left
 --   Competition who undercut you, what it cost you and how you answered
 --   Odds       per band, the game's disenchant table against your disenchants (OddsWindow.lua; it pops out)
+--   Camp       what the next Arcane Salvager camp can take: per band, pieces and gold (CampView.lua, Camp.lua)
 local _, ns = ...
 
 local Ledger, W = ns.Ledger, ns.Widgets
@@ -29,8 +30,9 @@ local RANGES = {
     { "all", "All time", nil },
 }
 Reports.MENU_SESSIONS = 15   -- past sessions in the Period menu (older ones: the Sessions part of All time)
-local ORDER = { "gold", "gear", "materials", "competition", "odds" }
-local TITLES = { gold = "Gold", gear = "Gear", materials = "Materials", competition = "Competition", odds = "Odds" }
+local ORDER = { "gold", "gear", "materials", "competition", "odds", "camp" }
+local TITLES = { gold = "Gold", gear = "Gear", materials = "Materials", competition = "Competition", odds = "Odds",
+    camp = "Camp" }
 local HELP = {
     gold = "What the trading made and how much richer you are, checked against your gold; every change of your gold.",
     gear = "What the gear you bought and disenchanted made: by band, and piece by piece.",
@@ -40,6 +42,8 @@ local HELP = {
     odds = "Every item level band of every quality and gear type: how often each material comes and how many, by the "
         .. "game's table, against your own disenchants (with and without the Arcane Salvager), and the chance to lose "
         .. "at the buy limit. All your disenchants count: the period does not apply. Point at a column title for more.",
+    camp = "How many pieces of gear and how much gold the next Arcane Salvager camp can take: your bag slots, gold and "
+        .. "Salvagers, and per band the gear on offer, the best Avg profit per bag slot first. Now, not for a period.",
 }
 -- The views before 0.3.129: the Gear tab ("profit") and the Items tab are the Gear view's two subtabs now.
 local OLD_VIEW = { profit = { "gear", "bands" }, items = { "gear", "history" } }
@@ -188,7 +192,7 @@ local COLUMNS = {
 -- The search of each view (UI.md Controls 6), remembered per view: its key is the view and its subtab
 -- ("gear.bands"). The Gold statement has none (a statement reads as a whole).
 Reports.search = {}
-local NO_SEARCH = { ["gold.statement"] = true, odds = true }
+local NO_SEARCH = { ["gold.statement"] = true, odds = true, camp = true }
 
 --- The key of the view shown, for its search: "gold.changes", "gear.bands", "gear.history", "materials",
 --- "competition"; nil where the view has no search.
@@ -680,7 +684,7 @@ function Reports.CompetitorRows()
             local d = g.n - (before[g.key] or 0)
             trend = d == 0 and "0" or ((d < 0 and GREEN or RED) .. (d > 0 and "+" or "") .. d .. "|r")
         end
-        local head = { group = true, cells = { g.key, tostring(g.n), share(g.n, total), matNames(g.matOrder),
+        local head = { group = true, item = true, cells = { g.key, tostring(g.n), share(g.n, total), matNames(g.matOrder),
             gapCol(g.gap), gapPctCol(g.pct), money(g.lowest), when(g.first), when(g.last), hoursText(g.hourOrder), trend,
             lostCol(by.total) },
             tip = { g.key, "Profit lost to them: cancel fees and deposits " .. lostCol(by.cancel) .. ", deposits of the "
@@ -714,7 +718,7 @@ function Reports.CompetitionMaterialRows()
     local groups, rows = ns.GroupState("reports.compMaterials"), {}
     for _, g in ipairs(list) do if matches(ns.MaterialName(g.key)) then
         local main = g.nameOrder[1]
-        local head = { group = true, itemID = g.key, cells = { ns.MaterialName(g.key) or tostring(g.key), tostring(g.n),
+        local head = { group = true, item = true, itemID = g.key, cells = { ns.MaterialName(g.key) or tostring(g.key), tostring(g.n),
             tostring(#g.nameOrder), main and main.name or "-", gapCol(g.gap), gapPctCol(g.pct) } }
         rows[#rows + 1] = head
         if ns.HeadingToggle(head, groups, tostring(g.key), function() Reports.Refresh() end, true) then
@@ -746,6 +750,7 @@ local searchBox, searchParts, periodLabel = nil, {}, nil   -- the filter row's s
 local SEARCH_W = 110
 local tabs, filters, goldTabs, gearTabs = {}, {}, {}, {}
 local comp = {}   -- the Competition view: its Material filter (label, help, dropdown), titles and its three tables
+local camp = {}   -- the Camp view: its two tables (CampView.lua)
 local GOLD_TABS = {
     { "statement", "Statement", "What the trading made and how much richer you are, then the check against your gold." },
     { "changes", "All gold changes", "Every change of your gold, newest first, with its kind." },
@@ -811,6 +816,23 @@ function Reports.LayoutCompetition(top)
     show(comp.mats, COLUMNS.compMats, mats, "reports.compMats")
 end
 
+--- The Camp view, from `top` down: the statement (as tall as its rows, up to half the room), then the bands.
+function Reports.LayoutCamp(top)
+    local plan, x = ns.CampView.Plan()
+    local summary, bands = ns.CampView.SummaryRows(plan, x), ns.CampView.BandRows(plan)
+    local room = math.max(0, (tonumber((f:GetHeight())) or 0) - top - 14 - 6)
+    local hSum = math.max(W.TABLE_MIN, math.min((#summary + 1) * 22 + 4, room - W.TABLE_MIN))
+    camp.summary:ClearAllPoints()
+    camp.summary:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -top)
+    camp.summary:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -top)
+    camp.summary:SetHeight(hSum)
+    camp.bands:ClearAllPoints()
+    camp.bands:SetPoint("TOPLEFT", camp.summary, "BOTTOMLEFT", 0, -6)
+    camp.bands:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 14)
+    show(camp.summary, ns.CampView.COLUMNS.summary, summary, "reports.campSummary")
+    show(camp.bands, ns.CampView.COLUMNS.bands, bands, "reports.campBands")
+end
+
 --- The view's key for the window's width (SDD 113): a new one gives the window that view's width.
 function Reports.FitKey() return Reports.SearchKey() or Reports.view .. "." .. Reports.goldTab end
 
@@ -834,8 +856,10 @@ function Reports.Refresh()
     bars.gold:SetShown(gold)
     bars.gear:SetShown(gear)
     if gold or gear then top = top + W.BAR_H.subtabs + 4 end
+    -- (The Camp view has no filters: its plan is for now, not for a period.)
+    local campView = Reports.view == "camp"
     filterRow:Place(top, 12, 12)
-    filterRow:SetShown(not odds)
+    filterRow:SetShown(not odds and not campView)
     -- The Odds view has filter rows of its own (no search, no period: every disenchant counts).
     oddsView:SetShown(odds)
     if odds then
@@ -845,12 +869,13 @@ function Reports.Refresh()
             oddsView.checkBar:Place(top, 12, 12)
         end
     end
-    local contentTop = top + W.BAR_H.filters + 4
+    local contentTop = campView and top or (top + W.BAR_H.filters + 4)
     list:ClearAllPoints()
     list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -contentTop)
     list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 14)
     local competition = Reports.view == "competition"
-    list:SetShown(not competition and not odds)
+    list:SetShown(not competition and not odds and not campView)
+    for _, x in ipairs(camp.parts) do x:SetShown(campView) end
     oddsView.stack:ClearAllPoints()
     oddsView.stack:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -contentTop)
     oddsView.stack:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 14)
@@ -888,11 +913,14 @@ function Reports.Refresh()
         Reports.LayoutCompetition(contentTop)
     elseif odds then
         oddsView:Refresh()
+    elseif campView then
+        Reports.LayoutCamp(contentTop)
     else
         show(list, COLUMNS.materials, Reports.MaterialRows(), "reports.materials")
     end
     -- As wide as the table's columns need, up to the screen (SDD 107).
-    local shown = (competition and { comp.summary, comp.names, comp.mats }) or (odds and { oddsView.stack }) or { list }
+    local shown = (competition and { comp.summary, comp.names, comp.mats }) or (odds and { oddsView.stack })
+        or (campView and { camp.summary, camp.bands }) or { list }
     W.FitTables(f, shown, Reports.FitKey())
     if competition then comp.drop:Update() end
     for key, b in pairs(tabs) do b:SetSelected(key == Reports.view) end
@@ -1102,6 +1130,15 @@ local function build()
         return math.ceil(w) + 2 + 24
     end
     Reports.comp = comp   -- (the specs read it)
+    -- The Camp view's two tables: the statement of what the camp has, and the bands (UI.md Tables 3).
+    camp.summary = W.List(f, { rowHeight = 22 })
+    camp.bands = W.List(f, { rowHeight = 22 })
+    camp.parts = { camp.summary, camp.bands }
+    Reports.camp = camp   -- (the specs read it)
+    for _, l in ipairs(camp.parts) do
+        l.onColumnsChanged = function() Reports.Refresh() end
+        l:Hide()
+    end
     for _, l in ipairs({ comp.summary, comp.names, comp.mats }) do
         l.onColumnsChanged = function() Reports.Refresh() end
         l:Hide()

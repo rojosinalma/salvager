@@ -1,4 +1,4 @@
--- Salvager: Widgets.Slider, a value picked by dragging along a bar (the Options, SDD 131). The game's own slider look
+-- Salvager: Widgets.Slider, a value picked by dragging along a bar (the Options, SDD 133). The game's own slider look
 -- (MinimalSliderTemplate, as in its settings) where the client has it, else a bar and the game's slider knob drawn
 -- here. Its value shows next to it.
 local _, ns = ...

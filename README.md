@@ -64,10 +64,18 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    with `/salv disenchant`; Options, Disenchant, "Open by itself", turns the opening by itself off.
    Two macros are made at the first login: **Salvager Buy** (clicks Buy Top) and **Salvager DE** (clicks the
    Disenchant button). Drag them from `/macro` to your bars or bind them to keys; Options, Buying, "Create the macros again",
-   makes a deleted one again.
+   makes a deleted one again and gives the macros their icons back if they have none.
 6. **Materials** shows price, stock, average cost and break-even. **Post** sells what is in your bags at
    1 copper under the lowest listing; a warning sign shows when that is below your break-even.
    **Pop out** moves the materials list to a window of its own; close it to put the list back.
+   **Highest at** and **Lowest at**: the 3 hours of the day when a material's price is highest (sell then) and
+   lowest (buy then), from its prices of the last 14 days; hover the row for how much higher or lower than the day's
+   average. Grey "few data" or "no clear time" where the prices do not show one.
+   **Arcane Salvager** (the third tab): the Blueprint, the Arcane Salvager, Vision Dust, Lesser Nether Essence and the
+   Runed Golden Rod with their price now, its age and their best times; under it one craft in money: whether you
+   know the recipe, the cost to craft one (at your average cost when you hold the reagents), craft or buy, the profit
+   of crafting and selling one and a stack of 20, and without the recipe how many crafts pay the Blueprint back.
+   Its **Scan** searches these items at the auction house.
    **Limits** shows the buy limit per item level band for armor and weapons.
       A click on a column's title sorts the table by it (again: the other way round).
    The ⋮ button at the right end of a table's titles chooses the columns it shows. Where a window has two tables,
@@ -79,7 +87,10 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    your auctions (listed, sold and waiting for the money, undercut; ▶ next to Check undercuts checks them every
    minute while the auction house is open), who undercuts you (Competition: each seller under your price, how
    often, on which materials, by how much, and what it cost you) and the sales already paid with their
-   profit, and how close the forecasts came (Accuracy).
+   profit (each Sales title says whether it is one unit's or the row's: Price each, Price total, Profit total,
+   Profit each), and how close the forecasts came (Accuracy: SV/EV % next to AP/EP % shows how far the sold value
+   was from the average value, so a small value error is not read as a large profit error; gear bought under a
+   pricing fault, valued as other gear, is in a section of its own, out of the other rows).
    Point at a column title for what it means. **Log** opens the activity log: time, level (ERROR, WARN, INFO,
    DEBUG), category and message, with filters for each; point at a line for its details. `/salv log export` writes
    the whole log as text lines to the saved data (on disk after `/reload`, in
@@ -92,6 +103,9 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    Odds the game's disenchant table of every band against your own disenchants (tick "Show with and without the
    Salvager" for the dust and essence with its bonus apart), with the chance to lose at the buy limit; point at a
    band's "?" for its value, buy limit and prices. The button at the right of its filters pops it out.
+   Camp plans the next Arcane Salvager camp: your Salvagers, free bag slots and gold, how many pieces a 15-minute
+   camp can disenchant at your pace, and per band the gear on offer from the last gear scan, the best Avg profit
+   per bag slot first, with the pieces and gold the camp can take and what limits it.
    A heading of a grouped table (gear type, quality) opens and closes with a click; it stays as you left it.
    **Search** (first on the filter row of Reports, Charts and the Ledger's Purchases) shows the rows whose name has
    the text you type; the X in the box or Escape clears it. Every list of materials is in the Materials window's

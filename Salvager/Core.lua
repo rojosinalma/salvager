@@ -47,9 +47,9 @@ local DEFAULTS = {
         disenchantFilter = { qualities = { [2] = true, [3] = true, [4] = true },
             classes = { [2] = true, [4] = true }, minIlvl = 0, maxIlvl = 0 },
         disenchantAutoOpen = true, -- the Disenchant panel opens by itself when a batch arrives in the bags (SDD 130)
-        logLines = 5000,           -- log records kept (Log.lua; 0 = unlimited), Options, Data (SDD 131)
+        logLines = 5000,           -- log records kept (Log.lua; 0 = unlimited), Options, Data (SDD 133)
         fullDays = 30,             -- days the records are kept in full before the roll-up (Ledger.Archive; 0 = never
-                                   -- rolled up), Options, Data (SDD 131)
+                                   -- rolled up), Options, Data (SDD 133)
     },
     prices = {},                   -- [matID] = { p = copper each, units, listings, t }
     history = {},                  -- [matID] = { { t, p, lo, n }, ... }: the price at each scan (History.lua)
@@ -942,7 +942,7 @@ end
 
 ------------------------------------------------------------------ load
 
---- Rolls up the records older than the Options' "Days kept in full" (Ledger.Archive, SDD 126, 131): at load, every
+--- Rolls up the records older than the Options' "Days kept in full" (Ledger.Archive, SDD 126, 133): at load, every
 --- hour and when that setting changes. One Log line when it did something.
 function ns.RollUp()
     local days, maxFull = Ledger.FullBounds(ns.db.settings.fullDays)

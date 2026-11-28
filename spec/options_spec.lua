@@ -1,6 +1,6 @@
 local wow = require("spec.wow")
 
--- The Options in five tabs (SDD 131): every setting in its tab, a row each (name, control, a grey line), sliders whose
+-- The Options in five tabs (SDD 133): every setting in its tab, a row each (name, control, a grey line), sliders whose
 -- last step is "Unlimited", the log's and the archive's bounds following them, the sizes on the Data tab, the game's
 -- AddOns panel with the same tabs, and no top text.
 
@@ -39,7 +39,7 @@ local ROWS = {
     data = { "Log lines kept", "Days kept in full", "Size", "History" },
 }
 
-describe("The Options (SDD 131)", function()
+describe("The Options (SDD 133)", function()
     local env, ns, win
     setup(function()
         env, ns = load()
@@ -228,7 +228,7 @@ describe("The Options (SDD 131)", function()
     end)
 end)
 
-describe("Days kept in full (SDD 131)", function()
+describe("Days kept in full (SDD 133)", function()
     it("rolls up the records older than Days kept in full, none at Unlimited", function()
         local _, ns = load()           -- (a fresh ledger: nothing rolled up past its first 30 days yet)
         local Ledger = ns.Ledger

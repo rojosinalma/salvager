@@ -1470,7 +1470,7 @@ The TOC's order: pure modules first (no game API, the specs load them alone: `Ut
 the forecast glue, slash commands), `Log` (the activity log, 129), the game glue (`Queue` searches, `Items` item levels, `Prices`, `Scanner` the
 gear scan and buying, `Buy` buying from a price list (128), `Live` Play's Live scan (122), `Disenchant`, `Mail`, `Gold`
 the journal's glue, `Report` the chat report, `Backup`,
-`Tooltip`, `Listings` your auctions, `Convert` essences), the widgets (`Widgets`, `Slider` (131), `Tables`, `Chart`), and the
+`Tooltip`, `Listings` your auctions, `Convert` essences), the widgets (`Widgets`, `Slider` (133), `Tables`, `Chart`), and the
 windows (`Post`, `MaterialsWindow`, `LimitsWindow`, `UI` the main window, `LedgerWindow`, `StandWindow`,
 `BreakdownWindow`, `GearWindow` Gear Details, `MarketWindow`, `OddsWindow`, `ReportsWindow`, `DisenchantWindow`,
 `LogView` the Log's table and filters, `LogWindow`, `Options`, `Macros` the two macros (127k), `MiniPanel`, `Minimap`, `Layout` the layout dump, 94).
@@ -1478,10 +1478,10 @@ windows (`Post`, `MaterialsWindow`, `LimitsWindow`, `UI` the main window, `Ledge
 
 ## Data
 
-`SalvagerBackup` (account-wide): `list` of ledger copies (88). `SalvagerDB` (account-wide): `settings` (`timeZone`, 110, `highlightReturn`, 116h, `liveInterval`, 122, `disenchantAutoOpen`, 130, `logLines` and `fullDays`, 131), `prices`, `ledger` (`purchases`, `stock`, `pools`, `disenchants`, `sales`),
+`SalvagerBackup` (account-wide): `list` of ledger copies (88). `SalvagerDB` (account-wide): `settings` (`timeZone`, 110, `highlightReturn`, 116h, `liveInterval`, 122, `disenchantAutoOpen`, 130, `logLines` and `fullDays`, 133), `prices`, `ledger` (`purchases`, `stock`, `pools`, `disenchants`, `sales`),
 `money` (gold journal), `sessions` (97), `competition` (109), `quality` and `ilvl` (learned item data), `auraSeen` and `auraSnapshots` (to learn the Salvager's aura spell ID; matched by name until then),
 `posted` and `listings` (29), `history` (57), `log` (records, 129; `logDay` up to 0.4.0), `logExport` (129), `windows` and `window` (places, sizes, views and
-filters; `windows.mini.open`, 127c; `windows.options.tab`, 131), `groups` (103), `columns` (95), `sorts` (127f), `layout` (94), and one-time flags (`historySeeded`, `buyResendBlocked`, 65,
+filters; `windows.mini.open`, 127c; `windows.options.tab`, 133), `groups` (103), `columns` (95), `sorts` (127f), `layout` (94), and one-time flags (`historySeeded`, `buyResendBlocked`, 65,
 `falseCancelsDropped`, 75, `firstSalvagerBatchFixed`, 74b, `purchasesRestored`, 124, `recostFixed`, 125, `macrosMade`,
 127k), `disenchantAuto` (`had`, `dismissed`: the Disenchant panel's opening by itself, 130; `disenchantSeen` up to
 0.4.0). `settings.salvagerBuy`: the main window's Arcane Salvager box (127b; `settings.salvager` until it is settled). In
@@ -1719,7 +1719,7 @@ kind from all bands (118).
     last 300. `Ledger.Archive`, at load (after `Ledger.Expire`) and every hour (`ns.RollUp`, one Log line when it did
     something):
     - a. Disenchants, sales and posts are kept in full for 30 days (`Ledger.FULL_DAYS`; the Options' Days kept in full
-       since 131), at most `Ledger.MAX_FULL`
+       since 133), at most `Ledger.MAX_FULL`
        (10 000) of each kind: past it the oldest of all three kinds are rolled up early (one time `archive.upTo` for
        all). Sales whose money is still due wait. Older disenchants go into one bucket per UTC day, band, Salvager or
        not and item (`archive.d`: counts, paid, values, planned and promised, per material units, hits, known units and
@@ -1931,7 +1931,7 @@ kind from all bands (118).
        files moved last; a layout self-check line is WARN `layout`, a setting INFO `options`); `spec/log_spec.lua`
        fails on a call without a level and a category of the lists (its SHIM list is empty). The shim stays for
        old saved lines and for the specs.
-    - c. Bounded at `LogBook.MAX` (5000; the Options' Log lines kept since 131), oldest first (`Util.Cap`, "log records"): its drop line is DEBUG (the
+    - c. Bounded at `LogBook.MAX` (5000; the Options' Log lines kept since 133), oldest first (`Util.Cap`, "log records"): its drop line is DEBUG (the
        log's rotation is how it works); every other bound's drop line is WARN.
     - d. The old text lines become records at the first read: their time from "HH:MM:SS" and the day line before
        them (lines before the first day line: the day before it; none: today), on the shown clock; level and
@@ -1966,13 +1966,52 @@ kind from all bands (118).
        which works with the panel closed.
     - d. After a fight it comes back only if it was open when the fight started, or a batch arrived during it.
     - e. Options, Disenchant panel: "Open the Disenchant panel when bought gear arrives in your bags"
-       (`settings.disenchantAutoOpen`, on by default; since 131 the Disenchant tab's "Open by itself").
+       (`settings.disenchantAutoOpen`, on by default; since 133 the Disenchant tab's "Open by itself").
     - f. Each opening by itself is one INFO `disenchant` record, "panel opened: a batch arrived (N pieces)"
        (`kv.pieces`). `spec/disenchant_spec.lua`: 5 pieces from the mail one by one open it once; closed by hand
        it stays closed through more pieces and ledger events; a new batch after the last one opens it again; a
        /reload with pieces does not; the Options box off never opens it.
 
-131. **The Options in tabs, sliders, the log's and the archive's bounds set there** (0.4.x, the user, 2026-11-28,
+131. **Picked rows, Highest at / Lowest at, the Arcane Salvager tab** (the user's brief of 2026-11-28,
+    brief-salvager-tab.md points 1, 1a, 1b, 3, 4; the AH button and the market window come later).
+    - a. Picked rows are no headings. The Charts' picked row and the Disenchant panel's next piece were `group` rows
+       for their band, and `Widgets.SortRows` keeps a group row in place: the rows around it sorted in runs before and
+       after it, so a click on a row re-sorted the list (0.4.0's sort). Now `row.picked` draws the band only and sorts;
+       `group` stays a heading. A group row with `item = true` (a competitor, a material that opens to its events)
+       sorts with its rows under it (`Widgets.FixedRow`). `spec/picked_spec.lua`: every Charts view and column, both
+       ways, a click on each row leaves the order as it was, one picked row; the old code fails it.
+    - b. "Highest at" and "Lowest at" (SDD 128g) are columns 12 and 13 of the Materials tab and window
+       (`Materials.BestCell`): the window's hours, `Prices.BestTime` cached per item and mode until the prices, the
+       settings (the Times option) or the hour change; grey "few data" / "no clear time", sorted last both ways (the
+       sort value is the start hour); the row's hover says how much higher or lower than the day's average, on how
+       many prices and days, on which clock; the titles' help ends with the clock (`ns.TimesNote`, UI.md Data 3). The
+       Materials tables get 139 px wider (the ratchet's Materials widths, on purpose). `Widgets.List` makes 14 cells a
+       row (was 12), the main window 13. `spec/besttimecols_spec.lua`.
+    - c. The main window's third tab, "Arcane Salvager" (`SalvagerTab.lua`, view `salvager` of `UI.lua`): a table of
+       `Data.SALVAGER_ITEMS` in its order (Blueprint, Arcane Salvager, Vision Dust, Lesser Nether Essence, Runed Golden
+       Rod) with Item | Price now (`ns.PriceOf`: the cheapest-N average of a commodity, the cheapest buyout of the
+       Blueprint; "not scanned" / "none listed" in grey, * and ~ as the Materials' price; the rod "a tool: not used up", no price, its hover says it
+       binds when picked up) | Age of the price | Highest at | Lowest at; every column sorts, the column chooser and
+       the titles' help as the other tabs. Under it a statement (a `Widgets.List`, `statement`) of one craft from
+       `Prices.Salvager()` (Craft.Summary, nothing computed again): You know the recipe; Craft one (each reagent at
+       your Avg cost or at the price now, which one in its label; the cost to craft one as its total); Price to buy
+       one crafted; Cheaper: craft or buy, by how much (green when crafting saves, red when buying is cheaper); Craft
+       and sell one (the sale price after the cut, less the cost: the profit per craft, the last total) and the profit
+       per stack of 20; without the recipe, the Blueprint's price and the crafts sold to pay it back ("never at these
+       prices" when a craft makes no profit). A cost from the stock's average cost labels it and what uses it "Avg".
+       The statement's title names the character and "at the prices now". The table is as tall as its rows, the
+       statement takes the rest; on this tab the window is at least as tall as the whole statement needs (its
+       least height, up to the screen), so no line is scrolled away. The window's width: the table's, the
+       statement's or the controls', the widest.
+    - d. Its Scan is at the right end of the tab's filter row (no filter there): `Prices.ScanSalvager()`, the four
+       items the auction house sells; off with the reason away from the auction house, and while a material scan runs
+       (it searches them too). `SPELLS_CHANGED` / `LEARNED_SPELL_IN_TAB` redraw "You know the recipe".
+    - e. Gates: the tab is in every tight / fit / sim view by its tab; `spec/tight_spec.lua` also draws it in four
+       states (prices or none, the recipe known or not) at both sizes; the sim's `check.sh` runs the same four states
+       (`SimDeals.lua`, `salvtab-<prices|none>-<known|unknown>`). `spec/salvagertab_spec.lua`: the tab order, the rows
+       with and without prices, the statement's lines from Craft.Summary (known, not known, stock costs as Avg, a
+       losing craft in red), Scan off away from the auction house and its four items.
+133. **The Options in tabs, sliders, the log's and the archive's bounds set there** (0.4.x, the user, 2026-11-28,
     brief-options.md, branch options). Was: one long panel under a line "Disenchant trading: what gear to buy, and what
     your materials cost you." (gone, in the window and in the game's panel), number boxes for every number, the
     log's bound (5000) and the full records' 30 days fixed.
@@ -2016,3 +2055,73 @@ kind from all bands (118).
        Unlimited, `Ledger.FullBounds`; the size lines and the warning; the mini panel's box; the game's panel with the
        same tabs. The fit, tight and sim gates walk each tab (Scanning 405 px, Buying, Disenchant and Windows 399, Data
        480 in the sim; nothing cut).
+
+135. **Reports of 2026-11-28: Sales titles each or total, SV/EV %, gear bought under a pricing fault, the camp
+    planner** (stream F; open requests 9-12 of 2026-11-28).
+    - a. Sales tables (the Ledger's Open auctions, Sold, History): `Material | Status or Sold | Time or Collected |
+       Price each | Price total | You get (You got) | Cost | Profit total | Profit each`, each money title with its
+       help. Profit each = Profit total ÷ the units with a known cost ("not known" where none); empty for an auction
+       that expired or was cancelled (no unit sold). It is at the right of Profit total, the column it comes from.
+    - b. Accuracy, By band: `SV/EV %` after `AP/EP %` = (Sold value − Average value) ÷ Average value, in percent;
+       green above, red below, with its sign; grey with "*" under 20 disenchants or when more than half of the row's
+       materials are not sold yet; "-" with no Average value. Why: the profit is a small part of the value, so 3 %
+       less value reads as about 15 % less profit in AP/EP %; the two side by side tell a value error from a
+       profit error.
+    - c. Gear bought under a pricing fault (`Fault.lua`, pure; `Fault.Find(disenchants)`), a disenchant with a known
+       cost that is (1) marked `pricingFault` (a one-time repair may set it: none does yet), or (2) judged at the
+       purchase as other gear (`judged` q/cls/band not the record's own: the fault of 66, the test of
+       `Gold.Losses`), or (3) without `judged` (bought before it was kept, or a restored or mail purchase), its
+       Average value when bought nearer (as a ratio) to the median Average value when bought of another quality of
+       the same gear type and band than to its own band's, where the two medians are at least `Fault.APART` (1.5)
+       times apart, each from at least `Fault.PEERS` (2) records judged right. On a copy of the user's data
+       (2026-11-28 03:55): 871 disenchants, 712 with `judged`, none judged wrong; rule (3) finds exactly the two Red
+       Mageweave Headbands of 2026-11-26 02:22 UTC (Uncommon Armor 46-50, valued at 2g 23s 28c each, the Rare 46-50
+       median 2g 17s 53c, their own band's 84s 94c). No name or item is written in the code.
+    - d. The Accuracy view: they leave All bands and the bands (their own `keep` on `Ledger.Accuracy`), and come last
+       as a section "Bought under a pricing fault  N pieces" with its own totals (a heading that opens and closes,
+       `fault` in the view's closed headings), one row per piece under it, newest first, its hover says why (the
+       band it was valued as, or the two medians). All bands' hover says how many are left out. By material keeps
+       them: their materials were valued at the right prices. Rolled-up days (126) are not told apart: after 30 days
+       the pieces are in the archive's sums with the others.
+    - e. The camp planner, the Reports' sixth tab "Camp" (`Camp.lua` pure, `CampView.lua` the rows, `ReportsWindow`
+       the layout; no filter row: it is for now, not a period). `Camp.Plan`: room for gear to buy = the least of
+       the free bag slots less the pieces still in the mail, and the pieces a camp can disenchant
+       (`Camp.MINUTES` 15, 76, ÷ the pace) less the pieces bought in the bags and in the mail; the listings on offer
+       (`Scanner.deals`, not those being bought; their Avg profit as the scan computed it, with or without the
+       Salvager's bonus as the main window's box says, a statement line says which) are taken the best Avg profit
+       first (a tie: the cheaper), one slot each, skipping what the gold left does not pay; a piece of no profit is
+       never taken. What limits it: no Arcane Salvager in the bags, else bag slots or time (the one that filled),
+       else gold (pieces skipped for it), else the listings. `Camp.Pace`: the median gap of two disenchants with the
+       Salvager within 30 s, from 10 gaps; before that the first camp's 150 s for 36 (74). Materials need no slot
+       of their own: each disenchant frees its piece's slot first. Its tables: a statement (Salvagers in the bags,
+       free bag slots, pieces in the mail and in the bags, pieces a camp can disenchant, gold at hand, valued with
+       the bonus, what limits the camp) and the bands (`Band | On offer | Avg profit per bag slot | Pieces to buy |
+       Gold to pay | Avg profit`, by Avg profit per bag slot of the pieces on offer, the best first; the band named in
+       full, "Uncommon Armor 26-30", as the list is a buy order and not the grouping of 80; "Next camp" totals last).
+       An empty table says to run a gear scan.
+    - f. Specs: `spec/reports_spec.lua` (a-d), `spec/camp_spec.lua` (e); the tight, fit and sim gates click the new
+       tab and columns like every other.
+136. **The macros' icons: a file ID or the bare texture name, never a path** (the user, 2026-11-28: "You didn't
+    give the macro an icon, so I can't assign it to any bars"). Cause: 0.4.1 called `CreateMacro` with a full path
+    (`Interface\Icons\INV_Misc_Coin_01`), and the macros got no icon.
+    - a. The fact, from `Gethe/wow-ui-source`, branch `forever`: `Blizzard_FrameXMLBase/IconDataProvider.lua`,
+       `IconDataProviderMixin:GetIconForSaving`, strips `INTERFACE\ICONS\` from a string icon before it is saved, and
+       keeps a number (a file ID) as it is; the list the macro frame offers (`GetMacroIcons`, `GetLooseMacroIcons`)
+       holds file IDs or bare names. `Blizzard_APIDocumentationGenerated/UIMacrosDocumentation.lua`:
+       `C_Macro.GetSelectedMacroIcon` returns a `fileID`; `SpellDocumentation.lua`: `C_Spell.GetSpellTexture`
+       returns `iconID` (a `fileID`). The question mark is file ID 134400 (`QuestionMarkIconFileDataID`,
+       IconDataProvider.lua). Not settled by the source: the generated docs have no entry for `CreateMacro` or
+       `EditMacro` (they are not in a documented namespace), so that a path fails is the user's report, not the
+       source; that a bare name and a file ID work is what the game's own frame saves.
+    - b. The icon (`Macros.Icon`): Salvager DE, the Disenchant spell's (13262) file ID from `C_Spell.GetSpellTexture`
+       (or the old global `GetSpellTexture`); else, and for Salvager Buy, the file ID from `GetFileIDFromPath` where
+       the client has it, else the bare name (`INV_Enchant_Disenchant`, `INV_Misc_Coin_01`); last
+       `INV_MISC_QUESTIONMARK`. Never a path.
+    - c. The repair (`Macros.Repair`): at each load, and in "Create the macros again" (`Macros.Create(true)`), a
+       macro named Salvager Buy or Salvager DE whose text is still the addon's and whose icon is none, 0, 134400,
+       a question-mark name, or a path gets `EditMacro(index, nil, icon)`; one INFO `ui` log line each ("macro
+       <name>: had no icon (<old>): icon <new> set"). A macro whose text the player changed is never touched. In a
+       fight it waits for `PLAYER_REGEN_ENABLED`; the repair after a fight never makes a deleted macro again.
+    - d. `spec/macros_spec.lua`: the icons made (a file ID, a bare name, never a path), the fallbacks, the 0.4.1
+       macros repaired at load (and only once), a path and a question-mark name repaired by "Create the macros
+       again", the player's edited macro untouched, the fight case.

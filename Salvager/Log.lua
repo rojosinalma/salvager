@@ -13,7 +13,7 @@ ns.LogBook = Log
 
 Log.MAX = 5000   -- records kept by default; the oldest go first (Util.Cap, with its drop line)
 
---- The records kept: the Options' "Log lines kept" (settings.logLines, SDD 131), nil = unlimited.
+--- The records kept: the Options' "Log lines kept" (settings.logLines, SDD 133), nil = unlimited.
 function Log.Max()
     local n = ns.db and ns.db.settings and ns.db.settings.logLines
     if n == nil then return Log.MAX end

@@ -1937,7 +1937,7 @@ Ledger.DAY_DAYS = 60        -- rolled-up records kept per day (and per item) thi
 Ledger.PERIOD_DAYS = 30
 Ledger.PERIOD_KEEP = 365    -- periods older than this merge into one bucket per band (their weight by age is < 0.03 %)
 
---- The bounds of the full records for the Options' "Days kept in full" (`days`, SDD 131; nil: FULL_DAYS; 0:
+--- The bounds of the full records for the Options' "Days kept in full" (`days`, SDD 133; nil: FULL_DAYS; 0:
 --- unlimited): the days, and the most records of one kind, MAX_FULL for 30 days and as many more per day for a longer
 --- setting (so the count does not roll up early what the days keep at the same pace). Unlimited: false, false (never
 --- rolled up). @return number|false days, number|false most records
@@ -2045,7 +2045,7 @@ local function file(list, index, k, b, merge)
     end
 end
 
---- Rolls up what is older than FULL_DAYS (SDD 126; `opts.fullDays` and `opts.maxFull`, the Options', SDD 131), once at
+--- Rolls up what is older than FULL_DAYS (SDD 126; `opts.fullDays` and `opts.maxFull`, the Options', SDD 133), once at
 --- load and every hour: disenchants into one bucket per day,
 --- band, Salvager or not and item (`archive.d`), settled sales into one per day, material and kind (`archive.s`), with
 --- every total the Reports, the Accuracy, the Odds, the Breakdown and the statement read, and what the learning reads

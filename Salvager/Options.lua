@@ -1,4 +1,4 @@
--- Salvager: the options, in five tabs (SDD 131): Scanning, Buying, Disenchant, Windows, Data. Each setting is one row:
+-- Salvager: the options, in five tabs (SDD 133): Scanning, Buying, Disenchant, Windows, Data. Each setting is one row:
 -- its name at the left (one column of names per tab), its control (one column of controls), and a grey line under it
 -- that says what it does; the help on hover says the rest. The same tabs are shown in two places:
 --   a window of its own (the Options button, the minimap button's right-click, /salv config), which
@@ -43,7 +43,7 @@ local function grouped(n)
 end
 Options.Grouped = grouped
 
--- The steps of the sliders (SDD 131). A 0 at the end is "Unlimited" (or "Never"), a 0 first "Off".
+-- The steps of the sliders (SDD 133). A 0 at the end is "Unlimited" (or "Never"), a 0 first "Off".
 local function steps(lo, hi, by, out)
     out = out or {}
     for v = lo, hi, by do out[#out + 1] = v end

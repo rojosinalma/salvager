@@ -63,7 +63,7 @@ reply must say so.
     tab, subtab or dropdown with the red button's art).
 15. Start and stop of one thing is one toggle button: the play arrow while it is off, the stop square while it runs;
     its tooltip says what the click does (the main window's scans, the Ledger's repeated undercut check).
-16. Settings (the Options, the user 2026-11-28, SDD 131): in tabs by subject, a heading per group; one row per
+16. Settings (the Options, the user 2026-11-28, SDD 133): in tabs by subject, a heading per group; one row per
     setting: its name at the left (one column of names per tab), its control in the next column (a check box there
     without a text of its own, as in the game's settings), and one grey line under it that says what it does; the
     rest is its help on hover (Words 4). A number is a slider (`Widgets.Slider`: its value in words next to it; the
@@ -151,6 +151,20 @@ reply must say so.
     the other three leave; its hover shows the level, category and time, the whole message and its data, one field
     per line. Its smallest width (560) is its filter row's. A message is one short sentence in the player's words:
     names, never IDs (the IDs are in its data).
+19. The main window's Arcane Salvager tab (SDD 131c): the items' table (Item | Price now | Age of the price | Highest
+    at | Lowest at) as tall as its rows, the statement of one craft under it taking the rest of the height (the window is
+    at least as tall as the whole statement on this tab); its Scan at the right end of the tab's filter row, off away from the auction house and
+    while a material scan runs, with the reason. A value from the stock's average cost says "Avg" in its label.
+20. Highest at / Lowest at (Materials tab and window, Arcane Salvager tab): the window's hours ("18:00-21:00") on the
+    Times option's clock, sorted by the start hour, grey "few data" or "no clear time" (sorted last); the row's hover
+    says how much higher or lower than the day's average, on how many prices; the titles' help names the clock.
+21. A picked row (the Charts' picked one, the Disenchant panel's next piece) has the band of a heading but is no
+    heading (`picked`, not `group`): it sorts with the other rows, and a click on a row never changes their order.
+22. Money columns that can be one unit's or a row's say which in the title (the Ledger's Sales: "Price each", "Price
+    total", "Profit total", "Profit each"); "You get" and "Cost" are the row's, and their help says so. A comparison of
+    values sits next to the comparison of profits it explains (Accuracy: "AP/EP %", then "SV/EV %"). Records whose
+    forecast was no forecast (gear bought under a pricing fault) are a section of their own with its own totals, left
+    out of the totals above it; its heading's hover says why (Accuracy, SDD 135).
 
 ## Statements
 
