@@ -584,6 +584,7 @@ function finishRound(why)
     for _, d in ipairs(Scanner.deals) do if not r.before[d.auctionID] then new = new + 1 end end
     if new > 0 then Live.foundAt = now end
     local free = clock.total > 0 and math.floor(clock.free / clock.total * 100 + 0.5) or 100
+    Scanner.CapTop()   -- (Show top: the list holds at most that many gear, BUG-02)
     local counts = ns.Queue.TakeRound()
     ns.Log("INFO", "scan", string.format("live round %d: %d looks of %d targets, %d pages, %d gear listings, %d breaks, "
         .. "%d under their limit, %d searched, %d unchanged (not searched), %d top deals searched again, %d sold rows "

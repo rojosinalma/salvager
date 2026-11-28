@@ -201,10 +201,8 @@ describe("Journey a: the scan settings, changed while Play runs, give what a fre
         step(w, "type Show top 100", function() w:type(boxes.top, "100") end)
         w:rounds(1, 200)
         assert.is_true(gearCount(w, fresh) <= 20)
-        if gearCount(w, played) > 20 then
-            pending(string.format("BUG-02: Play's Live list holds more gear than Show top (%d gear at Show top 20; a "
-                .. "fresh scan %d)", gearCount(w, played), gearCount(w, fresh)))
-        end
+        assert.is_true(gearCount(w, played) <= 20, string.format("BUG-02: Play's Live list holds more gear than Show "
+            .. "top (%d gear at Show top 20; a fresh scan %d)", gearCount(w, played), gearCount(w, fresh)))
     end)
     -- Repro BUG-03: Play; while a Live round searches its gear, type min profit 5g; the round's searches still list
     -- the auctions under the old limit (the limit is the one of the look): the Gear list shows deals of less than 5g

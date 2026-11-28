@@ -1244,6 +1244,34 @@ end
 --- Remembers the filter a scan starts with: a SALVAGER_SETTINGS that leaves it as it is does nothing.
 function Scanner.NoteFilter(f) filterSig = filterSignature(f or Scanner.FilterNow()) end
 
+--- Show top (BUG-02): the Gear list holds the deals of at most `maxChecks` gear, the best by the active sort, as a
+--- fresh scan does. The others are hidden, not deleted (`d.overTop`, SDD 137a): a higher Show top shows them again.
+--- Rows in hand stay. Returns the number hidden.
+function Scanner.CapTop()
+    local max = tonumber(ns.db.settings.maxChecks) or 0
+    if max <= 0 then return 0 end
+    sortDeals()
+    local keys, n, hid = {}, 0, 0
+    for _, d in ipairs(Scanner.deals) do
+        if not keys[d.keyString] and n < max then keys[d.keyString], n = true, n + 1 end
+    end
+    for i = #Scanner.deals, 1, -1 do
+        local d = Scanner.deals[i]
+        if not keys[d.keyString] and not inHand(d) then
+            table.remove(Scanner.deals, i)
+            d.hidden, d.overTop = true, true
+            Scanner.hidden[#Scanner.hidden + 1] = d
+            hid = hid + 1
+        end
+    end
+    if hid > 0 then
+        ns.Log("DEBUG", "scan", string.format("Show top %d: %d deals of other gear hidden (kept)", max, hid),
+            { top = max, hidden = hid })
+        ns.Fire("SALVAGER_DEALS")
+    end
+    return hid
+end
+
 function Scanner.Refilter()
     local f = Scanner.FilterNow()
     local sig = filterSignature(f)
@@ -1268,7 +1296,7 @@ function Scanner.Refilter()
         elseif Scanner.Shows(d, f) then
             if d.epoch == nil or d.epoch >= Scanner.browseEpoch then
                 table.remove(Scanner.hidden, i)
-                d.hidden = nil
+                d.hidden, d.overTop = nil, nil
                 Scanner.deals[#Scanner.deals + 1] = d
                 back = back + 1
             else
@@ -1278,6 +1306,7 @@ function Scanner.Refilter()
     end
     if back > 0 then sortDeals() end
     local first = ns.Live and ns.Live.SettingsChanged(f, stale, changed) or 0
+    hid = hid + Scanner.CapTop()
     if hid + back > 0 or (changed and first > 0) then
         ns.Log("INFO", "scan", string.format("settings changed: %d deals hidden (over their buy limit now, kept), %d shown "
             .. "again, %d gear to search first", hid, back, first), { hidden = hid, shown = back, first = first,
