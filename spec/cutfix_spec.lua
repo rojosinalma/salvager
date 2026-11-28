@@ -21,3 +21,29 @@ describe("The Buy tab's lines that grow (UI.md Tables 2: no text is cut)", funct
         assert.is_true(d.lines[4]:GetTop() <= line:GetBottom() - 3)
     end)
 end)
+
+-- (The random player's seed 202: the Ledger's Show list open, wider than its field at the window's right edge.)
+describe("The Ledger's Show list (UI.md Tables 2: no text is cut)", function()
+    it("opens inside the window, its choices in full", function()
+        wow.install({ layout = true })
+        local ns = wow.loadAddon()
+        wow.fire(ns, "ADDON_LOADED", "Salvager")
+        wow.fire(ns, "PLAYER_LOGIN")
+        ns.LedgerWindow.Show()
+        ns.LedgerWindow.view = "purchases"
+        ns.LedgerWindow.Refresh()
+        local win = _G.SalvagerLedgerFrame
+        local show
+        local function walk(x)
+            if rawget(x, "uiKind") == "dropdown" and rawget(x, "title") == "Show" then show = x end
+            for _, c in ipairs({ x:GetChildren() }) do walk(c) end
+        end
+        walk(win)
+        assert.is_truthy(show)
+        show.scripts.OnClick(show)
+        assert.is_true(show.list:IsShown())
+        assert.is_true(show.list:GetWidth() > show:GetWidth())
+        assert.is_true(show.list:GetRight() <= win:GetRight() + 1)
+        assert.are.same({}, ns.Widgets.CutTexts(win))
+    end)
+end)
