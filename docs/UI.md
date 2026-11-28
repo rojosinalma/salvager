@@ -145,8 +145,22 @@ reply must say so.
     the other three leave; its hover shows the level, category and time, the whole message and its data, one field
     per line. Its smallest width (560) is its filter row's. A message is one short sentence in the player's words:
     names, never IDs (the IDs are in its data).
+19. The main window's Arcane Salvager tab (SDD 131c): the items' table (Item | Price now | Age of the price | Highest
+    at | Lowest at) as tall as its rows, the statement of one craft under it taking the rest of the height (the window is
+    at least as tall as the whole statement on this tab); its Scan at the right end of the tab's filter row, off away from the auction house and
+    while a material scan runs, with the reason. A value from the stock's average cost says "Avg" in its label.
+20. Highest at / Lowest at (Materials tab and window, Arcane Salvager tab): the window's hours ("18:00-21:00") on the
+    Times option's clock, sorted by the start hour, grey "few data" or "no clear time" (sorted last); the row's hover
+    says how much higher or lower than the day's average, on how many prices; the titles' help names the clock.
+21. A picked row (the Charts' picked one, the Disenchant panel's next piece) has the band of a heading but is no
+    heading (`picked`, not `group`): it sorts with the other rows, and a click on a row never changes their order.
+22. Money columns that can be one unit's or a row's say which in the title (the Ledger's Sales: "Price each", "Price
+    total", "Profit total", "Profit each"); "You get" and "Cost" are the row's, and their help says so. A comparison of
+    values sits next to the comparison of profits it explains (Accuracy: "AP/EP %", then "SV/EV %"). Records whose
+    forecast was no forecast (gear bought under a pricing fault) are a section of their own with its own totals, left
+    out of the totals above it; its heading's hover says why (Accuracy, SDD 135).
 
-19. A last-scan table (the Breakdown window's top, the Auction window's Buy tab, SDD 132): Seller | Price each | Units
+23. A last-scan table (the Breakdown window's top, the Auction window's Buy tab, SDD 132): Seller | Price each | Units
     | Units up to here, cheapest first and sortable; the age of the scan in the heading ("Auction house  last scan 3
     min ago", live); your units at a price as "+N yours" and "You" among its sellers. Never scanned: "No scan of
     <material> yet: click Scan <material> at the auction house."

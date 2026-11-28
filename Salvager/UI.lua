@@ -7,7 +7,7 @@ local UI = { view = "deals", offset = 0 }   -- (view "deals": the Gear tab)
 ns.UI = UI
 
 local MAX_ROWS, ROW_H = 40, 24
-local MAX_COLS = 11
+local MAX_COLS = 13
 -- (940: the footer's row holds the window buttons, the gold, the bag space, Play, Stop and Buy Top, SDD 101a.)
 local WIDTH, HEIGHT = 940, 560
 local MIN_W, MIN_H = 940, 470
@@ -58,10 +58,20 @@ local VIEWS = {
         icon = true,
         actionTitle = "Post",
         header = { "Material", "Price", "Age", "Bags", "Listed", "Sold", "Avg cost", "Break-even", "Profit",
-            "Sell price ratio", "Time to sell" },
+            "Sell price ratio", "Time to sell", "Highest at", "Lowest at" },
         cols = { { 160, "LEFT" }, { 80, "RIGHT" }, { 36, "CENTER" }, { 40, "CENTER" }, { 46, "CENTER" }, { 46, "CENTER" },
-            { 85, "RIGHT" }, { 85, "RIGHT" }, { 85, "RIGHT" }, { 90, "RIGHT" }, { 80, "RIGHT" } },   -- (as Materials.COLUMNS)
+            { 85, "RIGHT" }, { 85, "RIGHT" }, { 85, "RIGHT" }, { 90, "RIGHT" }, { 80, "RIGHT" }, { 80, "RIGHT" },
+            { 80, "RIGHT" } },   -- (as Materials.COLUMNS)
         help = "materials",                        -- (the titles' help is Materials.HELP)
+    },
+    -- The Arcane Salvager tab (SalvagerTab.lua, SDD 131c): its items' table here, its statement under it.
+    salvager = {
+        id = "salvager",
+        icon = true,
+        header = ns.SalvagerTab.HEADER,
+        cols = ns.SalvagerTab.COLS,
+        samples = ns.SalvagerTab.SAMPLES,
+        help = ns.SalvagerTab.HELP,
     },
 }
 
@@ -170,6 +180,7 @@ local function dealRows()
 end
 
 local SOURCES = { deals = dealRows, materials = function() return ns.Materials.Rows() end,
+    salvager = function() return ns.SalvagerTab.Rows() end,
     limits = function() return ns.LimitsWindow.Rows() end }   -- (Limits: its own window, LimitsWindow.lua)
 
 local sortOf   -- (below: the column a view is sorted by)
@@ -317,6 +328,7 @@ UI.TopDeal = topDeal
 --- What the list's columns and marks mean, one line each (for the "?" button).
 local function helpLines()
     if UI.view == "materials" then return ns.Materials.HelpLines() end
+    if UI.view == "salvager" then return ns.SalvagerTab.HelpLines() end
     local cut = math.floor(ns.Cut() * 100 + 0.5) .. "%"
     local by = ns.db.settings.dealSort == "return" and "the average return" or "the average profit"
     return {
@@ -692,13 +704,32 @@ function UI.Refresh()
     bags:SetText(ns.LedgerWindow.BagText())
     UI.fitReadouts()
     -- The view under the tabs: Gear has the settings block, Materials its filter row; the list starts under it.
-    local materials = UI.view == "materials"
-    P.settingsBox:SetShown(not materials)
+    local materials, salvager = UI.view == "materials", UI.view == "salvager"
+    local filtered = materials or salvager   -- (a filter row under the tabs, not the settings block)
+    P.settingsBox:SetShown(not filtered)
     P.materialsBar:SetShown(materials)
+    P.salvagerBar:SetShown(salvager)
+    P.statement:SetShown(salvager)
+    local insetTop = filtered and (FILTERS_TOP + W.BAR_H.filters + 4) or (SETTINGS_TOP + SETTINGS_H + 6)
     P.inset:ClearAllPoints()
-    P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10,
-        -(materials and (FILTERS_TOP + W.BAR_H.filters + 4) or (SETTINGS_TOP + SETTINGS_H + 6)))
-    P.inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
+    P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -insetTop)
+    if salvager then
+        -- The items' table as tall as its rows; the statement under it takes the rest (it scrolls when short).
+        local n = #ns.Data.SALVAGER_ITEMS
+        local h = ROW_H * (n + 1) + 6
+        P.inset:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -10, -(insetTop + h))
+        P.statement:ClearAllPoints()
+        P.statement:SetPoint("TOPLEFT", P.inset, "BOTTOMLEFT", 0, -6)
+        P.statement:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
+        ns.SalvagerTab.UpdateScan()
+        local lines = ns.SalvagerTab.RefreshStatement()
+        -- (Tall enough for the whole statement: its least height, Layout 6; the other tabs keep MIN_H.)
+        UI.leastHeight = math.min(math.floor(UIParent:GetHeight()), insetTop + h + 6 + (#lines + 1) * 22 + 6
+            + (UI.listBottom or LIST_BOTTOM))
+    else
+        UI.leastHeight = nil
+        P.inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
+    end
     materialsOnly:SetChecked(ns.db.settings.materialsDataOnly)
     local view = VIEWS[UI.view]
     ROWS = fitRows()
@@ -719,22 +750,33 @@ function UI.Refresh()
         -- and the Gear view's settings, measured; or the table's columns; nothing else.)
         local least = W.ControlsWidth(f)
         UI.leastWidth = least
+        local stmt = salvager and tonumber(rawget(P.statement, "neededWidth"))
         local want = math.min(math.floor(W.ScreenWidth()),
-            math.max(least, UI.tableNeed and math.ceil(UI.tableNeed + 4 + LIST_MARGIN) or least))
+            math.max(least, UI.tableNeed and math.ceil(UI.tableNeed + 4 + LIST_MARGIN) or least,
+                stmt and math.ceil(stmt + P.statement.margin) or 0))
         f.contentNeed = want
-        if want ~= f.minWidth then
-            f.minWidth = want
-            if f.SetResizeBounds then f:SetResizeBounds(want, MIN_H, want, UIParent:GetHeight())
+        local minH = math.max(MIN_H, UI.leastHeight or 0)
+        if want ~= f.minWidth or minH ~= f.minHeight then
+            f.minWidth, f.minHeight = want, minH
+            if f.SetResizeBounds then f:SetResizeBounds(want, minH, want, UIParent:GetHeight())
             elseif f.SetMinResize then
-                f:SetMinResize(want, MIN_H)
+                f:SetMinResize(want, minH)
                 if f.SetMaxResize then f:SetMaxResize(want, UIParent:GetHeight()) end
             end
+        end
+        if (tonumber((f:GetHeight())) or 0) < minH - 0.5 then
+            UI.fitting = true
+            f:SetHeight(minH)
+            UI.fitting = false
+            ROWS = fitRows()
+            if salvager then P.statement:Refresh() end
         end
         if math.abs((tonumber((f:GetWidth())) or 0) - want) >= 1 then
             UI.fitting = true
             f:SetWidth(want)
             UI.fitting = false
             w = layout(view, data)
+            if salvager then P.statement:Refresh() end
         end
     end
     UI.offset = math.max(0, math.min(UI.offset, #data - ROWS))
@@ -846,7 +888,9 @@ function UI.Refresh()
         return
     end
     -- The self-check (SDD 120): no wider than the content, normal gaps.
-    if not UI.fitting then W.CheckLayout(f, { UI.mainTable }, UI.view) end
+    if not UI.fitting then
+        W.CheckLayout(f, salvager and { UI.mainTable, P.statement } or { UI.mainTable }, UI.view)
+    end
 end
 
 --- The main window's own table as the self-check reads it (Widgets.CheckLayout): its columns on screen, its need.
@@ -1349,7 +1393,7 @@ local function build()
     -- Materials view's filter row, the gold in the footer.
     P.tabBar = W.Bar(f, "tabs"):Place(TABS_TOP)
     UI.tabBar = P.tabBar
-    for _, t in ipairs({ { "deals", "Gear" }, { "materials", "Materials" } }) do
+    for _, t in ipairs({ { "deals", "Gear" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } }) do
         local b = W.Tab(P.tabBar, t[2], function()
             -- The Materials tab, while its list is in its own window: put it back here.
             if t[1] == "materials" then ns.Materials.PutBack() end
@@ -1365,6 +1409,8 @@ local function build()
         .. "first, with the scan settings. Click a row for its Gear details.")
     W.Tooltip(tabs.materials, "Materials", "Prices, stock and break-even of the disenchanting materials. "
         .. "While the list is in its own window (Pop out), a click here puts it back.")
+    W.Tooltip(tabs.salvager, "Arcane Salvager", "The Arcane Salvager recipe's items with their prices and best times, "
+        .. "and one craft in money: its cost, craft or buy, the profit of crafting and selling one.")
 
     -- The Materials view's filter row: the filter at the left, its actions at the right end.
     P.materialsBar = W.Bar(f, "filters"):Place(FILTERS_TOP)
@@ -1390,6 +1436,14 @@ local function build()
     scanOwned = ns.Materials.ScanOwnedButton(P.materialsBar)
     P.materialsBar:AddRight(scanOwned, 96)
     P.materialsBar:Hide()
+    -- The Arcane Salvager view's filter row: no filter, its Scan at the right end (UI.md Controls 6). Its statement
+    -- under the table (placed in UI.Refresh).
+    P.salvagerBar = W.Bar(f, "filters"):Place(FILTERS_TOP)
+    UI.salvagerBar = P.salvagerBar
+    P.salvagerBar:AddRight(ns.SalvagerTab.ScanButton(P.salvagerBar), 64)
+    P.salvagerBar:Hide()
+    P.statement = ns.SalvagerTab.BuildStatement(f)
+    P.statement:Hide()
 
     ---------------------------------------------------------------- the list, in its own sunken panel
     -- (Its top follows the view: under the settings block or the filter row. Its bottom leaves room for the
@@ -1416,7 +1470,7 @@ local function build()
     if list.SetClipsChildren then list:SetClipsChildren(true) end
     -- What the list's columns and marks mean: the first thing on the row of column titles.
     helpButton = W.HelpButton(list, function()
-        return UI.view == "materials" and "Materials" or "Gear"
+        return UI.view == "materials" and "Materials" or (UI.view == "salvager" and "Arcane Salvager") or "Gear"
     end, helpLines, { left = true })
     helpButton:SetSize(20, 20)
 
@@ -1489,7 +1543,7 @@ local function build()
                 ns.db.settings.dealSort = sortKey
                 ns.Scanner.Sort()
             end
-            ns.Log("INFO", "ui", string.format("%s listed by %s", UI.view == "deals" and "deals" or "materials",
+            ns.Log("INFO", "ui", string.format("%s listed by %s", UI.view == "deals" and "deals" or UI.view,
                 tostring(view.header[col])))
             UI.offset = 0
             UI.Refresh()
