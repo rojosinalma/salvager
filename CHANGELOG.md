@@ -1,5 +1,73 @@
 # Changelog
 
+## Salvager 0.4.7
+
+Restart the game after this update (a /reload does not load the new files).
+
+### Salvager Auction window
+- The Post window is now the Sell tab of a new window, Salvager Auction. Its Buy tab buys the cheapest units of an
+  item in one click, from the price lines of the last scan: set the quantity (or click a price line), then "Buy
+  cheapest N" with the total cost. Buy is off, with the reason on hover, while the auction house is busy or another
+  purchase is on its way.
+- The window stays open when you leave the auction house; its buttons are off there, with the reason.
+- Materials rows and Arcane Salvager rows have an AH button. It opens the Auction window on Sell when you hold some,
+  else on Buy. It replaces the Post button. The Runed Golden Rod has none: it cannot be bought or sold.
+
+### Material window (Breakdown)
+- At its top, the last auction house scan of the material: seller, price each, units, and units up to that price,
+  with the age of the scan. "Scan <material>" in the footer reads it again at the auction house; "Auction" opens the
+  Auction window for it.
+
+### Books
+- Crafting an Arcane Salvager takes its Vision Dust and Lesser Nether Essence out of your stock at their cost. The
+  Reports books check shows it, and the materials you bought.
+
+## Salvager 0.4.6
+
+A /reload is enough for this update.
+
+### Gear list
+- A change of the filters (min profit, min return, max price, bands, qualities, gear type, the Arcane Salvager box,
+  buy limits) no longer deletes deals: it hides the ones over the new limits. Loosen the filter again and they come
+  back at once, if no scan came since their search; otherwise their gear is searched first and they come back then.
+  Before, min return 0 %, then 20 %, then 15 % left the list empty.
+- A filter change starts a Live round at once, and that round searches first the gear the new filter lets through.
+- A hidden deal can never be bought: no Buy button, Buy Top or Gear Details buys it.
+
+### Not in this version yet
+- The dropped requests, the "no first page ... sending the browse again" lines and the stalled Live rounds are not
+  fixed here. They are fixed by the new request layer, which is in work.
+
+## Salvager 0.4.5
+
+Restart the game after this update (a /reload does not load the new file).
+
+### Prices
+- Materials with few listings are no longer priced too high. When fewer than 20 units are listed, the price is at
+  most the median of the last day. Large Glimmering Shard and Small Radiant Shard were priced about twice too high.
+- With TradeSkillMaster installed, Salvager checks its material prices against TSM's. A price far over TSM's market
+  value uses TSM's value and shows "~". A price that is missing or older than a day uses TSM's lowest value and
+  shows "TSM" with its age. Without TSM nothing changes.
+- For now the marks show in the item tooltip. The Materials table and two Options settings for it come in a later
+  version.
+
+## Salvager 0.4.4
+
+Restart the game after this update (a /reload does not load the new files).
+
+### Ledger
+- The Sales tables say whether a number is for one unit or for the whole row: Price each, Price total, Profit
+  total, and a new column, Profit each.
+- Accuracy has a new column, SV/EV %, next to AP/EP %: what the materials sold for against their average value. A
+  small error in value can be a big error in profit; now you see both.
+- Gear bought while the scan priced it wrongly (the two Red Mageweave Headbands that were valued as Rare) is in its
+  own section in Accuracy, "Bought under a pricing fault", and is left out of the other numbers.
+
+### Reports
+- New tab, Camp: how many pieces of gear and how much gold your next Arcane Salvager camp can take, band by band,
+  the best average profit per bag slot first, and what limits the camp (Salvagers, bag slots, gold, time or the
+  gear on offer).
+
 ## Salvager 0.4.3
 
 Restart the game after this update (a /reload does not load the new file).

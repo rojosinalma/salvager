@@ -47,12 +47,12 @@ describe("Posting in a simulated client", function()
         d.post:Click()
         assert.is_true(env.ah.posts[#env.ah.posts].confirmed)
         assert.is_table(ns.Post.pending)
-        assert.is_true(d:IsShown())                         -- open until the auction house answers
+        assert.is_true(_G.SalvagerAuctionFrame:IsShown())   -- open until the auction house answers
         assert.is_false(d.post:IsEnabled())
         assert.is_truthy(rawget(d.post, "reason"):find("on its way", 1, true))
         wow.fire(ns, "AUCTION_HOUSE_AUCTION_CREATED", 42)
         assert.is_nil(ns.Post.pending)
-        assert.is_false(d:IsShown())
+        assert.is_false(_G.SalvagerAuctionFrame:IsShown())   -- (the Salvager Auction window, its Sell tab: SDD 132)
         local p = ns.db.posted[#ns.db.posted]
         assert.are.same({ 42, 12, 36 }, { p.auctionID, p.qty, p.deposit })
     end)
@@ -69,12 +69,12 @@ describe("Posting in a simulated client", function()
         wow.tick(ns, 11)
         assert.is_nil(ns.Post.Pending())
         assert.is_true(ns.Post.Send(DUST, 5, 429, 2))
-        d.scripts.OnHide(d)                                  -- the window closed
+        _G.SalvagerAuctionFrame.scripts.OnHide(_G.SalvagerAuctionFrame)   -- the window closed
         assert.is_nil(ns.Post.pending)
     end)
 
     it("switches Post off while a purchase is on its way, with the reason, and on again after", function()
-        d:Show()
+        _G.SalvagerAuctionFrame:Show()
         local done = wow.buying(ns)                          -- a purchase on its way
         wow.tick(ns, 0.2)
         assert.is_false(d.post:IsEnabled())

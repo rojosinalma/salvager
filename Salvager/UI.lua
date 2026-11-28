@@ -56,7 +56,7 @@ local VIEWS = {
     materials = {
         id = "materials",   -- (the same set as the Materials window's list: one choice for both)
         icon = true,
-        actionTitle = "Post",
+        actionTitle = "AH",   -- (the Salvager Auction window, SDD 132; it replaced Post)
         header = { "Material", "Price", "Age", "Bags", "Listed", "Sold", "Avg cost", "Break-even", "Profit",
             "Sell price ratio", "Time to sell", "Highest at", "Lowest at" },
         cols = { { 160, "LEFT" }, { 80, "RIGHT" }, { 36, "CENTER" }, { 40, "CENTER" }, { 46, "CENTER" }, { 46, "CENTER" },
@@ -68,6 +68,7 @@ local VIEWS = {
     salvager = {
         id = "salvager",
         icon = true,
+        actionTitle = "AH",   -- (the Salvager Auction window, SDD 132)
         header = ns.SalvagerTab.HEADER,
         cols = ns.SalvagerTab.COLS,
         samples = ns.SalvagerTab.SAMPLES,
@@ -498,7 +499,7 @@ local function layout(view, data)
         d:Show()
     end
     for i = #(view.dividers or {}) + 1, #dividers do dividers[i]:Hide() end
-    -- The buttons' column (Buy, Post) is a column like the others: right after the last one, as wide as its
+    -- The buttons' column (Buy, AH) is a column like the others: right after the last one, as wide as its
     -- warning sign and its button. (Where text cannot be measured, it stays at the right edge.)
     if view.actionTitle and W.TextWidth("x") then
         actionHeader:ClearAllPoints()
@@ -826,14 +827,15 @@ function UI.Refresh()
             row.toggle:Hide()
         end
         local s = item and item.suggest
-        row.warn:SetShown((item and item.post and s and s.below) and true or false)
-        if item and item.post then
+        row.warn:SetShown((item and item.ah and s and s.below) and true or false)
+        if item and item.ah then
+            -- AH: the Salvager Auction window, on Sell when you hold some, else on Buy (SDD 132).
             local loading = ns.Post.loading[item.itemID]
+            local on, tip, reason = ns.Auction.ButtonState(item.itemID)
             row.buy:Show()
-            row.buy:SetEnabled(ns.Queue.open and item.canPost and not loading)
-            row.buy:SetText(loading and "..." or "Post")
-            row.buy.reason = (not ns.Queue.open and W.AH_CLOSED)
-                or (not item.canPost and "None of it in your bags.") or nil
+            row.buy:SetEnabled(on and not loading)
+            row.buy:SetText(loading and "..." or "AH")
+            row.buy.reason, row.buy.tip = reason, tip or false
             row.buy:UnlockHighlight()
         elseif item and (item.deal or item.group) then
             local d = item.deal or ns.Scanner.Cheapest(item.group.deals)
@@ -1496,7 +1498,7 @@ local function build()
     columnsButton:SetPoint("TOPRIGHT", P.inset, "TOPRIGHT", -3, -4)
     UI.columnsButton = columnsButton
     UI.headers = headers
-    -- The title over the rows' buttons (Buy, Post).
+    -- The title over the rows' buttons (Buy, AH).
     actionHeader = list:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     actionHeader:SetHeight(ROW_H)
     actionHeader:SetWidth(64)
@@ -1619,17 +1621,19 @@ local function build()
         row.buy = W.Button(row, "Buy", 64, function()
             local item = row.item
             if not item then return end
-            if item.post then ns.Post.Open(item.itemID) return end
+            if item.ah then ns.Auction.Open(item.itemID) return end
             local deal = item.deal or (item.group and ns.Scanner.Cheapest(item.group.deals))
             if deal then ns.Scanner.Buy(deal) end
         end)
         -- Off, the reason shows on hover.
         row.buy:SetMotionScriptsWhileDisabled(true)
         row.buy:HookScript("OnEnter", function(self)
-            if not self.reason then return end
+            local tip = row.item and row.item.ah and self.tip or nil   -- (AH: which tab it opens)
+            if not (self.reason or tip) then return end
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
             GameTooltip:SetText(self:GetText() or "", 1, 1, 1)
-            GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true)
+            if tip then GameTooltip:AddLine(tip, 1, 0.82, 0, true) end
+            if self.reason then GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true) end
             GameTooltip:Show()
         end)
         row.buy:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1903,7 +1907,7 @@ ns.On("AUCTION_HOUSE_SHOW", function()
     UI.Refresh()
 end)
 ns.On("AUCTION_HOUSE_CLOSED", function() UI.Refresh() end)
--- Bag counts (the Bags column, the Post buttons) follow the bags.
+-- Bag counts (the Bags column, the AH buttons' tooltips) follow the bags.
 ns.On("BAG_UPDATE_DELAYED", function() UI.RequestRefresh() end)
 ns.On("PLAYER_MONEY", function() UI.RequestRefresh() end)
 

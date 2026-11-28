@@ -11,10 +11,16 @@ local function addLines(tooltip, link)
     if not id then return end
     if Data.MATERIAL_BY_ID[id] then
         local e = ns.db.prices[id]
-        local price = ns.PriceOf(id)
+        local info = ns.PriceInfo(id)
+        local price = info and info.p
         local age = e and e.t and math.floor((time() - e.t) / 60)
+        local mark = ns.PriceMark(info)
+        local when = ns.PriceAgeText(info) or string.format("%s min ago", age or "?")
         tooltip:AddDoubleLine(COLOR .. "Salvager price|r",
-            price and string.format("%s (%s min ago)", ns.Money(price), age or "?") or "not scanned", 1, 1, 1, 1, 1, 1)
+            price and string.format("%s%s (%s)", (mark == "~" or mark == "*") and mark or "", ns.Money(price), when)
+                or "not scanned", 1, 1, 1, 1, 1, 1)
+        local note = ns.PriceNote(info)
+        if note then tooltip:AddLine(note, 0.6, 0.6, 0.6, true) end
         local r = ns.SellRatio(id)
         tooltip:AddDoubleLine(COLOR .. "Salvager sell price ratio|r", string.format("%s, %d %s (weight %s)%s",
             string.format("%.1f%%", r.ratio * 100), r.count or 0, r.count == 1 and "sale" or "sales",

@@ -16,9 +16,11 @@ flipping is out of scope for now.
    Applied to buy prices when the main window's "Arcane Salvager" box is checked (127b; until 0.4.0 when the player
    could use it, recipe spell 1263056 or item 279985, or by `/salv salvager on|off`, which now sets the box).
 3. **Material price and what a unit sells for** (rewritten 0.3.122, the user, 2026-11-26). The material's price
-   (its value) = average unit price of the cheapest 20 units, own listings excluded. When a scan finds none, the
+   (its value) = average unit price of the cheapest 20 units, own listings excluded; when the most expensive of those
+   units costs more than 1.5 × the cheapest (a thin scan), their units-weighted median instead (`Prices.PriceOfLines`,
+   134a). When a scan finds none, the
    last price stays in use (marked `*`) for one day at most (67). A missing essence price is filled from the other
-   form (3 lesser = 1 greater, marked `~`). The price itself stays the market's; what the forecast counts a unit at
+   form (3 lesser = 1 greater, marked `~`). With TSM installed, TSM's values check and fill it (134). The price itself stays the market's; what the forecast counts a unit at
    is price × the material's **sell price ratio** (`ns.SellRatio`, `Ledger.SellRatios`): what one unit of it
    really sold for (the sale price each, before the cut) against its price when that auction was posted. Per
    material, the median of its sales weighted by units × the sale's weight by age (118; until 0.4.0: the sales of
@@ -330,7 +332,8 @@ flipping is out of scope for now.
        `|cnIQ<q>:` or the quality color). `judge` reads quality from `SalvagerDB.quality` (learned with the item
        level, `Items.Quality`), never from `GetItemInfo`, so a page sends no burst of item requests.
     - b. Thin markets: each scanned price gets a ceiling from the history of the last 24 h before the scan
-       (`History.Ceiling`: 1.25 × median with 3+ points; the median itself when under 5 units are listed).
+       (`History.Ceiling`: 1.25 × median with 3+ points; the median itself when fewer units than the price's units
+       (`priceUnits`, 20) are listed; under 5 until 0.4.1, 134b).
        `ns.PriceOf` never goes over it. One silly listing cannot raise a band's value.
     - c. A last price (scan found none) is used for one day at most; then the material counts as missing.
     - d. A hand-set buy limit is capped at the value (a falling market never buys at a loss).
@@ -1472,19 +1475,20 @@ flipping is out of scope for now.
 ## Files
 
 The TOC's order: pure modules first (no game API, the specs load them alone: `Util`, `Data`, `NoDisenchant`,
-`Model`, `Ledger`, `History`, `Craft` the recipe in money (128), `Journal`, `Statement`, `Competition`), then `Core` (namespace, saved data, events,
+`Model`, `Ledger`, `History`, `Tsm` TSM's prices through `TSM_API` (134), `Craft` the recipe in money (128), `Journal`, `Statement`, `Competition`), then `Core` (namespace, saved data, events,
 the forecast glue, slash commands), `Log` (the activity log, 129), the game glue (`Queue` searches, `Items` item levels, `Prices`, `Scanner` the
 gear scan and buying, `Buy` buying from a price list (128), `Live` Play's Live scan (122), `Disenchant`, `Mail`, `Gold`
 the journal's glue, `Report` the chat report, `Backup`,
 `Tooltip`, `Listings` your auctions, `Convert` essences), the widgets (`Widgets`, `Tables`, `Chart`), and the
-windows (`Post`, `MaterialsWindow`, `LimitsWindow`, `UI` the main window, `LedgerWindow`, `StandWindow`,
+windows (`Post` the Auction window's Sell tab, `MaterialsWindow`, `LimitsWindow`, `UI` the main window, `LedgerWindow`, `StandWindow`,
 `BreakdownWindow`, `GearWindow` Gear Details, `MarketWindow`, `OddsWindow`, `ReportsWindow`, `DisenchantWindow`,
-`LogView` the Log's table and filters, `LogWindow`, `Options`, `Macros` the two macros (127k), `MiniPanel`, `Minimap`, `Layout` the layout dump, 94).
+`LogView` the Log's table and filters, `LogWindow`, `Options`, `Macros` the two macros (127k), `MiniPanel`, `Minimap`, `Layout` the layout dump, 94); last `LastScan` (the last scan per item), `AuctionWindow` (Sell, Buy) and
+`Crafted` (crafting booked), 132.
 `Bindings.xml`: the Disenchant key (112g).
 
 ## Data
 
-`SalvagerBackup` (account-wide): `list` of ledger copies (88). `SalvagerDB` (account-wide): `settings` (`timeZone`, 110, `highlightReturn`, 116h, `liveInterval`, 122, `disenchantAutoOpen`, 130), `prices`, `ledger` (`purchases`, `stock`, `pools`, `disenchants`, `sales`),
+`SalvagerBackup` (account-wide): `list` of ledger copies (88). `SalvagerDB` (account-wide): `settings` (`timeZone`, 110, `highlightReturn`, 116h, `liveInterval`, 122, `disenchantAutoOpen`, 130, `tsmPrices` and `tsmRealm`, 134), `prices`, `ledger` (`purchases`, `stock`, `pools`, `disenchants`, `sales`),
 `money` (gold journal), `sessions` (97), `competition` (109), `quality` and `ilvl` (learned item data), `auraSeen` and `auraSnapshots` (to learn the Salvager's aura spell ID; matched by name until then),
 `posted` and `listings` (29), `history` (57), `log` (records, 129; `logDay` up to 0.4.0), `logExport` (129), `windows` and `window` (places, sizes, views and
 filters; `windows.mini.open`, 127c), `groups` (103), `columns` (95), `sorts` (127f), `layout` (94), and one-time flags (`historySeeded`, `buyResendBlocked`, 65,
@@ -2017,6 +2021,152 @@ kind from all bands (118).
        (`SimDeals.lua`, `salvtab-<prices|none>-<known|unknown>`). `spec/salvagertab_spec.lua`: the tab order, the rows
        with and without prices, the statement's lines from Craft.Summary (known, not known, stock costs as Avg, a
        losing craft in red), Scan off away from the auction house and its four items.
+132. **The last scan per material, the Salvager Auction window (Sell, Buy), crafting booked** (0.4.2, the user's briefs
+    of 2026-11-28: brief-salvager-tab 2, brief-popout 4; open requests 4 and 5).
+    - a. `LastScan.lua`: every commodity search answer (`COMMODITY_SEARCH_RESULTS_UPDATED` / `_ADDED`: the material
+       scan, Post, Stand, the undercut check, the Breakdown's Scan, a Buy search) of a material or an Arcane Salvager
+       tab item, and every item search of the Blueprint, leaves its price lines in `SalvagerDB.lastScan[itemID] = { t,
+       lines, partial }`: the cheapest `LastScan.MAX` (30), each `{ p = unit price, q = others' units, mine = yours, who
+       = the sellers' names the client gave (at most 3, "player" left out), n = its count of sellers }`; `partial` when
+       the client held only the first results or lines were left out. The next search replaces it. Not in the ledger,
+       so a backup does not carry it (market data). It listens from its own file: Prices.lua is unchanged.
+    - b. The Breakdown window: at its top "Auction house  last scan 3 min ago" (live) and its table Seller | Price each
+       | Units ("+N yours") | Units up to here (others' units at or under the price), sortable, the full inset width;
+       never scanned: "No scan of <material> yet: click Scan <material> at the auction house." The three tables share
+       the height (the scan's share 0.3 at first, `saved.scanSplit`; a bar under it moves it; each at least TABLE_MIN);
+       the window's smallest height is 410. Footer: Auction (opens the Auction window for the material), then Scan
+       <material>: one urgent commodity search through the Queue (`Prices.Refresh`, so the price follows); while a
+       purchase is on its way the Queue holds it and the button says so ("Scanning...", the reason on hover); off
+       away from the auction house with the reason.
+    - c. The Salvager Auction window (`AuctionWindow.lua`, `SalvagerAuctionFrame`): tabs Sell and Buy for one item,
+       `ns.Auction.Open(itemID, "sell" | "buy")` (no tab: Sell when you hold some and it is a commodity, else Buy). It
+       replaces the Post window: Sell is the Post form as it was (Post.lua builds it into the window, `Post.BuildPanel`;
+       its frame keeps the name `SalvagerPostFrame`), its Cancel now Close; Post.Open opens the Sell tab, away from the
+       auction house or with none in the bags at once with the last price and Post off with the reason (until 0.4.1 it
+       printed and did nothing). The Blueprint cannot be posted (PostCommodity): its Sell tab says so. The window stays
+       open when the auction house closes (Post, Buy, Search again off, with the reason).
+    - d. Buy: the left form as Post's (Quantity, of N listed by others; Cost of the cheapest N; Avg price each and the
+       dearest; Price now; In your stock; Your gold; the 5 % ceiling note), the last scan's table at the right (a click
+       on a line sets the quantity to its Units up to here), the footer Search again | Buy cheapest N | Close. Buy is
+       `Buy.Click` (SDD 128e): one click buys; off with `Buy.Can`'s reason while the auction house answers, another
+       purchase is on its way, too few are listed, or gold is short, and on again the moment it can (checked each tick
+       while it shows). The Blueprint: "Buy cheapest" on its cheapest auction by the single-auction path (the mouse on
+       Buy searches it again when its search is not current). After a purchase is answered the item is searched again.
+    - e. Crafting booked (`Crafted.lua`): `UNIT_SPELLCAST_SUCCEEDED` of the player with spell 1263056, once per cast GUID,
+       takes the reagents out of stock at their cost (`Ledger.Take`, known-cost units first, as a sale) and adds that
+       cost to `ledger.crafted`; each craft is a record in `ledger.crafts` (the newest 500, `Util.Cap`). The Arcane
+       Salvager gets no stock of its own (it is no material). The books' check: paid + materials bought + carried in =
+       sales' cost + stock + crafted (`Ledger.Books().crafted`). Reports, Books check: the lines "Materials bought" and
+       "Less the reagents of your crafts". An INFO `ledger` line "crafted 1x Arcane Salvager: ...".
+    - f. Specs: `spec/lastscan_spec.lua`, `spec/auction_spec.lua`, `spec/crafted_spec.lua`; tight and fit open the
+       Auction window (both tabs) where they opened Post; tight checks the Breakdown and the Auction window scanned, never
+       scanned, with a purchase on its way and with the auction house closed; the sim draws the window `auction` and the
+       states `lastscan-never`, `lastscan-some`, `lastscan-closed` (where the source has the files).
+    - g. The AH button (0.4.5): a last column "AH" in the Materials tab, the Materials window (it replaced Post) and the
+       Arcane Salvager tab, `ns.Auction.Open(itemID)` (Sell when you hold some, else Buy; its tooltip says which), off
+       for Runed Golden Rod with the reason (`Auction.ButtonState`). `spec/ahbutton_spec.lua`.
+    - h. Every cell of a last-scan table has its own colour code: the client's reused font string drew a plain cell in
+       the colour of the text it had before (the grey empty note), so the first row read grey. Unknown seller grey,
+       names and numbers white, You gold. `spec/scancolour_spec.lua` (the note first, then lines, and back).
+134. **Price sanity: thin markets and TSM as a second source** (0.4.2, the agent's brief of 2026-11-28 on the user's
+    standing order, branch prices; open request 7). Measured: the user's prices against TSM's AppHelper data of that
+    day, most within 10-20 %; two far over Normal-Horde's: Large Glimmering Shard and Small Radiant Shard. The saved
+    scans keep no price lines, only price, lowest and units listed; the history of 2026-11-28 shows what happened:
+    Large Glimmering Shard's cheapest listing jumped from 54.00s to 98.33s (308 units, then 703 at 92.20s; valued at
+    the ceiling, 62.48s); Small Radiant Shard had 8 units listed in all, at 1g99s99c (valued 1g04s63c, 1.25 × the
+    24 h median). In both scans the 20 units came from one line, so the cut inside a scan (a) changes neither; the
+    ceiling (b) and TSM (c-e) do. TSM's data of that day (copper): Large Glimmering Shard market value 3998
+    Normal-Horde, 5659 PvP-Horde; Small Radiant Shard minimum buyout 7235 / 8699, market 7570 / 8712; Soul Dust market
+    425 / 460. The user's last scans (4900, 8699, 437) match PvP-Horde's minimum buyouts almost to the copper: his
+    realm is PvP-Horde.
+    - a. A thin scan (3): the cheapest `priceUnits` units' average, unless the most expensive unit taken costs more
+       than `Prices.THIN_SPAN` (1.5) × the cheapest: then the units-weighted lower median of those units
+       (`Prices.PriceOfLines`). The median, not "the lines up to a cut": a cut at 1.5 × the cheapest lets one cheap
+       unit (1 at 10s, 19 at 80s) set the price; the median gives 80s there, and 80s for 6 at 72.35s, 6 at 80s, 8 at
+       1g99s99c (average 1g22s). Logged as INFO `scan` with the average it replaced (`kv.average`). Dust (one line of
+       20 at 4.37s, or lines within 1.5 ×): unchanged.
+    - b. The ceiling's thin market (67b): fewer units listed than `priceUnits` (was: under 5) caps the price at the
+       24 h median. Small Radiant Shard's scan of 8 units: 1g04s63c → 83.70s. A scan of 20 units or more: unchanged
+       (1.25 × the median).
+    - c. `Tsm.lua` (pure, the API passed in): TSM's values only through its public `TSM_API.GetCustomPriceValue(source,
+       "i:<id>")` with AuctionDB's sources `DBMinBuyout`, `DBRecent`, `DBMarket` (TSM's realm), `DBAltMinBuyout`,
+       `DBAltRecent`, `DBAltMarket` (the "alt realm" set in TSM's own settings) and `DBRegionMarketAvg`; each call in
+       pcall, a missing value or an error counts as none; cached 5 min per item, 30 s when TSM had nothing (it may not
+       have loaded its data yet). No TSM_API (TSM not installed): nothing, prices as before; no dependency.
+       Facts read from TSM 4.15 (no code taken): on Forever TSM names its realm from the game rules (PvP rules →
+       "PvP", else "Normal", plus the faction: "PvP-Horde"), as `GetRealmName` gives nothing (75b); it loads that
+       realm's data, its alt realm's and the region's, and no other realm's.
+    - d. The realm (`settings.tsmRealm`): "auto" (default): TSM's realm, that is the player's, when TSM has values of
+       it; else of the alt realm and the region the one whose market values lie closest to the last scans (the
+       median of |ln(TSM ÷ ours)| over the materials scanned in the last day, `Tsm.Choose`, `Tsm.Gap`); worked out
+       again every 5 minutes, a change logged as INFO `scan` "TSM prices: your realm's values (...)". "realm", "alt",
+       "region": that one. The Options row (a one-choice dropdown "TSM prices from": Automatic, Your realm, TSM's
+       other realm, Region) is added with the Options rebuild.
+    - e. Outlier guard: our price (after the ceiling) over `Tsm.GUARD` (1.5) × TSM's market value of that kind (the
+       region's when it has none) takes that value. `ns.PriceInfo` src "guard", marked `~` (`ns.PriceMark`), its note
+       "TSM's market value N, yours M: the lower is used" (`ns.PriceNote`; the material tooltip shows it); a WARN
+       `scan` record at the scan. Large Glimmering Shard at the ceiling 62.48s: 39.98s with Normal-Horde's data,
+       unchanged with PvP-Horde's (1.5 × 56.59s = 84.89s).
+    - f. Gap filler: no price of ours fresher than a day (own, then the other essence form) → TSM's pessimistic
+       value: the lowest of that kind's minimum buyout, recent and market value, else the region's market value (src
+       "tsm", marked "TSM" in grey; the age cell `ns.PriceAgeText`: "TSM, 3 h old"). As the lowest of TSM's values,
+       a buy limit never rests on more than it. No TSM value: the old price (older than a day) or the other form's,
+       as before. Order: own fresh, pair fresh, TSM, own old, pair old (until 0.4.1 an old own price came before a
+       fresh pair).
+    - g. The age of TSM's data: TSM_API gives none. The TOC loads Salvager after TSM (`OptionalDeps:
+       TradeSkillMaster`) and so before its AppHelper, whose data file hands each data set to TSM's global
+       `TSM_APPHELPER_LOAD_DATA(tag, realm, text)`: `Tsm.Hook` wraps it once, notes the text's `downloadTime` (its
+       first 64 characters only) and passes every call on unchanged. Age = now − the newest
+       `AUCTIONDB_NON_COMMODITY_DATA` (realm, alt) or `AUCTIONDB_REGION_STAT` (region) download; not known → "TSM".
+    - h. `settings.tsmPrices` (on): off = TSM is not asked. Its Options box, and the marks in the tables
+       (`ns.PriceMark(ns.PriceInfo(id))` before the price, `ns.PriceAgeText` in the age cell, `ns.PriceNote` on the
+       row's hover), are wired at the merge: the window files are not in this branch. `spec/prices_spec.lua` (the
+       scans of 2026-11-28 as fixtures: game prices only).
+135. **Reports of 2026-11-28: Sales titles each or total, SV/EV %, gear bought under a pricing fault, the camp
+    planner** (stream F; open requests 9-12 of 2026-11-28).
+    - a. Sales tables (the Ledger's Open auctions, Sold, History): `Material | Status or Sold | Time or Collected |
+       Price each | Price total | You get (You got) | Cost | Profit total | Profit each`, each money title with its
+       help. Profit each = Profit total ÷ the units with a known cost ("not known" where none); empty for an auction
+       that expired or was cancelled (no unit sold). It is at the right of Profit total, the column it comes from.
+    - b. Accuracy, By band: `SV/EV %` after `AP/EP %` = (Sold value − Average value) ÷ Average value, in percent;
+       green above, red below, with its sign; grey with "*" under 20 disenchants or when more than half of the row's
+       materials are not sold yet; "-" with no Average value. Why: the profit is a small part of the value, so 3 %
+       less value reads as about 15 % less profit in AP/EP %; the two side by side tell a value error from a
+       profit error.
+    - c. Gear bought under a pricing fault (`Fault.lua`, pure; `Fault.Find(disenchants)`), a disenchant with a known
+       cost that is (1) marked `pricingFault` (a one-time repair may set it: none does yet), or (2) judged at the
+       purchase as other gear (`judged` q/cls/band not the record's own: the fault of 66, the test of
+       `Gold.Losses`), or (3) without `judged` (bought before it was kept, or a restored or mail purchase), its
+       Average value when bought nearer (as a ratio) to the median Average value when bought of another quality of
+       the same gear type and band than to its own band's, where the two medians are at least `Fault.APART` (1.5)
+       times apart, each from at least `Fault.PEERS` (2) records judged right. On a copy of the user's data
+       (2026-11-28 03:55): 871 disenchants, 712 with `judged`, none judged wrong; rule (3) finds exactly the two Red
+       Mageweave Headbands of 2026-11-26 02:22 UTC (Uncommon Armor 46-50, valued at 2g 23s 28c each, the Rare 46-50
+       median 2g 17s 53c, their own band's 84s 94c). No name or item is written in the code.
+    - d. The Accuracy view: they leave All bands and the bands (their own `keep` on `Ledger.Accuracy`), and come last
+       as a section "Bought under a pricing fault  N pieces" with its own totals (a heading that opens and closes,
+       `fault` in the view's closed headings), one row per piece under it, newest first, its hover says why (the
+       band it was valued as, or the two medians). All bands' hover says how many are left out. By material keeps
+       them: their materials were valued at the right prices. Rolled-up days (126) are not told apart: after 30 days
+       the pieces are in the archive's sums with the others.
+    - e. The camp planner, the Reports' sixth tab "Camp" (`Camp.lua` pure, `CampView.lua` the rows, `ReportsWindow`
+       the layout; no filter row: it is for now, not a period). `Camp.Plan`: room for gear to buy = the least of
+       the free bag slots less the pieces still in the mail, and the pieces a camp can disenchant
+       (`Camp.MINUTES` 15, 76, ÷ the pace) less the pieces bought in the bags and in the mail; the listings on offer
+       (`Scanner.deals`, not those being bought; their Avg profit as the scan computed it, with or without the
+       Salvager's bonus as the main window's box says, a statement line says which) are taken the best Avg profit
+       first (a tie: the cheaper), one slot each, skipping what the gold left does not pay; a piece of no profit is
+       never taken. What limits it: no Arcane Salvager in the bags, else bag slots or time (the one that filled),
+       else gold (pieces skipped for it), else the listings. `Camp.Pace`: the median gap of two disenchants with the
+       Salvager within 30 s, from 10 gaps; before that the first camp's 150 s for 36 (74). Materials need no slot
+       of their own: each disenchant frees its piece's slot first. Its tables: a statement (Salvagers in the bags,
+       free bag slots, pieces in the mail and in the bags, pieces a camp can disenchant, gold at hand, valued with
+       the bonus, what limits the camp) and the bands (`Band | On offer | Avg profit per bag slot | Pieces to buy |
+       Gold to pay | Avg profit`, by Avg profit per bag slot of the pieces on offer, the best first; the band named in
+       full, "Uncommon Armor 26-30", as the list is a buy order and not the grouping of 80; "Next camp" totals last).
+       An empty table says to run a gear scan.
+    - f. Specs: `spec/reports_spec.lua` (a-d), `spec/camp_spec.lua` (e); the tight, fit and sim gates click the new
+       tab and columns like every other.
 136. **The macros' icons: a file ID or the bare texture name, never a path** (the user, 2026-11-28: "You didn't
     give the macro an icon, so I can't assign it to any bars"). Cause: 0.4.1 called `CreateMacro` with a full path
     (`Interface\Icons\INV_Misc_Coin_01`), and the macros got no icon.

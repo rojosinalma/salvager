@@ -3,7 +3,7 @@ local M = {}
 
 function M.load()
     local ns = {}
-    for _, file in ipairs({ "Util", "Data", "NoDisenchant", "Model", "Ledger", "History", "Journal", "Statement", "Competition",
+    for _, file in ipairs({ "Util", "Data", "NoDisenchant", "Model", "Ledger", "History", "Tsm", "Journal", "Statement", "Competition",
         "Craft" }) do
         local chunk = assert(loadfile("Salvager/" .. file .. ".lua"))
         chunk("Salvager", ns)

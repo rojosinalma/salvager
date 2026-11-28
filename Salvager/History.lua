@@ -96,12 +96,13 @@ end
 History.CEILING_WINDOW = 24 * 3600   -- seconds of history the ceiling looks at
 History.CEILING_POINTS = 3           -- points it needs
 History.CEILING_RISE = 1.25          -- how far over the median a price may go
-History.THIN_UNITS = 5               -- fewer units listed than this: the price is no more than the median
+History.THIN_UNITS = 20              -- fewer units listed than this: the price is no more than the median
 
 --- The highest price each a material may be valued at now, from its own history: a thin market (one silly
 --- listing) cannot raise the value of a whole band. nil when the history is too short to say.
 --- @param units number|nil  units the price now rests on
-function History.Ceiling(state, matID, now, units)
+--- @param thinUnits number|nil  fewer units than this = a thin market (the price setting's units; THIN_UNITS)
+function History.Ceiling(state, matID, now, units, thinUnits)
     local ps = {}
     for _, pt in ipairs(state[matID] or {}) do
         if pt.p and pt.t >= now - History.CEILING_WINDOW then ps[#ps + 1] = pt.p end
@@ -110,7 +111,7 @@ function History.Ceiling(state, matID, now, units)
     table.sort(ps)
     local mid = math.floor((#ps + 1) / 2)
     local median = (#ps % 2 == 1) and ps[mid] or (ps[mid] + ps[mid + 1]) / 2
-    if units and units < History.THIN_UNITS then return math.floor(median + 0.5) end
+    if units and units < (thinUnits or History.THIN_UNITS) then return math.floor(median + 0.5) end
     return math.floor(median * History.CEILING_RISE + 0.5)
 end
 

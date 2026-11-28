@@ -12,9 +12,24 @@ local Window = { view = "sales" }
 ns.LedgerWindow = Window
 
 local GREY, GOLD, GREEN, RED = "|cff808080", "|cffffd100", "|cff40ff40", "|cffff4040"
-local PROFIT_HELP = { "Profit", "What you got after the cut minus what the materials cost you, for the units with a "
-    .. "known cost only. \"+3?\" in Cost = 3 units with no recorded cost, left out. An auction that expired or was "
-    .. "cancelled shows the deposit the auction house kept, as a loss." }
+-- The Sales tables' money columns (item 12 of 2026-11-28): each title says whether it is one unit's or the row's.
+local PRICE_EACH = { "Price each", 64, "RIGHT", help = { "Price each", "The price of one unit, before the auction house "
+    .. "cut." } }
+local PRICE_TOTAL = { "Price total", 76, "RIGHT", help = { "Price total", "Price each times the units of the row, "
+    .. "before the cut: what the buyer pays." } }
+local YOU_GET = { "You get", 76, "RIGHT", help = { "You get", "Price total after the auction house cut: the money "
+    .. "that comes by mail for every unit of the row." } }
+local YOU_GOT = { "You got", 76, "RIGHT", help = { "You got", "Price total after the auction house cut: the money "
+    .. "that came by mail for every unit of the row." } }
+local COST = { "Cost", 84, "RIGHT", help = { "Cost", "What every unit of the row cost you: their share of what you "
+    .. "paid for the gear they came from.", "\"+3?\" = 3 units with no recorded cost, left out of the cost and the "
+    .. "profit." } }
+local PROFIT_TOTAL = { "Profit total", 76, "RIGHT", help = { "Profit total", "What you get after the cut minus what "
+    .. "the materials cost you, for every unit of the row with a known cost.", "\"+3?\" in Cost = 3 units with no "
+    .. "recorded cost, left out.", "An auction that expired or was cancelled shows the deposit the auction house kept, "
+    .. "as a loss." } }
+local PROFIT_EACH = { "Profit each", 64, "RIGHT", help = { "Profit each", "Profit total divided by the units with a "
+    .. "known cost: what one unit made.", "Empty for an auction that expired or was cancelled: no unit sold." } }
 local INDENT = 22
 -- The longest countdown (an auction runs up to 48 hours): the Time columns keep this width while they count.
 local COUNTDOWN_MAX = "00:00:00"
@@ -90,7 +105,14 @@ local COLUMNS = {
             "The difference between Actual profit (AP) and Average profit (EP), in percent of the Average profit: how "
             .. "much more (+) or less (-) the gear made than the Gear tab said when you bought it. "
             .. "- = no average profit to compare with."
-            .. " Grey: a gap from a forecast, not gold you gained or lost." } } },
+            .. " Grey: a gap from a forecast, not gold you gained or lost." } },
+        { "SV/EV %", 46, "RIGHT", help = { "SV/EV %",
+            "The difference between Sold value (SV) and Average value (EV), in percent of the Average value: how far "
+            .. "what the materials really sold for is from the average value the Gear tab showed when you bought.",
+            "It compares values, not profits. The profit is a small part of the value, so a small gap here is a large "
+            .. "one in AP/EP %: 3 % less value can be 15 % less profit.",
+            "Grey with * = fewer than 20 disenchants, or more than half of the row's materials not sold yet: too few "
+            .. "to judge." } } },
     accMats = { { "Material", 170 }, { "Units", 44, "CENTER" },
         { "Disenchant value each (DV)", 80, "RIGHT", help = { "Disenchant value each (DV)", "The average market price of "
             .. "one unit at the moment you disenchanted, after the auction house cut." } },
@@ -107,13 +129,11 @@ local COLUMNS = {
         { "Time", 62, "RIGHT", sample = COUNTDOWN_MAX, help = { "Time", "A sold auction: the time until its money arrives by mail. "
             .. "An auction still for sale: the time until it ends. It counts down from the last time the addon read "
             .. "your auctions (see \"as of\" above)." } },
-        { "Each", 64, "RIGHT" }, { "Price", 76, "RIGHT" },
-        { "You get", 76, "RIGHT" }, { "Cost", 84, "RIGHT" }, { "Profit", 76, "RIGHT" } },
+        PRICE_EACH, PRICE_TOTAL, YOU_GET, COST, PROFIT_TOTAL, PROFIT_EACH },
     history = { { "Material", 150 },
         { "Sold", 110, help = ns.TimeHelp("Sold", "When it sold (an auction that expired or was cancelled: when that was).") },
         { "Collected", 110, "LEFT", help = ns.TimeHelp("Collected", "When you took the money of this sale from the mail.") },
-        { "Each", 64, "RIGHT" }, { "Price", 76, "RIGHT" },
-        { "You got", 76, "RIGHT" }, { "Cost", 84, "RIGHT" }, { "Profit", 76, "RIGHT", help = PROFIT_HELP } },
+        PRICE_EACH, PRICE_TOTAL, YOU_GOT, COST, PROFIT_TOTAL, PROFIT_EACH },
     -- The Sales view's third subtab: who undercuts you (SDD 109).
     competition = { { "Name", 150, help = { "Name", "The seller whose listing was under the price of one of your "
             .. "auctions of that material, as the auction house names them. Unknown seller: the client did not give a "
@@ -134,9 +154,10 @@ local COLUMNS = {
     paid = { { "Material", 150 },
         { "Sold", 110, help = ns.TimeHelp("Sold", "When it sold (an auction that expired or was cancelled: when that was).") },
         { "Time", 62, "RIGHT", sample = COUNTDOWN_MAX, help = { "Time", "The time until the money of this sale arrives by mail." } },
-        { "Each", 64, "RIGHT" }, { "Price", 76, "RIGHT" },
-        { "You get", 76, "RIGHT" }, { "Cost", 84, "RIGHT" }, { "Profit", 76, "RIGHT", help = PROFIT_HELP } },
+        PRICE_EACH, PRICE_TOTAL, YOU_GET, COST, PROFIT_TOTAL, PROFIT_EACH },
 }
+
+Window.COLUMNS = COLUMNS   -- (the specs read the titles)
 
 local f, list, summary, tabs = nil, nil, nil, {}
 local checkButton, cancelButton, autoButton
@@ -253,6 +274,8 @@ local function signed(c)
     if not c then return "" end
     return (c >= 0 and GREEN or RED) .. ns.Money(c) .. "|r"
 end
+--- One unit's share of `total` over `n` units, rounded to the copper.
+local function each(total, n) return math.floor(total / n + 0.5) end
 local function itemName(itemID, link)
     return link or (ns.GetItemInfo(itemID)) or ("item " .. tostring(itemID))
 end
@@ -759,7 +782,7 @@ function Window.ListingRows()
             cells = { r.qty .. "x " .. ((r.link and r.link:match("%[(.-)%]")) or ns.MaterialName(r.itemID)), status,
                 countdown(left),
                 ns.Money(r.each), ns.Money(gross), ns.Money(net), cost and ns.Money(cost) or (GREY .. "not known|r"),
-                cost and signed(net - cost) or "" },
+                cost and signed(net - cost) or "", cost and signed(each(net - cost, r.qty)) or "" },
         }
       end
     end
@@ -795,16 +818,16 @@ function Window.SoldRows(history)
                 itemID = s.id,
                 cells = { (s.qty or 0) .. "x " .. ns.MaterialName(s.id), when(s.t),
                     GREY .. (s.lost == "cancelled" and "cancelled" or "expired") .. "|r", "", "",
-                    signed(s.net), "", signed(s.profit) },
+                    signed(s.net), "", signed(s.profit), "" },
             }
         else
-            local cost, profit
+            local cost, profit, profitEach
             if tracked <= 0 then
-                cost, profit = GREY .. "not known|r", GREY .. "not known|r"
+                cost, profit, profitEach = GREY .. "not known|r", GREY .. "not known|r", GREY .. "not known|r"
             else
                 -- "+3?" = units with no known cost: they are left out of the profit.
                 cost = ns.Money(s.cost) .. ((s.untracked or 0) > 0 and (GREY .. " +" .. s.untracked .. "?|r") or "")
-                profit = signed(s.profit)
+                profit, profitEach = signed(s.profit), signed(each(s.profit, tracked))
             end
             local left, built = due and dueOf(s), time()
             rows[#rows + 1] = {
@@ -817,7 +840,7 @@ function Window.SoldRows(history)
                     when(s.t),
                     due and (GOLD .. countdown(left) .. "|r") or (s.paidAt and when(s.paidAt) or (GREY .. "-|r")),
                     ns.Money(math.floor(s.gross / s.count + 0.5)),
-                    ns.Money(s.gross), ns.Money(s.net), cost, profit },
+                    ns.Money(s.gross), ns.Money(s.net), cost, profit, profitEach },
             }
         end
       end
@@ -908,6 +931,16 @@ local function profitShare(actual, expected)
     return toned(pct, (pct > 0 and "+" or "") .. pct .. "%")
 end
 
+--- SV/EV %: how far the Sold value is from the Average value when bought, in percent of it (item 10 of 2026-11-28).
+--- Grey with "*" where it rests on few data: under 20 disenchants, or most of the materials not sold yet.
+local function valueShare(b)
+    if not b.promised or b.promised == 0 then return GREY .. "-|r" end
+    local pct = math.floor((b.sold - b.promised) / b.promised * 100 + 0.5)
+    local text = (pct > 0 and "+" or "") .. pct .. "%"
+    if b.n < 20 or (b.units > 0 and b.soldUnits < b.units / 2) then return GREY .. text .. "*|r" end
+    return toned(pct, text)
+end
+
 --- Accuracy, by band: what was promised, what the disenchants gave, what the sales brought.
 --- The Accuracy view's filters and closed headings (saved).
 local function accuracyFilter()
@@ -918,14 +951,46 @@ local function accuracyFilter()
 end
 Window.AccuracyFilter = accuracyFilter
 
---- The Accuracy filter as a test of one disenchant (the filter read once, not per record).
-local function accuracyKeep()
+--- The Accuracy filter as a test of one disenchant (the filter read once, not per record). With `faults`
+--- (ns.Fault.Find): only the records under a pricing fault (`want` true) or only the others (false).
+local function accuracyKeep(faults, want)
     local x = accuracyFilter()
-    return function(r) return filterPasses(x, r.classID, r.quality, r.ilvl or r.band, r.salvager and true or false) end
+    return function(r)
+        if faults and (faults[r] ~= nil) ~= want then return false end
+        return filterPasses(x, r.classID, r.quality, r.ilvl or r.band, r.salvager and true or false)
+    end
+end
+
+--- The disenchants bought under a pricing fault (ns.Fault, SDD 135), found once per refresh.
+function Window.Faults() return ns.Fault.Find(ns.db.ledger.disenchants) end
+
+local FAULT_LABEL = "Bought under a pricing fault"
+local FAULT_HELP = { FAULT_LABEL, "Gear the scan valued as something it was not when you bought it: its Average value "
+    .. "(EV) was the value of other gear, so it is no forecast of what this gear gives (SDD 66: late pages of one "
+    .. "quality's browse were judged as the next quality's).",
+    "Left out of All bands and of the bands above, so the forecast's errors there are its own.",
+    "Found by its record: the judgment kept at the purchase names other gear, or (gear bought before that was kept) its "
+    .. "Average value when bought is nearer to another quality's than to its own band's. Point at a piece for which." }
+
+--- Why one piece is under a pricing fault, for its hover.
+local function faultWhy(r, x)
+    local band = ns.QualityText(r.quality) .. " " .. (ns.CLASS_LABEL[r.classID] or "?") .. " "
+        .. ns.BandRange(r.quality, r.band)
+    if x.why == "marked" then return band .. ": marked by a repair as bought under a pricing fault." end
+    if x.why == "judged" then
+        local j = r.judged
+        return string.format("%s: valued as %s %s %s when you bought it.", band, ns.QualityText(j.q),
+            ns.CLASS_LABEL[j.cls] or "?", ns.BandRange(j.q, j.band))
+    end
+    return string.format("%s: Average value when bought %s, as %s gear of its band (valued at %s, the median), not "
+        .. "as its own (%s).", band, ns.Money(r.evAtBuy), ns.QualityText(x.as), ns.Money(math.floor(x.other + 0.5)),
+        ns.Money(math.floor(x.own + 0.5)))
 end
 
 function Window.AccuracyBandRows()
-    local acc = Ledger.Accuracy(ns.db.ledger, accuracyKeep())
+    local faults = Window.Faults()
+    local acc = Ledger.Accuracy(ns.db.ledger, accuracyKeep(faults, false))
+    local faulty = ns.Fault.Count(faults) > 0 and Ledger.Accuracy(ns.db.ledger, accuracyKeep(faults, true)) or nil
     local rows = {}
     local function row(b, name, group)
         local few = b.n < 20
@@ -933,14 +998,23 @@ function Window.AccuracyBandRows()
             ns.Money(b.paid), ns.Money(b.promised), ns.Money(b.got), share(b.got, b.promised), ns.Money(b.sold),
             share(b.sold, b.got) .. ((b.units > 0 and b.soldUnits < b.units / 2) and (GREY .. "*|r") or ""),
             gap(b.promised - b.paid), signed(math.floor(b.sold + 0.5) - b.paid),
-            profitShare(math.floor(b.sold + 0.5) - b.paid, b.promised - b.paid) } }
+            profitShare(math.floor(b.sold + 0.5) - b.paid, b.promised - b.paid), valueShare(b) } }
     end
-    if acc.total.n == 0 then
+    local faultN = faulty and faulty.total.n or 0
+    if acc.total.n == 0 and faultN == 0 then
         rows[1] = note("Nothing to compare yet, or nothing under these filters: it needs gear you bought and then "
             .. "disenchanted.")
         return rows
     end
-    row(acc.total, GOLD .. "All bands|r", true)
+    if acc.total.n == 0 then
+        rows[1] = note("Nothing to compare under these filters but the gear bought under a pricing fault, below.")
+    else
+        row(acc.total, GOLD .. "All bands|r", true)
+        if faultN > 0 then
+            rows[#rows].tip = { "All bands", string.format("%s bought under a pricing fault left out: the last "
+                .. "section.", pieces(faultN)) }
+        end
+    end
     -- Grouped the one way (ns.GroupedRows): gear type, quality, then each band by its range, with totals.
     local FIELDS = { "n", "paid", "promised", "got", "sold", "units", "soldUnits" }
     local function sum(bands)
@@ -959,6 +1033,27 @@ function Window.AccuracyBandRows()
     for _, r in ipairs(ns.GroupedRows(acc.bands, function(b) return made(b, "") end,
         function(of, label) return made(sum(of), label, true) end, INDENT, opts)) do
         rows[#rows + 1] = r
+    end
+    -- The gear bought under a pricing fault (item 11 of 2026-11-28): a section of its own, with its totals, one row
+    -- per piece under it (UI.md Tables 3, 15).
+    if faultN > 0 then
+        local head = made(faulty.total, GOLD .. FAULT_LABEL .. "|r" .. GREY .. "  " .. pieces(faultN) .. "|r", true)
+        head.tip = FAULT_HELP
+        rows[#rows + 1] = head
+        if ns.HeadingToggle(head, opts.collapsed, "fault", opts.changed) then
+            local shown, keep = {}, accuracyKeep()
+            for r in pairs(faults) do
+                if keep(r) then shown[#shown + 1] = r end
+            end
+            table.sort(shown, function(a, b) return (a.t or 0) > (b.t or 0) end)
+            for _, r in ipairs(shown) do
+                local one = Ledger.Accuracy(ns.db.ledger, function(x) return x == r end).total
+                local p = made(one, itemName(r.itemID, r.link))
+                p.indent, p.link, p.itemID = INDENT, r.link, r.itemID
+                p.tip = { itemName(r.itemID, r.link), faultWhy(r, faults[r]), "Bought " .. when(r.boughtAt or r.t) .. "." }
+                rows[#rows + 1] = p
+            end
+        end
     end
     return rows
 end

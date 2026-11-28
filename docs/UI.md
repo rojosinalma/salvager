@@ -94,6 +94,9 @@ reply must say so.
    narrower) is too narrow, the column chooser (⋮) shows it unticked with the reason on hover, and its own tooltip
    names the ones left out (no note at the titles: it took room, the user 2026-11-28). Money of 1 gold or more shows gold and silver only in a cell, the copper on the row's hover; a value that
    rests on few results or sales is grey with "*", the column's help and the row's hover say what it means.
+   A material price has one mark before it, and its hover says what it means (SDD 134): "*" the last price seen
+   (the last scan found none), "~" from the other essence form or TSM's market value (ours was over 1.5 × it), grey
+   "TSM" TSM's value filling a missing or day-old price, its age cell grey "TSM, 3 h old".
    Three gates hold this, and the numbers are ratcheted (they may only get better, `spec/ratchet.json`, `make
    ratchet`): `spec/tight_spec.lua` (typical data, every window, view and size, in `make check`, the addon's own
    self-check silent too; `spec/textwidth_spec.lua`: the stand-in and the width authority against widths the client
@@ -154,6 +157,16 @@ reply must say so.
     says how much higher or lower than the day's average, on how many prices; the titles' help names the clock.
 21. A picked row (the Charts' picked one, the Disenchant panel's next piece) has the band of a heading but is no
     heading (`picked`, not `group`): it sorts with the other rows, and a click on a row never changes their order.
+22. Money columns that can be one unit's or a row's say which in the title (the Ledger's Sales: "Price each", "Price
+    total", "Profit total", "Profit each"); "You get" and "Cost" are the row's, and their help says so. A comparison of
+    values sits next to the comparison of profits it explains (Accuracy: "AP/EP %", then "SV/EV %"). Records whose
+    forecast was no forecast (gear bought under a pricing fault) are a section of their own with its own totals, left
+    out of the totals above it; its heading's hover says why (Accuracy, SDD 135).
+
+23. A last-scan table (the Breakdown window's top, the Auction window's Buy tab, SDD 132): Seller | Price each | Units
+    | Units up to here, cheapest first and sortable; the age of the scan in the heading ("Auction house  last scan 3
+    min ago", live); your units at a price as "+N yours" and "You" among its sellers. Never scanned: "No scan of
+    <material> yet: click Scan <material> at the auction house."
 
 ## Statements
 
@@ -224,6 +237,10 @@ reply must say so.
     disenchant window opens seemingly random after I close it"). Closed by the player, it stays closed until that
     event is over (the Disenchant panel: until the batch is done, SDD 130); a /reload never opens it; an Options box
     turns the opening off; opened by hand it always opens. Each opening by itself is one Log line with its reason.
+
+12. The Salvager Auction window (SDD 132): one item, tabs Sell (the Post form) and Buy, opened by one function,
+    `ns.Auction.Open(itemID, "sell" | "buy")` (no tab: Sell when you hold some, else Buy). It stays open away from the
+    auction house; Post, Buy and the searches are off there, with the reason.
 
 ## Data
 

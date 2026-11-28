@@ -65,8 +65,15 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    Two macros are made at the first login: **Salvager Buy** (clicks Buy Top) and **Salvager DE** (clicks the
    Disenchant button). Drag them from `/macro` to your bars or bind them to keys; Options, "Create the macros again",
    makes a deleted one again and gives the macros their icons back if they have none.
-6. **Materials** shows price, stock, average cost and break-even. **Post** sells what is in your bags at
-   1 copper under the lowest listing; a warning sign shows when that is below your break-even.
+6. **Materials** shows price, stock, average cost and break-even. **AH** (the last column of the Materials tab,
+   the Materials window and the Arcane Salvager tab) opens the **Salvager Auction** window: on its **Sell** tab when
+   you hold some (it posts at 1 copper under the lowest listing; a warning sign shows when that is below your
+   break-even), else on **Buy**. Its **Buy** tab buys the cheapest units of the item at the price lines of the last scan: type how many, one click on "Buy cheapest N" buys them (it says why
+   when it cannot: the auction house is busy, another purchase is on its way). What you buy goes into your stock at
+   what it cost. A click on a material opens its **Breakdown**: at its top the last auction house scan of it (each
+   price line, its sellers, yours marked, how old the scan is); **Scan <material>** searches it again, **Auction**
+   opens the Salvager Auction window for it. Crafting an Arcane Salvager takes its Vision Dust and Lesser Nether
+   Essence out of your stock at their cost; the Reports' books check shows it.
    **Pop out** moves the materials list to a window of its own; close it to put the list back.
    **Highest at** and **Lowest at**: the 3 hours of the day when a material's price is highest (sell then) and
    lowest (buy then), from its prices of the last 14 days; hover the row for how much higher or lower than the day's
@@ -87,7 +94,10 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    your auctions (listed, sold and waiting for the money, undercut; ▶ next to Check undercuts checks them every
    minute while the auction house is open), who undercuts you (Competition: each seller under your price, how
    often, on which materials, by how much, and what it cost you) and the sales already paid with their
-   profit, and how close the forecasts came (Accuracy).
+   profit (each Sales title says whether it is one unit's or the row's: Price each, Price total, Profit total,
+   Profit each), and how close the forecasts came (Accuracy: SV/EV % next to AP/EP % shows how far the sold value
+   was from the average value, so a small value error is not read as a large profit error; gear bought under a
+   pricing fault, valued as other gear, is in a section of its own, out of the other rows).
    Point at a column title for what it means. **Log** opens the activity log: time, level (ERROR, WARN, INFO,
    DEBUG), category and message, with filters for each; point at a line for its details. `/salv log export` writes
    the whole log as text lines to the saved data (on disk after `/reload`, in
@@ -100,6 +110,9 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    Odds the game's disenchant table of every band against your own disenchants (tick "Show with and without the
    Salvager" for the dust and essence with its bonus apart), with the chance to lose at the buy limit; point at a
    band's "?" for its value, buy limit and prices. The button at the right of its filters pops it out.
+   Camp plans the next Arcane Salvager camp: your Salvagers, free bag slots and gold, how many pieces a 15-minute
+   camp can disenchant at your pace, and per band the gear on offer from the last gear scan, the best Avg profit
+   per bag slot first, with the pieces and gold the camp can take and what limits it.
    A heading of a grouped table (gear type, quality) opens and closes with a click; it stays as you left it.
    **Search** (first on the filter row of Reports, Charts and the Ledger's Purchases) shows the rows whose name has
    the text you type; the X in the box or Escape clears it. Every list of materials is in the Materials window's
@@ -134,6 +147,12 @@ your minimum profit.
   50 results; Options, "Starting chance of one extra dust or essence (%)", sets that start. It is included in the
   buy prices while the main window's **Arcane Salvager** box is ticked (`/salv salvager on|off`).
 - Material price: the average of the cheapest 20 units listed (your own listings left out).
+  When those 20 units reach listings over 1.5 × the cheapest, their median instead; when fewer than 20 units are
+  listed, never more than the median of the last 24 hours.
+- TradeSkillMaster (optional): when it is installed, its market value checks each material price; a price over
+  1.5 × TSM's is valued at TSM's and marked "~". A price that is missing or older than a day takes TSM's lowest value
+  (marked "TSM", with the age of TSM's data). TSM's values are those of your realm, or of the region or TSM's other
+  realm, whichever matches your last scans best, when TSM has none of yours.
 
 ## Cost tracking
 
