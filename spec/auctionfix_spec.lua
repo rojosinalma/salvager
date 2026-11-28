@@ -32,8 +32,8 @@ describe("The Auction window after the picture review (SDD 132i)", function()
         ns.LastScan.Put(DUST, { { p = 1832, q = 12, mine = 0, who = { "" } }, { p = 1900, q = 4, mine = 0, who = {} } },
             env.clock - 600)
         ns.Auction.Refresh()
-        assert.is_truthy(plain(sell.marketLines[1]:GetText()):find("16 units in 2 price lines at the last scan, 10 min ago",
-            1, true), plain(sell.marketLines[1]:GetText()))
+        assert.are.equal("Others listed 16 units in 2 price lines", plain(sell.marketLines[1]:GetText()))
+        assert.are.equal("At the last scan, 10 min ago", plain(sell.marketLines[2]:GetText()))
         local prices = {}
         for r = 1, sell.list.count do
             local row = sell.list.getRow(r)
@@ -71,8 +71,11 @@ describe("The Auction window after the picture review (SDD 132i)", function()
     end)
 
     it("14, 29: names the counts of the Sell tab in full, 'price lines' as the Buy tab does", function()
-        local ahead = plain(sell.marketLines[2]:GetText())
-        assert.is_truthy(ahead:find("^Ahead of your price: %d+ units in %d+ price lines?$"), ahead)
+        local ahead
+        for _, l in ipairs(sell.marketLines) do
+            if plain(l:GetText()):find("^Ahead") then ahead = plain(l:GetText()) end
+        end
+        assert.is_truthy(ahead and ahead:find("^Ahead of your price: %d+ units in %d+ price lines?$"), tostring(ahead))
         assert.is_nil(plain(sell.marketLines[1]:GetText()):find("listings", 1, true))
     end)
 
@@ -118,8 +121,28 @@ describe("The Auction window after the picture review (SDD 132i)", function()
         assert.is_truthy(plain(buy.marketLines[2]:GetText()):find("in 2 price lines", 1, true))
     end)
 
+    it("30: keeps the Sell tab's facts no wider than its table, scanned and closed (the sim's gate, 0.4.10)", function()
+        local lines = {}
+        for i = 1, 30 do lines[i] = { p = 1500 + i * 13, q = i * 4, mine = i % 6 == 0 and 5 or 0, who = { "" } } end
+        ns.LastScan.Put(DUST, lines, env.clock - 2 * 3600)
+        ns.Auction.Open(DUST, "sell")
+        local list = sell.list
+        local tableW = rawget(list, "neededWidth")
+        assert.is_number(tableW)
+        for i, l in ipairs(sell.marketLines) do
+            local w = l:GetStringWidth()
+            assert.is_true(w <= tableW, string.format("fact %d (%s) %.0f px, the table %.0f", i, plain(l:GetText()), w,
+                tableW))
+        end
+        -- And the window no wider than its table needs (+ the slack).
+        local f = _G.SalvagerAuctionFrame
+        assert.is_true(f:GetWidth() <= tableW + list.margin + 8, string.format("%.0f wide", f:GetWidth()))
+    end)
+
     it("30: is as tall as its form or its table needs, no taller; a long table grows it, up to its scroll", function()
         local f = _G.SalvagerAuctionFrame
+        ns.LastScan.Put(DUST, { { p = 1500, q = 24, mine = 0, who = { "" } }, { p = 1600, q = 30, mine = 0, who = {} } },
+            env.clock - 600)
         ns.Auction.Open(DUST, "buy")
         local short = f:GetHeight()
         assert.is_true(short < 430, "height " .. short)      -- (0.4.7: 430 whatever it showed)

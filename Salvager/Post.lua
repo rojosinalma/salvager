@@ -422,20 +422,27 @@ local function recalc()
     -- The other sellers: how much is listed, how much of it sells before you, how much is under your cost.
     local rows, c = Post.MarketRows(market, price, s.breakEven)
     local function lines(n) return n == 1 and "1 price line" or (n .. " price lines") end
+    -- (One fact a line, each no wider than the table under them: a long line made the window wider than its table,
+    -- the sim's gate, 0.4.10. UI.md Tables 2.)
+    local facts = {}
     if market.scanAge then
-        d.marketLines[1]:SetText(string.format("|cffffd100Others listed|r %d units in %s %s", market.units,
-            lines(market.listings), "|cff808080at the last scan, " .. ns.LastScan.AgoText(market.scanAge) .. "|r"))
-    elseif market.note and not market.scanAge then
-        d.marketLines[1]:SetText("|cffffd100Others list|r |cff808080not known: not searched|r")
+        facts[#facts + 1] = string.format("|cffffd100Others listed|r %d units in %s", market.units, lines(market.listings))
+        facts[#facts + 1] = "|cff808080At the last scan, " .. ns.LastScan.AgoText(market.scanAge) .. "|r"
+    elseif market.note then
+        facts[#facts + 1] = "|cffffd100Others list|r |cff808080not known: not searched|r"
     else
-        d.marketLines[1]:SetText(string.format("|cffffd100Others list|r %d units in %s%s", market.units,
-            lines(market.listings), market.partial and " |cff808080(the first results only)|r" or ""))
+        facts[#facts + 1] = string.format("|cffffd100Others list|r %d units in %s", market.units, lines(market.listings))
     end
-    -- (One count a line: three short lines, not one long one, UI.md Tables 2.)
-    d.marketLines[2]:SetText(string.format("|cffffd100Ahead of your price:|r %d units in %s", c.ahead,
-        lines(c.aheadListings)))
-    d.marketLines[3]:SetText(s.breakEven and string.format("|cffffd100Under your break-even:|r %d units in %s",
-        c.under, lines(c.underListings)) or "")
+    if market.partial then facts[#facts + 1] = "|cff808080The first results only.|r" end
+    facts[#facts + 1] = string.format("|cffffd100Ahead of your price:|r %d units in %s", c.ahead, lines(c.aheadListings))
+    if s.breakEven then
+        facts[#facts + 1] = string.format("|cffffd100Under your break-even:|r %d units in %s", c.under,
+            lines(c.underListings))
+    end
+    for i, l in ipairs(d.marketLines) do l:SetText(facts[i] or "") end
+    -- The table right under the facts on show (at least three lines' room, so it does not jump with each fact).
+    local listTop = 22 + 16 * math.max(3, #facts) + 16
+    d.list:SetPoint("TOPLEFT", d, "TOPLEFT", 382, -listTop)
     -- A click on a line sets the price to exactly that line's price (Undercut lowest is a button).
     for _, row in ipairs(rows) do
         if row.pick then
@@ -453,7 +460,7 @@ local function recalc()
     -- As tall as the form or the listings need (UI.md Tables 2: no spare room).
     local last = (d.warn:GetText() or "") ~= "" and d.warn or ((d.convert:GetText() or "") ~= "" and d.convert
         or d.lines[5])
-    ns.Auction.FitHeight(d, last, #rows, 86)
+    ns.Auction.FitHeight(d, last, #rows, listTop)
     local evenWhy = s.breakEven == nil and "Your cost of it is not known: there is no break-even to set." or nil
     local lowWhy = not lowest and "No other seller's listing is known: there is nothing to undercut." or nil
     d.toEven.reason, d.toLowest.reason = evenWhy, lowWhy
@@ -547,7 +554,7 @@ function Post.BuildPanel(w, top)
     -- On the right: the other sellers' listings, cheapest first, with your price and your break-even
     -- in their place among them.
     d.marketLines = {}
-    for i = 1, 3 do
+    for i = 1, 5 do
         local l = W.Label(d, "", "GameFontHighlightSmall")
         l:SetPoint("TOPLEFT", d, "TOPLEFT", 384, -16 - i * 16)
         l:SetPoint("RIGHT", d, "RIGHT", -14, 0)
