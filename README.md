@@ -64,10 +64,18 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    with `/salv disenchant`; Options, Disenchant panel, turns the opening by itself off.
    Two macros are made at the first login: **Salvager Buy** (clicks Buy Top) and **Salvager DE** (clicks the
    Disenchant button). Drag them from `/macro` to your bars or bind them to keys; Options, "Create the macros again",
-   makes a deleted one again.
+   makes a deleted one again and gives the macros their icons back if they have none.
 6. **Materials** shows price, stock, average cost and break-even. **Post** sells what is in your bags at
    1 copper under the lowest listing; a warning sign shows when that is below your break-even.
    **Pop out** moves the materials list to a window of its own; close it to put the list back.
+   **Highest at** and **Lowest at**: the 3 hours of the day when a material's price is highest (sell then) and
+   lowest (buy then), from its prices of the last 14 days; hover the row for how much higher or lower than the day's
+   average. Grey "few data" or "no clear time" where the prices do not show one.
+   **Arcane Salvager** (the third tab): the Blueprint, the Arcane Salvager, Vision Dust, Lesser Nether Essence and the
+   Runed Golden Rod with their price now, its age and their best times; under it one craft in money: whether you
+   know the recipe, the cost to craft one (at your average cost when you hold the reagents), craft or buy, the profit
+   of crafting and selling one and a stack of 20, and without the recipe how many crafts pay the Blueprint back.
+   Its **Scan** searches these items at the auction house.
    **Limits** shows the buy limit per item level band for armor and weapons.
       A click on a column's title sorts the table by it (again: the other way round).
    The ⋮ button at the right end of a table's titles chooses the columns it shows. Where a window has two tables,

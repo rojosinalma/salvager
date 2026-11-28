@@ -1,5 +1,32 @@
 # Changelog
 
+## Salvager 0.4.3
+
+Restart the game after this update (a /reload does not load the new file).
+
+### Arcane Salvager
+- New main window tab, Arcane Salvager: the prices, their age and the best hours for the Blueprint, the Arcane
+  Salvager, Vision Dust and Lesser Nether Essence; what one craft costs; whether it is cheaper to craft or to buy,
+  and by how much; the profit of crafting and selling one, and a stack of 20; how many crafts pay back the
+  Blueprint when you do not know the recipe yet. A Scan button reads these prices at the auction house.
+
+### Materials
+- Two new columns in the Materials tab and the Materials window, Highest at and Lowest at: the three hours of the
+  day when a material's price is highest (sell then) and lowest (buy then), from the last 14 days. With too little
+  data the cell says "few data" or "no clear time" in grey. Hover a time to see how far it is from the day's average.
+
+### Fixes
+- Clicking a row in Charts or in the Disenchant panel no longer re-sorts the list.
+
+## Salvager 0.4.2
+
+### Macros
+- The two macros, Salvager Buy and Salvager DE, have their icons now, so you can drag them from `/macro` to your
+  bars. 0.4.1 made them without an icon.
+- The macros you already have are repaired when you log in: a macro that still has Salvager's text and no icon gets
+  its icon. A macro whose text you changed is never touched.
+- Options, "Create the macros again", repairs the icons too.
+
 ## Salvager 0.4.1
 
 ### Buying

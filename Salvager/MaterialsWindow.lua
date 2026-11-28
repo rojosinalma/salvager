@@ -35,6 +35,17 @@ Materials.HELP = {
     [11] = { "Time to sell", "How long your posts of it took to sell: from the post to the sale, the median of your "
         .. "sales, recent ones weighing more (posts made with Salvager). Grey with * = few sales (weighing under 5): it "
         .. "leans on all your materials together. Return per day in the Gear tab's tooltips uses it." },
+    -- (Which clock, read when the help shows: the Times option, UI.md Data 3.)
+    [12] = { "Highest at", function() return "The 3 hours of the day when its price is highest: the time to sell.\n\n"
+        .. "From its prices of the last 14 days, each against its own day's average, so a price that rose over the days "
+        .. "does not count.\n\nGrey \"few data\": fewer than 3 days, or fewer than 12 hours of the day, with a price. "
+        .. "Grey \"no clear time\": no 3 hours stand out by 3% or more.\n\nHover the row for how much higher than the "
+        .. "day's average, and on how many prices.\n\n" .. ns.TimesNote() end },
+    [13] = { "Lowest at", function() return "The 3 hours of the day when its price is lowest: the time to buy.\n\n"
+        .. "From its prices of the last 14 days, each against its own day's average.\n\nGrey \"few data\": fewer "
+        .. "than 3 days, or fewer than 12 hours of the day, with a price. Grey \"no clear time\": no 3 hours stand out "
+        .. "by 3% or more.\n\nHover the row for how much lower than the day's average, and on how many prices.\n\n"
+        .. ns.TimesNote() end },
 }
 
 -- (Age grows while it shows: its column is as wide as "00m" with the widest digit, so it does not change width.)
@@ -42,6 +53,7 @@ Materials.COLUMNS = {
     { "Material", 160 }, { "Price", 80, "RIGHT" }, { "Age", 36, "CENTER", sample = "00m" }, { "Bags", 40, "CENTER" },
     { "Listed", 46, "CENTER" }, { "Sold", 46, "CENTER" }, { "Avg cost", 85, "RIGHT" }, { "Break-even", 85, "RIGHT" },
     { "Profit", 85, "RIGHT" }, { "Sell price ratio", 90, "RIGHT" }, { "Time to sell", 80, "RIGHT" },
+    { "Highest at", 80, "RIGHT" }, { "Lowest at", 80, "RIGHT" },
 }
 for i, help in pairs(Materials.HELP) do Materials.COLUMNS[i].help = help end
 
@@ -53,6 +65,47 @@ local function ago(seconds)
     if seconds < 60 then return "now" end
     if seconds < 3600 then return math.floor(seconds / 60) .. "m" end
     return math.floor(seconds / 3600) .. "h"
+end
+Materials.Ago = ago   -- (the Arcane Salvager tab's Age of the price)
+
+-- "Highest at" / "Lowest at" (SDD 128g, 131): Prices.BestTime per item and mode, kept until the prices, the settings
+-- or the hour change (a refresh draws every row: 26 items x 2 modes over 14 days of points each).
+local GREY, WHITE = "|cff808080", "|cffffffff"
+local bestCache, bestHour = {}, nil
+local function bestTime(id, mode)
+    local hour = math.floor(time() / 3600)
+    if hour ~= bestHour then bestCache, bestHour = {}, hour end
+    local k = mode .. id
+    local r = bestCache[k]
+    if r == nil then
+        r = ns.Prices.BestTime(id, mode) or false
+        bestCache[k] = r
+    end
+    return r or nil
+end
+for _, e in ipairs({ "SALVAGER_PRICES_DONE", "SALVAGER_SETTINGS" }) do ns.On(e, function() bestCache = {} end) end
+ns.On("SALVAGER_PRICES", function() bestCache = {} end)
+
+--- A "Highest at" ("high") or "Lowest at" ("low") cell of an item: its text, the start hour it sorts by (nil when
+--- there is none), and its line for the row's hover.
+function Materials.BestCell(id, mode)
+    local r = bestTime(id, mode)
+    local title = mode == "low" and "Lowest at" or "Highest at"
+    if not r or r.status == "few" then
+        return GREY .. "few data|r", nil, string.format("%s: few data (prices on %d %s of the last 14 days).", title,
+            r and r.days or 0, (r and r.days == 1) and "day" or "days")
+    end
+    local pct = math.floor(math.abs(r.diff or 0) * 100 + 0.5)
+    local how = string.format("%d%% %s than the day's average", pct, (r.diff or 0) < 0 and "lower" or "higher")
+    local rests = string.format("%d prices on %d days, %s", r.points, r.days, ns.TimesName())
+    if r.status == "none" then
+        return GREY .. "no clear time|r", nil, string.format("%s: no clear time (the best 3 hours, %s, are only %s; %s).",
+            title, ns.History.WindowText(r) or "-", how, rests)
+    end
+    -- (White in its own code: the cell's colour never depends on what its reused font string drew before, a Gear
+    -- range that began in red; a time is no signed number, UI.md Tables 7.)
+    return WHITE .. ns.History.WindowText(r) .. "|r", r.from,
+        string.format("%s %s: %s (%s).", title, ns.History.WindowText(r), how, rests)
 end
 
 --- One row per material: { cells, itemID, post (it has a Post button), canPost (some in the bags),
@@ -100,6 +153,10 @@ function Materials.Rows()
         local gain = (price and avg) and (math.floor(price * (1 - ns.Cut()) + 0.5) - math.floor(avg + 0.5)) or 0
         local ratio = ns.SellRatioText(m.id)
         local mine = bags > 0 or listed[m.id] or waiting[m.id] or (s and s.qty > 0) or seen[m.id]
+        local highText, highAt, highNote = Materials.BestCell(m.id, "high")
+        local lowText, lowAt, lowNote = Materials.BestCell(m.id, "low")
+        local notes = { highNote, lowNote }
+        if ns.SellRatio(m.id).few or ns.TimeToSell(m.id).few then table.insert(notes, 1, ns.FEW_SALES_NOTE) end
         if not only or mine then out[#out + 1] = {
             cells = { ns.MaterialName(m.id), priceText, ageText, bags > 0 and tostring(bags) or "-",
                 listed[m.id] and tostring(listed[m.id]) or "-",
@@ -108,10 +165,12 @@ function Materials.Rows()
                     or (unknown > 0 and "|cff808080unknown|r" or "-"),
                 be and ns.Money(be) or "-",
                 (price and avg) and ((gain >= 0 and "|cff40ff40" or "|cffff4040") .. ns.Money(gain) .. "|r") or "-",
-                ratio, ns.TimeToSellText(m.id) },
+                ratio, ns.TimeToSellText(m.id), highText, lowText },
+            -- (The two time columns sort by the window's start hour; "few data" and "no clear time" last.)
+            sort = { [12] = highAt or false, [13] = lowAt or false },
             itemID = m.id, post = true, canPost = bags > 0, suggest = suggest,
-            -- (What a "*" in the row means, on its hover.)
-            notes = (ns.SellRatio(m.id).few or ns.TimeToSell(m.id).few) and { ns.FEW_SALES_NOTE } or nil,
+            -- (What a "*" in the row means, and the best times, on its hover.)
+            notes = notes,
         } end
     end
     if #out == 0 then
@@ -149,6 +208,8 @@ function Materials.HelpLines()
         "Bags: how many you carry. Listed: on the auction house, not sold. Sold: sold, money on its way.",
         "Avg cost: what one cost you. \"unknown\" or \"+2?\": units with no recorded purchase (/salv stock sets them).",
         "Break-even: the lowest price each at which a sale does not lose money.",
+        "Highest at / Lowest at: the 3 hours of the day when its price is highest (sell then) or lowest (buy then), "
+            .. "from the last 14 days, in " .. ns.TimesName() .. ".",
         "Post: sells what is in your bags. The warning sign means the price is below your break-even.",
         "Click a material to see which gear and bands it came from, and what pays.",
         "Hover a column title for more about that column.",

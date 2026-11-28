@@ -1971,6 +1971,45 @@ kind from all bands (118).
        it stays closed through more pieces and ledger events; a new batch after the last one opens it again; a
        /reload with pieces does not; the Options box off never opens it.
 
+131. **Picked rows, Highest at / Lowest at, the Arcane Salvager tab** (the user's brief of 2026-11-28,
+    brief-salvager-tab.md points 1, 1a, 1b, 3, 4; the AH button and the market window come later).
+    - a. Picked rows are no headings. The Charts' picked row and the Disenchant panel's next piece were `group` rows
+       for their band, and `Widgets.SortRows` keeps a group row in place: the rows around it sorted in runs before and
+       after it, so a click on a row re-sorted the list (0.4.0's sort). Now `row.picked` draws the band only and sorts;
+       `group` stays a heading. A group row with `item = true` (a competitor, a material that opens to its events)
+       sorts with its rows under it (`Widgets.FixedRow`). `spec/picked_spec.lua`: every Charts view and column, both
+       ways, a click on each row leaves the order as it was, one picked row; the old code fails it.
+    - b. "Highest at" and "Lowest at" (SDD 128g) are columns 12 and 13 of the Materials tab and window
+       (`Materials.BestCell`): the window's hours, `Prices.BestTime` cached per item and mode until the prices, the
+       settings (the Times option) or the hour change; grey "few data" / "no clear time", sorted last both ways (the
+       sort value is the start hour); the row's hover says how much higher or lower than the day's average, on how
+       many prices and days, on which clock; the titles' help ends with the clock (`ns.TimesNote`, UI.md Data 3). The
+       Materials tables get 139 px wider (the ratchet's Materials widths, on purpose). `Widgets.List` makes 14 cells a
+       row (was 12), the main window 13. `spec/besttimecols_spec.lua`.
+    - c. The main window's third tab, "Arcane Salvager" (`SalvagerTab.lua`, view `salvager` of `UI.lua`): a table of
+       `Data.SALVAGER_ITEMS` in its order (Blueprint, Arcane Salvager, Vision Dust, Lesser Nether Essence, Runed Golden
+       Rod) with Item | Price now (`ns.PriceOf`: the cheapest-N average of a commodity, the cheapest buyout of the
+       Blueprint; "not scanned" / "none listed" in grey, * and ~ as the Materials' price; the rod "a tool: not used up", no price, its hover says it
+       binds when picked up) | Age of the price | Highest at | Lowest at; every column sorts, the column chooser and
+       the titles' help as the other tabs. Under it a statement (a `Widgets.List`, `statement`) of one craft from
+       `Prices.Salvager()` (Craft.Summary, nothing computed again): You know the recipe; Craft one (each reagent at
+       your Avg cost or at the price now, which one in its label; the cost to craft one as its total); Price to buy
+       one crafted; Cheaper: craft or buy, by how much (green when crafting saves, red when buying is cheaper); Craft
+       and sell one (the sale price after the cut, less the cost: the profit per craft, the last total) and the profit
+       per stack of 20; without the recipe, the Blueprint's price and the crafts sold to pay it back ("never at these
+       prices" when a craft makes no profit). A cost from the stock's average cost labels it and what uses it "Avg".
+       The statement's title names the character and "at the prices now". The table is as tall as its rows, the
+       statement takes the rest; on this tab the window is at least as tall as the whole statement needs (its
+       least height, up to the screen), so no line is scrolled away. The window's width: the table's, the
+       statement's or the controls', the widest.
+    - d. Its Scan is at the right end of the tab's filter row (no filter there): `Prices.ScanSalvager()`, the four
+       items the auction house sells; off with the reason away from the auction house, and while a material scan runs
+       (it searches them too). `SPELLS_CHANGED` / `LEARNED_SPELL_IN_TAB` redraw "You know the recipe".
+    - e. Gates: the tab is in every tight / fit / sim view by its tab; `spec/tight_spec.lua` also draws it in four
+       states (prices or none, the recipe known or not) at both sizes; the sim's `check.sh` runs the same four states
+       (`SimDeals.lua`, `salvtab-<prices|none>-<known|unknown>`). `spec/salvagertab_spec.lua`: the tab order, the rows
+       with and without prices, the statement's lines from Craft.Summary (known, not known, stock costs as Avg, a
+       losing craft in red), Scan off away from the auction house and its four items.
 135. **Reports of 2026-11-28: Sales titles each or total, SV/EV %, gear bought under a pricing fault, the camp
     planner** (stream F; open requests 9-12 of 2026-11-28).
     - a. Sales tables (the Ledger's Open auctions, Sold, History): `Material | Status or Sold | Time or Collected |
@@ -2016,3 +2055,27 @@ kind from all bands (118).
        An empty table says to run a gear scan.
     - f. Specs: `spec/reports_spec.lua` (a-d), `spec/camp_spec.lua` (e); the tight, fit and sim gates click the new
        tab and columns like every other.
+136. **The macros' icons: a file ID or the bare texture name, never a path** (the user, 2026-11-28: "You didn't
+    give the macro an icon, so I can't assign it to any bars"). Cause: 0.4.1 called `CreateMacro` with a full path
+    (`Interface\Icons\INV_Misc_Coin_01`), and the macros got no icon.
+    - a. The fact, from `Gethe/wow-ui-source`, branch `forever`: `Blizzard_FrameXMLBase/IconDataProvider.lua`,
+       `IconDataProviderMixin:GetIconForSaving`, strips `INTERFACE\ICONS\` from a string icon before it is saved, and
+       keeps a number (a file ID) as it is; the list the macro frame offers (`GetMacroIcons`, `GetLooseMacroIcons`)
+       holds file IDs or bare names. `Blizzard_APIDocumentationGenerated/UIMacrosDocumentation.lua`:
+       `C_Macro.GetSelectedMacroIcon` returns a `fileID`; `SpellDocumentation.lua`: `C_Spell.GetSpellTexture`
+       returns `iconID` (a `fileID`). The question mark is file ID 134400 (`QuestionMarkIconFileDataID`,
+       IconDataProvider.lua). Not settled by the source: the generated docs have no entry for `CreateMacro` or
+       `EditMacro` (they are not in a documented namespace), so that a path fails is the user's report, not the
+       source; that a bare name and a file ID work is what the game's own frame saves.
+    - b. The icon (`Macros.Icon`): Salvager DE, the Disenchant spell's (13262) file ID from `C_Spell.GetSpellTexture`
+       (or the old global `GetSpellTexture`); else, and for Salvager Buy, the file ID from `GetFileIDFromPath` where
+       the client has it, else the bare name (`INV_Enchant_Disenchant`, `INV_Misc_Coin_01`); last
+       `INV_MISC_QUESTIONMARK`. Never a path.
+    - c. The repair (`Macros.Repair`): at each load, and in "Create the macros again" (`Macros.Create(true)`), a
+       macro named Salvager Buy or Salvager DE whose text is still the addon's and whose icon is none, 0, 134400,
+       a question-mark name, or a path gets `EditMacro(index, nil, icon)`; one INFO `ui` log line each ("macro
+       <name>: had no icon (<old>): icon <new> set"). A macro whose text the player changed is never touched. In a
+       fight it waits for `PLAYER_REGEN_ENABLED`; the repair after a fight never makes a deleted macro again.
+    - d. `spec/macros_spec.lua`: the icons made (a file ID, a bare name, never a path), the fallbacks, the 0.4.1
+       macros repaired at load (and only once), a path and a question-mark name repaired by "Create the macros
+       again", the player's edited macro untouched, the fight case.

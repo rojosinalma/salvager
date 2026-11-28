@@ -684,7 +684,7 @@ function Reports.CompetitorRows()
             local d = g.n - (before[g.key] or 0)
             trend = d == 0 and "0" or ((d < 0 and GREEN or RED) .. (d > 0 and "+" or "") .. d .. "|r")
         end
-        local head = { group = true, cells = { g.key, tostring(g.n), share(g.n, total), matNames(g.matOrder),
+        local head = { group = true, item = true, cells = { g.key, tostring(g.n), share(g.n, total), matNames(g.matOrder),
             gapCol(g.gap), gapPctCol(g.pct), money(g.lowest), when(g.first), when(g.last), hoursText(g.hourOrder), trend,
             lostCol(by.total) },
             tip = { g.key, "Profit lost to them: cancel fees and deposits " .. lostCol(by.cancel) .. ", deposits of the "
@@ -718,7 +718,7 @@ function Reports.CompetitionMaterialRows()
     local groups, rows = ns.GroupState("reports.compMaterials"), {}
     for _, g in ipairs(list) do if matches(ns.MaterialName(g.key)) then
         local main = g.nameOrder[1]
-        local head = { group = true, itemID = g.key, cells = { ns.MaterialName(g.key) or tostring(g.key), tostring(g.n),
+        local head = { group = true, item = true, itemID = g.key, cells = { ns.MaterialName(g.key) or tostring(g.key), tostring(g.n),
             tostring(#g.nameOrder), main and main.name or "-", gapCol(g.gap), gapPctCol(g.pct) } }
         rows[#rows + 1] = head
         if ns.HeadingToggle(head, groups, tostring(g.key), function() Reports.Refresh() end, true) then

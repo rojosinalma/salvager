@@ -478,7 +478,7 @@ describe("Salvager in a simulated client", function()
             if info.columns[10] == "Actual profit (AP)\t70" then bandList = info end
         end
         assert.is_table(bandList)
-        assert.are.equal(12, bandList.cells)
+        assert.are.equal(14, bandList.cells)          -- (Widgets.List makes 14 cells a row: the Materials' 13)
         assert.are.equal("AP/EP %\tS", bandList.headers[11]:match("^[^\t]*\t[^\t]*"))
         assert.is_true(layout.entries <= 2000 and layout.size <= 600 * 1024)
         ns.Widgets.TextWidth = realWidth
@@ -858,7 +858,8 @@ describe("Salvager window and options", function()
         local width
         frame.SetWidth = function(_, w) width = w end
         ns.db.columns = ns.db.columns or {}
-        ns.db.columns.materials = { ["Sell price ratio"] = false, ["Time to sell"] = false }
+        ns.db.columns.materials = { ["Sell price ratio"] = false, ["Time to sell"] = false, ["Highest at"] = false,
+            ["Lowest at"] = false }
         ns.Materials.Refresh()
         assert.is_number(width)
         assert.is_true(width < 800)                               -- narrower than before, as wide as it needs
@@ -2105,7 +2106,8 @@ describe("Salvager listings", function()
         assert.is_truthy(text:find("+10%", 1, true))
         local row
         for _, r in ipairs(ns.Market.Rows()) do if r.itemID == DUST then row = r end end
-        assert.is_true(row.group)                                  -- the picked one
+        assert.is_true(row.picked)                                 -- the picked one: a band, not a heading
+        assert.is_falsy(row.group)
         assert.is_truthy(row.cells[3]:find("+10%", 1, true))
         -- Every view draws, with and without data.
         for _, view in ipairs({ "value", "profit", "hour", "material" }) do
@@ -3374,7 +3376,7 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
     it("names the main window's tabs Gear and Materials, the scans Gear, Materials, Both, and Buy Top", function()
         local names = {}
         for _, t in ipairs(ns.UI.tabBar.items) do names[#names + 1] = t:GetText() end
-        assert.are.same({ "Gear", "Materials" }, names)
+        assert.are.same({ "Gear", "Materials", "Arcane Salvager" }, names)
         assert.are.equal("Gear", ns.UI.headers[1]:GetText())                  -- the first column: the gear
         local b = ns.UI.scanButtons
         assert.are.same({ "Gear", "Materials", "Both" }, { b[1]:GetText(), b[2]:GetText(), b[3]:GetText() })
