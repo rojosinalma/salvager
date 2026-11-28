@@ -1,6 +1,7 @@
 -- Salvager: the Breakdown window. Click a material anywhere in the addon to see where it came
 -- from: which gear and which item level bands gave it, what it cost from each, and whether
--- that source pays. A window of its own.
+-- that source pays. A window of its own. At its top the material's last auction house scan (LastScan, SDD 132), with
+-- a Scan button for it and the Auction window (Buy, Sell) in the footer.
 local _, ns = ...
 
 local Ledger, Data, W = ns.Ledger, ns.Data, ns.Widgets
@@ -33,6 +34,9 @@ local function columns(first)
 end
 
 local f, parts, summary, icon, name = nil, {}, {}, nil, nil
+local scan = {}   -- the last scan's title, table and split bar; the footer's buttons
+Breakdown.scanParts = scan   -- (the specs read them)
+Breakdown.scanning = {}   -- [matID] = true: its Scan is on its way
 
 local function signed(c)
     if not c then return GREY .. "not known|r" end
@@ -126,9 +130,63 @@ function Breakdown.BandRows(matID)
         or Breakdown.Rows(b.bands, matID, bandLabel)
 end
 
---- The height the two tables share: the window less the heading and the upper title (122 px), the lower title (24)
---- and the bottom (14).
-function Breakdown.Room() return math.max(0, (tonumber((f:GetHeight())) or 0) - 122 - 24 - 14) end
+--- The height the three tables share: the window less the heading and the first title (122 px), the two other titles
+--- (24 each) and the footer (42).
+function Breakdown.RoomAll() return math.max(0, (tonumber((f:GetHeight())) or 0) - 122 - 24 - 24 - 42) end
+
+--- The last scan's table height: its share of the room (a bar under it moves it), each table at least TABLE_MIN.
+function Breakdown.ScanHeight()
+    local room, least = Breakdown.RoomAll(), W.TABLE_MIN
+    local share = math.max(W.SPLIT_LO, math.min(W.SPLIT_HI, f.saved.scanSplit or 0.3))
+    return math.max(least, math.min(room - 2 * least, math.floor(room * share)))
+end
+
+--- The height the two breakdown tables share: what the last scan's table leaves.
+function Breakdown.Room() return math.max(0, Breakdown.RoomAll() - Breakdown.ScanHeight()) end
+
+--- Why the Scan button cannot scan now, or nil; and the line its tooltip adds while a purchase holds it.
+function Breakdown.ScanBlocked(matID)
+    if not ns.Queue.open then return "Open the auction house first: the scan searches it." end
+    if Breakdown.scanning[matID] then
+        if ns.Scanner.Buying() then
+            return "A purchase is on its way: the search goes out the moment it is answered."
+        end
+        return "The search of " .. ns.MaterialName(matID) .. " is on its way."
+    end
+    return nil
+end
+
+--- The Scan button: one commodity search of the material, ahead of the background work (the Queue), never while a
+--- purchase is on its way (the Queue holds it until the purchase is answered; the button says so).
+function Breakdown.Scan(matID)
+    matID = matID or Breakdown.matID
+    if not Breakdown.Is(matID) or Breakdown.ScanBlocked(matID) then return false end
+    Breakdown.scanning[matID] = true
+    ns.Log("INFO", "scan", "Scan " .. ns.MaterialName(matID) .. " clicked (Breakdown window)", { item = matID,
+        held = ns.Scanner.Buying() and true or nil })
+    ns.Prices.Refresh(matID, function(ok)
+        Breakdown.scanning[matID] = nil
+        if not ok then ns.Print("the search of %s got no answer: click Scan again", ns.MaterialName(matID)) end
+        Breakdown.Refresh()
+        ns.Fire("SALVAGER_LEDGER")
+    end)
+    Breakdown.RefreshFooter()
+    return true
+end
+
+--- The footer's buttons: their text, width and state (the material shown, the auction house, a scan on its way).
+local function buttonW(text) return math.ceil(W.TextWidth(text, "GameFontNormal") or (#text * 7)) + 24 end
+function Breakdown.RefreshFooter()
+    if not (f and scan.button and Breakdown.matID) then return end
+    local id = Breakdown.matID
+    local why = Breakdown.ScanBlocked(id)
+    local text = Breakdown.scanning[id] and "Scanning..." or ("Scan " .. ns.MaterialName(id))
+    scan.button:SetText(text)
+    scan.button:SetWidth(math.max(buttonW("Scan " .. ns.MaterialName(id)), buttonW("Scanning...")))
+    scan.button.reason = why
+    scan.button:SetEnabled(why == nil)
+    scan.lastWhy = why
+end
 
 function Breakdown.Refresh()
     if not f or not f:IsShown() or not Breakdown.matID then return end
@@ -141,6 +199,13 @@ function Breakdown.Refresh()
     summary[2]:SetText(c)
     parts[1]:SetText(GOLD .. "By gear|r" .. GREY .. "  the worst first|r")
     parts[3]:SetText(GOLD .. "By item level band|r")
+    -- The last scan first (SDD 132): its share of the room; the bar under it moves it.
+    scan.title:SetText(ns.LastScan.Heading(matID))
+    scan.list:SetHeight(Breakdown.ScanHeight())
+    local lines = ns.LastScan.Rows(matID)
+    scan.list:SetSource(#lines, function(i) return lines[i] end)
+    scan.list:Refresh()
+    Breakdown.RefreshFooter()
     -- The upper table takes a little over half of the room at first; the bar between the tables moves it (SDD 113).
     parts[2]:SetHeight(W.SplitHeight(Breakdown.Room(), f.saved.split or 0.55))
     local items = Breakdown.Rows(b.items, matID, itemLabel)
@@ -150,11 +215,11 @@ function Breakdown.Refresh()
     parts[4]:SetSource(#bands, function(i) return bands[i] end)
     parts[4]:Refresh()
     -- As wide as its tables and its heading need, no wider; a new material is a new view (SDD 113, 120).
-    W.FitTables(f, { parts[2], parts[4] }, matID)
+    W.FitTables(f, { scan.list, parts[2], parts[4] }, matID)
 end
 
 local function build()
-    f = W.Window("SalvagerBreakdownFrame", "Salvager Breakdown", "breakdown", MIN_W, 480, MIN_W, 320)
+    f = W.Window("SalvagerBreakdownFrame", "Salvager Breakdown", "breakdown", MIN_W, 600, MIN_W, 410)
     f.layoutName = "breakdown"
     icon = f:CreateTexture(nil, "ARTWORK")
     icon:SetSize(26, 26)
@@ -169,26 +234,52 @@ local function build()
         l:SetWordWrap(false)
         summary[i] = l
     end
+    -- The last scan of the material at the auction house (SDD 132), then the two breakdown tables.
+    scan.title = W.Label(f, "", "GameFontNormal")
+    scan.title:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -104)
+    scan.list = W.List(f, { rowHeight = 20 })
+    scan.list:SetColumns(ns.LastScan.Columns(), "breakdown.scan")
+    scan.list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -122)
+    scan.list:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -122)
+    scan.list:SetHeight(100)
+    scan.list.onColumnsChanged = function() Breakdown.Refresh() end
+    scan.list:SetSource(0, function() return nil end)   -- (a size change may draw it before its first refresh)
+    scan.split = W.SplitBar(f, scan.list, Breakdown.RoomAll, function(part)
+        f.saved.scanSplit = part
+        Breakdown.Refresh()
+    end)
     local titleA = W.Label(f, "", "GameFontNormal")
-    titleA:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -104)
+    titleA:SetPoint("TOPLEFT", scan.list, "BOTTOMLEFT", 2, -6)
     local listA = W.List(f, { rowHeight = 22 })
     listA:SetColumns(columns("Gear"), "breakdown.item")
-    listA:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -122)
-    listA:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -122)
+    listA:SetPoint("TOPLEFT", scan.list, "BOTTOMLEFT", 0, -24)
+    listA:SetPoint("TOPRIGHT", scan.list, "BOTTOMRIGHT", 0, -24)
     listA:SetHeight(140)
     local titleB = W.Label(f, "", "GameFontNormal")
     titleB:SetPoint("TOPLEFT", listA, "BOTTOMLEFT", 2, -6)
     local listB = W.List(f, { rowHeight = 22 })
     listB:SetColumns(columns("Band"), "breakdown.band")
     listB:SetPoint("TOPLEFT", listA, "BOTTOMLEFT", 0, -24)
-    listB:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 14)
+    listB:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 42)
+    -- The footer: the window's actions at its right end, the main one (Scan) last (UI.md Controls 7).
+    local footer = W.Bar(f, "footer"):PlaceBottom(8, 14, 14)
+    scan.footer = footer
+    scan.button = W.Button(footer, "Scan", 120, function() Breakdown.Scan() end, "One search of this material at the "
+        .. "auction house now, ahead of the background scans: the table above and its price update with the answer.")
+    W.ReasonTip(scan.button)
+    footer:AddRight(scan.button, 120)
+    local auctionW = buttonW("Auction")
+    scan.auction = W.Button(footer, "Auction", auctionW, function()
+        if Breakdown.matID then ns.Auction.Open(Breakdown.matID) end
+    end, "Opens the Salvager Auction window for this material: Sell posts it, Buy buys the cheapest units.")
+    footer:AddRight(scan.auction, auctionW)
     for _, l in ipairs({ listA, listB }) do l.onColumnsChanged = function() Breakdown.Refresh() end end
     -- The heading (the name, its two summary lines) and the tables' titles are content too (SDD 120).
     f.extraNeed = function()
         local function sw(fs) return tonumber((fs:GetStringWidth())) or 0 end
         local w = 14 + 26 + 8 + sw(name) + 14
         for _, l in ipairs({ summary[1], summary[2] }) do w = math.max(w, 14 + sw(l) + 14) end
-        for _, l in ipairs({ titleA, titleB }) do w = math.max(w, 14 + sw(l) + 14) end
+        for _, l in ipairs({ scan.title, titleA, titleB }) do w = math.max(w, 14 + sw(l) + 14) end
         return math.ceil(w)
     end
     parts = { titleA, listA, titleB, listB, W.SplitBar(f, listA, Breakdown.Room, function(part)
@@ -220,6 +311,18 @@ function ns.RowHint(data)
     if data and Breakdown.Is(data.itemID) then return "Click: where this material came from, and what pays" end
 end
 
-for _, e in ipairs({ "SALVAGER_LEDGER", "SALVAGER_PRICES_DONE", "SALVAGER_SETTINGS" }) do
+for _, e in ipairs({ "SALVAGER_LEDGER", "SALVAGER_PRICES_DONE", "SALVAGER_SETTINGS", "AUCTION_HOUSE_SHOW",
+    "AUCTION_HOUSE_CLOSED" }) do
     ns.On(e, function() Breakdown.Refresh() end)
 end
+ns.On("SALVAGER_LASTSCAN", function(id) if id == Breakdown.matID then Breakdown.Refresh() end end)
+ns.On("AUCTION_HOUSE_CLOSED", function() wipe(Breakdown.scanning) end)
+
+-- Live while it shows (UI.md Layout 4): the scan's age in its heading; the Scan button follows the auction house and a
+-- purchase on its way.
+ns.OnTick(function()
+    if not (f and f:IsShown() and Breakdown.matID and scan.title) then return end
+    local heading = ns.LastScan.Heading(Breakdown.matID)
+    if heading ~= scan.title:GetText() then Breakdown.Refresh() return end
+    if Breakdown.ScanBlocked(Breakdown.matID) ~= scan.lastWhy then Breakdown.RefreshFooter() end
+end)

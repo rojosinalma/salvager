@@ -62,3 +62,6 @@ Macros.lua
 MiniPanel.lua
 Minimap.lua
 Layout.lua
+LastScan.lua
+AuctionWindow.lua
+Crafted.lua

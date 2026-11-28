@@ -15,7 +15,7 @@ Materials.HELP = {
         .. "without your own listings. Red = below your break-even. * = none listed now, the last price seen. "
         .. "~ = worked out from the other essence form." },
     [3] = { "Age", "How long ago this price was scanned. Orange = older than twice your rescan setting." },
-    [4] = { "Bags", "How many you carry now. Post sells these." },
+    [4] = { "Bags", "How many you carry now. AH opens the Salvager Auction window: Sell posts these." },
     [5] = { "Listed", "How many you have on the auction house that are not sold yet, as of the last time the addon "
         .. "read your auctions (the Ledger's Sales view shows when)." },
     [6] = { "Sold", "How many are sold and waiting for their money. The game pays about an hour after the sale. "
@@ -108,8 +108,8 @@ function Materials.BestCell(id, mode)
         string.format("%s %s: %s (%s).", title, ns.History.WindowText(r), how, rests)
 end
 
---- One row per material: { cells, itemID, post (it has a Post button), canPost (some in the bags),
---- suggest (Post.Suggest, when there is something to post) }.
+--- One row per material: { cells, itemID, ah (its AH button: the Auction window, SDD 132), canPost (some in the
+--- bags), suggest (Post.Suggest, when there is something to post) }.
 function Materials.Rows()
     local out = {}
     local maxAge = ns.PriceOldAfter()
@@ -168,7 +168,7 @@ function Materials.Rows()
                 ratio, ns.TimeToSellText(m.id), highText, lowText },
             -- (The two time columns sort by the window's start hour; "few data" and "no clear time" last.)
             sort = { [12] = highAt or false, [13] = lowAt or false },
-            itemID = m.id, post = true, canPost = bags > 0, suggest = suggest,
+            itemID = m.id, ah = true, canPost = bags > 0, suggest = suggest,
             -- (What a "*" in the row means, and the best times, on its hover.)
             notes = notes,
         } end
@@ -210,7 +210,8 @@ function Materials.HelpLines()
         "Break-even: the lowest price each at which a sale does not lose money.",
         "Highest at / Lowest at: the 3 hours of the day when its price is highest (sell then) or lowest (buy then), "
             .. "from the last 14 days, in " .. ns.TimesName() .. ".",
-        "Post: sells what is in your bags. The warning sign means the price is below your break-even.",
+        "AH: the Salvager Auction window, on Sell when you hold some (it posts them), else on Buy. The warning sign means "
+            .. "the price is below your break-even.",
         "Click a material to see which gear and bands it came from, and what pays.",
         "Hover a column title for more about that column.",
     }
@@ -238,10 +239,13 @@ function Materials.Refresh()
     lastRefresh = GetTime()
     local rows = Materials.Rows()
     for _, row in ipairs(rows) do
-        if row.post then
-            local loading = ns.Post.loading[row.itemID]
-            row.action = { text = loading and "..." or "Post", enabled = ns.Queue.open and row.canPost and not loading,
-                onClick = function() ns.Post.Open(row.itemID) end }
+        if row.ah then
+            -- AH: the Salvager Auction window, on Sell when you hold some, else on Buy (it replaced Post, SDD 132).
+            local id = row.itemID
+            local on, tip, reason = ns.Auction.ButtonState(id)
+            local loading = ns.Post.loading[id]
+            row.action = { text = loading and "..." or "AH", enabled = on and not loading, tip = tip, reason = reason,
+                onClick = function() ns.Auction.Open(id) end }
             if row.suggest and row.suggest.below then
                 row.warn = { title = "Below your break-even", text = Materials.WarnText(row.suggest) }
             end
@@ -256,10 +260,10 @@ function Materials.Refresh()
     if ns.Prices.scanning then
         status:SetText(string.format("Scanning %d/%d", ns.Prices.done, ns.Prices.total))
     else
-        status:SetText(ns.Queue.open and "" or "Auction house closed: Post and scans need it open")
+        status:SetText(ns.Queue.open and "" or "Auction house closed: posting, buying and scans need it open")
     end
     list:Refresh()
-    -- As wide as its columns (the Post column ends with its button) or its footer need, no wider (SDD 120).
+    -- As wide as its columns (the AH column ends with its button) or its footer need, no wider (SDD 120).
     W.FitTables(f, { list }, "materials")
 end
 
@@ -294,7 +298,24 @@ local function build()
     status:SetJustifyH("LEFT")
     status:SetWordWrap(false)
     Materials.bars = { filters = filters, footer = footer }   -- (the specs read them)
-    list = W.List(f, { rowHeight = ROW_H, actionWidth = 96, actionTitle = "Post" })
+    list = W.List(f, { rowHeight = ROW_H, actionWidth = 96, actionTitle = "AH" })
+    -- The AH button says which tab it opens, or why it is off (UI.md Actions 3).
+    for _, row in ipairs(list.rows) do
+        local b = rawget(row, "action")
+        if b then
+            b:SetMotionScriptsWhileDisabled(true)
+            b:HookScript("OnEnter", function(self)
+                local a = row.data and row.data.action
+                if not (a and (a.tip or a.reason)) then return end
+                GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+                GameTooltip:SetText("AH", 1, 1, 1)
+                if a.tip then GameTooltip:AddLine(a.tip, 1, 0.82, 0, true) end
+                if a.reason then GameTooltip:AddLine(a.reason, 1, 0.3, 0.3, true) end
+                GameTooltip:Show()
+            end)
+            b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+    end
     list:SetColumns(Materials.COLUMNS, "materials")
     list.onColumnsChanged = function() Materials.Refresh() end
     -- (Its size is the content's: a change from elsewhere fits it again.)

@@ -432,11 +432,16 @@ function Reports.StatementRows()
         .. "stock costs, to the copper. Over every record, whatever the time picked." })
     rows[#rows + 1] = line("Paid for the gear disenchanted", flow(b.paid), { "Paid for the gear disenchanted",
         "What every disenchant with a known cost was paid, the rolled-up ones too." })
+    rows[#rows + 1] = line("Materials bought", flow(b.bought), { "Materials bought",
+        "What the materials you bought at the auction house cost: they went into your stock at that cost." })
     rows[#rows + 1] = line("Carried in from outside the records", flow(b.other), { "Carried in from outside the records",
         "The cost of units with a known cost that no disenchant record explains: opening stock (/salv stock), stock kept "
             .. "when the history was cleared, from before the records; less the cost of units gone with no record." })
     rows[#rows + 1] = line("Less the cost of your sales", flow(-b.sold), { "Cost of your sales",
         "The cost booked on every sale, the rolled-up ones too." })
+    rows[#rows + 1] = line("Less the reagents of your crafts", flow(-(b.crafted or 0)), { "Reagents of your crafts",
+        "What the Vision Dust and Lesser Nether Essence your Arcane Salvager crafts used up cost: they left your stock "
+            .. "at that cost." })
     rows[#rows + 1] = line("Less the cost of your stock", flow(-b.stock), { "Cost of your stock",
         "What your unsold materials cost." })
     if b.off == 0 then

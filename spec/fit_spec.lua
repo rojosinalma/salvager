@@ -6,7 +6,7 @@ local wow = require("spec.wow")
 
 local WINDOWS = { "SalvagerFrame", "SalvagerMiniFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
     "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLogFrame", "SalvagerLimitsFrame", "SalvagerOptionsFrame",
-    "SalvagerPostFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame" }
+    "SalvagerAuctionFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame" }
 local layoutcheck = require("spec.layoutcheck")
 local EPS = 0.5
 local ns_   -- (the addon, for the debug lines)
@@ -211,7 +211,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
             SalvagerLogFrame = function() ns.LogWindow.Show() end,
             SalvagerLimitsFrame = function() ns.LimitsWindow.Show() end,
             SalvagerOptionsFrame = function() ns.Options.Open() end,
-            SalvagerPostFrame = function() ns.Post.Open(mat) answer() end,
+            SalvagerAuctionFrame = function() ns.Post.Open(mat) answer() end,
             SalvagerBreakdownFrame = function() ns.Breakdown.Open(mat) end,
             SalvagerDisenchantFrame = function()
                 env.cvars.autoLootDefault = false   -- (its note shows)

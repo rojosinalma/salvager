@@ -1473,10 +1473,16 @@ The TOC's order: pure modules first (no game API, the specs load them alone: `Ut
 the forecast glue, slash commands), `Log` (the activity log, 129), the game glue (`Queue` searches, `Items` item levels, `Prices`, `Scanner` the
 gear scan and buying, `Buy` buying from a price list (128), `Live` Play's Live scan (122), `Disenchant`, `Mail`, `Gold`
 the journal's glue, `Report` the chat report, `Backup`,
+<<<<<<< HEAD
 `Tooltip`, `Listings` your auctions, `Convert` essences), the widgets (`Widgets`, `Slider` (133), `Tables`, `Chart`), and the
 windows (`Post`, `MaterialsWindow`, `LimitsWindow`, `UI` the main window, `LedgerWindow`, `StandWindow`,
+=======
+`Tooltip`, `Listings` your auctions, `Convert` essences), the widgets (`Widgets`, `Tables`, `Chart`), and the
+windows (`Post` the Auction window's Sell tab, `MaterialsWindow`, `LimitsWindow`, `UI` the main window, `LedgerWindow`, `StandWindow`,
+>>>>>>> ah
 `BreakdownWindow`, `GearWindow` Gear Details, `MarketWindow`, `OddsWindow`, `ReportsWindow`, `DisenchantWindow`,
-`LogView` the Log's table and filters, `LogWindow`, `Options`, `Macros` the two macros (127k), `MiniPanel`, `Minimap`, `Layout` the layout dump, 94).
+`LogView` the Log's table and filters, `LogWindow`, `Options`, `Macros` the two macros (127k), `MiniPanel`, `Minimap`, `Layout` the layout dump, 94); last `LastScan` (the last scan per item), `AuctionWindow` (Sell, Buy) and
+`Crafted` (crafting booked), 132.
 `Bindings.xml`: the Disenchant key (112g).
 
 ## Data
@@ -2014,6 +2020,7 @@ kind from all bands (118).
        (`SimDeals.lua`, `salvtab-<prices|none>-<known|unknown>`). `spec/salvagertab_spec.lua`: the tab order, the rows
        with and without prices, the statement's lines from Craft.Summary (known, not known, stock costs as Avg, a
        losing craft in red), Scan off away from the auction house and its four items.
+<<<<<<< HEAD
 133. **The Options in tabs, sliders, the log's and the archive's bounds set there** (0.4.x, the user, 2026-11-28,
     brief-options.md, branch options). Was: one long panel under a line "Disenchant trading: what gear to buy, and what
     your materials cost you." (gone, in the window and in the game's panel), number boxes for every number, the
@@ -2071,6 +2078,55 @@ kind from all bands (118).
        tabs stacked (about 1300 px) would overflow without a scroll frame, and one page at a time is the same
        control as the window's.
 
+=======
+132. **The last scan per material, the Salvager Auction window (Sell, Buy), crafting booked** (0.4.2, the user's briefs
+    of 2026-11-28: brief-salvager-tab 2, brief-popout 4; open requests 4 and 5).
+    - a. `LastScan.lua`: every commodity search answer (`COMMODITY_SEARCH_RESULTS_UPDATED` / `_ADDED`: the material
+       scan, Post, Stand, the undercut check, the Breakdown's Scan, a Buy search) of a material or an Arcane Salvager
+       tab item, and every item search of the Blueprint, leaves its price lines in `SalvagerDB.lastScan[itemID] = { t,
+       lines, partial }`: the cheapest `LastScan.MAX` (30), each `{ p = unit price, q = others' units, mine = yours, who
+       = the sellers' names the client gave (at most 3, "player" left out), n = its count of sellers }`; `partial` when
+       the client held only the first results or lines were left out. The next search replaces it. Not in the ledger,
+       so a backup does not carry it (market data). It listens from its own file: Prices.lua is unchanged.
+    - b. The Breakdown window: at its top "Auction house  last scan 3 min ago" (live) and its table Seller | Price each
+       | Units ("+N yours") | Units up to here (others' units at or under the price), sortable, the full inset width;
+       never scanned: "No scan of <material> yet: click Scan <material> at the auction house." The three tables share
+       the height (the scan's share 0.3 at first, `saved.scanSplit`; a bar under it moves it; each at least TABLE_MIN);
+       the window's smallest height is 410. Footer: Auction (opens the Auction window for the material), then Scan
+       <material>: one urgent commodity search through the Queue (`Prices.Refresh`, so the price follows); while a
+       purchase is on its way the Queue holds it and the button says so ("Scanning...", the reason on hover); off
+       away from the auction house with the reason.
+    - c. The Salvager Auction window (`AuctionWindow.lua`, `SalvagerAuctionFrame`): tabs Sell and Buy for one item,
+       `ns.Auction.Open(itemID, "sell" | "buy")` (no tab: Sell when you hold some and it is a commodity, else Buy). It
+       replaces the Post window: Sell is the Post form as it was (Post.lua builds it into the window, `Post.BuildPanel`;
+       its frame keeps the name `SalvagerPostFrame`), its Cancel now Close; Post.Open opens the Sell tab, away from the
+       auction house or with none in the bags at once with the last price and Post off with the reason (until 0.4.1 it
+       printed and did nothing). The Blueprint cannot be posted (PostCommodity): its Sell tab says so. The window stays
+       open when the auction house closes (Post, Buy, Search again off, with the reason).
+    - d. Buy: the left form as Post's (Quantity, of N listed by others; Cost of the cheapest N; Avg price each and the
+       dearest; Price now; In your stock; Your gold; the 5 % ceiling note), the last scan's table at the right (a click
+       on a line sets the quantity to its Units up to here), the footer Search again | Buy cheapest N | Close. Buy is
+       `Buy.Click` (SDD 128e): one click buys; off with `Buy.Can`'s reason while the auction house answers, another
+       purchase is on its way, too few are listed, or gold is short, and on again the moment it can (checked each tick
+       while it shows). The Blueprint: "Buy cheapest" on its cheapest auction by the single-auction path (the mouse on
+       Buy searches it again when its search is not current). After a purchase is answered the item is searched again.
+    - e. Crafting booked (`Crafted.lua`): `UNIT_SPELLCAST_SUCCEEDED` of the player with spell 1263056, once per cast GUID,
+       takes the reagents out of stock at their cost (`Ledger.Take`, known-cost units first, as a sale) and adds that
+       cost to `ledger.crafted`; each craft is a record in `ledger.crafts` (the newest 500, `Util.Cap`). The Arcane
+       Salvager gets no stock of its own (it is no material). The books' check: paid + materials bought + carried in =
+       sales' cost + stock + crafted (`Ledger.Books().crafted`). Reports, Books check: the lines "Materials bought" and
+       "Less the reagents of your crafts". An INFO `ledger` line "crafted 1x Arcane Salvager: ...".
+    - f. Specs: `spec/lastscan_spec.lua`, `spec/auction_spec.lua`, `spec/crafted_spec.lua`; tight and fit open the
+       Auction window (both tabs) where they opened Post; tight checks the Breakdown and the Auction window scanned, never
+       scanned, with a purchase on its way and with the auction house closed; the sim draws the window `auction` and the
+       states `lastscan-never`, `lastscan-some`, `lastscan-closed` (where the source has the files).
+    - g. The AH button (0.4.5): a last column "AH" in the Materials tab, the Materials window (it replaced Post) and the
+       Arcane Salvager tab, `ns.Auction.Open(itemID)` (Sell when you hold some, else Buy; its tooltip says which), off
+       for Runed Golden Rod with the reason (`Auction.ButtonState`). `spec/ahbutton_spec.lua`.
+    - h. Every cell of a last-scan table has its own colour code: the client's reused font string drew a plain cell in
+       the colour of the text it had before (the grey empty note), so the first row read grey. Unknown seller grey,
+       names and numbers white, You gold. `spec/scancolour_spec.lua` (the note first, then lines, and back).
+>>>>>>> ah
 134. **Price sanity: thin markets and TSM as a second source** (0.4.2, the agent's brief of 2026-11-28 on the user's
     standing order, branch prices; open request 7). Measured: the user's prices against TSM's AppHelper data of that
     day, most within 10-20 %; two far over Normal-Horde's: Large Glimmering Shard and Small Radiant Shard. The saved
