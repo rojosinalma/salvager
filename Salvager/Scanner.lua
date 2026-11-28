@@ -570,7 +570,18 @@ end
 --- Play starts by itself keeps the list and only updates it.
 function Scanner.Scan(clear)
     if not ns.Queue.open then ns.Print("open the auction house first") return end
-    if Scanner.state ~= "idle" then return end
+    -- A click while a scan runs is taken, and said (UI.md Actions 1; BUG-11): the gear scan now running is the one
+    -- asked for; another one runs when it is done.
+    if Scanner.state ~= "idle" then
+        if Scanner.state == "browsing" or Scanner.state == "checking" then
+            ns.Print("the gear scan is running already: its deals come into the Gear list")
+            ns.Log("INFO", "ui", "Scan once: Gear clicked while the gear scan runs: that scan goes on", { action = "gear" })
+            return
+        end
+        ns.Defer("gear", function() return Scanner.state == "idle" end, function() Scanner.Scan(clear) end,
+            "The gear scan", "the scan now running is done")
+        return
+    end
     if ns.Prices.scanning then
         ns.Defer("gear", function() return not ns.Prices.scanning end, function() Scanner.Scan(clear) end,
             "The gear scan", "the material scan is done")

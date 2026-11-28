@@ -794,7 +794,7 @@ describe("Journey c2: a Scan once button clicked while a scan runs", function()
             end
         end
         assert.is_true(w:settle(300))
-        if #lost > 0 then pending("BUG-11: Scan once buttons on during a scan, their click lost: " .. table.concat(lost, ", ")) end
+        assert.are.same({}, lost, "BUG-11: Scan once buttons on during a scan, their click lost")
     end)
 end)
 

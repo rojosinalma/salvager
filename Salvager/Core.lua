@@ -888,7 +888,17 @@ end
 --- Material prices first, then the gear scan. `clear` = asked for by a click: the Gear list starts empty.
 function ns.ScanBoth(clear)
     if not ns.Queue.open then ns.Print("open the auction house first") return end
-    if ns.Busy() then return end
+    -- A click while a scan runs is taken, and said (UI.md Actions 1; BUG-11): it runs when that scan is done.
+    if ns.scanBothPending then
+        ns.Print("Scan both is running already")
+        ns.Log("INFO", "ui", "Scan once: Both clicked while it runs: it goes on", { action = "both" })
+        return
+    end
+    if ns.Busy() then
+        ns.Defer("both", function() return not ns.Busy() end, function() ns.ScanBoth(clear) end, "Scan both",
+            "the scan now running is done")
+        return
+    end
     if clear then ns.Scanner.ClearDeals() end
     ns.scanBothPending = true
     ns.Log("INFO", "scan", "scan both: materials, then gear")
