@@ -11,7 +11,7 @@ local GREY, GREEN, RED = "|cff808080", "|cff40ff40", "|cffff4040"
 
 View.COLUMNS = {
     -- A statement (UI.md Statements): labels at the left, the values flush right.
-    summary = { { "The next camp", 260 }, { "Now", 90, "RIGHT", help = { "Now", "Counted now: your bags, your gold, "
+    summary = { { "What", 260 }, { "Now", 90, "RIGHT", help = { "Now", "Counted now: your bags, your gold, "
             .. "the last gear scan." } }, statement = true },
     bands = { { "Band", 170, help = { "Band", "Quality, gear type and item level band: gear that disenchants into the "
             .. "same materials." } },
