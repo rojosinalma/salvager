@@ -111,12 +111,14 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    the text you type; the X in the box or Escape clears it. Every list of materials is in the Materials window's
    order: dust, essences, shards, each from the lowest level up.
 7. Options: Esc > Options > AddOns > Salvager, the **Options** button, or right-click the minimap button. Five
-   tabs: **Scanning** (required level, Play's rests, material price rescans and units), **Buying** (the Salvager's
+   tabs: **Scanning** (required level, Play's rests, material price rescans and units, and whether TSM's prices
+   check and fill yours, from which realm; off while TradeSkillMaster is not loaded), **Buying** (the Salvager's
    starting chance, the high-return highlight, the macros), **Disenchant** (which bought gear the Disenchant panel
    offers, and whether it opens by itself), **Windows** (**Times shown in**: your computer's clock or the realm's;
    opening with the auction house, the minimap button, the mini panel) and **Data** (how many log lines and how
    many days of full records are kept, up to Unlimited, with the saved size now and at that setting; Clear history
-   and Restore backup). Records older than the days kept are rolled up per day: every total stays.
+   and Restore backup). Records older than the days kept are rolled up per day: every total stays. Purchases that
+   never matched their mail or a disenchant still go after 30 days.
 
 ## How the value is calculated
 

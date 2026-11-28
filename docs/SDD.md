@@ -2016,7 +2016,8 @@ kind from all bands (118).
     your materials cost you." (gone, in the window and in the game's panel), number boxes for every number, the
     log's bound (5000) and the full records' 30 days fixed.
     - a. Five tabs (`Widgets.Tab`, the tab seen last remembered, `windows.options.tab`): Scanning (Required level,
-       Rest between Live rounds, Full round every, Scan prices again after, Price from the cheapest), Buying
+       Rest between Live rounds, Full round every, Scan prices again after, Price from the cheapest, the two TSM rows
+       of h), Buying
        (Starting chance, Highlight returns from, Macros), Disenchant (Quality, Gear, Item level, Open by itself: the
        Disenchant panel's filter, 112b, 130), Windows (Times shown in, Open with the auction house, Reopen windows,
        Minimap button, Mini panel), Data (Log lines kept, Days kept in full, Size, History: Clear history, Restore
@@ -2043,6 +2044,7 @@ kind from all bands (118).
        something that will not come (a purchase whose mail never matched or never disenchanted, a sale never paid),
        not history, so keeping more days of records does not need it; posts follow the setting (they are rolled up
        with the records). The materials bought (`matBuys`, 128) keep 30 days too (their cost stays in `matBuysOld`).
+       The row says it in a grey line of its own: "Unmatched purchases still go after 30 days." (from EXPIRE_AFTER).
     - f. Sizes: under each of the two sliders the size now and at the setting, from what the saved data holds when the
        Options show (`Options.Measure`: the log's bytes per line, the full records' bytes per day over the days they
        span; `Util.SavedSize`): "Now 874.7 KB (5 000 lines). At 10 000 lines: about 1.71 MB.", Unlimited: "it grows
@@ -2053,8 +2055,19 @@ kind from all bands (118).
        text; the tab remembered, the window as wide and tall as the tab; the sliders' ends (Unlimited, Never, Off), a
        drag saved once; a value off the steps; the log's bound and Unlimited; the roll-up at 14 days and none at
        Unlimited, `Ledger.FullBounds`; the size lines and the warning; the mini panel's box; the game's panel with the
-       same tabs. The fit, tight and sim gates walk each tab (Scanning 405 px, Buying, Disenchant and Windows 399, Data
-       480 in the sim; nothing cut).
+       same tabs; the TSM rows off with the reason without TSM, their defaults, the one-choice list; the macros
+       button. The fit, tight and sim gates walk each tab at both sizes (the sim's `check.sh` adds the Options where
+       the source has `Slider.lua`; Scanning 465 px, Buying, Disenchant and Windows 399, Data 480; nothing cut).
+    - h. TradeSkillMaster rows on the Scanning tab, for the price stream (brief-prices.md 2; its reader is not here
+       yet, so these only keep a value): "Check and fill material prices with TSM" (check box, `settings.tsmPrices`,
+       on when nil) and "TSM prices from" (one-choice dropdown, `settings.tsmRealm`: `auto` Automatic (nil), `realm`
+       Your realm, `alt` TSM's other realm, `region` Region; `Options.TSM_REALMS`). Both are off, with "TradeSkillMaster
+       is not loaded." on hover (UI.md Actions 3), unless `TSM_API` exists or the add-on is loaded
+       (`Options.TsmLoaded`, checked each time the Options show). A row is one `page:Row` call, so a tab takes a new
+       setting in one place.
+    - i. The game's AddOns panel shows one tab at a time, not stacked: its canvas has a fixed height that the five
+       tabs stacked (about 1300 px) would overflow without a scroll frame, and one page at a time is the same
+       control as the window's.
 
 135. **Reports of 2026-11-28: Sales titles each or total, SV/EV %, gear bought under a pricing fault, the camp
     planner** (stream F; open requests 9-12 of 2026-11-28).
