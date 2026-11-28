@@ -822,13 +822,21 @@ function M.tick(ns, seconds)
         end
     end
 end
--- (Appended for the scenario specs, spec/player.lua sets M.keepSpaces; off for every other spec, so their numbers
--- stay.) A wrapping text counts its lines with the runs of spaces between its words as the client draws them: the
--- Charts' legend joins its names with five spaces; counted as one, it wrapped a line late and read as cut.
+-- (Appended for the scenario and monkey specs: spec/player.lua sets M.closer, off for every other spec, so their
+-- numbers stay.) Two gaps closer to the client:
+--   1. A field a frame was never given is nil, as in the client; only an API method (a capital first letter) the
+--      stand-in does not have is a no-op. (A no-op for every key made `d.market` of a Post window not filled yet a
+--      function: a Lua error the client never has.)
+--   2. A wrapping text counts its lines with the runs of spaces between its words as the client draws them: the
+--      Charts' legend joins its names with five spaces; counted as one, it wrapped a line late and read as cut.
 local installBase = M.install
 function M.install(opts)
     local env = installBase(opts)
-    if M.layout and M.keepSpaces then
+    if M.closer then
+        local api = getmetatable(M.widget("Frame")).__index
+        setmetatable(api, { __index = function(_, k) if type(k) == "string" and k:match("^%u") then return noop end end })
+    end
+    if M.layout and M.closer then
         local g = getmetatable(M.widget("FontString")).__index
         local numLines = g.GetNumLines
         g.GetNumLines = function(self)

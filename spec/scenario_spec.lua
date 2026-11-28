@@ -504,6 +504,45 @@ describe("Journey b: sort, click, open, close, tab away and back: what the playe
     end)
 end)
 
+describe("Journey b2: the Charts' chart follows what is picked", function()
+    -- Repro BUG-09: Charts (mini panel), Time of day tab (a material picked: its chart with the hours 00:00 .. 21:00
+    -- under it); type "zzz" in Search: "Nothing matches", the chart says it is empty, and the hour labels of the chart
+    -- before are still on show (chart:Refresh returns before it hides them); a wider list then puts them past the
+    -- window's edge (the monkey, seed 101).
+    it("an empty chart shows none of the labels of the chart before", function()
+        local w = P.world({ seed = 62 })
+        w:history(2)
+        local win = open(w, { "Charts", "SalvagerMarketFrame" })
+        step(w, "Charts: Time of day", function() tab(w, "SalvagerMarketFrame", "Time of day") end)
+        local time = w:find(win, "dropdown", "24 hours")
+        assert.is_table(time, "no Time list")
+        step(w, "Charts: Time: 7 days", function()
+            w:click(time)
+            for _, c in ipairs(time.checks) do
+                if c:IsVisible() and tostring(c.label.text):find("7 days", 1, true) then w:click(c) break end
+            end
+        end)
+        w:run(0.3)
+        local function hours()
+            local n = 0
+            w:walk(win, function(x)
+                for _, r in ipairs(x._regions) do
+                    if r.kind == "FontString" and r:IsVisible() and tostring(rawget(r, "text") or ""):match("^%d%d:00$") then n = n + 1 end
+                end
+                return false
+            end)
+            return n
+        end
+        assert.is_true(hours() > 0, "the Time of day chart has no hour labels")
+        local search = w:walk(win, function(x) return x.kind == "EditBox" end)[1]
+        step(w, "Charts: type zzz in Search", function() w:type(search, "zzz") end)
+        w:run(0.3)
+        local left = hours()
+        step(w, "Charts: clear the search", function() w:type(search, "") end)
+        if left > 0 then pending("BUG-09: an empty chart keeps the labels of the chart before: " .. left .. " hour labels on show") end
+    end)
+end)
+
 ------------------------------------------------------------------ c. buying, the mail, disenchanting, selling
 
 describe("Journey c: buy, the mail, disenchant, post, the sales; the books balance at every step", function()

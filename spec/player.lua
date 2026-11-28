@@ -81,9 +81,9 @@ function World:boot(db)
     local old = self.env
     wipeGlobals()
     local backup = _G.SalvagerBackup
-    wow.keepSpaces = true   -- (a stand-in gap filled for these specs only: spec/wow.lua, at its end)
+    wow.closer = true   -- (stand-in gaps filled for these specs only: spec/wow.lua, at its end)
     local env = wow.install({ layout = true })
-    wow.keepSpaces = nil
+    wow.closer = nil
     _G.SalvagerBackup = old and backup or nil
     if old then
         for k, v in pairs(old) do if not NEW_ON_RELOAD[k] and k ~= "ah" then env[k] = v end end
@@ -142,7 +142,8 @@ function World:seed()
     for _, m in ipairs(ns.Data.MATERIALS) do
         local p = self.market[m.id]
         ns.db.prices[m.id] = { p = p, lo = math.floor(p * 0.9), units = 20, t = env.clock }
-        for d = 1, 5 do ns.History.Add(ns.db.history, m.id, env.clock - d * 86400, p + d * 7, p - d * 3, 100 + d) end
+        -- (Five days of prices, each at another hour of the day: the Time of day chart has a line.)
+        for d = 1, 5 do ns.History.Add(ns.db.history, m.id, env.clock - d * 79200, p + d * 7, p - d * 3, 100 + d) end
     end
     ns.Fire("SALVAGER_PRICES_DONE")
     self:makeHouse(self.opts.listings or 220)
@@ -198,8 +199,9 @@ end
 --- `n` gear listings over every quality, gear type and band: about a third under their limit, the rest over it.
 function World:makeHouse(n)
     local r, D = self.rand, self.ns.Data
-    local made = 0
-    while made < n do
+    local made, tries = 0, 0
+    while made < n and tries < 50 * n do
+        tries = tries + 1
         local quality = r.pick({ 2, 2, 2, 2, 3, 3, 4 })
         local classID = r.chance(0.5) and D.CLASS_ARMOR or D.CLASS_WEAPON
         local ilvl = r.int(6, 63)
@@ -460,12 +462,38 @@ function World:serve()
     end
 end
 
+--- The client's layout at the end of a frame: every frame whose size changed since the last one (its anchors moved,
+--- its parent was sized) gets its OnSizeChanged, as in the client. (The stand-in runs it only for a size set.)
+function World:layoutPass()
+    local env = self.env
+    if self.sizedFrames ~= env.frames or self.sizedCount ~= #env.frames then
+        self.sizedFrames, self.sizedCount, self.watched = env.frames, #env.frames, {}
+        for _, f in ipairs(env.frames) do if f.scripts.OnSizeChanged then self.watched[#self.watched + 1] = f end end
+    end
+    for _ = 1, 3 do
+        local any = false
+        for _, f in ipairs(self.watched) do
+            if f:IsVisible() then
+                local w, h = tonumber((f:GetWidth())) or 0, tonumber((f:GetHeight())) or 0
+                local was = rawget(f, "_sizeSeen") or { 0, 0 }
+                if math.abs(was[1] - w) >= 0.5 or math.abs(was[2] - h) >= 0.5 then
+                    rawset(f, "_sizeSeen", { w, h })
+                    f.scripts.OnSizeChanged(f, w, h)
+                    any = true
+                end
+            end
+        end
+        if not any then return end
+    end
+end
+
 --- Time passes: `seconds` in steps of 0.1 s, the auction house answering after each.
 function World:run(seconds)
     for _ = 1, math.max(1, math.floor(seconds * 10 + 0.5)) do
         wow.tick(self.ns, 0.1)
         self:serve()
     end
+    self:layoutPass()
 end
 
 --- Time passes until no scan, search or purchase is on its way (at most `limit` seconds).
@@ -603,6 +631,8 @@ end
 function World:scanOnce(limit)
     local ns = self.ns
     if not (rawget(_G, "SalvagerFrame") and _G.SalvagerFrame:IsShown()) then ns.UI.Show() end
+    local tab = self:find("SalvagerFrame", "tab", "Gear")
+    if tab and ns.UI.view ~= "deals" then self:click(tab) end
     local b = self:find("SalvagerFrame", "button", "Gear")
     if not b then return false, "no Scan once: Gear button" end
     if not b:IsEnabled() then return false, "Scan once: Gear is off: " .. tostring(rawget(b, "reason")) end
@@ -738,6 +768,10 @@ function P.label(x)
     if (t == nil or t == "") and rawget(x, "data") and x.data.cells then t = x.data.cells[1] end
     if (t == nil or t == "") and rawget(x, "item") and x.item.cells then t = x.item.cells[1] end
     t = tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|H.-|h", ""):gsub("|h", "")
+    -- (An icon button: its icon's file.)
+    local icon = rawget(x, "icon")
+    if t == "" and type(icon) == "table" and rawget(icon, "texture") then t = "icon " .. tostring(icon.texture):match("[^\\]*$") end
+    if t == "" and rawget(x, "menu") and rawget(x, "checks") then t = "column chooser" end
     return (rawget(x, "uiKind") or x.kind) .. (t ~= "" and (" \"" .. t:sub(1, 40) .. "\"") or "")
 end
 
@@ -1092,8 +1126,10 @@ function World:check(opts)
 end
 
 --- Notes an action for the repro (the last 15 are printed with a failure).
+local TRACE = os.getenv("MONKEY_TRACE")
 function World:note(text)
     self.actions[#self.actions + 1] = string.format("%.1fs %s", self.env.now - 1000, text)
+    if TRACE then io.stderr:write(os.clock(), " ", self.actions[#self.actions], "\n") end
 end
 
 function World:repro(n)
@@ -1104,8 +1140,9 @@ end
 
 --- Runs `fn` as one step: a Lua error in it is a problem too.
 function World:step(text, fn)
-    self:note(text)
+    if text then self:note(text) end
     local ok, err = xpcall(fn, debug.traceback)
+    self:layoutPass()
     local out = self:check()
     if not ok then table.insert(out, 1, "Lua error: " .. tostring(err):sub(1, 600)) end
     return out
