@@ -81,8 +81,9 @@ local function play(seed, steps)
     local lastClick = -100
     local failed
 
-    -- 2h (pending): no auction house message is sent while the lock is closed. Counted from the requests the world
+    -- 2h: no auction house message is sent while the lock is closed. Counted from the requests the world
     -- sees: the lock shuts at each request and opens at the ready event.
+    local closedBy, forcedAt = {}, nil   -- [API name and "shut" | "forced"] = count
     local function watchLock()
         local AH = _G.C_AuctionHouse
         for _, name in ipairs({ "SendSearchQuery", "SendBrowseQuery", "RequestMoreBrowseResults", "PlaceBid",
@@ -90,9 +91,20 @@ local function play(seed, steps)
             "StartCommoditiesPurchase" }) do
             local fn = AH[name]
             AH[name] = function(...)
-                if w.atAH and not w.env.ah.ready then sentClosed = sentClosed + 1 end
+                if w.atAH and not w.env.ah.ready then
+                    -- (The gate's own rule: a lock shut 1.2 s lets one message go anyway, SDD 137e. Counted apart.)
+                    local how = forcedAt == w.env.now and "forced" or "shut"
+                    closedBy[name .. " " .. how] = (closedBy[name .. " " .. how] or 0) + 1
+                    if how == "shut" then sentClosed = sentClosed + 1 end
+                end
                 return fn(...)
             end
+        end
+        local Queue = w.ns.Queue
+        local count = Queue.Count
+        Queue.Count = function(kind, what)
+            if what == "forced" then forcedAt = w.env.now end
+            return count(kind, what)
         end
     end
     watchLock()
@@ -296,7 +308,8 @@ local function play(seed, steps)
         if #problems > 0 then
             failed = string.format("seed %d, step %d:\n  %s\nlast actions:\n%s", seed, i, table.concat(problems, "\n  "),
                 w:repro(15))
-            return { failed = failed, soft = soft, noEffect = noEffect, steps = i, sentClosed = sentClosed, known = known }
+            return { failed = failed, soft = soft, noEffect = noEffect, steps = i, sentClosed = sentClosed, known = known,
+                closedBy = closedBy }
         end
     end
     -- g. The settings back at their start, then a scan; a fresh client (a /reload) with the same settings, a scan:
@@ -323,7 +336,8 @@ local function play(seed, steps)
             .. "same after a /reload %d", seed, #first, #second)
     end
     for k in pairs(w.soft) do soft[k] = true end
-    return { failed = failed, soft = soft, noEffect = noEffect, steps = steps, sentClosed = sentClosed, known = known }
+    return { failed = failed, soft = soft, noEffect = noEffect, steps = steps, sentClosed = sentClosed, known = known,
+        closedBy = closedBy }
 end
 
 describe("A seeded random player: every invariant after every step (" .. STEPS .. " steps x " .. #SEEDS .. " seeds)", function()
@@ -377,14 +391,20 @@ describe("A seeded random player: every invariant after every step (" .. STEPS .
         if #lines > 0 then pending("BUG-08: " .. table.concat(lines, "; ")) end
     end)
 
-    -- h. (When the request layer is rebuilt: Scanner.lua, Live.lua, Queue.lua, another stream.) No auction house
-    -- message is sent while the lock is closed, and none outside the single gate.
-    it("sends no auction house message while the lock is closed (2h, for the rebuilt request layer)", function()
-        local n = 0
-        for _, res in ipairs(results) do n = n + res.sentClosed end
-        if n > 0 then
-            pending(string.format("2h: %d auction house messages sent while the lock was closed (the request layer's "
-                .. "rebuild makes this a hard check)", n))
+    -- h. No auction house message is sent while the lock is closed (the gate of 0.4.8, Queue.lua; a message the gate
+    -- sends anyway after the lock stayed shut 1.2 s, SDD 137e, is counted apart and allowed).
+    it("sends no auction house message while the lock is closed (2h)", function()
+        local n, by = 0, {}
+        for _, res in ipairs(results) do
+            n = n + res.sentClosed
+            for k, c in pairs(res.closedBy) do by[k] = (by[k] or 0) + c end
         end
+        local parts = {}
+        for k, c in pairs(by) do parts[#parts + 1] = k .. " " .. c end
+        table.sort(parts)
+        print("2h: messages while the lock was closed, by call: " .. (#parts > 0 and table.concat(parts, ", ") or "none"))
+        -- (A hard check since the gate is in, 0.4.8; the gate's own forced sends are by design and not counted.)
+        assert.are.equal(0, n, string.format("2h: %d auction house messages sent while the lock was closed (%s)", n,
+            table.concat(parts, ", ")))
     end)
 end)

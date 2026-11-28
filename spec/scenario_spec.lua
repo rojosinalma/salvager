@@ -724,28 +724,37 @@ describe("Journey c: buy, the mail, disenchant, post, the sales; the books balan
         assert.is_string(button.reason)
     end)
 
-    it("posts a material from the Materials tab: the Post window, its Post button, the auction", function()
+    -- (0.4.7: the Materials tab's Post became AH, which opens the Salvager Auction window on its Sell tab when the
+    -- bags hold some, SDD 132.)
+    it("posts a material from the Materials tab: AH, the Auction window's Sell tab, its Post button, the auction", function()
         step(w, "main window: Materials tab", function() tab(w, "SalvagerFrame", "Materials") end)
         local row
         for _, r in ipairs(ns.UI.rows) do
-            if r:IsVisible() and r.buy:IsVisible() and r.buy:IsEnabled() and r.item and r.item.post then row = r break end
+            if r:IsVisible() and r.buy:IsVisible() and r.buy:IsEnabled() and r.item and r.item.ah
+                and ns.Auction.CanSell(r.item.itemID) and ns.Post.BagCount(r.item.itemID) > 0 then
+                row = r
+                break
+            end
         end
-        assert.is_table(row, "no material row with Post on")
-        step(w, "click Post on " .. P.label(row), function() w:click(row.buy) end)
+        assert.is_table(row, "no material row held in the bags with AH on")
+        step(w, "click AH on " .. P.label(row), function() w:click(row.buy) end)
         w:run(1)
-        local d = _G.SalvagerPostFrame
-        assert.is_true(d and d:IsShown(), "the Post window did not open")
+        local d = _G.SalvagerAuctionFrame
+        assert.is_true(d and d:IsShown(), "the Auction window did not open")
+        assert.are.equal("sell", ns.Auction.tab, "the Auction window opened on Buy with the material in the bags")
         local owned = #w.env.ah.owned
         -- (Its main button says Confirm where the price is under the market's: the game asks for a second click.)
         local post = w:find(d, "button", "Post") or w:find(d, "button", "Confirm")
-        step(w, "click " .. P.label(post) .. " in the Post window", function() w:click(post) end)
+        assert.is_table(post, "no Post button on the Sell tab")
+        assert.is_true(post:IsEnabled(), "Post is off: " .. tostring(rawget(post, "reason")))
+        step(w, "click " .. P.label(post) .. " on the Sell tab", function() w:click(post) end)
         w:run(1)
         if d:IsShown() and w:find(d, "button", "Confirm") then
             step(w, "click Confirm", function() w:click(w:find(d, "button", "Confirm")) end)
             w:run(1)
         end
         assert.are.equal(owned + 1, #w.env.ah.owned, "no auction made")
-        assert.is_false(d:IsShown(), "the Post window stays open after the auction is made")
+        assert.is_false(d:IsShown(), "the Auction window stays open after the auction is made")
         step(w, "main window: Gear tab", function() tab(w, "SalvagerFrame", "Gear") end)
     end)
 
@@ -974,10 +983,37 @@ describe("Journey e: away from the auction house every window opens; what needs 
             end
         end
         for _, b in ipairs(need) do offWithReason(b, "") end
+        -- The Materials tab's AH is on away from the auction house by design (0.4.7, SDD 132): it opens the Salvager
+        -- Auction window; the window's own actions are off there, with the reason.
         tab(w, "SalvagerFrame", "Materials")
+        local held
         for _, row in ipairs(ns.UI.rows) do
-            if row:IsVisible() and row.buy:IsVisible() then offWithReason(row.buy, "Materials: " .. P.label(row) .. "'s ") end
+            if row:IsVisible() and row.buy:IsVisible() and row.item and row.item.ah then
+                if not rawget(row.buy, "reason") and not row.buy:IsEnabled() then
+                    bad[#bad + 1] = "Materials: " .. P.label(row) .. "'s AH is off with no reason"
+                end
+                if not held and row.buy:IsEnabled() and ns.Post.BagCount(row.item.itemID) > 0 then held = row end
+            end
         end
+        assert.is_table(held, "no material row held in the bags with AH on")
+        local sent = #w.env.ah.sent
+        step(w, "click AH on " .. P.label(held), function() w:click(held.buy) end)
+        local a = _G.SalvagerAuctionFrame
+        assert.is_true(a and a:IsShown(), "AH did not open the Auction window away from the auction house")
+        local post = w:find(a, "button", "Post") or w:find(a, "button", "Confirm")
+        assert.is_table(post, "no Post button on the Sell tab")
+        offWithReason(post, "Auction, Sell: ")
+        step(w, "Auction window: Buy tab", function() tab(w, a, "Buy") end)
+        local buy = w:find(a, "button", "Buy cheapest")
+        assert.is_table(buy, "no Buy cheapest button on the Buy tab")
+        offWithReason(buy, "Auction, Buy: ")
+        local again = w:find(a, "button", "Search")
+        if again then offWithReason(again, "Auction, Buy: ") end
+        local chat0 = #w.env.chat
+        for _, b in ipairs({ post, buy, again }) do if b:IsVisible() then w:click(b) end end
+        for i = chat0 + 1, #w.env.chat do bad[#bad + 1] = "a click in the Auction window printed: " .. w.env.chat[i] end
+        assert.are.equal(sent, #w.env.ah.sent, "the Auction window sent a request to the closed auction house")
+        step(w, "close the Auction window (X)", function() w:closeX(a) end)
         tab(w, "SalvagerFrame", "Arcane Salvager")
         local scan = w:find("SalvagerFrame", "button", "Scan")
         if scan then offWithReason(scan, "Arcane Salvager: ") end
@@ -1177,18 +1213,56 @@ describe("Journey h: every option: its effect at once, kept over a /reload; Clea
         assert(w:scanOnce())
     end)
 
-    --- The Options window's controls: { kind = "edit" | "check" | "dropdown", region, label }.
-    local function controls()
+    -- The Options in five tabs (0.4.9, SDD 133): { key, tab title }.
+    local OPTION_TABS = { { "scanning", "Scanning" }, { "buying", "Buying" }, { "disenchant", "Disenchant" },
+        { "windows", "Windows" }, { "data", "Data" } }
+    local KIND = { check = "check", dropdown = "dropdown", slider = "slider" }
+
+    --- The Options window, on tab `key` (clicked as the player does).
+    local function optionsOn(key)
         local win = open(w, { "Options", "SalvagerOptionsFrame" })
+        for _, t in ipairs(OPTION_TABS) do
+            if t[1] == key and win.tab ~= key then
+                step(w, "Options: " .. t[2] .. " tab", function() tab(w, win, t[2]) end)
+            end
+        end
+        return win
+    end
+
+    --- The controls of tab `key` that are on: { kind = "edit" | "check" | "dropdown" | "slider", region, label (the
+    --- row's name) }, in the rows' order. (A row of two boxes, the required level: both.)
+    local function controls(key)
+        local win = optionsOn(key)
         local out = {}
-        w:walk(win, function(x)
-            if x.kind == "EditBox" and x:IsVisible() then out[#out + 1] = { kind = "edit", region = x }
-            elseif rawget(x, "uiKind") == "check" and x:IsVisible() then out[#out + 1] = { kind = "check", region = x }
-            elseif rawget(x, "uiKind") == "dropdown" and x:IsVisible() then out[#out + 1] = { kind = "dropdown", region = x } end
-            return false
-        end)
+        for _, it in ipairs(win.pages[key].items) do
+            if it.control then
+                local name = it.label:GetText()
+                for _, x in ipairs(w:walk(it.control, function(x)
+                    return x.kind == "EditBox" or KIND[rawget(x, "uiKind")] ~= nil
+                end)) do
+                    if x:IsVisible() and x:IsEnabled() then
+                        out[#out + 1] = { kind = x.kind == "EditBox" and "edit" or KIND[rawget(x, "uiKind")], region = x,
+                            label = name }
+                    end
+                end
+            end
+        end
         return out
     end
+
+    --- Every control on every tab: { key, i (its place on the tab), kind, region, label }.
+    local function allControls()
+        local out = {}
+        for _, t in ipairs(OPTION_TABS) do
+            for i, c in ipairs(controls(t[1])) do
+                c.key, c.i = t[1], i
+                out[#out + 1] = c
+            end
+        end
+        return out
+    end
+
+    local function sliderStep(x) return math.floor((x:GetValue() or 1) + 0.5) end
 
     local function copy(t)
         if type(t) ~= "table" then return t end
@@ -1209,25 +1283,37 @@ describe("Journey h: every option: its effect at once, kept over a /reload; Clea
         return out
     end
 
-    it("each option box, check box and list changes a setting at once, and the setting survives a /reload", function()
+    -- What an option changes: the settings, and whether the mini panel shows (the Windows tab's Mini panel box; no
+    -- `open` saved yet = it shows).
+    local function state()
+        local mini = ns.db.windows.mini
+        return copy({ settings = ns.db.settings, miniShown = not (mini and mini.open == false) })
+    end
+
+    it("each option box, check box, list and slider on every tab changes a setting at once, and it survives a /reload", function()
         local bad, changed = {}, {}
-        local list = controls()
+        local list = allControls()
         assert.is_true(#list >= 12, "Options controls: " .. #list)
-        local start = copy(ns.db.settings)
+        local start = state()
         for _, c in ipairs(list) do
             c.text = c.kind == "edit" and c.region:GetText() or nil
             c.checked = c.kind == "check" and c.region:GetChecked() or nil
+            c.step = c.kind == "slider" and sliderStep(c.region) or nil
         end
-        for k = 1, #list do
-            local c = controls()[k]
+        for _, was in ipairs(list) do
+            local c = controls(was.key)[was.i]
             if c then
-                local before = copy(ns.db.settings)
-                local label = P.label(c.region)
+                local before = state()
+                local label = was.key .. ": " .. tostring(c.label)
                 if c.kind == "edit" then
                     local now = tonumber(c.region:GetText()) or 0
-                    step(w, "Options: type " .. (now + 7) .. " in box " .. k, function() w:type(c.region, now + 7) end)
+                    step(w, "Options: type " .. (now + 7) .. " in " .. label, function() w:type(c.region, now + 7) end)
                 elseif c.kind == "check" then
                     step(w, "Options: click " .. label, function() w:click(c.region) end)
+                elseif c.kind == "slider" then
+                    local n = #c.region.values
+                    local to = sliderStep(c.region) % n + 1
+                    step(w, "Options: drag " .. label .. " to step " .. to, function() c.region:Pick(to) end)
                 else
                     step(w, "Options: open " .. label, function() w:click(c.region) end)
                     local rows = {}
@@ -1236,46 +1322,51 @@ describe("Journey h: every option: its effect at once, kept over a /reload; Clea
                     if pick then step(w, "Options: " .. label .. ": click " .. P.label(pick), function() w:click(pick) end) end
                     if c.region.list and c.region.list:IsShown() then w:click(c.region) end
                 end
-                local diffs = changes(before, ns.db.settings)
+                local diffs = changes(before, state())
                 if #diffs == 0 then
-                    bad[#bad + 1] = string.format("%s %d (%s) changed no setting", c.kind, k, label)
+                    bad[#bad + 1] = string.format("%s %s changed no setting", c.kind, label)
                 else
-                    changed[#changed + 1] = { k = k, label = label, keys = diffs }
+                    changed[#changed + 1] = { label = label, keys = diffs }
                 end
             end
         end
-        local kept = copy(ns.db.settings)
+        local kept = state()
         step(w, "/reload", function() w:reload() end)
         ns = w.ns
         w:openAH(true)
-        local lost = changes(kept, ns.db.settings)
+        local lost = changes(kept, state())
         for _, p in ipairs(lost) do bad[#bad + 1] = "after a /reload the setting " .. p .. " is not what it was" end
-        -- The boxes show the kept values.
-        local after = controls()
-        for k, c in ipairs(after) do
-            if c.kind == "edit" and list[k] and c.region:GetText() ~= list[k].region:GetText() then
-                bad[#bad + 1] = string.format("box %d shows %s after a /reload, %s before", k, c.region:GetText(),
-                    list[k].region:GetText())
+        -- The boxes and sliders show the kept values.
+        local after = allControls()
+        local shown = {}
+        for _, c in ipairs(after) do shown[c.key .. c.i] = c end
+        for _, c in ipairs(list) do
+            local now = shown[c.key .. c.i]
+            if c.kind == "edit" and now and now.region:GetText() ~= c.region:GetText() then
+                bad[#bad + 1] = string.format("%s: %s shows %s after a /reload, %s before", c.key, c.label,
+                    tostring(now.region:GetText()), tostring(c.region:GetText()))
             end
         end
         assert.is_true(#changed >= 10, "options that changed a setting: " .. #changed)
-        -- Back: each control again (a box: its first value; a check box: one more click; a list: the same row, or the
-        -- row that gives the first setting back).
-        for k = 1, #after do
-            local c, was = controls()[k], list[k]
-            if c and was then
+        -- Back: each control again (a box: its first value; a check box: one more click; a slider: its first step;
+        -- a list: the same row, or the row that gives the first setting back).
+        for _, was in ipairs(list) do
+            local c = controls(was.key)[was.i]
+            if c then
                 if c.kind == "edit" then
                     w:type(c.region, was.text)
                 elseif c.kind == "check" then
                     if c.region:GetChecked() ~= was.checked then w:click(c.region) end
+                elseif c.kind == "slider" then
+                    c.region:Pick(was.step)
                 else
                     w:click(c.region)
                     local rows = {}
                     for _, r in ipairs(rawget(c.region, "checks") or {}) do if r:IsVisible() then rows[#rows + 1] = r end end
                     if rows[#rows] then w:click(rows[#rows]) end
-                    if #changes(start, ns.db.settings) > 0 and rows[1] and c.region.list:IsShown() then w:click(rows[1]) end
+                    if #changes(start, state()) > 0 and rows[1] and c.region.list:IsShown() then w:click(rows[1]) end
                     if c.region.list and c.region.list:IsShown() then w:click(c.region) end
-                    if #changes(start, ns.db.settings) > 0 and rows[1] then
+                    if #changes(start, state()) > 0 and rows[1] then
                         w:click(c.region)
                         if c.region.list:IsShown() then w:click(rows[1]) end
                         if c.region.list:IsShown() then w:click(c.region) end
@@ -1283,12 +1374,12 @@ describe("Journey h: every option: its effect at once, kept over a /reload; Clea
                 end
             end
         end
-        local left = changes(start, ns.db.settings)
+        local left = changes(start, state())
         assert.are.equal("", table.concat(left, ", "), "settings not back at their first values")
         assert.are.equal("", table.concat(bad, "\n"))
     end)
 
-    it("Highlight returns from (%): the Gear list's orange rows follow it at once", function()
+    it("Highlight returns from (Buying tab): the Gear list's orange rows follow it at once", function()
         local function orange()
             local n = 0
             for _, d in ipairs(ns.Scanner.deals) do if ns.UI.HighReturn(d) then n = n + 1 end end
@@ -1296,33 +1387,35 @@ describe("Journey h: every option: its effect at once, kept over a /reload; Clea
         end
         assert(w:scanOnce())
         assert.is_true(#ns.Scanner.deals > 5, #ns.Scanner.deals .. " deals")
-        local box
-        for _, c in ipairs(controls()) do
-            if c.kind == "edit" and tostring(c.region:GetText()) == tostring(ns.db.settings.highlightReturn) then box = c.region end
+        local slider
+        for _, c in ipairs(controls("buying")) do
+            if c.kind == "slider" and c.label == "Highlight returns from" then slider = c.region end
         end
-        assert.is_table(box)
-        step(w, "Options: Highlight returns from 1", function() w:type(box, "1") end)
+        assert.is_table(slider, "no Highlight returns from slider on the Buying tab")
+        -- (Its lowest step is Off: the one after it is the lowest highlight.)
+        step(w, "Options: drag Highlight returns from to its lowest", function() slider:Pick(2) end)
         local many = orange()
-        step(w, "Options: Highlight returns from 900", function() w:type(box, "900") end)
+        step(w, "Options: drag Highlight returns from to its highest", function() slider:Pick(#slider.values) end)
         local few = orange()
-        assert.is_true(many > few, string.format("orange rows: %d at 1%%, %d at 900%%", many, few))
+        assert.is_true(many > few, string.format("orange rows: %d at %d%%, %d at %d%%", many, slider.values[2], few,
+            slider.values[#slider.values]))
     end)
 
-    it("the minimap button box hides and shows the button at once and after a /reload", function()
+    it("the minimap button box (Windows tab) hides and shows the button at once and after a /reload", function()
         local function box()
-            for _, c in ipairs(controls()) do
-                if c.kind == "check" and P.label(c.region):find("minimap", 1, true) then return c.region end
+            for _, c in ipairs(controls("windows")) do
+                if c.kind == "check" and c.label == "Minimap button" then return c.region end
             end
         end
         local function shown() local b = rawget(_G, "SalvagerMinimapButton") return b ~= nil and b:IsShown() end
-        assert.is_table(box())
+        assert.is_table(box(), "no Minimap button box on the Windows tab")
         local was = shown()
-        step(w, "Options: click Show the minimap button", function() w:click(box()) end)
+        step(w, "Options: click Minimap button", function() w:click(box()) end)
         assert.are_not.equal(was, shown())
         step(w, "/reload", function() w:reload() end)
         ns = w.ns
         assert.are_not.equal(was, shown(), "the minimap button's state after a /reload")
-        step(w, "Options: click Show the minimap button", function() w:click(box()) end)
+        step(w, "Options: click Minimap button", function() w:click(box()) end)
         assert.are.equal(was, shown())
         w:openAH(true)
     end)
@@ -1332,8 +1425,9 @@ describe("Journey h: every option: its effect at once, kept over a /reload; Clea
         local function count(L) local n = 0 for _, l in pairs(L.purchases) do n = n + #l end return #L.disenchants, #L.sales, n end
         local d0, s0, p0 = count(L0)
         assert.is_true(d0 > 0 and s0 > 0, "a ledger with disenchants and sales")
+        optionsOn("data")
         local clear = w:find("SalvagerOptionsFrame", "button", "Clear history")
-        if not clear then controls() clear = w:find("SalvagerOptionsFrame", "button", "Clear history") end
+        assert.is_table(clear, "no Clear history on the Data tab")
         step(w, "Options: Clear history", function() w:click(clear) end)
         assert.are.equal("SALVAGER_CLEAR_LEDGER", w.env.popup, "Clear history did not ask first")
         w.allowShrink = true
@@ -1343,8 +1437,9 @@ describe("Journey h: every option: its effect at once, kept over a /reload; Clea
         assert.is_true(s1 <= s0)
         assert.are.equal(p0, p1, "purchases not disenchanted yet stay")
         everyView(w, "after Clear history")
+        optionsOn("data")
         local restore = w:find("SalvagerOptionsFrame", "button", "Restore backup")
-        if not restore then controls() restore = w:find("SalvagerOptionsFrame", "button", "Restore backup") end
+        assert.is_table(restore, "no Restore backup on the Data tab")
         assert.is_true(restore:IsEnabled(), "Restore backup is off after a clear")
         step(w, "Options: Restore backup", function() w:click(restore) end)
         local name = w.env.popup
