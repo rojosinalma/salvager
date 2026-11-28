@@ -2229,5 +2229,7 @@ kind from all bands (118).
        hover; signed amounts there carry "+" too. `spec/materialcells_spec.lua` (each fails on the code before).
     - d. Not faults: review 7 (the Breakdown at its smallest width cuts its first cells: only a first cell may be cut,
        Tables 2; the gate counts column gaps at the default size only; the sim draws a cut without the "..." the
-       client adds); review 8 (Break-even > Profit 20 px at the Materials tab's smallest size: 16 px with the signed
-       Profit, measured in the sim).
+       client adds); review 8 (Break-even > Profit 20 px, now 23 with the "+", at the main window's Materials tab at its
+       smallest height: the widest Profit, "+54 26", is in a row not on show there; rows not on show count as
+       measured, Tables 2, and the sim's gate reads only the main window's rows on show; at the default size, all
+       rows on show, no gap is off).
