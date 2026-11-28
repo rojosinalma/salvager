@@ -14,7 +14,7 @@ Layout.MAX_BYTES = MAX_BYTES
 local WINDOWS = {
     main = "SalvagerFrame", ledger = "SalvagerLedgerFrame", odds = "SalvagerOddsFrame", log = "SalvagerLogFrame",
     materials = "SalvagerMaterialsFrame", reports = "SalvagerReportsFrame", market = "SalvagerMarketFrame",
-    stand = "SalvagerStandFrame", breakdown = "SalvagerBreakdownFrame", post = "SalvagerPostFrame",
+    stand = "SalvagerStandFrame", breakdown = "SalvagerBreakdownFrame", auction = "SalvagerAuctionFrame",
     options = "SalvagerOptionsFrame", limits = "SalvagerLimitsFrame", gear = "SalvagerGearFrame",
     mini = "SalvagerMiniFrame", disenchant = "SalvagerDisenchantFrame",
 }
