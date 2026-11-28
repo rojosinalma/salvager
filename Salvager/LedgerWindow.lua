@@ -867,7 +867,7 @@ function Window.CompetitionRows()
         local seen = state.names[name] or { n = g.n, last = g.last }
         total = total + seen.n
         local by = lost.by[name] or { total = 0, cancel = 0, repost = 0, price = 0 }
-        local head = { group = true, cells = { name, tostring(seen.n), when(seen.last), matList(g.matOrder),
+        local head = { group = true, item = true, cells = { name, tostring(seen.n), when(seen.last), matList(g.matOrder),
             gapText(g.gap), gapPct(g.pct), ns.Money(g.lowest), lostText(by.total) },
             tip = { name, string.format("Lowest price seen: %s each, on %s.", ns.Money(g.lowest),
                 ns.MaterialName(g.lowestId) or "?"),
