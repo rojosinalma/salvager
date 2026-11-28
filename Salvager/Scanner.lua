@@ -845,7 +845,7 @@ local function send(deal, later)
         return
     end
     ns.NoteRequest("buy")
-    ns.Queue.Click("buy", ns.LogItem(deal.itemID, deal.link), AH.PlaceBid, deal.auctionID, deal.buyout)
+    ns.Queue.PlaceBid(ns.LogItem(deal.itemID, deal.link), deal.auctionID, deal.buyout)   -- (Buy checked the lock)
 end
 
 --- The auction house is ready for a waiting click: its Buy turns into "Buy now", and the chat says it.
@@ -1087,7 +1087,7 @@ function Scanner.SendWaiting(force)
     d.clickedAt = GetTime()
     lastBuyAt = d.clickedAt
     ns.NoteRequest("buy")
-    local ok, err = pcall(ns.Queue.Click, "buy", ns.LogItem(d.itemID, d.link), AH.PlaceBid, d.auctionID, d.buyout)
+    local ok, err = pcall(ns.Queue.PlaceBid, ns.LogItem(d.itemID, d.link), d.auctionID, d.buyout, true)
     ns.Log(ok and "INFO" or "ERROR", "buy", string.format("purchase of %s sent%s%s", ns.LogItem(d.itemID, d.link),
         d.queued and " (it waited for the auction house)" or string.format(" again (%d of %d)", d.resends,
         MAX_BUY_RESENDS), ok and "" or (": " .. tostring(err))), { item = d.itemID, auction = d.auctionID,

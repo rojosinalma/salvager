@@ -286,9 +286,11 @@ function Post.Send(itemID, quantity, unitPrice, duration, confirmed)
     local loc = Post.FindLocation(itemID)
     if not loc then return false, "none in your bags" end
     ns.NoteRequest("post")
-    local ok, needsConfirm = pcall(ns.Queue.Click, "post", ns.MaterialName(itemID),
-        confirmed and AH.ConfirmPostCommodity or AH.PostCommodity, loc, duration, quantity, unitPrice)
+    local ok, sent, needsConfirm = pcall(ns.Queue.PostCommodity, ns.MaterialName(itemID), confirmed, loc, duration,
+        quantity, unitPrice)
+    if ok and not sent then return false, needsConfirm end   -- (the auction house is busy: nothing sent)
     if not ok then
+        needsConfirm = sent
         ns.Log("ERROR", "post", string.format("Lua error posting %s: %s", ns.MaterialName(itemID),
             tostring(needsConfirm)), { item = itemID, qty = quantity, each = unitPrice })
         return false, tostring(needsConfirm)

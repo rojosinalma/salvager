@@ -9,14 +9,15 @@
 -- 3. In order: what the player clicked (a Post price, the search a Buy click needs), the scan's searches, then the
 --    looks and browses.
 -- 4. What the player clicks (a purchase, a commodity purchase's steps, a post, a cancel) is sent in the click, as the
---    game needs (`Queue.Click`); the gate counts it and holds the scan's messages until its answer or its clock.
+--    game needs, by the gate's own functions (`Queue.PlaceBid`, ...), only with the lock open; the gate counts it and
+--    holds the scan's messages until its answer or its clock.
 -- 5. Counted per kind, per Live round and per session: sent, answered, timed out, asked again, dropped, given up.
 --    A retry is never said to the player, and logged at DEBUG; a message given up for good is said once.
 local _, ns = ...
 
 local AH = C_AuctionHouse
 -- `items`: waiting, in order; `flying`: the message sent and not answered yet (one at most); `current`: that one.
--- `clicks`: the player's messages sent and not answered yet (Queue.Click).
+-- `clicks`: the player's messages sent and not answered yet (Queue.PlaceBid, ...).
 local Queue = { items = {}, flying = {}, clicks = {}, current = nil, open = false, lost = 0, late = 0, session = {},
     round = {} }
 ns.Queue = Queue
@@ -170,25 +171,82 @@ local pump   -- (below)
 
 -- Seconds a clicked message holds the scan's messages without its answer (then it is let go, said at DEBUG). A
 -- message with none here has no answer to wait for.
-local CLICK_TIMEOUT = { buy = 3, commodity = 2, confirm = 3, post = 3, cancel = 3 }
+-- (A cancel has none: this client sends no event for it, and Listings holds the scan for it, SDD 77a.)
+local CLICK_TIMEOUT = { buy = 3, commodity = 2, confirm = 3, post = 3 }
 -- The events that answer each kind (the oldest one of that kind in flight).
 local CLICK_ANSWERS = {
     AUCTION_HOUSE_PURCHASE_COMPLETED = { "buy" }, COMMODITY_PRICE_UPDATED = { "commodity" },
     COMMODITY_PRICE_UNAVAILABLE = { "commodity" }, COMMODITY_PURCHASE_SUCCEEDED = { "confirm" },
     COMMODITY_PURCHASE_FAILED = { "confirm" }, AUCTION_HOUSE_AUCTION_CREATED = { "post" },
-    AUCTION_CANCELED = { "cancel" }, AUCTION_HOUSE_SHOW_ERROR = { "buy", "commodity", "confirm", "post", "cancel" },
+    AUCTION_HOUSE_SHOW_ERROR = { "buy", "commodity", "confirm", "post" },
 }
 
---- Sends a message the player clicked, now, in the click (the game needs its hardware event, so it is never queued):
---- `kind` "buy" | "commodity" | "confirm" | "cancelBuy" | "post" | "cancel", `name` for the log, then the call and its
---- arguments. Returns what the call returns (an error goes to the caller). The callers send it only when the lock is
---- open (every Buy, Post and Cancel follows it); until its answer the scan's messages wait.
-function Queue.Click(kind, name, fn, ...)
+--- Notes a message the player clicked as sent: counted, and the scan's messages wait for its answer or its clock.
+local function clicked(kind, name)
     Queue.Count(kind, "sent")
     if CLICK_TIMEOUT[kind] then
         Queue.clicks[#Queue.clicks + 1] = { kind = kind, name = name, sentAt = GetTime(), timeout = CLICK_TIMEOUT[kind] }
     end
-    return fn(...)
+end
+
+local function lockReady() return not AH.IsThrottledMessageSystemReady or AH.IsThrottledMessageSystemReady() end
+local BUSY = "The auction house is answering a request: this is on again the moment it is ready."
+Queue.BUSY = BUSY
+
+-- The player's messages. Each is sent now, in the click (the game needs its hardware event, so none is ever held for
+-- a later tick), and only with the lock open; else it is refused: false and BUSY (every Buy, Post and Cancel follows
+-- the lock, UI.md Actions 2). `force`: the old automatic resend of a purchase (SDD 65), sent whatever the lock says.
+-- `name` is for the log. Errors of the game's call go to the caller.
+
+--- A purchase of one auction. Returns true, or false and why.
+function Queue.PlaceBid(name, auctionID, amount, force)
+    if not force and not lockReady() then return false, BUSY end
+    clicked("buy", name)
+    AH.PlaceBid(auctionID, amount)
+    return true
+end
+
+--- A commodity purchase, step 1: asks for its price (COMMODITY_PRICE_UPDATED). Returns true, or false and why.
+function Queue.StartCommoditiesPurchase(name, itemID, qty)
+    if not lockReady() then return false, BUSY end
+    clicked("commodity", name)
+    AH.StartCommoditiesPurchase(itemID, qty)
+    return true
+end
+
+--- A commodity purchase, step 2: confirms the price that came (in its event, not a click: never refused).
+function Queue.ConfirmCommoditiesPurchase(name, itemID, qty)
+    clicked("confirm", name)
+    AH.ConfirmCommoditiesPurchase(itemID, qty)
+    return true
+end
+
+--- Drops a commodity purchase that waits for its confirmation (no answer comes; never refused). pcall's results.
+function Queue.CancelCommoditiesPurchase(name)
+    clicked("cancelBuy", name)
+    return pcall(AH.CancelCommoditiesPurchase)
+end
+
+--- Posts a commodity (`confirmed`: the second click after the low-price warning). Returns true and what the game's
+--- call returned (true: it wants the second click), or false and why.
+function Queue.PostCommodity(name, confirmed, loc, duration, quantity, unitPrice)
+    if not lockReady() then return false, BUSY end
+    clicked("post", name)
+    if confirmed then return true, AH.ConfirmPostCommodity(loc, duration, quantity, unitPrice) end
+    return true, AH.PostCommodity(loc, duration, quantity, unitPrice)
+end
+
+--- Cancels one of your auctions. Returns true, or false and why.
+function Queue.CancelAuction(name, auctionID)
+    if not lockReady() then return false, BUSY end
+    clicked("cancel", name)
+    AH.CancelAuction(auctionID)
+    return true
+end
+
+--- Runs `fn(auctionID)` after every CancelAuction, the game's own windows' too (Listings: a cancel from elsewhere).
+function Queue.OnCancelAuction(fn)
+    if hooksecurefunc and AH and AH.CancelAuction then hooksecurefunc(AH, "CancelAuction", fn) end
 end
 
 local function clickAnswered(kinds)
