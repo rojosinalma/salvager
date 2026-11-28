@@ -1202,6 +1202,41 @@ describe("Journey g: extremes: many records, the gold cap, tiny and huge prices,
     end)
 end)
 
+describe("Journey g2: a help box in a window at its narrowest", function()
+    -- Repro BUG-10: Disenchant panel (mini panel); drag its corner to its narrowest; click its "?"; a bag change (the
+    -- panel draws again): the help box (470 px, opening to the left of the "?") stands past the panel's left edge, and
+    -- the self-check logs the cut text. (Found by the monkey on 0.4.4, seed 55 step 1407.)
+    it("the \"?\" box of the Disenchant panel stays inside it", function()
+        local w = P.world({ seed = 61 })
+        step(w, "Disenchant (mini panel)", function() w:click(panelButton(w, "Disenchant")) end)
+        local f = _G.SalvagerDisenchantFrame
+        assert.is_true(f:IsShown())
+        local b = rawget(f, "_bounds")
+        local narrow = b and b[1] or 300
+        step(w, "drag the Disenchant panel's corner to its narrowest (" .. narrow .. ")", function()
+            rawset(f, "userW", narrow)
+            f:SetWidth(narrow)
+        end)
+        local help = w:find(f, "button", "?")
+        assert.is_table(help, "no \"?\" on the Disenchant panel")
+        local problems = w:step("click \"?\"", function()
+            w:click(help)
+            w:bagsChanged()
+            w:run(1.1)
+        end)
+        for _, p in ipairs(w:check({ layout = true })) do problems[#problems + 1] = p end
+        local box = rawget(help, "panel")
+        assert.is_true(box ~= nil and box:IsShown(), "the \"?\" box did not open")
+        -- (The layout check does not measure the DIALOG-strata boxes: their edges against the window, here.)
+        local out = math.max(f:GetLeft() - box:GetLeft(), box:GetRight() - f:GetRight(), 0)
+        if out > 0.5 then problems[#problems + 1] = string.format("the box stands %.0f px past the panel's edge", out) end
+        if #problems > 0 then
+            pending("BUG-10: a \"?\" help box past the edge of the Disenchant panel at " .. math.floor(f:GetWidth())
+                .. " px: " .. table.concat(problems, " | "):gsub("\n", " "):sub(1, 300))
+        end
+    end)
+end)
+
 ------------------------------------------------------------------ h. options
 
 describe("Journey h: every option: its effect at once, kept over a /reload; Clear history and Restore backup", function()
