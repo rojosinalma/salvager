@@ -65,11 +65,10 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    Two macros are made at the first login: **Salvager Buy** (clicks Buy Top) and **Salvager DE** (clicks the
    Disenchant button). Drag them from `/macro` to your bars or bind them to keys; Options, "Create the macros again",
    makes a deleted one again and gives the macros their icons back if they have none.
-6. **Materials** shows price, stock, average cost and break-even. **Post** sells what is in your bags at
-   1 copper under the lowest listing; a warning sign shows when that is below your break-even.
-   **AH** (the last column of the Materials tab, the Materials window and the Arcane Salvager tab) opens the
-   **Salvager Auction** window: on its **Sell** tab when you hold some, else on **Buy**; its **Buy** tab buys the cheapest units of
-   the item at the price lines of the last scan: type how many, one click on "Buy cheapest N" buys them (it says why
+6. **Materials** shows price, stock, average cost and break-even. **AH** (the last column of the Materials tab,
+   the Materials window and the Arcane Salvager tab) opens the **Salvager Auction** window: on its **Sell** tab when
+   you hold some (it posts at 1 copper under the lowest listing; a warning sign shows when that is below your
+   break-even), else on **Buy**. Its **Buy** tab buys the cheapest units of the item at the price lines of the last scan: type how many, one click on "Buy cheapest N" buys them (it says why
    when it cannot: the auction house is busy, another purchase is on its way). What you buy goes into your stock at
    what it cost. A click on a material opens its **Breakdown**: at its top the last auction house scan of it (each
    price line, its sellers, yours marked, how old the scan is); **Scan <material>** searches it again, **Auction**
