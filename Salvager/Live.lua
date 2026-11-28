@@ -362,6 +362,7 @@ function Live.Round(clear)
     if not next(ns.db.prices) then ns.Print("scan material prices first") return end
     if clear then Scanner.ClearDeals() end
     local targets = buildTargets()
+    -- (SDD 140: the one place a round may order its targets, by TSM's gear prices: TsmGear, wired at its merge.)
     Live.targets = #targets
     if #targets == 0 then
         ns.Log("WARN", "scan", "live: nothing to look at (no quality, gear type and level band with a buy limit above "

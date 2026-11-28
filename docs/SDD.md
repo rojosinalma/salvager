@@ -929,6 +929,12 @@ flipping is out of scope for now.
        answers a request (`Scanner.Ready`, checked each tick), and on again the moment it is ready; a Buy that is on
        buys with one click. A click in the very instant it turned busy sends nothing and leaves nothing waiting. A
        stale search (rare since 105i) shows "..." while its gear is searched again, then a plain Buy.
+    - n. Stale against current purchases, measured 2026-11-28 (the user's log of 15:39–21:01, the purchase lines
+       of 0.4.1 that name their search): 23 purchases sent, all on a current search (20 bought, 3 "could not buy");
+       of 98 Buy clicks, 92 found the search current, 4 stale (each searched again first, none sent on the stale
+       search), 2 the auction house busy. No purchase on a stale search since 0.4.1, so the 2026-11-26 fact above
+       (1 of 147 went through) still decides: the epoch rule stays, narrowed to the click (d); the search on hover
+       (i) is gone (137e). With no look while deals wait (137d) a deal's search stays current while it waits.
 107. **Purchases by day, the Current batch, windows that fit their columns** (0.3.136, the user, 2026-11-26).
     - a. All purchases: a "Show" dropdown on the filter row (after Bands) replaces the "Not disenchanted" check box:
        All gear (first), Disenchanted, Not disenchanted (`purchaseFilter().show`: "all", "done", "waiting"; a saved
@@ -2036,13 +2042,21 @@ kind from all bands (118).
        macros repaired at load (and only once), a path and a question-mark name repaired by "Create the macros
        again", the player's edited macro untouched, the fight case.
 
-137. **The filter hides deals, it never deletes them** (the user, 2026-11-28: "I was searching with 0% return and I
-    got some results at 16 and 17, now I switched it to 15% and I get 0 results, explain"). His log of 20:20–21:01:
+137. **Requests: one gate, as TSM and ForeverForge Auction do it; the filter hides deals, it never deletes them** (the
+    user, 2026-11-28: "I wanna make requests the same way they do, theirs actually work, ours is just shit"; first,
+    "I was searching with 0% return and I got some results at 16 and 17, now I switched it to 15% and I get 0
+    results, explain"). His log of 20:20–21:01:
     min return 0 % filled the Gear list (633 deals); 20 % at 20:56:58 deleted all 633 ("left out, they are over their
     buy limit now"), the 16–17 % ones too; 15 % at 21:01:10 brought nothing back: the deleted auctions were gone,
     `seen` was wiped but a key is searched only when a look reaches it, and from 20:58:55 every Live round sat on one
     look that got no page ("1 looks of 16 targets, 0 pages, 40.1s (took over 40s, ended)", rounds 258 and 259; the
-    auction house free 0 % of those 196 s). (The requests themselves: the next part of this item.)
+    auction house free 0 % of those 196 s). The same log, 19:04–21:01 (about 800 gear searches, 275 Live rounds):
+    12 searches dropped by the auction house, 20 answered without their event, 98 browse and look lines without a page
+    (15 Live looks, 67 "no first page" and 16 "no page" of the full scan's browses), and 85 searches on hover ("the
+    mouse is on its Buy and a browse came after its search"), up to 4 in one second and 13 in ten seconds: every Live
+    look is a browse, so every listed deal was stale after each round, and each row the mouse passed sent a search
+    ahead of every hold. Facts of FFA 2.8.19 and TSM 4.15.9 (behaviour only, no code):
+    `.agents/handoff/brief-requests.md`.
     - a. Hidden, not deleted (`Scanner.Refilter`, on `SALVAGER_SETTINGS`: min profit, min return, max price, bands,
        qualities, gear type, the Arcane Salvager box, limit overrides, the item-level filter). `Scanner.deals` holds
        only the deals the filter shows now (every reader, the Gear list, Gear Details, Buy Top, takes that list, so
@@ -2062,3 +2076,44 @@ kind from all bands (118).
        event without a filter change (a window opened) only re-sorts the rows.
     - d. `spec/live_spec.lua`: 0 → 20 → 15 % shows the 16.5 % deal again with no request; the stale case searched
        first in a round that starts at once; a hidden deal never bought by any button.
+    - e. The gate (`Queue.lua`): every scan message goes through it: item and commodity searches, your auctions, the
+       browses (the Live looks, the full scan's passes) and their next pages. One message in flight (`MAX_IN_FLIGHT`
+       1; only the search a Buy click waits for may go past one in flight). The next one goes when the one before is
+       answered or its clock ran out, and the lock is open (`IsThrottledMessageSystemReady`); a lock shut 1.2 s while
+       something waits lets one message go anyway, then 2 s, then 4 s, until it is seen open (`LOCK_FORCE`, FFA's rule).
+       Order: what the player clicked (urgent, a Post price; the search of a Buy click), the scan's searches, then
+       looks and browses. Each message completes on its answer event (a browse: RESULTS_UPDATED; its next page:
+       RESULTS_ADDED or a longer list; a search: its item key or commodity; your auctions: OWNED_AUCTIONS_UPDATED) or
+       on its own clock: a search 3 s, tried 3 times; a Live look or page 2.5 s, asked again once; a full-scan browse
+       or page 4 s, asked again twice. A search whose results the client holds 1 s after it went out is answered
+       (`RESULTS_SEEN`, was 3 s). A late answer is used and not sent again. A refresh answered under 0.1 s is the
+       client's cache. A browse given up holds the next browse 1.5 s (`BROWSE_QUIET`), so its late page is not read
+       as the next one's; a page is read only once its look or page went out. A drop (THROTTLED_MESSAGE_DROPPED) within
+       2 s of ours sends it again first in its line, at most twice, not while a purchase is on its way. The buying
+       holds (105 b–m, `Scanner.Buying`) stay: nothing but the search of a Buy click goes while a purchase is out.
+    - f. Said once, never as an error: a retry, a drop, an answer without its event and a refresh from the cache are
+       DEBUG, never in the chat. A search given up: one INFO line with its kind and gear. A Live look given up: DEBUG
+       "no listings, skipped this round"; the round's line counts "N looks not answered", and when more than one was,
+       one INFO line names them. The full scan's browse given up: one INFO line per scan ("the auction house did not
+       answer the browse of X (asked again): skipped this round"). Counted per kind (`Queue.Count`: sent, answered,
+       timed out, asked again, dropped, given up, late, sent with the lock shut): each Live round's line ends with
+       "requests: browse 4 sent, 4 answered; search 10 sent, ..." (and as fields), and closing the auction house logs
+       the session's counts.
+    - g. Deals waiting, no new looks (FFA's find life): a Live round that found new deals (shown now, not when it
+       started) holds the next look while the Gear list shows deals, for the find life (`settings.findLife`, 30 s;
+       `Live.Waiting`); no look and no search goes out then, so their searches stay current and a click buys at once.
+       The status says "Live: 12 deals waiting, next look in 24 s" (live, twice a second). When the list is empty
+       (bought) the plain rest starts from then. A settings change still starts a round at once. Where the mouse is
+       plays no part (UI.md Actions 2; the user rejected "the scan stops under the mouse" on 2026-11-27).
+    - h. No search on hover (`Scanner.Prefetch` and its call in UI.lua removed). A click on a deal whose search a
+       browse made stale searches it first (105d; measured 105n).
+    - i. A look with no listings three times in a row (`EMPTY_RUN`) is looked at every 4th of its turns
+       (`EMPTY_EVERY`), never dropped. A round ends when its looks and searches are answered or given up: a look with
+       no page ends in under 7 s (2 x 2.5 s and the 1.5 s quiet); the 40 s guard stays as a net.
+    - j. Specs: `spec/live_spec.lua` (a simulated lock that shuts 0.7 s at each message, every 4th dropped: nothing
+       sent into a shut lock, no WARN and no chat line, the round ends with its deals; one search at a time; an
+       answer without its event taken after 1 s; no look while deals wait and the status says it; a click while they
+       wait buys at once and the next look comes after the plain rest; a look not answered ends within two timeouts
+       and the next target's look follows within 7 s; a lock that stays shut: a look goes anyway after 1.2 s and the
+       round never reaches 40 s; the empty target); `spec/buyscan_spec.lua` (the mouse over 20 rows in 2 s sends no
+       search and holds no page).
