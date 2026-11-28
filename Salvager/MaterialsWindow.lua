@@ -12,9 +12,12 @@ ns.Materials = Materials
 -- Shown when the mouse is over a column title, in the tab and in the window.
 Materials.HELP = {
     [2] = { "Price", "The price of one, as the average of the cheapest units on the auction house (20 by default), "
-        .. "without your own listings. Red = below your break-even. * = none listed now, the last price seen. "
-        .. "~ = worked out from the other essence form." },
-    [3] = { "Age", "How long ago this price was scanned. Orange = older than twice your rescan setting." },
+        .. "without your own listings.\n\nRed = below your break-even.\n\n* = none listed now, the last price seen.\n\n"
+        .. "~ = worked out from the other essence form, or TSM's market value: yours was over 1.5 times it.\n\n"
+        .. "Grey TSM = TSM's lowest value, as your price is missing or older than a day.\n\n"
+        .. "Hover the row for what its mark means." },
+    [3] = { "Age", "How long ago this price was scanned. Orange = older than twice your rescan setting.\n\n"
+        .. "Grey \"TSM, 3 h old\": the price is TSM's, downloaded that long ago (\"TSM\" alone: its age is not known)." },
     [4] = { "Bags", "How many you carry now. AH opens the Salvager Auction window: Sell posts these." },
     [5] = { "Listed", "How many you have on the auction house that are not sold yet, as of the last time the addon "
         .. "read your auctions (the Ledger's Sales view shows when)." },
@@ -70,7 +73,7 @@ Materials.Ago = ago   -- (the Arcane Salvager tab's Age of the price)
 
 -- "Highest at" / "Lowest at" (SDD 128g, 131): Prices.BestTime per item and mode, kept until the prices, the settings
 -- or the hour change (a refresh draws every row: 26 items x 2 modes over 14 days of points each).
-local GREY, WHITE = "|cff808080", "|cffffffff"
+local GREY, WHITE, RED, ORANGE = "|cff808080", "|cffffffff", "|cffff4040", "|cffff8040"
 local bestCache, bestHour = {}, nil
 local function bestTime(id, mode)
     local hour = math.floor(time() / 3600)
@@ -108,6 +111,26 @@ function Materials.BestCell(id, mode)
         string.format("%s %s: %s (%s).", title, ns.History.WindowText(r), how, rests)
 end
 
+--- The price cell of a material (UI.md Tables 2, 7, SDD 134): the one mark of ns.PriceMark before the price ("*", "~"
+--- in the price's colour, "TSM" grey), red below the break-even, else white; "-" without a price. Every part has its
+--- own colour code: a reused font string never keeps the colour of what it drew before.
+function Materials.PriceCell(info, breakEven)
+    if not (info and info.p) then return GREY .. "-|r" end
+    local mark = ns.PriceMark(info)
+    local colour = (breakEven and info.p < breakEven) and RED or WHITE
+    if mark == "TSM" then return GREY .. "TSM|r " .. colour .. ns.Money(info.p) .. "|r" end
+    return colour .. (mark or "") .. ns.Money(info.p) .. "|r"
+end
+
+--- The age cell: grey "TSM, 3 h old" for a price TSM filled (ns.PriceAgeText), else the scan's age, orange when older
+--- than twice the rescan setting (`maxAge`), white otherwise.
+function Materials.AgeCell(info, age, maxAge)
+    local tsm = ns.PriceAgeText(info)
+    if tsm then return GREY .. tsm .. "|r" end
+    if not age then return GREY .. "-|r" end
+    return ((maxAge and age > maxAge) and ORANGE or WHITE) .. ago(age) .. "|r"
+end
+
 --- One row per material: { cells, itemID, ah (its AH button: the Auction window, SDD 132), canPost (some in the
 --- bags), suggest (Post.Suggest, when there is something to post) }.
 function Materials.Rows()
@@ -133,7 +156,8 @@ function Materials.Rows()
     end
     for _, m in ipairs(Data.MATERIALS) do
         local e = ns.db.prices[m.id]
-        local price = ns.PriceOf(m.id)
+        local info = ns.PriceInfo(m.id)
+        local price = info and info.p
         local age = e and e.t and (time() - e.t)
         local s = ns.db.ledger.stock[m.id]
         local avg = Ledger.AvgCost(ns.db.ledger, m.id)
@@ -141,15 +165,8 @@ function Materials.Rows()
         local bags = ns.Post.BagCount(m.id)
         local suggest = bags > 0 and ns.Post.Suggest(m.id) or nil
         local be = Ledger.BreakEven(ns.db.ledger, m.id, ns.Cut())
-        local priceText = price and ns.Money(price) or "-"
-        if e and not e.p and e.last then
-            priceText = "*" .. priceText
-        elseif e and not e.p and price then
-            priceText = "~" .. priceText
-        end
-        if price and be and price < be then priceText = "|cffff4040" .. priceText .. "|r" end
-        local ageText = ago(age)
-        if age and age > maxAge then ageText = "|cffff8040" .. ageText .. "|r" end
+        -- One mark before the price (ns.PriceMark, SDD 134): "*", "~", or grey "TSM"; each part with its own colour.
+        local priceText, ageText = Materials.PriceCell(info, be), Materials.AgeCell(info, age, maxAge)
         local gain = (price and avg) and (math.floor(price * (1 - ns.Cut()) + 0.5) - math.floor(avg + 0.5)) or 0
         local ratio = ns.SellRatioText(m.id)
         local mine = bags > 0 or listed[m.id] or waiting[m.id] or (s and s.qty > 0) or seen[m.id]
@@ -157,6 +174,8 @@ function Materials.Rows()
         local lowText, lowAt, lowNote = Materials.BestCell(m.id, "low")
         local notes = { highNote, lowNote }
         if ns.SellRatio(m.id).few or ns.TimeToSell(m.id).few then table.insert(notes, 1, ns.FEW_SALES_NOTE) end
+        local priceNote = ns.PriceNote(info)
+        if priceNote then table.insert(notes, 1, priceNote) end
         if not only or mine then out[#out + 1] = {
             cells = { ns.MaterialName(m.id), priceText, ageText, bags > 0 and tostring(bags) or "-",
                 listed[m.id] and tostring(listed[m.id]) or "-",
@@ -166,8 +185,10 @@ function Materials.Rows()
                 be and ns.Money(be) or "-",
                 (price and avg) and ((gain >= 0 and "|cff40ff40" or "|cffff4040") .. ns.Money(gain) .. "|r") or "-",
                 ratio, ns.TimeToSellText(m.id), highText, lowText },
-            -- (The two time columns sort by the window's start hour; "few data" and "no clear time" last.)
-            sort = { [12] = highAt or false, [13] = lowAt or false },
+            -- (The price sorts by its copper whatever its mark; a TSM age by TSM's; the two time columns by the
+            -- window's start hour; "few data" and "no clear time" last.)
+            sort = { [2] = price or false, [3] = (info and info.src == "tsm") and (info.age or false) or (age or false),
+                [12] = highAt or false, [13] = lowAt or false },
             itemID = m.id, ah = true, canPost = bags > 0, suggest = suggest,
             -- (What a "*" in the row means, and the best times, on its hover.)
             notes = notes,
@@ -204,7 +225,9 @@ function Materials.HelpLines()
             ns.db.settings.priceUnits),
         "A red price is below your break-even.",
         "* before a price: none is listed now, so it is the last price seen.",
-        "~ before a price: worked out from the other essence form (3 lesser = 1 greater).",
+        "~ before a price: worked out from the other essence form (3 lesser = 1 greater), or TSM's market value "
+            .. "(yours was over 1.5 times it).",
+        "Grey TSM before a price: TSM's lowest value fills a price that is missing or older than a day.",
         "Bags: how many you carry. Listed: on the auction house, not sold. Sold: sold, money on its way.",
         "Avg cost: what one cost you. \"unknown\" or \"+2?\": units with no recorded purchase (/salv stock sets them).",
         "Break-even: the lowest price each at which a sale does not lose money.",
