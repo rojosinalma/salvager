@@ -1991,7 +1991,7 @@ kind from all bands (118).
        times apart, each from at least `Fault.PEERS` (2) records judged right. On a copy of the user's data
        (2026-11-28 03:55): 871 disenchants, 712 with `judged`, none judged wrong; rule (3) finds exactly the two Red
        Mageweave Headbands of 2026-11-26 02:22 UTC (Uncommon Armor 46-50, valued at 2g 23s 28c each, the Rare 46-50
-       median 2g 17s 53c, their own band's 84s 77c). No name or item is written in the code.
+       median 2g 17s 53c, their own band's 84s 94c). No name or item is written in the code.
     - d. The Accuracy view: they leave All bands and the bands (their own `keep` on `Ledger.Accuracy`), and come last
        as a section "Bought under a pricing fault  N pieces" with its own totals (a heading that opens and closes,
        `fault` in the view's closed headings), one row per piece under it, newest first, its hover says why (the
