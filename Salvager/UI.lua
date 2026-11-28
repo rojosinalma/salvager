@@ -79,7 +79,7 @@ local VIEWS = {
 local f, rows, headers, status, footer, minProfit, playButton, gearChoice, tabs =
     nil, {}, {}, nil, nil, nil, nil, nil, {}
 local maxPrice, cautious, bandDrop, ilvlMin, ilvlMax, levelHint, materialsOnly, scanOwned, gold, maxChecks
-local qualityDrop, popOut, minReturn, helpButton
+local qualityDrop, minReturn, helpButton
 local headerHelp = {}
 local columnsButton, columnsView   -- the column chooser, and the view its menu was filled for
 local actionHeader
@@ -693,14 +693,82 @@ function UI.reflowFooter()
     if layoutFooter() ~= (UI.listBottom or LIST_BOTTOM) then UI.RequestRefresh() end
 end
 
-function UI.Refresh()
+-- The window and the pop-outs of its Gear and Arcane Salvager tabs (SDD 138): each an instance of the widgets above
+-- (Widgets.Instances; the Materials tab pops out into the Materials window, MaterialsWindow.lua). `popTab`: the tab
+-- of the pop-out whose widgets are loaded (nil: the window itself). A pop-out has no tabs: its view starts 30 px
+-- higher, right under the title bar.
+local popTab
+local UI_KEYS = { "list", "bar", "offset", "view", "listBottom", "textNeed", "tableNeed", "leastHeight", "leastWidth",
+    "fitReadouts", "scanButtons", "footerBar", "tabBar", "materialsBar", "salvagerBar", "listArea", "playButton", "gold",
+    "bags", "buyTop", "topItem", "footerLines", "columnsButton", "headers", "actionHeader", "rows", "optionsButton",
+    "minimizeButton", "shownView" }
+local inst = W.Instances(function(t)
+    t.f, t.rows, t.headers, t.status, t.footer, t.minProfit, t.playButton, t.gearChoice, t.tabs = f, rows, headers,
+        status, footer, minProfit, playButton, gearChoice, tabs
+    t.maxPrice, t.cautious, t.bandDrop, t.ilvlMin, t.ilvlMax, t.levelHint, t.materialsOnly, t.scanOwned = maxPrice,
+        cautious, bandDrop, ilvlMin, ilvlMax, levelHint, materialsOnly, scanOwned
+    t.gold, t.maxChecks, t.qualityDrop, t.minReturn, t.helpButton, t.headerHelp = gold, maxChecks, qualityDrop,
+        minReturn, helpButton, headerHelp
+    t.columnsButton, t.columnsView, t.actionHeader, t.spinner, t.bigSpinner, t.bigSpinnerText = columnsButton,
+        columnsView, actionHeader, spinner, bigSpinner, bigSpinnerText
+    t.buyTop, t.topItem, t.footer2, t.bags, t.P, t.groupTitles, t.dividers, t.titleBand, t.ROWS = buyTop, topItem,
+        footer2, bags, P, groupTitles, dividers, titleBand, ROWS
+    t.ui = t.ui or {}
+    for _, k in ipairs(UI_KEYS) do t.ui[k] = UI[k] end
+    t.scanButton, t.statement = ns.SalvagerTab.scanButton, ns.SalvagerTab.statement
+end, function(t)
+    f, rows, headers, status, footer, minProfit, playButton, gearChoice, tabs = t.f, t.rows, t.headers,
+        t.status, t.footer, t.minProfit, t.playButton, t.gearChoice, t.tabs
+    maxPrice, cautious, bandDrop, ilvlMin, ilvlMax, levelHint, materialsOnly, scanOwned = t.maxPrice,
+        t.cautious, t.bandDrop, t.ilvlMin, t.ilvlMax, t.levelHint, t.materialsOnly, t.scanOwned
+    gold, maxChecks, qualityDrop, minReturn, helpButton, headerHelp = t.gold, t.maxChecks, t.qualityDrop,
+        t.minReturn, t.helpButton, t.headerHelp
+    columnsButton, columnsView, actionHeader, spinner, bigSpinner, bigSpinnerText = t.columnsButton,
+        t.columnsView, t.actionHeader, t.spinner, t.bigSpinner, t.bigSpinnerText
+    buyTop, topItem, footer2, bags, P, groupTitles, dividers, titleBand, ROWS = t.buyTop, t.topItem,
+        t.footer2, t.bags, t.P or {}, t.groupTitles or {}, t.dividers or {}, t.titleBand, t.ROWS or 15
+    local ui = t.ui or {}
+    for _, k in ipairs(UI_KEYS) do UI[k] = ui[k] end
+    if UI.view == nil then UI.view = "deals" end
+    if UI.offset == nil then UI.offset = 0 end
+    ns.SalvagerTab.scanButton, ns.SalvagerTab.statement = t.scanButton, t.statement
+    popTab = t.tab
+end)
+UI.instances = inst
+local function shift() return popTab and 30 or 0 end
+-- The scroll of each tab (UI.md Layout 2, SDD 138): one per tab, kept with the window, in the window and its pop-out.
+local function scrollOf()
+    ns.db.window.scroll = type(ns.db.window.scroll) == "table" and ns.db.window.scroll or {}
+    return ns.db.window.scroll
+end
+
+--- Does the window or one of its pop-outs show this view now?
+function UI.Shows(view)
+    for _, t in ipairs(inst.all) do
+        local shown = t.f and t.f:IsShown()
+        if shown and ((t.tab or (inst.Current() == t and UI.view) or (t.ui and t.ui.view)) == view) then return true end
+    end
+    return false
+end
+
+local draw
+--- Draws the window and each of its pop-outs that shows.
+function UI.Refresh() inst.Each(function() draw() end) end
+
+-- Draws the instance whose widgets are loaded.
+function draw()
     if not f or not f:IsShown() then return end
-    -- The materials list is in its own window: this window does not show it too.
     if not VIEWS[UI.view] then UI.view, UI.offset = "deals", 0 end   -- (Limits was a tab before 0.3.128)
-    local out = ns.Materials.IsPoppedOut()
-    if out and UI.view == "materials" then UI.view, UI.offset = "deals", 0 end
-    tabs.materials:SetAlpha(out and 0.5 or 1)
-    if out then popOut:LockHighlight() else popOut:UnlockHighlight() end
+    -- A tab in its own window: the window shows the first tab still in it (not remembered), the tab dims.
+    if not popTab then
+        local v = UI.pops.FirstIn(UI.view)
+        if v ~= UI.view then UI.view = v end
+        UI.pops.Dim(tabs)
+    end
+    -- A tab back on show: where it was scrolled to (here or in its pop-out).
+    if UI.shownView ~= UI.view then
+        UI.offset, UI.shownView = tonumber(scrollOf()[UI.view]) or 0, UI.view
+    end
     gold:SetText(ns.Money(GetMoney() or 0))
     bags:SetText(ns.LedgerWindow.BagText())
     UI.fitReadouts()
@@ -711,7 +779,7 @@ function UI.Refresh()
     P.materialsBar:SetShown(materials)
     P.salvagerBar:SetShown(salvager)
     P.statement:SetShown(salvager)
-    local insetTop = filtered and (FILTERS_TOP + W.BAR_H.filters + 4) or (SETTINGS_TOP + SETTINGS_H + 6)
+    local insetTop = (filtered and (FILTERS_TOP + W.BAR_H.filters + 4) or (SETTINGS_TOP + SETTINGS_H + 6)) - shift()
     P.inset:ClearAllPoints()
     P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -insetTop)
     if salvager then
@@ -733,6 +801,7 @@ function UI.Refresh()
     end
     materialsOnly:SetChecked(ns.db.settings.materialsDataOnly)
     local view = VIEWS[UI.view]
+    UI.list.tableParts.view = UI.view   -- (the checks outside read which view the table shows)
     ROWS = fitRows()
     -- (Texts the width is measured from, before the fit.)
     levelHint:SetText((ns.db.settings.ilvlMin > 0 or ns.db.settings.ilvlMax > 0) and "" or "0 = any")
@@ -781,6 +850,7 @@ function UI.Refresh()
         end
     end
     UI.offset = math.max(0, math.min(UI.offset, #data - ROWS))
+    scrollOf()[UI.view] = UI.offset
     UI.UpdateScrollBar(#data)
     if columnsView ~= UI.view then columnsButton.Close() columnsView = UI.view end
     columnsButton:SetShown(view.id ~= nil)
@@ -884,7 +954,7 @@ function UI.Refresh()
     if bottom ~= (UI.listBottom or LIST_BOTTOM) and not UI.refooting then
         UI.listBottom = bottom
         UI.refooting = true
-        UI.Refresh()
+        draw()
         UI.refooting = false
         return
     end
@@ -916,7 +986,10 @@ end })
 
 --- Redraws soon, at most four times a second (for events that come in bursts during a scan).
 function UI.RequestRefresh()
-    if not f or not f:IsShown() or refreshQueued then return end
+    if refreshQueued then return end
+    local any = false
+    for _, t in ipairs(inst.all) do if t.f and t.f:IsShown() then any = true end end
+    if not any then return end
     local wait = REFRESH_GAP - (GetTime() - lastRefresh)
     if wait <= 0 then UI.Refresh() return end
     refreshQueued = true
@@ -962,15 +1035,8 @@ local function rowTooltip(self)
     GameTooltip:Show()
 end
 
-local function build()
-    f = CreateFrame("Frame", "SalvagerFrame", UIParent, "BasicFrameTemplateWithInset")
-    f.minWidth = MIN_W
-    f.layoutName = "main"
-    -- The Gear view's settings block is content too (Widgets.ControlsWidth): its rows, plus its 10 px insets.
-    f.extraNeed = function()
-        if not (P.settingsBox and P.settingsBox:IsShown() and P.settingsNeed) then return 0 end
-        return P.settingsNeed() + 20
-    end
+-- The window's own frame: its place, drag, title (a pop-out's is a Widgets.Window).
+local function placeMain()
     local saved = ns.db.window
     f:SetSize(WIDTH, math.max(MIN_H, saved.h or HEIGHT))   -- (the width follows the view: Refresh)
     f:SetFrameStrata("HIGH")
@@ -1010,157 +1076,97 @@ local function build()
     title:SetText("Salvager")
     W.TitleVersion(f, title, MIN_W)
     tinsert(UISpecialFrames, "SalvagerFrame")
+end
 
-    ---------------------------------------------------------------- footer: the other windows; run and buy
-    -- (UI.md Controls 1 and 7: nothing but the tabs under the title bar. The buttons that open the other windows are
-    -- one group at the left of the footer, away from the tabs; the run buttons and "Buy Top", the main action, at
-    -- its right end, left of the resize grip.)
-    P.footerBar = W.Bar(f, "footer"):PlaceBottom(6, 10, 24)
-    UI.footerBar = P.footerBar
-    -- Play and Stop are one toggle (the user, 2026-11-27): the play arrow while no scan runs, the stop square while
-    -- one does (Play's auto scan, or a scan once); its tooltip says what the click does.
-    playButton = W.PlayToggle(P.footerBar, 24, function()
-        if not ns.Queue.open then return end
-        if UI.Running() then ns.Scanner.Stop() else ns.Scanner.Play() end
-    end)
-    playButton:SetMotionScriptsWhileDisabled(true)
-    playButton:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if UI.Running() then
-            GameTooltip:SetText("Stop", 1, 1, 1)
-            W.AddHelp(GameTooltip, nil, "Ends auto scanning and cancels the scan that is running. The gear found so far stays "
-                .. "in the list.")
-        else
-            GameTooltip:SetText("Play", 1, 1, 1)
-            local s = ns.db.settings
-            local every = s.priceRescan
-            if ns.Live.Usable() then
-                W.AddHelp(GameTooltip, nil, "Live scan: each short round looks at the cheapest listings of a few qualities, gear "
-                    .. "types and item level bands, searches only the gear that changed, and makes the top deals current "
-                    .. "again; then it rests " .. s.liveInterval .. " seconds, so the auction house is free when you click "
-                    .. "Buy. Nothing is sent for 3 seconds after a Buy click.")
-                W.AddHelp(GameTooltip, nil, "If the auction house does not sort the listings by price, Play scans full rounds "
-                    .. "(every page) every " .. s.autoInterval .. " seconds instead, for this session; the status says so.")
-            else
-                W.AddHelp(GameTooltip, nil, "Full rounds this session (the auction house did not sort the listings by price): "
-                    .. "scans every page of the gear now and again every " .. s.autoInterval .. " seconds.")
-            end
-            W.AddHelp(GameTooltip, nil, (every > 0 and ("Material prices are scanned again when they are older than " .. every
-                .. " minutes. ") or "Material prices are not scanned again (see the options). ")
-                .. "You still click Buy yourself. Click again to stop.")
-        end
-        if self.reason then GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true) end
-        GameTooltip:Show()
-    end)
-    playButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    UI.playButton = playButton   -- (the specs click it)
-    spinner = W.Spinner(f, 18)   -- (with the status, under the list)
-
-    -- (No window buttons here since 0.4.0, the user: the other windows open from the mini panel, always on, SDD 127.
-    -- The footer holds the status, the gold, the bags, Play and Buy Top; Options is a gear icon in the title bar.)
-    -- At the bottom right, left of the resize grip: "Buy Top" buys the best auction of the list (the click is the
-    -- hardware event the purchase needs). Left of it, what the addon is doing now (scanning, searching), the
-    -- spinner before it; the footer takes the room on the left.
-    -- (Its global name: the "Salvager Buy" macro clicks it, /click SalvagerBuyTopButton, SDD 127. With the main
-    -- window hidden or the button off, a click does nothing.)
-    buyTop = W.Button(P.footerBar, "Buy Top", 80, function(self)
-        if not (f:IsVisible() and self:IsEnabled()) then return end
-        local d = topDeal()
-        if d and not d.wait then ns.Scanner.Buy(d, true) end
-    end, nil, "SalvagerBuyTopButton")
-    P.footerBar:AddRight(buyTop, 80)
-    P.footerBar:AddRight(playButton, 24, 12)
-    -- Left of Play: the bag space, and your gold right next to it (one group: gold, bags, Play), readouts (not
-    -- buttons, UI.md Controls 7 and 11); the bag space as the Ledger's Purchases view shows it. Each box is as wide as
-    -- the text it shows (UI.fitReadouts, each refresh), measured by its own font string with its coin icons at their
-    -- real size; the footer keeps room for their widest values. (Until 0.3.151 the gold sat in a fixed box sized
-    -- from the small font's meter, which the client's coin icons outgrew: the gold was cut, far from the bags.)
-    local function measure(label, text)
-        local before = label:GetText()
-        label:SetWidth(0)
-        label:SetText(text)
-        local m = label.GetUnboundedStringWidth or label.GetStringWidth
-        local w = tonumber((m(label))) or W.TextWidth(text)
-        label:SetText(before)
-        return w
+-- The window's own size grip, its show and hide, Minimize, Options and the pop-out button (not in a pop-out).
+local function finishMain()
+    -- Resize from the bottom right corner, the height only (the width is fixed: Refresh sets it and its bounds).
+    f:SetResizable(true)
+    local maxH = UIParent:GetHeight()
+    if f.SetResizeBounds then
+        f:SetResizeBounds(MIN_W, MIN_H, MIN_W, maxH)
+    elseif f.SetMinResize then
+        f:SetMinResize(MIN_W, MIN_H)
+        if f.SetMaxResize then f:SetMaxResize(MIN_W, maxH) end
     end
-    bags = W.Label(P.footerBar, "", "GameFontHighlightSmall")
-    bags:SetJustifyH("RIGHT")
-    bags:SetWordWrap(false)
-    bags.uiKind = "readout"
-    local bagW = math.ceil(measure(bags, ns.LedgerWindow.BagText()) or 60) + 4
-    bags:SetWidth(bagW)
-    P.footerBar:AddRight(bags, bagW, 12)
-    W.HelpArea(P.footerBar, bags, "Bag space", ns.LedgerWindow.BAG_HELP)
-    gold = W.Label(P.footerBar, "", "GameFontHighlightSmall")
-    gold:SetJustifyH("RIGHT")
-    gold:SetWordWrap(false)
-    gold.uiKind = "readout"
-    -- (As wide as the gold it shows now, UI.fitReadouts; the footer's need is measured from it, bar:Need.)
-    local goldW = math.ceil(measure(gold, ns.Money(GetMoney() or 0)) or 60) + 4
-    gold:SetWidth(goldW)
-    P.footerBar:AddRight(gold, goldW, 8)
-    W.HelpArea(P.footerBar, gold, "Gold", "The gold you have now.")
-    function UI.fitReadouts()
-        for _, r in ipairs({ bags, gold }) do
-            local text = r:GetText() or ""
-            r:SetWidth(text == "" and 1 or math.ceil(measure(r, text) or 0) + 4)
-        end
-    end
-    UI.gold, UI.bags = gold, bags   -- (the specs read them)
-    buyTop:SetMotionScriptsWhileDisabled(true)
-    buyTop:SetScript("OnEnter", function(self)
-        self.hover = true
-        buyTopTooltip(self)
+    local grip = CreateFrame("Button", nil, f)
+    grip:SetSize(16, 16)
+    grip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 4)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetScript("OnMouseDown", function()
+        anchorTopLeft()
+        f:StartSizing("BOTTOMRIGHT", true)
     end)
-    buyTop:SetScript("OnLeave", function(self)
-        self.hover = false
-        GameTooltip:Hide()
+    grip:SetScript("OnMouseUp", function()
+        f:StopMovingOrSizing()
+        ns.db.window.w, ns.db.window.h = nil, math.floor(f:GetHeight())
+        savePosition()
+        UI.Refresh()
     end)
-    UI.buyTop = buyTop
-    -- Above "Buy Top", right-aligned to it: the icon and the name of the gear the next click buys, on the
-    -- footer's lower line of text (36 to 50 px above the window's bottom, over the buttons' top at 34).
-    topItem = CreateFrame("Button", nil, f)
-    topItem:SetHeight(14)
-    topItem:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -24, 36)
-    topItem.text = topItem:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    topItem.text:SetPoint("RIGHT", topItem, "RIGHT", 0, 0)
-    topItem.text:SetJustifyH("RIGHT")
-    topItem.text:SetWordWrap(false)
-    topItem.icon = topItem:CreateTexture(nil, "ARTWORK")
-    topItem.icon:SetSize(14, 14)
-    topItem.icon:SetPoint("RIGHT", topItem.text, "LEFT", -3, 0)
-    topItem:SetWidth(1)   -- set from the text in updateBuyTop (anchoring it to its own icon is a loop the client refuses)
-    -- Its hover: the game's tooltip of the gear, then the same deal lines as its Gear row (UI.AddDealLines); a
-    -- click opens its Gear Details, as a click on its row does.
-    topItem:SetScript("OnEnter", function(self)
-        if not self.link then return end
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetHyperlink(self.link)
-        if self.deal then UI.AddDealLines(GameTooltip, self.deal) end
-        GameTooltip:AddLine("Click: Gear Details", 0.5, 0.8, 1)
-        GameTooltip:Show()
+    f:SetScript("OnSizeChanged", function()
+        W.ClampToTitle(f)
+        UI.Refresh()
     end)
-    topItem:SetScript("OnClick", function(self)
-        if self.deal then ns.GearWindow.Open(self.deal) end
-    end)
-    topItem:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    UI.topItem = topItem
-    -- The upper line of text, at the right: what the addon is doing now (the spinner before it). (The gold is in the
-    -- row of buttons, left of Play.)
-    status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    status:SetPoint("RIGHT", f, "BOTTOMRIGHT", -24, 58)
-    status:SetJustifyH("RIGHT")
-    status:SetWordWrap(false)
-    spinner:SetPoint("RIGHT", status, "LEFT", -6, 0)
 
+    if VIEWS[ns.db.window.view] then UI.view = ns.db.window.view end
+    f:SetScript("OnShow", function()
+        ns.SettleSalvager()
+        UI.Refresh()
+        UI.RestoreWindows()
+    end)
+    -- The main window closes (X, Escape, the Auction house button): every window it opened goes with it (what was
+    -- open is still remembered, and comes back with the main window). Minimize keeps them.
+    f:SetScript("OnHide", function()
+        if not UI.minimizing then UI.HideOthers() end
+    end)
+    -- Minimize: left of the close button, the game's minimize look (the condense arrow) where the client has it.
+    local mini = CreateFrame("Button", nil, f)
+    mini:SetSize(24, 24)
+    local close = f.CloseButton
+    -- (Right next to it, not over it: 4 px over the close button in the client's layout dump, 0.4.0.)
+    if type(close) == "table" then mini:SetPoint("RIGHT", close, "LEFT", 0, 0)
+    else mini:SetPoint("TOPRIGHT", f, "TOPRIGHT", -24, 0) end
+    local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("RedButton-Condense")
+    if atlas and mini.SetNormalAtlas then
+        mini:SetNormalAtlas("RedButton-Condense")
+        mini:SetPushedAtlas("RedButton-Condense-Pressed")
+        mini:SetHighlightAtlas("RedButton-Highlight", "ADD")
+    else
+        local glyph = mini:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        glyph:SetPoint("CENTER", mini, "CENTER", 0, 3)
+        glyph:SetText("_")
+        local hl = mini:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(1, 1, 1, 0.12)
+    end
+    mini.uiKind = "minimize"
+    mini:SetScript("OnClick", function() UI.Minimize() end)
+    W.Tooltip(mini, "Minimize", "Hides this window and shows the Salvager mini panel: a small window with a button for "
+        .. "each Salvager window. The other windows stay open. Scans go on.")
+    UI.minimizeButton = mini   -- (the specs click it)
+    -- Options: a gear icon in the title bar, left of Minimize (it left the footer, 0.4.0).
+    local options = W.IconButton(f, 20, function() ns.Options.Open() end)
+    options:SetIcon("Interface\\Buttons\\UI-OptionsButton", 14, 14)
+    options:SetPoint("RIGHT", mini, "LEFT", -2, 0)
+    options.uiKind = "titlebutton"
+    W.Tooltip(options, "Options", "Opens the addon's options.")
+    UI.optionsButton = options   -- (the specs click it)
+    -- Left of it: the pop-out of the tab on show (SDD 138).
+    UI.pops.TitleButton(f, nil, options)
+    f:Hide()
+end
+
+-- The Gear view's settings block (in build: the window's or a pop-out's).
+local function buildSettings()
     ---------------------------------------------------------------- settings box: what to scan, what to pay
     -- One bounded block with its heading (UI.md Controls 10): settings, not filters of the list. It belongs to the
     -- Gear view (what the scan looks for and what a deal is), under the tabs; the Materials view has none.
     local box = W.Panel(f, 1, 1, 1, 0.05)
     box.uiKind = "settings"
-    box:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -(SETTINGS_TOP))
-    box:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -(SETTINGS_TOP))
+    box:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -(SETTINGS_TOP - shift()))
+    box:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -(SETTINGS_TOP - shift()))
     box:SetHeight(SETTINGS_H)
     P.settingsBox = box
     local heading = W.Label(box, "Scan settings", "GameFontNormal")
@@ -1389,57 +1395,211 @@ local function build()
         return math.ceil(most)
     end
 
+end
+
+-- Builds the window (host nil) or the pop-out of its Gear or Arcane Salvager tab (host: Widgets.PopOuts), with
+-- fresh widgets; a pop-out is the window on that tab, without the tabs and the title bar's own buttons.
+local function build(host)
+    rows, headers, headerHelp, tabs, P, groupTitles, dividers, ROWS = {}, {}, {}, {}, {}, {}, {}, 15
+    popTab = host and host.tab or nil
+    local me = inst.Current()
+    local function own(fn) return inst.On(me, fn) end
+    if host then
+        UI.view, UI.offset, UI.listBottom, UI.textNeed, UI.tableNeed, UI.leastHeight = host.tab, 0, nil, nil, nil, nil
+        f = W.Window(host.global, host.title, host.key, WIDTH, HEIGHT, MIN_W, MIN_H, "vertical")
+        f.layoutName = host.key
+    else
+        f = CreateFrame("Frame", "SalvagerFrame", UIParent, "BasicFrameTemplateWithInset")
+        f.layoutName = "main"
+    end
+    f.minWidth = MIN_W
+    -- The Gear view's settings block is content too (Widgets.ControlsWidth): its rows, plus its 10 px insets.
+    f.extraNeed = own(function()
+        if not (P.settingsBox and P.settingsBox:IsShown() and P.settingsNeed) then return 0 end
+        return P.settingsNeed() + 20
+    end)
+    if not host then placeMain() end
+
+    ---------------------------------------------------------------- footer: the other windows; run and buy
+    -- (UI.md Controls 1 and 7: nothing but the tabs under the title bar. The buttons that open the other windows are
+    -- one group at the left of the footer, away from the tabs; the run buttons and "Buy Top", the main action, at
+    -- its right end, left of the resize grip.)
+    P.footerBar = W.Bar(f, "footer"):PlaceBottom(6, 10, 24)
+    UI.footerBar = P.footerBar
+    -- Play and Stop are one toggle (the user, 2026-11-27): the play arrow while no scan runs, the stop square while
+    -- one does (Play's auto scan, or a scan once); its tooltip says what the click does.
+    playButton = W.PlayToggle(P.footerBar, 24, own(function()
+        if not ns.Queue.open then return end
+        if UI.Running() then ns.Scanner.Stop() else ns.Scanner.Play() end
+    end))
+    playButton:SetMotionScriptsWhileDisabled(true)
+    playButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if UI.Running() then
+            GameTooltip:SetText("Stop", 1, 1, 1)
+            W.AddHelp(GameTooltip, nil, "Ends auto scanning and cancels the scan that is running. The gear found so far stays "
+                .. "in the list.")
+        else
+            GameTooltip:SetText("Play", 1, 1, 1)
+            local s = ns.db.settings
+            local every = s.priceRescan
+            if ns.Live.Usable() then
+                W.AddHelp(GameTooltip, nil, "Live scan: each short round looks at the cheapest listings of a few qualities, gear "
+                    .. "types and item level bands, searches only the gear that changed, and makes the top deals current "
+                    .. "again; then it rests " .. s.liveInterval .. " seconds, so the auction house is free when you click "
+                    .. "Buy. Nothing is sent for 3 seconds after a Buy click.")
+                W.AddHelp(GameTooltip, nil, "If the auction house does not sort the listings by price, Play scans full rounds "
+                    .. "(every page) every " .. s.autoInterval .. " seconds instead, for this session; the status says so.")
+            else
+                W.AddHelp(GameTooltip, nil, "Full rounds this session (the auction house did not sort the listings by price): "
+                    .. "scans every page of the gear now and again every " .. s.autoInterval .. " seconds.")
+            end
+            W.AddHelp(GameTooltip, nil, (every > 0 and ("Material prices are scanned again when they are older than " .. every
+                .. " minutes. ") or "Material prices are not scanned again (see the options). ")
+                .. "You still click Buy yourself. Click again to stop.")
+        end
+        if self.reason then GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true) end
+        GameTooltip:Show()
+    end)
+    playButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    UI.playButton = playButton   -- (the specs click it)
+    spinner = W.Spinner(f, 18)   -- (with the status, under the list)
+
+    -- (No window buttons here since 0.4.0, the user: the other windows open from the mini panel, always on, SDD 127.
+    -- The footer holds the status, the gold, the bags, Play and Buy Top; Options is a gear icon in the title bar.)
+    -- At the bottom right, left of the resize grip: "Buy Top" buys the best auction of the list (the click is the
+    -- hardware event the purchase needs). Left of it, what the addon is doing now (scanning, searching), the
+    -- spinner before it; the footer takes the room on the left.
+    -- (Its global name: the "Salvager Buy" macro clicks it, /click SalvagerBuyTopButton, SDD 127. With the main
+    -- window hidden or the button off, a click does nothing.)
+    buyTop = W.Button(P.footerBar, "Buy Top", 80, own(function(self)
+        if not (f:IsVisible() and self:IsEnabled()) then return end
+        local d = topDeal()
+        if d and not d.wait then ns.Scanner.Buy(d, true) end
+    end), nil, not host and "SalvagerBuyTopButton" or nil)
+    P.footerBar:AddRight(buyTop, 80)
+    P.footerBar:AddRight(playButton, 24, 12)
+    -- Left of Play: the bag space, and your gold right next to it (one group: gold, bags, Play), readouts (not
+    -- buttons, UI.md Controls 7 and 11); the bag space as the Ledger's Purchases view shows it. Each box is as wide as
+    -- the text it shows (UI.fitReadouts, each refresh), measured by its own font string with its coin icons at their
+    -- real size; the footer keeps room for their widest values. (Until 0.3.151 the gold sat in a fixed box sized
+    -- from the small font's meter, which the client's coin icons outgrew: the gold was cut, far from the bags.)
+    local function measure(label, text)
+        local before = label:GetText()
+        label:SetWidth(0)
+        label:SetText(text)
+        local m = label.GetUnboundedStringWidth or label.GetStringWidth
+        local w = tonumber((m(label))) or W.TextWidth(text)
+        label:SetText(before)
+        return w
+    end
+    bags = W.Label(P.footerBar, "", "GameFontHighlightSmall")
+    bags:SetJustifyH("RIGHT")
+    bags:SetWordWrap(false)
+    bags.uiKind = "readout"
+    local bagW = math.ceil(measure(bags, ns.LedgerWindow.BagText()) or 60) + 4
+    bags:SetWidth(bagW)
+    P.footerBar:AddRight(bags, bagW, 12)
+    W.HelpArea(P.footerBar, bags, "Bag space", ns.LedgerWindow.BAG_HELP)
+    gold = W.Label(P.footerBar, "", "GameFontHighlightSmall")
+    gold:SetJustifyH("RIGHT")
+    gold:SetWordWrap(false)
+    gold.uiKind = "readout"
+    -- (As wide as the gold it shows now, UI.fitReadouts; the footer's need is measured from it, bar:Need.)
+    local goldW = math.ceil(measure(gold, ns.Money(GetMoney() or 0)) or 60) + 4
+    gold:SetWidth(goldW)
+    P.footerBar:AddRight(gold, goldW, 8)
+    W.HelpArea(P.footerBar, gold, "Gold", "The gold you have now.")
+    function UI.fitReadouts()
+        for _, r in ipairs({ bags, gold }) do
+            local text = r:GetText() or ""
+            r:SetWidth(text == "" and 1 or math.ceil(measure(r, text) or 0) + 4)
+        end
+    end
+    UI.gold, UI.bags = gold, bags   -- (the specs read them)
+    buyTop:SetMotionScriptsWhileDisabled(true)
+    buyTop:SetScript("OnEnter", own(function(self)
+        self.hover = true
+        buyTopTooltip(self)
+    end))
+    buyTop:SetScript("OnLeave", function(self)
+        self.hover = false
+        GameTooltip:Hide()
+    end)
+    UI.buyTop = buyTop
+    -- Above "Buy Top", right-aligned to it: the icon and the name of the gear the next click buys, on the
+    -- footer's lower line of text (36 to 50 px above the window's bottom, over the buttons' top at 34).
+    topItem = CreateFrame("Button", nil, f)
+    topItem:SetHeight(14)
+    topItem:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -24, 36)
+    topItem.text = topItem:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    topItem.text:SetPoint("RIGHT", topItem, "RIGHT", 0, 0)
+    topItem.text:SetJustifyH("RIGHT")
+    topItem.text:SetWordWrap(false)
+    topItem.icon = topItem:CreateTexture(nil, "ARTWORK")
+    topItem.icon:SetSize(14, 14)
+    topItem.icon:SetPoint("RIGHT", topItem.text, "LEFT", -3, 0)
+    topItem:SetWidth(1)   -- set from the text in updateBuyTop (anchoring it to its own icon is a loop the client refuses)
+    -- Its hover: the game's tooltip of the gear, then the same deal lines as its Gear row (UI.AddDealLines); a
+    -- click opens its Gear Details, as a click on its row does.
+    topItem:SetScript("OnEnter", function(self)
+        if not self.link then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetHyperlink(self.link)
+        if self.deal then UI.AddDealLines(GameTooltip, self.deal) end
+        GameTooltip:AddLine("Click: Gear Details", 0.5, 0.8, 1)
+        GameTooltip:Show()
+    end)
+    topItem:SetScript("OnClick", function(self)
+        if self.deal then ns.GearWindow.Open(self.deal) end
+    end)
+    topItem:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    UI.topItem = topItem
+    -- The upper line of text, at the right: what the addon is doing now (the spinner before it). (The gold is in the
+    -- row of buttons, left of Play.)
+    status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    status:SetPoint("RIGHT", f, "BOTTOMRIGHT", -24, 58)
+    status:SetJustifyH("RIGHT")
+    status:SetWordWrap(false)
+    spinner:SetPoint("RIGHT", status, "LEFT", -6, 0)
+
+    buildSettings()
+
     ---------------------------------------------------------------- tabs, right under the title bar
     -- The row holds the tabs only (UI.md Controls 3): the pop-out, the materials' filter and Scan owned are on the
     -- Materials view's filter row, the gold in the footer.
     P.tabBar = W.Bar(f, "tabs"):Place(TABS_TOP)
     UI.tabBar = P.tabBar
     for _, t in ipairs({ { "deals", "Gear" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } }) do
-        local b = W.Tab(P.tabBar, t[2], function()
-            -- The Materials tab, while its list is in its own window: put it back here.
-            if t[1] == "materials" then ns.Materials.PutBack() end
+        local b = W.Tab(P.tabBar, t[2], own(function()
+            scrollOf()[UI.view] = UI.offset   -- (kept for the way back)
             UI.view = t[1]
             ns.db.window.view = t[1]
-            UI.offset = 0
             UI.Refresh()
-        end)
+        end))
         tabs[t[1]] = b
         P.tabBar:Add(b, 90)
     end
     W.Tooltip(tabs.deals, "Gear", "The gear on the auction house that costs no more than its buy limit, best profit "
         .. "first, with the scan settings. Click a row for its Gear details.")
-    W.Tooltip(tabs.materials, "Materials", "Prices, stock and break-even of the disenchanting materials. "
-        .. "While the list is in its own window (Pop out), a click here puts it back.")
+    W.Tooltip(tabs.materials, "Materials", "Prices, stock and break-even of the disenchanting materials.")
+    -- (A pop-out has no tabs: its view starts right under the title bar.)
+    if host then P.tabBar:Hide() else UI.tabs = tabs end   -- (the specs read them)
     W.Tooltip(tabs.salvager, "Arcane Salvager", "The Arcane Salvager recipe's items with their prices and best times, "
         .. "and one craft in money: its cost, craft or buy, the profit of crafting and selling one.")
 
     -- The Materials view's filter row: the filter at the left, its actions at the right end.
-    P.materialsBar = W.Bar(f, "filters"):Place(FILTERS_TOP)
+    P.materialsBar = W.Bar(f, "filters"):Place(FILTERS_TOP - shift())
     UI.materialsBar = P.materialsBar
     materialsOnly = ns.Materials.DataOnlyCheck(P.materialsBar)
     P.materialsBar:AddCheck(materialsOnly)
-    -- The list in a window of its own, and back.
-    popOut = W.IconButton(P.materialsBar, 22, function()
-        if ns.Materials.IsPoppedOut() then ns.Materials.PutBack() else ns.Materials.PopOut() end
-    end)
-    popOut:SetPopOutGlyph()
-    popOut:SetScript("OnEnter", function(self)
-        local out = ns.Materials.IsPoppedOut()
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(out and "Put the materials list back" or "Pop out the materials list", 1, 1, 1)
-        W.AddHelp(GameTooltip, nil, out and "Closes its window and shows the list in the Materials tab again."
-            or "Moves the materials list to a window of its own, so you can watch it next to the gear. "
-                .. "Scans keep running. Click again, or close that window, to put it back.")
-        GameTooltip:Show()
-    end)
-    popOut:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    P.materialsBar:AddRight(popOut, 22)
+    -- (Its pop-out button is in the title bar, as every tab's (SDD 138).)
     scanOwned = ns.Materials.ScanOwnedButton(P.materialsBar)
     P.materialsBar:AddRight(scanOwned, 96)
     P.materialsBar:Hide()
     -- The Arcane Salvager view's filter row: no filter, its Scan at the right end (UI.md Controls 6). Its statement
     -- under the table (placed in UI.Refresh).
-    P.salvagerBar = W.Bar(f, "filters"):Place(FILTERS_TOP)
+    P.salvagerBar = W.Bar(f, "filters"):Place(FILTERS_TOP - shift())
     UI.salvagerBar = P.salvagerBar
     P.salvagerBar:AddRight(ns.SalvagerTab.ScanButton(P.salvagerBar), 64)
     P.salvagerBar:Hide()
@@ -1451,7 +1611,7 @@ local function build()
     -- footer's two lines and its row of buttons.)
     P.inset = W.Panel(f, 0, 0, 0, 0.5)
     UI.listArea = P.inset   -- (the specs put the mouse on it)
-    P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -(SETTINGS_TOP + SETTINGS_H + 6))
+    P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -(SETTINGS_TOP + SETTINGS_H + 6 - shift()))
     P.inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
     titleBand = P.inset:CreateTexture(nil, "BACKGROUND", nil, 1)
     titleBand:SetPoint("TOPLEFT", P.inset, "TOPLEFT", 1, -1)
@@ -1463,37 +1623,37 @@ local function build()
     list:SetPoint("TOPLEFT", P.inset, "TOPLEFT", 2, -1)
     list:SetPoint("BOTTOMRIGHT", P.inset, "BOTTOMRIGHT", -20, 2)
     list:EnableMouseWheel(true)
-    list:SetScript("OnMouseWheel", function(_, delta)
+    list:SetScript("OnMouseWheel", own(function(_, delta)
         UI.offset = math.max(0, UI.offset - delta * 3)
-        UI.Refresh()
-    end)
+        draw()
+    end))
     UI.list = list
     if list.SetClipsChildren then list:SetClipsChildren(true) end
     -- What the list's columns and marks mean: the first thing on the row of column titles.
-    helpButton = W.HelpButton(list, function()
+    helpButton = W.HelpButton(list, own(function()
         return UI.view == "materials" and "Materials" or (UI.view == "salvager" and "Arcane Salvager") or "Gear"
-    end, helpLines, { left = true })
+    end), own(helpLines), { left = true })
     helpButton:SetSize(20, 20)
 
     -- Scroll bar on the right, inside the panel.
-    local bar = W.ScrollBar(P.inset, function(value)
+    local bar = W.ScrollBar(P.inset, own(function(value)
         if value ~= UI.offset then
             UI.offset = value
-            UI.Refresh()
+            draw()
         end
-    end)
+    end))
     bar:SetPoint("TOPRIGHT", P.inset, "TOPRIGHT", -3, -ROW_H - 3)
     bar:SetPoint("BOTTOMRIGHT", P.inset, "BOTTOMRIGHT", -3, 3)
     bar:EnableMouseWheel(true)
     bar:SetScript("OnMouseWheel", list:GetScript("OnMouseWheel"))
     UI.bar = bar
     -- The column chooser: at the right end of the title band, over the scroll bar (the list ends before it).
-    columnsButton = W.ColumnChooser(P.inset, function()
+    columnsButton = W.ColumnChooser(P.inset, own(function()
         local view, entries = VIEWS[UI.view], {}
         for i, name in ipairs(view.header) do entries[i] = { key = name, locked = i == 1 and W.FIRST_COLUMN_REASON or nil } end
         if view.actionTitle then entries[#entries + 1] = { key = view.actionTitle, locked = W.ACTION_COLUMN_REASON } end
         return view.id, entries
-    end, function() UI.Refresh() end)
+    end), function() UI.Refresh() end)
     columnsButton:SetPoint("TOPRIGHT", P.inset, "TOPRIGHT", -3, -4)
     UI.columnsButton = columnsButton
     UI.headers = headers
@@ -1505,7 +1665,7 @@ local function build()
     actionHeader:SetPoint("TOPRIGHT", list, "TOPRIGHT", -4, 0)
     UI.actionHeader, UI.rows = actionHeader, rows   -- (the fit spec measures them)
     -- (The checks outside the addon read the table from its frame: the sim gate, the layout dump.)
-    list.tableParts = { headers = headers, rows = rows, action = actionHeader }
+    list.tableParts = { headers = headers, rows = rows, action = actionHeader, view = UI.view }
     for i = 1, MAX_COLS do
         local h = list:CreateFontString(nil, "OVERLAY", W.TITLE_FONT)
         h.measureFont = W.TITLE_FONT
@@ -1527,7 +1687,7 @@ local function build()
         area:SetScript("OnLeave", function() GameTooltip:Hide() end)
         -- A click on a title sorts the list by it (Widgets.SortClick), again the other way round. Profit and Avg
         -- return also set the scan's order (dealSort: what each scan checks first and Buy Top buys first).
-        area:SetScript("OnMouseUp", function(self)
+        area:SetScript("OnMouseUp", own(function(self)
             local col, sortKey = rawget(self, "sortCol"), rawget(self, "sortKey")
             if not col then return end
             local view = VIEWS[UI.view]
@@ -1548,7 +1708,7 @@ local function build()
                 tostring(view.header[col])))
             UI.offset = 0
             UI.Refresh()
-        end)
+        end))
         area:Hide()
         headerHelp[i] = area
     end
@@ -1588,10 +1748,10 @@ local function build()
         local function cellArea(i, show)
             local a = CreateFrame("Button", nil, row)
             a:SetAllPoints(row.cells[i])
-            a:SetScript("OnEnter", function(self)
+            a:SetScript("OnEnter", own(function(self)
                 row:LockHighlight()
                 if not show(self, row.item) then rowTooltip(row) end
-            end)
+            end))
             a:SetScript("OnLeave", function()
                 row:UnlockHighlight()
                 GameTooltip:Hide()
@@ -1658,7 +1818,7 @@ local function build()
         row.toggle:SetPoint("LEFT", row, "LEFT", 4, 0)
         row.toggle:Hide()
         -- A group heading opens and closes; an auction's row shows its Gear details; a material its breakdown.
-        row:SetScript("OnClick", function(self)
+        row:SetScript("OnClick", own(function(self)
             local item = self.item
             if item and item.onClick then
                 item.onClick()
@@ -1667,9 +1827,9 @@ local function build()
             elseif item and UI.view == "materials" then
                 ns.RowClick(item)
             end
-        end)
+        end))
         row.buy:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-        row:SetScript("OnEnter", rowTooltip)
+        row:SetScript("OnEnter", own(rowTooltip))
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
         rows[r] = row
     end
@@ -1691,80 +1851,13 @@ local function build()
     footer:SetWordWrap(true)
     UI.footerLines = { footer, footer2 }
 
-    -- Resize from the bottom right corner, the height only (the width is fixed: Refresh sets it and its bounds).
-    f:SetResizable(true)
-    local maxH = UIParent:GetHeight()
-    if f.SetResizeBounds then
-        f:SetResizeBounds(MIN_W, MIN_H, MIN_W, maxH)
-    elseif f.SetMinResize then
-        f:SetMinResize(MIN_W, MIN_H)
-        if f.SetMaxResize then f:SetMaxResize(MIN_W, maxH) end
+    -- A pop-out: its window sizes itself (Widgets.Window, the height only); its button puts the tab back.
+    if host then
+        f.onResize = own(function() if not UI.fitting then draw() end end)
+        UI.pops.TitleButton(f, host.tab)
+        return
     end
-    local grip = CreateFrame("Button", nil, f)
-    grip:SetSize(16, 16)
-    grip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 4)
-    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    grip:SetScript("OnMouseDown", function()
-        anchorTopLeft()
-        f:StartSizing("BOTTOMRIGHT", true)
-    end)
-    grip:SetScript("OnMouseUp", function()
-        f:StopMovingOrSizing()
-        ns.db.window.w, ns.db.window.h = nil, math.floor(f:GetHeight())
-        savePosition()
-        UI.Refresh()
-    end)
-    f:SetScript("OnSizeChanged", function()
-        W.ClampToTitle(f)
-        UI.Refresh()
-    end)
-
-    if VIEWS[ns.db.window.view] then UI.view = ns.db.window.view end
-    f:SetScript("OnShow", function()
-        ns.SettleSalvager()
-        UI.Refresh()
-        UI.RestoreWindows()
-    end)
-    -- The main window closes (X, Escape, the Auction house button): every window it opened goes with it (what was
-    -- open is still remembered, and comes back with the main window). Minimize keeps them.
-    f:SetScript("OnHide", function()
-        if not UI.minimizing then UI.HideOthers() end
-    end)
-    -- Minimize: left of the close button, the game's minimize look (the condense arrow) where the client has it.
-    local mini = CreateFrame("Button", nil, f)
-    mini:SetSize(24, 24)
-    local close = f.CloseButton
-    -- (Right next to it, not over it: 4 px over the close button in the client's layout dump, 0.4.0.)
-    if type(close) == "table" then mini:SetPoint("RIGHT", close, "LEFT", 0, 0)
-    else mini:SetPoint("TOPRIGHT", f, "TOPRIGHT", -24, 0) end
-    local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("RedButton-Condense")
-    if atlas and mini.SetNormalAtlas then
-        mini:SetNormalAtlas("RedButton-Condense")
-        mini:SetPushedAtlas("RedButton-Condense-Pressed")
-        mini:SetHighlightAtlas("RedButton-Highlight", "ADD")
-    else
-        local glyph = mini:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        glyph:SetPoint("CENTER", mini, "CENTER", 0, 3)
-        glyph:SetText("_")
-        local hl = mini:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints()
-        hl:SetColorTexture(1, 1, 1, 0.12)
-    end
-    mini.uiKind = "minimize"
-    mini:SetScript("OnClick", function() UI.Minimize() end)
-    W.Tooltip(mini, "Minimize", "Hides this window and shows the Salvager mini panel: a small window with a button for "
-        .. "each Salvager window. The other windows stay open. Scans go on.")
-    UI.minimizeButton = mini   -- (the specs click it)
-    -- Options: a gear icon in the title bar, left of Minimize (it left the footer, 0.4.0).
-    local options = W.IconButton(f, 20, function() ns.Options.Open() end)
-    options:SetIcon("Interface\\Buttons\\UI-OptionsButton", 14, 14)
-    options:SetPoint("RIGHT", mini, "LEFT", -2, 0)
-    options.uiKind = "titlebutton"
-    W.Tooltip(options, "Options", "Opens the addon's options.")
-    UI.optionsButton = options   -- (the specs click it)
-    f:Hide()
+    finishMain()
 end
 
 --- Minimize: the main window hides, the other windows stay, the mini panel shows (scans go on).
@@ -1807,10 +1900,12 @@ function UI.RestoreWindows()
     if not ns.db.settings.restoreWindows then return end
     ns.LedgerWindow.Restore()
     ns.LogWindow.Restore()
-    ns.Materials.Restore()
+    UI.pops.Restore()
     ns.Market.Restore()
     ns.Reports.Restore()
-    ns.Odds.Restore()
+    ns.Reports.pops.Restore()
+    ns.LedgerWindow.pops.Restore()
+    ns.Market.pops.Restore()
     ns.LimitsWindow.Restore()
 end
 
@@ -1868,12 +1963,54 @@ function UI.Frame() return f end
 
 -- A build that fails leaves a half-made window: the error goes to the Log too, not only to the game's error box.
 local function ensure()
-    if f then return end
-    local ok, err = pcall(build)
+    if inst.main then return end
+    local ok, err = pcall(inst.New, {}, function() build(nil) end, true)
     if not ok then
         ns.Log("ERROR", "ui", "Lua error building the main window: " .. tostring(err))
         error(err, 0)
     end
+end
+
+-- Every tab pops out into a window of its own (SDD 138): Gear and Arcane Salvager into an instance of this window,
+-- Materials into the Materials window (MaterialsWindow.lua; its name and place from before).
+UI.pops = W.PopOuts({ name = "", key = "main", keys = { materials = "materials" },
+    globals = { deals = "SalvagerGearPopOut", materials = "SalvagerMaterialsFrame", salvager = "SalvagerSalvagerPopOut" },
+    tabs = { { "deals", "Gear" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } },
+    build = function(h)
+        if h.tab == "materials" then return ns.Materials.Build(h) end
+        return inst.New({ tab = h.tab }, function() build(h) end).f
+    end,
+    show = function(tab) UI.ShowView(tab) end,
+    current = function() return inst.main and inst.With(inst.main, function() return UI.view end) or nil end,
+    refresh = function()
+        UI.Refresh()
+        if ns.Materials.Refresh then ns.Materials.Refresh() end
+    end })
+
+-- The pop-outs' status (the Live countdown) and Buy Top follow the auction house as the window's do (below).
+local popStatusAt, popBusy = 0, false
+ns.OnTick(function()
+    local busy = ns.Scanner.BuyBusy() ~= nil
+    local due = ns.Scanner.auto and GetTime() - popStatusAt >= 0.5
+    if not due and busy == popBusy then return end
+    if due then popStatusAt = GetTime() end
+    local changed = busy ~= popBusy
+    popBusy = busy
+    for _, t in ipairs(inst.all) do
+        if t.tab and t.f and t.f:IsVisible() then
+            if changed then inst.With(t, draw) else inst.With(t, UI.SetStatus, true) end
+        end
+    end
+end)
+
+--- Shows the window on a tab ("deals": Gear, "materials", "salvager"); a tab in its own window comes to the front.
+function UI.ShowView(tab)
+    if UI.pops.IsOut(tab) then UI.pops.frames[tab]:Raise() return end
+    ensure()
+    if UI.view ~= tab then scrollOf()[UI.view] = UI.offset end
+    UI.view = tab
+    ns.db.window.view = tab
+    if f:IsShown() then UI.Refresh() else f:Show() end
 end
 
 function UI.Toggle()

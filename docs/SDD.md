@@ -2431,3 +2431,47 @@ kind from all bands (118).
        deferred; list, far, deferred = ns.TsmGear.Searches(Live.tsm, list, ns.db.settings.maxChecks, round.valueOf,
        #firsts)`, and the round's log line gets "; F put last on TSM's price, D to come first next round" when F or D
        is above 0 (`kv.tsmLast`, `kv.tsmDeferred`).
+138. **Every tab pops out, one mechanism** (the user's brief of 2026-11-28, open request 8; branch popout).
+    Was: two pop-outs of their own, the Odds' (a second Odds view, its button at the right end of its filter row,
+    resizable sideways, SDD 114) and the main window's Materials (the Materials window, its button on the tab's filter
+    row).
+    - a. The mechanism (`Widgets.lua`): `Widgets.Instances(save, load)` keeps a window module's widgets per instance
+       (the module's file locals saved into and loaded from a table; `With`, `On` and `Each` run code with one
+       instance's widgets and load the window's own again after, so events, hovers and timers outside always see the
+       window itself); `Widgets.PopOuts(o)` pops a tab out, puts it back, dims the tab, makes the title-bar icon and
+       opens the remembered ones again (`Restore`, from `UI.RestoreWindows`). A pop-out is a second instance of its
+       window, locked to the tab, without its row of tabs (its view 30 px higher); the Materials tab's is the
+       Materials window (its W.List view, its name and place from before, `ns.Materials.Build`).
+    - b. Windows: main (Gear, Materials, Arcane Salvager), Ledger (Sales, Purchases, Accuracy), Reports (Gold, Gear,
+       Materials, Competition, Odds, Camp), Charts (Profit, Materials, Bands, Time of day). Names: "Salvager<Window>
+       <Tab>PopOut" (`SalvagerLedgerSalesPopOut`, `SalvagerChartsHourPopOut`; the Gear's `SalvagerGearPopOut`, the
+       Arcane Salvager's `SalvagerSalvagerPopOut`); the Odds' keeps `SalvagerOddsFrame` and its saved key `odds`, the
+       Materials' `SalvagerMaterialsFrame` and `materials`; the others' saved keys "<window>.<tab>" (`main.deals`,
+       `reports.camp`, `market.hour`). Title "Salvager <Window> – <Tab>", "Salvager – Gear" for the main window's.
+    - c. The icon's place: the title bar, left of the close button (the main window: left of Options), for every
+       window and tab. The brief asked for the filter row's right end, or the subtab row without one; UI.md Controls 3
+       keeps a row of tabs or subtabs for tabs only, four views have no filter row (Ledger Sales, Purchases' Mail and
+       Pending, Reports Camp, main Gear), and an icon that sat on the filter row of one subtab and elsewhere on the
+       next would jump while the player clicks through. In the parent it pops out the tab on show ("Pop out <Tab>"),
+       off with the reason while only one tab is left in the window; in a pop-out it puts its tab back ("Put back
+       <Tab>"). Its X does the same; a click on the dimmed tab in the parent too ("(popped out)" on its hover).
+    - d. State: what a tab shows is the window's one state object, read by both instances (Reports: `Reports.*` and
+       its saved table; Ledger: its saved table's subtabs and filters; Charts: `Market.*`; main: the settings, the
+       sorts). The scroll of each tab and subtab is kept in the window's saved data (`scroll`, per view key), so a tab
+       away and back (BUG-07) and a tab moved between the window and its pop-out keep it.
+    - e. Width: a pop-out has its parent's width rules (Ledger and Reports fixed, fitted to the view; Charts grows;
+       main fixed). So the Odds' pop-out is no longer resizable sideways (SDD 114's one-card-per-row width is gone):
+       the brief's "fixed width where its parent window has a fixed width".
+    - f. Popped = its window shows. Escape hides it without changing what is remembered (the tab is back in the
+       window meanwhile) and `UI.RestoreWindows` brings it back with the others; the X and Put back forget it.
+    - g. The main window's pop-outs (Gear, Arcane Salvager) have the window's footer (status, gold, bags, Play, Buy
+       Top); the pop-out's Buy Top has no global name: the "Salvager Buy" macro clicks the window's.
+    - h. `/salv popout <main|ledger|reports|charts> <tab>` toggles one (the sim's views use it).
+    - i. Specs: `spec/popout_spec.lua` (every tab pops out and back with its title, the dimmed tab and its click, the
+       X, the state one object, several at once, the last tab, Restore; the Gear pop-out's settings, list, footer and
+       Buy Top); the gates (`spec/tight_spec.lua`, `spec/fit_spec.lua`) open every pop-out with its subtabs
+       (`spec/popouts.lua`); the sim's view list has them.
+    - j. With it (the scenario stream's faults, `spec/faults_spec.lua`): BUG-05 every row of a table is measured
+       (`Widgets.MEASURE_ROWS`, 20000; was the first 400), BUG-07 the scroll above, BUG-10 a "?" box is never wider
+       than its window and opens to the side with room; a filter's label ends with a colon (UI.md Controls 5,
+       "Period:"); the Log's smallest width is its filter row's, measured.

@@ -311,12 +311,12 @@ local function tablesOf(win, ns)
                             for _, c in ipairs(hr and controlsIn(row, hr) or {}) do controls[#controls + 1] = c end
                         end
                     end
-                    -- Every row of the data (up to 400, as the table measures them), the first column's on screen only.
+                    -- Every row of the data (as the table measures them), the first column's on screen only.
                     local texts = {}
                     local getRow, count = rawget(obj, "getRow"), rawget(obj, "count") or 0
                     if getRow then
                         local short = ns and ns.Widgets.CellText or function(t) return t end
-                        for r = 1, math.min(count, 400) do
+                        for r = 1, math.min(count, ns and ns.Widgets.MEASURE_ROWS or 400) do
                             local d = getRow(r)
                             if d and not d.span and d.cells and d.cells[i] and d.cells[i] ~= "" then
                                 -- (The first column's text sits after the row's indent, open sign and icon.)
@@ -349,25 +349,28 @@ local function tablesOf(win, ns)
             out[#out + 1] = t
             return
         end
-        if ns and ns.UI and obj == ns.UI.list then
+        -- (The main window's table, or a pop-out's of its tabs, SDD 138: its parts on the list frame.)
+        local parts = ns and ns.UI and (obj == ns.UI.list and { headers = ns.UI.headers, rows = ns.UI.rows,
+            action = ns.UI.actionHeader, view = ns.UI.view } or rawget(obj, "tableParts"))
+        if parts then
             local cols = {}
-            for i, h in ipairs(ns.UI.headers) do
+            for i, h in ipairs(parts.headers) do
                 if h:IsShown() and hasText(h) then
                     local cells = {}
-                    for _, row in ipairs(ns.UI.rows) do if row:IsVisible() then cells[#cells + 1] = row.cells[i] end end
+                    for _, row in ipairs(parts.rows) do if row:IsVisible() then cells[#cells + 1] = row.cells[i] end end
                     -- (The Materials tab's live column, Age: its sample's width.)
-                    local mc = ns.UI.view == "materials" and ns.Materials.COLUMNS[i]
+                    local mc = parts.view == "materials" and ns.Materials.COLUMNS[i]
                     cols[#cols + 1] = { header = h, cells = cells, live = mc and mc.sample ~= nil or nil }
                 end
             end
             local buttons = {}
-            for _, row in ipairs(ns.UI.rows) do if row:IsVisible() and shown(row.buy) then buttons[#buttons + 1] = row.buy end end
-            if hasText(ns.UI.actionHeader) then
-                cols[#cols + 1] = { header = ns.UI.actionHeader, cells = {}, controls = buttons, action = true }
+            for _, row in ipairs(parts.rows) do if row:IsVisible() and shown(row.buy) then buttons[#buttons + 1] = row.buy end end
+            if hasText(parts.action) then
+                cols[#cols + 1] = { header = parts.action, cells = {}, controls = buttons, action = true }
             end
             local lr = rect(obj)
             local t = spansOf(cols, lr and (lr.r - 4))
-            t.name = "main " .. tostring(ns.UI.view)
+            t.name = "main " .. tostring(parts.view)
             out[#out + 1] = t
         end
         if rawget(obj, "cards") and rawget(obj, "widths") then

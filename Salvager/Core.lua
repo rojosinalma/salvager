@@ -1202,6 +1202,7 @@ local HELP = {
     "/salv reports - the reports window (gold; gear by band and piece by piece; materials; competition; odds)",
     "/salv auras - list your buffs (to find the Salvager's)",
     "/salv materials - the materials list in its own window (again: put it back)",
+    "/salv popout <window> <tab> - a tab in its own window (again: back); main, ledger, reports, charts",
     "/salv ledger - the ledger window (sales, purchases, accuracy)",
     "/salv charts - the charts window (profit, materials, bands, time of day); /salv market works too",
     "/salv limits - the buy limits window",
@@ -1293,6 +1294,16 @@ SlashCmdList.SALVAGER = function(msg)
         if ns.Report then ns.Report.Print() end
     elseif cmd == "materials" then
         if ns.Materials.IsPoppedOut() then ns.Materials.PutBack() else ns.Materials.PopOut() end
+    elseif cmd == "popout" then
+        -- A tab in a window of its own, or back (SDD 138): /salv popout ledger sales.
+        local pops = ({ main = ns.UI.pops, ledger = ns.LedgerWindow.pops, reports = ns.Reports.pops,
+            charts = ns.Market.pops })[(args[2] or ""):lower()]
+        local tab = (args[3] or ""):lower()
+        if not (pops and pops.Title(tab)) then
+            ns.Print("usage: /salv popout main|ledger|reports|charts <tab> (main: deals, materials, salvager)")
+            return
+        end
+        if pops.IsOut(tab) then pops.PutBack(tab, true) else pops.PopOut(tab) end
     elseif cmd == "breakdown" then
         local id = parseItem(args[2])
         if not (id and ns.Breakdown.Is(id)) then ns.Print("usage: /salv breakdown <material id or link>") return end

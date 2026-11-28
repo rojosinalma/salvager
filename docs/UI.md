@@ -159,7 +159,7 @@ reply must say so.
     Filters: Search (the message), Level (the least level shown, a one-choice list, Info and up at first),
     Category (tick or untick each, at least one stays). The message is the last column, cut with "..." to the room
     the other three leave; its hover shows the level, category and time, the whole message and its data, one field
-    per line. Its smallest width (560) is its filter row's. A message is one short sentence in the player's words:
+    per line. Its smallest width is its filter row's, measured. A message is one short sentence in the player's words:
     names, never IDs (the IDs are in its data).
 19. The main window's Arcane Salvager tab (SDD 131c): the items' table (Item | Price now | Age of the price | Highest
     at | Lowest at) as tall as its rows, the statement of one craft under it taking the rest of the height (the window is
@@ -259,6 +259,16 @@ reply must say so.
 12. The Salvager Auction window (SDD 132): one item, tabs Sell (the Post form) and Buy, opened by one function,
     `ns.Auction.Open(itemID, "sell" | "buy")` (no tab: Sell when you hold some, else Buy). It stays open away from the
     auction house; Post, Buy and the searches are off there, with the reason.
+
+13. Every main tab of every window pops out into a window of its own (SDD 138, the user 2026-11-28), one mechanism
+    (`Widgets.PopOuts`): the pop-out icon in the window's title bar, left of its close button (and of the main
+    window's Options), pops out the tab on show ("Pop out <Tab>"); the last tab stays, its button off with the reason.
+    The popped window is titled "Salvager <Window> – <Tab>" ("Salvager – Gear" for the main window's), has the tab's
+    subtabs, filters and content and no tabs, its own place and size, and its parent's width rules (fixed width where
+    the parent has one). In the parent the tab is dimmed, "(popped out)" on its hover; a click on it, the pop-out's X
+    or its Put back icon (the same place) puts the tab back. Several are out at once; each stays out after a /reload.
+    The tab's state (subtab, filters, sort, scroll) is one object, read in both places. A row of tabs never holds the
+    icon (Controls 3): many views have no filter row, and an icon that moved with the subtab would jump.
 
 ## Data
 
