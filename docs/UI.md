@@ -38,7 +38,10 @@ reply must say so.
 3. A row of tabs or subtabs holds tabs only: no filter, no action, no readout.
 4. A filter is in the filter row directly above the content it filters. Never next to a tab.
 5. A filter has a label at its left that says what it filters ("Period:"), and shows its value in full (a dropdown is as wide as its widest value). "All" is the first
-   option. A filter that hides rows shows it and clears in one click. A check box has its label at its right.
+   option. A filter that hides rows shows it and clears in one click. A check box has its label at its right; one
+   exception, a settings form (Controls 16): there its name is in the column of names at its left, as every
+   setting's, so all names line up in one column and all controls in the next (the game's own settings do the same).
+   A check box that is off keeps its box, greyed, with the reason on hover.
 6. Filter row order: search, filters, then the table's actions at the right end.
    A search is one widget (`Widgets.Search`): a text box with an X at its right end that clears it in one click,
    Escape clears it too; it narrows the rows live, in any case, by the view's first column (its names); each view

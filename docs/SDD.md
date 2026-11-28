@@ -2071,8 +2071,9 @@ kind from all bands (118).
        of h), Buying
        (Starting chance, Highlight returns from, Macros), Disenchant (Quality, Gear, Item level, Open by itself: the
        Disenchant panel's filter, 112b, 130), Windows (Times shown in, Open with the auction house, Reopen windows,
-       Minimap button, Mini panel), Data (Log lines kept, Days kept in full, Size, History: Clear history, Restore
-       backup). The game's AddOns panel shows the same tabs, one at a time (its title "Salvager" and Open Salvager
+       Minimap button, Mini panel), Data (Log lines kept, Days kept in full, Size, Backup: Restore backup, History:
+       Clear history, on a row of its own under it, apart from the frequent action, UI.md Controls 7). Counts are
+       digits only ("5000"), as everywhere in the addon. The game's AddOns panel shows the same tabs, one at a time (its title "Salvager" and Open Salvager
        above them); its smallest width is what its widest tab needs.
     - b. A row per setting (UI.md Controls 16): the name at the left, one column of names per tab, the control in the
        next column (a check box there has no text of its own, as in the game's settings), a grey line under it with
@@ -2080,15 +2081,15 @@ kind from all bands (118).
        values (required and item levels); other numbers are sliders. The window is as wide and as tall as the tab on
        show (its widest row, measured; the game's dropdown measured as the client draws it).
     - c. `Widgets.Slider` (`Slider.lua`): the game's `MinimalSliderTemplate` where the client has it, else a bar and
-       the game's knob drawn; a list of steps; the value next to it in words ("8 s", "5 000", "Unlimited"); saved once
+       the game's knob drawn; a list of steps; the value next to it in words ("8 s", "5000", "Unlimited"); saved once
        when the mouse lets go (a drag through the steps is not a setting each, and does not drop log lines on the
        way). A 0 at the end of the steps is Unlimited (Never for Scan prices again after), a 0 first is Off (Highlight
        returns from). A value saved off the steps shows as it is, the knob on the nearest step.
-    - d. Log lines kept (`settings.logLines`): 500, 1000, 2000, 3000, 5000 (default), 7500, 10 000, 15 000, 20 000,
+    - d. Log lines kept (`settings.logLines`): 500, 1000, 2000, 3000, 5000 (default), 7500, 10000, 15000, 20000,
        Unlimited (0). `Log.Max()`; the oldest go at the next line (Util.Cap, its DEBUG drop line, 129c).
     - e. Days kept in full (`settings.fullDays`): 7, 14, 30 (default), 60, 90, 180, 365, Unlimited (0: never rolled
        up). `Ledger.FullBounds(days)` gives Ledger.Archive its `fullDays` and `maxFull`: the count bound (MAX_FULL,
-       10 000 a kind) grows with the days (10 000 per 30 days, never less), so at the same pace the count does not
+       10000 a kind) grows with the days (10000 per 30 days, never less), so at the same pace the count does not
        roll up what the days keep; Unlimited has neither. `ns.RollUp` passes them, and runs when the setting is saved
        (a shorter time rolls up now, as the hourly roll-up would; nothing rolled up comes back). The roll-up keeps
        every total and what the forecasts learn (126). `Ledger.EXPIRE_AFTER` stays 30 days: it drops what waits for
@@ -2098,7 +2099,7 @@ kind from all bands (118).
        The row says it in a grey line of its own: "Unmatched purchases still go after 30 days." (from EXPIRE_AFTER).
     - f. Sizes: under each of the two sliders the size now and at the setting, from what the saved data holds when the
        Options show (`Options.Measure`: the log's bytes per line, the full records' bytes per day over the days they
-       span; `Util.SavedSize`): "Now 874.7 KB (5 000 lines). At 10 000 lines: about 1.71 MB.", Unlimited: "it grows
+       span; `Util.SavedSize`): "Now 874.7 KB (5000 lines). At 10000 lines: about 1.71 MB.", Unlimited: "it grows
        about X a day". A grey line under it where the whole saved data would pass 20 MB ("Saved data about N: the game
        loads all of it at every login"; Unlimited: in a year); it takes room only while it shows. The Size row: the
        saved data and the backups, the log's lines and the gold journal's changes.

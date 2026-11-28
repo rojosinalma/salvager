@@ -122,6 +122,8 @@ local function newMethods()
             if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, v, false) end
         end,
         GetValue = function(self) return rawget(self, "value") or 0 end,
+        -- A button's art while disabled (the Options' check boxes keep their box, SDD 133).
+        SetDisabledTexture = function(self, t) self.disabledTexture = t end,
     }
     return setmetatable(methods, { __index = function() return noop end })
 end

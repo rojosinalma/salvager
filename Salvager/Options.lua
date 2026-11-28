@@ -32,16 +32,8 @@ local function changed(what, value)
     ns.Fire("SALVAGER_SETTINGS")
 end
 
---- 5000 -> "5 000".
-local function grouped(n)
-    local s = tostring(math.floor(n))
-    while true do
-        local k
-        s, k = s:gsub("^(%d+)(%d%d%d)", "%1 %2")
-        if k == 0 then return s end
-    end
-end
-Options.Grouped = grouped
+--- A count as the addon writes counts everywhere (the Log window's "4999 of 5000 lines"): digits only, no grouping.
+local function count(n) return string.format("%d", math.floor(n)) end
 
 -- The steps of the sliders (SDD 133). A 0 at the end is "Unlimited" (or "Never"), a 0 first "Off".
 local function steps(lo, hi, by, out)
@@ -204,8 +196,13 @@ local function rangeBoxes(page, getLo, setLo, getHi, setHi, title, helpLo, helpH
 end
 
 -- A check box alone in the column of controls (its name is the row's): as the game's own settings.
+-- Off, it keeps its box (UI.md Controls 2, one look): the template has no disabled box, so a grey one is set here.
 local function checkBox(page, title, help, onClick)
     local c = W.Check(page, "", nil, onClick)
+    c:SetDisabledTexture("Interface\\Buttons\\UI-CheckBox-Up")
+    local off = c:GetDisabledTexture()
+    if type(off) == "table" and off.SetDesaturated then off:SetDesaturated(true) off:SetVertexColor(0.6, 0.6, 0.6) end
+    c.offBox = off
     if help then W.Tooltip(c, title, help) end
     return c, 24
 end
@@ -467,7 +464,7 @@ function Options.SizeLines(which, value, m)
     local F = ns.Util.FormatBytes
     local now, each, perDay, what
     if which == "log" then
-        now = string.format("Now %s (%s lines).", F(m.logBytes), grouped(m.logLines))
+        now = string.format("Now %s (%s lines).", F(m.logBytes), count(m.logLines))
         if m.logLines == 0 then return now, "" end
         each = m.logBytes / m.logLines
         perDay = m.logDays and each * m.logLines / m.logDays or nil
@@ -483,7 +480,7 @@ function Options.SizeLines(which, value, m)
     if what then
         local total = m.data - part + what
         local line = string.format("%s At %s: about %s.", now,
-            which == "log" and (grouped(value) .. " lines") or (value .. " days"), F(what))
+            which == "log" and (count(value) .. " lines") or (value .. " days"), F(what))
         return line, total > BIG and string.format("Saved data about %s: the game loads all of it at every login.",
             F(total)) or ""
     end
@@ -496,7 +493,7 @@ end
 local function dataTab(page, s, refit)
     page:Heading("Kept")
     local logSize, logWarn = W.Label(page, "", HINT_FONT), W.Label(page, "", HINT_FONT)
-    local function lines(v) return v == 0 and "Unlimited" or grouped(v) end
+    local function lines(v) return v == 0 and "Unlimited" or count(v) end
     local logSlider = W.Slider(page, SLIDER_W, Options.LOG_STEPS, function() return s.logLines end,
         function(v) s.logLines = v changed("logLines", v) end, lines,
         function(v)
@@ -543,26 +540,28 @@ local function dataTab(page, s, refit)
     page:Row("Size", size, function() return tw(size:GetText() or "", LABEL_FONT) end, { { sizeHint } },
         "About what the game writes to its saved variables file for Salvager (SalvagerDB), and the backups beside it "
             .. "(SalvagerBackup).")
+    -- The frequent action first; the destructive one apart, on a row of its own, last (UI.md Controls 7).
     local box = CreateFrame("Frame", nil, page)
-    local clear = W.Button(box, "Clear history", 110, function() StaticPopup_Show("SALVAGER_CLEAR_LEDGER") end,
-        "Deletes every purchase, disenchant and sale record. Your stock and its costs stay, and so do purchases not "
-            .. "disenchanted yet. It asks first, and keeps a copy you can restore.")
-    clear:SetPoint("LEFT", box, "LEFT", 0, 0)
     local restoreButton = W.Button(box, "Restore backup", 120, function() ns.Backup.AskRestore() end,
         "Puts the last copy of the ledger back (one is made before each clear). It asks first.")
-    restoreButton:SetPoint("LEFT", clear, "RIGHT", 8, 0)
+    restoreButton:SetPoint("LEFT", box, "LEFT", 0, 0)
     restoreButton:SetMotionScriptsWhileDisabled(true)
     local last = W.Label(box, "", HINT_FONT)
     last:SetPoint("LEFT", restoreButton, "RIGHT", 8, 0)
-    local function boxWidth() return 110 + 8 + 120 + 8 + math.ceil(tw(last:GetText() or "", HINT_FONT)) end
+    local function boxWidth() return 120 + 8 + math.ceil(tw(last:GetText() or "", HINT_FONT)) end
     box:SetSize(boxWidth(), 22)
-    page:Row("History", box, boxWidth, { "Clear asks first and keeps a copy; Restore puts the last copy back." })
+    page:Row("Backup", box, boxWidth, { "Puts the last copy of the history back. It asks first." })
+    local clear = W.Button(page, "Clear history", 110, function() StaticPopup_Show("SALVAGER_CLEAR_LEDGER") end,
+        "Deletes every purchase, disenchant and sale record. Your stock and its costs stay, and so do purchases not "
+            .. "disenchanted yet. It asks first, and keeps a copy you can restore.")
+    page:Row("History", clear, 110, { "Deletes the records. It asks first and keeps a copy." })
+    page.clearButton, page.restoreButton = clear, restoreButton
     -- (The size walks the whole saved data: on show only, not on every settings change.)
     page.controls[#page.controls + 1] = { onShow = true, refresh = function()
         local m = Options.Measure()
         size:SetText(string.format("about %s, backups %s", ns.Util.FormatBytes(m.data), ns.Util.FormatBytes(m.backups)))
-        sizeHint:SetText(string.format("Log %s lines, gold journal %s changes.", grouped(#ns.db.log),
-            grouped(#(ns.db.money.entries or {}))))
+        sizeHint:SetText(string.format("Log %s lines, gold journal %s changes.", count(#ns.db.log),
+            count(#(ns.db.money.entries or {}))))
         local b = ns.Backup.Last()
         restoreButton:SetEnabled(b ~= nil)
         last:SetText(b and ("last copy: " .. ns.Date("%m-%d %H:%M", b.t)) or "no backup yet")

@@ -36,7 +36,7 @@ local ROWS = {
     buying = { "Starting chance", "Highlight returns from", "Macros" },
     disenchant = { "Quality", "Gear", "Item level", "Open by itself" },
     windows = { "Times shown in", "Open with the auction house", "Reopen windows", "Minimap button", "Mini panel" },
-    data = { "Log lines kept", "Days kept in full", "Size", "History" },
+    data = { "Log lines kept", "Days kept in full", "Size", "Backup", "History" },
 }
 
 describe("The Options (SDD 133)", function()
@@ -108,7 +108,7 @@ describe("The Options (SDD 133)", function()
         assert.are.equal("500", log.valueText.text)
         log:Pick(log.StepOf(5000))
         assert.are.equal(5000, ns.db.settings.logLines)
-        assert.are.equal("5 000", log.valueText.text)
+        assert.are.equal("5000", log.valueText.text)
         days:Pick(#days.values)
         assert.are.equal(0, ns.db.settings.fullDays)
         assert.are.equal("Unlimited", days.valueText.text)
@@ -167,10 +167,10 @@ describe("The Options (SDD 133)", function()
         local m = { data = 6 * MB, backups = 0, logBytes = MB, logLines = 5000, logDays = 10, fullBytes = 3 * MB,
             fullDays = 30 }
         local a, b = ns.Options.SizeLines("log", 10000, m)
-        assert.are.equal("Now 1.00 MB (5 000 lines). At 10 000 lines: about 2.00 MB.", a)
+        assert.are.equal("Now 1.00 MB (5000 lines). At 10000 lines: about 2.00 MB.", a)
         assert.are.equal("", b)
         a = ns.Options.SizeLines("log", 0, m)
-        assert.are.equal("Now 1.00 MB (5 000 lines). Unlimited: it grows about 102.4 KB a day.", a)
+        assert.are.equal("Now 1.00 MB (5000 lines). Unlimited: it grows about 102.4 KB a day.", a)
         a, b = ns.Options.SizeLines("full", 365, m)
         assert.are.equal("Now 3.00 MB (the full records of 30 days). At 365 days: about 36.50 MB.", a)
         assert.are.equal("Saved data about 39.50 MB: the game loads all of it at every login.", b)
@@ -184,7 +184,7 @@ describe("The Options (SDD 133)", function()
         -- Ledger.EXPIRE_AFTER stays 30 days whatever the setting (SDD 133e), and the row says so.
         assert.is_true(has(texts(page), "Unmatched purchases still go after 30 days."))
         local found
-        for _, t in ipairs(texts(page)) do if t:find("^Now .* lines%)%. At 5 000 lines: about ") then found = t end end
+        for _, t in ipairs(texts(page)) do if t:find("^Now .* lines%)%. At 5000 lines: about ") then found = t end end
         assert.is_string(found)
         -- No warning (the saved data is small): its line takes no room.
         for _, it in ipairs(page.items) do
@@ -203,6 +203,11 @@ describe("The Options (SDD 133)", function()
         assert.is_false(from:IsEnabled())
         assert.are.equal("TradeSkillMaster is not loaded.", check.reason)
         assert.are.equal("TradeSkillMaster is not loaded.", from.reason)
+        -- Off, a check box keeps its box (greyed), not a lone tick (UI.md Controls 2, 5).
+        for _, c in ipairs({ check, tab(win, "windows").miniBox }) do
+            assert.are.equal("Interface\\Buttons\\UI-CheckBox-Up", rawget(c, "disabledTexture"))
+        end
+        tab(win, "scanning")
         -- The defaults: on, Automatic.
         assert.are.equal("auto", ns.db.settings.tsmRealm)
         assert.is_true(check:GetChecked())
@@ -243,6 +248,21 @@ describe("The Options (SDD 133)", function()
         end
         ns.Macros.Create = create
         assert.is_true(called)
+    end)
+
+    it("keeps Clear history apart from Restore backup, on its own row under it (UI.md Controls 7)", function()
+        local page = tab(win, "data")
+        local restoreRow, clearRow
+        for i, it in ipairs(page.items) do
+            if it.label and it.label.text == "Backup" then restoreRow = i end
+            if it.label and it.label.text == "History" then clearRow = i end
+        end
+        assert.is_true(restoreRow < clearRow)
+        assert.are.equal(page.clearButton, page.items[clearRow].control)
+        assert.are_not.equal(page.items[restoreRow].control, page.clearButton)
+        assert.are.equal(page.restoreButton.parent, page.items[restoreRow].control)
+        -- Counts as everywhere in the addon: digits only.
+        for _, t in ipairs(texts(page)) do assert.is_nil(t:find("%d %d%d%d"), t) end
     end)
 
     it("shows and hides the mini panel and the minimap button from the Windows tab", function()
