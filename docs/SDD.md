@@ -1479,7 +1479,7 @@ The TOC's order: pure modules first (no game API, the specs load them alone: `Ut
 the forecast glue, slash commands), `Log` (the activity log, 129), the game glue (`Queue` searches, `Items` item levels, `Prices`, `Scanner` the
 gear scan and buying, `Buy` buying from a price list (128), `Live` Play's Live scan (122), `Disenchant`, `Mail`, `Gold`
 the journal's glue, `Report` the chat report, `Backup`,
-`Tooltip`, `Listings` your auctions, `Convert` essences), the widgets (`Widgets`, `Tables`, `Chart`), and the
+`Tooltip`, `Listings` your auctions, `Convert` essences), the widgets (`Widgets`, `Slider` (133), `Tables`, `Chart`), and the
 windows (`Post` the Auction window's Sell tab, `MaterialsWindow`, `LimitsWindow`, `UI` the main window, `LedgerWindow`, `StandWindow`,
 `BreakdownWindow`, `GearWindow` Gear Details, `MarketWindow`, `OddsWindow`, `ReportsWindow`, `DisenchantWindow`,
 `LogView` the Log's table and filters, `LogWindow`, `Options`, `Macros` the two macros (127k), `MiniPanel`, `Minimap`, `Layout` the layout dump, 94); last `LastScan` (the last scan per item), `AuctionWindow` (Sell, Buy) and
@@ -1488,10 +1488,10 @@ windows (`Post` the Auction window's Sell tab, `MaterialsWindow`, `LimitsWindow`
 
 ## Data
 
-`SalvagerBackup` (account-wide): `list` of ledger copies (88). `SalvagerDB` (account-wide): `settings` (`timeZone`, 110, `highlightReturn`, 116h, `liveInterval`, 122, `disenchantAutoOpen`, 130, `tsmPrices` and `tsmRealm`, 134), `prices`, `ledger` (`purchases`, `stock`, `pools`, `disenchants`, `sales`),
+`SalvagerBackup` (account-wide): `list` of ledger copies (88). `SalvagerDB` (account-wide): `settings` (`timeZone`, 110, `highlightReturn`, 116h, `liveInterval`, 122, `disenchantAutoOpen`, 130, `logLines` and `fullDays`, 133, `tsmPrices` and `tsmRealm`, 134), `prices`, `ledger` (`purchases`, `stock`, `pools`, `disenchants`, `sales`),
 `money` (gold journal), `sessions` (97), `competition` (109), `quality` and `ilvl` (learned item data), `auraSeen` and `auraSnapshots` (to learn the Salvager's aura spell ID; matched by name until then),
 `posted` and `listings` (29), `history` (57), `log` (records, 129; `logDay` up to 0.4.0), `logExport` (129), `windows` and `window` (places, sizes, views and
-filters; `windows.mini.open`, 127c), `groups` (103), `columns` (95), `sorts` (127f), `layout` (94), and one-time flags (`historySeeded`, `buyResendBlocked`, 65,
+filters; `windows.mini.open`, 127c; `windows.options.tab`, 133), `groups` (103), `columns` (95), `sorts` (127f), `layout` (94), and one-time flags (`historySeeded`, `buyResendBlocked`, 65,
 `falseCancelsDropped`, 75, `firstSalvagerBatchFixed`, 74b, `purchasesRestored`, 124, `recostFixed`, 125, `macrosMade`,
 127k), `disenchantAuto` (`had`, `dismissed`: the Disenchant panel's opening by itself, 130; `disenchantSeen` up to
 0.4.0). `settings.salvagerBuy`: the main window's Arcane Salvager box (127b; `settings.salvager` until it is settled). In
@@ -1729,7 +1729,8 @@ kind from all bands (118).
     disenchants (the old bound) were 17 days, and the reports (30 days, all time) lost their history; posts were the
     last 300. `Ledger.Archive`, at load (after `Ledger.Expire`) and every hour (`ns.RollUp`, one Log line when it did
     something):
-    - a. Disenchants, sales and posts are kept in full for 30 days (`Ledger.FULL_DAYS`), at most `Ledger.MAX_FULL`
+    - a. Disenchants, sales and posts are kept in full for 30 days (`Ledger.FULL_DAYS`; the Options' Days kept in full
+       since 133), at most `Ledger.MAX_FULL`
        (10 000) of each kind: past it the oldest of all three kinds are rolled up early (one time `archive.upTo` for
        all). Sales whose money is still due wait. Older disenchants go into one bucket per UTC day, band, Salvager or
        not and item (`archive.d`: counts, paid, values, planned and promised, per material units, hits, known units and
@@ -1941,7 +1942,7 @@ kind from all bands (118).
        files moved last; a layout self-check line is WARN `layout`, a setting INFO `options`); `spec/log_spec.lua`
        fails on a call without a level and a category of the lists (its SHIM list is empty). The shim stays for
        old saved lines and for the specs.
-    - c. Bounded at `LogBook.MAX` (5000), oldest first (`Util.Cap`, "log records"): its drop line is DEBUG (the
+    - c. Bounded at `LogBook.MAX` (5000; the Options' Log lines kept since 133), oldest first (`Util.Cap`, "log records"): its drop line is DEBUG (the
        log's rotation is how it works); every other bound's drop line is WARN.
     - d. The old text lines become records at the first read: their time from "HH:MM:SS" and the day line before
        them (lines before the first day line: the day before it; none: today), on the shown clock; level and
@@ -1976,7 +1977,7 @@ kind from all bands (118).
        which works with the panel closed.
     - d. After a fight it comes back only if it was open when the fight started, or a batch arrived during it.
     - e. Options, Disenchant panel: "Open the Disenchant panel when bought gear arrives in your bags"
-       (`settings.disenchantAutoOpen`, on by default).
+       (`settings.disenchantAutoOpen`, on by default; since 133 the Disenchant tab's "Open by itself").
     - f. Each opening by itself is one INFO `disenchant` record, "panel opened: a batch arrived (N pieces)"
        (`kv.pieces`). `spec/disenchant_spec.lua`: 5 pieces from the mail one by one open it once; closed by hand
        it stays closed through more pieces and ledger events; a new batch after the last one opens it again; a
@@ -2068,6 +2069,64 @@ kind from all bands (118).
     - h. Every cell of a last-scan table has its own colour code: the client's reused font string drew a plain cell in
        the colour of the text it had before (the grey empty note), so the first row read grey. Unknown seller grey,
        names and numbers white, You gold. `spec/scancolour_spec.lua` (the note first, then lines, and back).
+133. **The Options in tabs, sliders, the log's and the archive's bounds set there** (0.4.x, the user, 2026-11-28,
+    brief-options.md, branch options). Was: one long panel under a line "Disenchant trading: what gear to buy, and what
+    your materials cost you." (gone, in the window and in the game's panel), number boxes for every number, the
+    log's bound (5000) and the full records' 30 days fixed.
+    - a. Five tabs (`Widgets.Tab`, the tab seen last remembered, `windows.options.tab`): Scanning (Required level,
+       Rest between Live rounds, Full round every, Scan prices again after, Price from the cheapest, the two TSM rows
+       of h), Buying
+       (Starting chance, Highlight returns from, Macros), Disenchant (Quality, Gear, Item level, Open by itself: the
+       Disenchant panel's filter, 112b, 130), Windows (Times shown in, Open with the auction house, Reopen windows,
+       Minimap button, Mini panel), Data (Log lines kept, Days kept in full, Size, Backup: Restore backup, History:
+       Clear history, on a row of its own under it, apart from the frequent action, UI.md Controls 7). Counts are
+       digits only ("5000"), as everywhere in the addon. The game's AddOns panel shows the same tabs, one at a time (its title "Salvager" and Open Salvager
+       above them); its smallest width is what its widest tab needs.
+    - b. A row per setting (UI.md Controls 16): the name at the left, one column of names per tab, the control in the
+       next column (a check box there has no text of its own, as in the game's settings), a grey line under it with
+       what it does; the help on hover of the name and the control. A heading per group. Number boxes only for exact
+       values (required and item levels); other numbers are sliders. The window is as wide and as tall as the tab on
+       show (its widest row, measured; the game's dropdown measured as the client draws it).
+    - c. `Widgets.Slider` (`Slider.lua`): the game's `MinimalSliderTemplate` where the client has it, else a bar and
+       the game's knob drawn; a list of steps; the value next to it in words ("8 s", "5000", "Unlimited"); saved once
+       when the mouse lets go (a drag through the steps is not a setting each, and does not drop log lines on the
+       way). A 0 at the end of the steps is Unlimited (Never for Scan prices again after), a 0 first is Off (Highlight
+       returns from). A value saved off the steps shows as it is, the knob on the nearest step.
+    - d. Log lines kept (`settings.logLines`): 500, 1000, 2000, 3000, 5000 (default), 7500, 10000, 15000, 20000,
+       Unlimited (0). `Log.Max()`; the oldest go at the next line (Util.Cap, its DEBUG drop line, 129c).
+    - e. Days kept in full (`settings.fullDays`): 7, 14, 30 (default), 60, 90, 180, 365, Unlimited (0: never rolled
+       up). `Ledger.FullBounds(days)` gives Ledger.Archive its `fullDays` and `maxFull`: the count bound (MAX_FULL,
+       10000 a kind) grows with the days (10000 per 30 days, never less), so at the same pace the count does not
+       roll up what the days keep; Unlimited has neither. `ns.RollUp` passes them, and runs when the setting is saved
+       (a shorter time rolls up now, as the hourly roll-up would; nothing rolled up comes back). The roll-up keeps
+       every total and what the forecasts learn (126). `Ledger.EXPIRE_AFTER` stays 30 days: it drops what waits for
+       something that will not come (a purchase whose mail never matched or never disenchanted, a sale never paid),
+       not history, so keeping more days of records does not need it; posts follow the setting (they are rolled up
+       with the records). The materials bought (`matBuys`, 128) keep 30 days too (their cost stays in `matBuysOld`).
+       The row says it in a grey line of its own: "Unmatched purchases still go after 30 days." (from EXPIRE_AFTER).
+    - f. Sizes: under each of the two sliders the size now and at the setting, from what the saved data holds when the
+       Options show (`Options.Measure`: the log's bytes per line, the full records' bytes per day over the days they
+       span; `Util.SavedSize`): "Now 874.7 KB (5000 lines). At 10000 lines: about 1.71 MB.", Unlimited: "it grows
+       about X a day". A grey line under it where the whole saved data would pass 20 MB ("Saved data about N: the game
+       loads all of it at every login"; Unlimited: in a year); it takes room only while it shows. The Size row: the
+       saved data and the backups, the log's lines and the gold journal's changes.
+    - g. `spec/options_spec.lua`: every setting in its tab, a grey line under each row, one column of controls; no top
+       text; the tab remembered, the window as wide and tall as the tab; the sliders' ends (Unlimited, Never, Off), a
+       drag saved once; a value off the steps; the log's bound and Unlimited; the roll-up at 14 days and none at
+       Unlimited, `Ledger.FullBounds`; the size lines and the warning; the mini panel's box; the game's panel with the
+       same tabs; the TSM rows off with the reason without TSM, their defaults, the one-choice list; the macros
+       button. The fit, tight and sim gates walk each tab at both sizes (the sim's `check.sh` adds the Options where
+       the source has `Slider.lua`; Scanning 465 px, Buying, Disenchant and Windows 399, Data 480; nothing cut).
+    - h. TradeSkillMaster rows on the Scanning tab, the settings of the price sanity (134d, 134h, which reads them):
+       "Check and fill material prices with TSM" (check box, `settings.tsmPrices`, on by default) and "TSM prices from" (one-choice dropdown, `settings.tsmRealm`: `auto` Automatic (nil), `realm`
+       Your realm, `alt` TSM's other realm, `region` Region; `Options.TSM_REALMS`). Both are off, with "TradeSkillMaster
+       is not loaded." on hover (UI.md Actions 3), unless `TSM_API` exists (what 134 reads; `Options.TsmLoaded`,
+       checked each time the Options show). A row is one `page:Row` call, so a tab takes a new
+       setting in one place.
+    - i. The game's AddOns panel shows one tab at a time, not stacked: its canvas has a fixed height that the five
+       tabs stacked (about 1300 px) would overflow without a scroll frame, and one page at a time is the same
+       control as the window's.
+
 134. **Price sanity: thin markets and TSM as a second source** (0.4.2, the agent's brief of 2026-11-28 on the user's
     standing order, branch prices; open request 7). Measured: the user's prices against TSM's AppHelper data of that
     day, most within 10-20 %; two far over Normal-Horde's: Large Glimmering Shard and Small Radiant Shard. The saved
@@ -2101,7 +2160,7 @@ kind from all bands (118).
        median of |ln(TSM ÷ ours)| over the materials scanned in the last day, `Tsm.Choose`, `Tsm.Gap`); worked out
        again every 5 minutes, a change logged as INFO `scan` "TSM prices: your realm's values (...)". "realm", "alt",
        "region": that one. The Options row (a one-choice dropdown "TSM prices from": Automatic, Your realm, TSM's
-       other realm, Region) is added with the Options rebuild.
+       other realm, Region) is on the Options' Scanning tab (133h).
     - e. Outlier guard: our price (after the ceiling) over `Tsm.GUARD` (1.5) × TSM's market value of that kind (the
        region's when it has none) takes that value. `ns.PriceInfo` src "guard", marked `~` (`ns.PriceMark`), its note
        "TSM's market value N, yours M: the lower is used" (`ns.PriceNote`; the material tooltip shows it); a WARN
@@ -2118,7 +2177,7 @@ kind from all bands (118).
        `TSM_APPHELPER_LOAD_DATA(tag, realm, text)`: `Tsm.Hook` wraps it once, notes the text's `downloadTime` (its
        first 64 characters only) and passes every call on unchanged. Age = now − the newest
        `AUCTIONDB_NON_COMMODITY_DATA` (realm, alt) or `AUCTIONDB_REGION_STAT` (region) download; not known → "TSM".
-    - h. `settings.tsmPrices` (on): off = TSM is not asked. Its Options box, and the marks in the tables
+    - h. `settings.tsmPrices` (on): off = TSM is not asked. Its Options box (133h), and the marks in the tables
        (`ns.PriceMark(ns.PriceInfo(id))` before the price, `ns.PriceAgeText` in the age cell, `ns.PriceNote` on the
        row's hover), are wired at the merge: the window files are not in this branch. `spec/prices_spec.lua` (the
        scans of 2026-11-28 as fixtures: game prices only).

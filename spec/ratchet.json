@@ -638,13 +638,53 @@
       "cut": 0,
       "width": 530
     },
+    "Options / Buying/default": {
+      "cut": 0,
+      "width": 405
+    },
+    "Options / Buying/smallest": {
+      "cut": 0,
+      "width": 405
+    },
+    "Options / Data/default": {
+      "cut": 0,
+      "width": 458
+    },
+    "Options / Data/smallest": {
+      "cut": 0,
+      "width": 458
+    },
+    "Options / Disenchant/default": {
+      "cut": 0,
+      "width": 405
+    },
+    "Options / Disenchant/smallest": {
+      "cut": 0,
+      "width": 405
+    },
+    "Options / Scanning/default": {
+      "cut": 0,
+      "width": 490
+    },
+    "Options / Scanning/smallest": {
+      "cut": 0,
+      "width": 490
+    },
+    "Options / Windows/default": {
+      "cut": 0,
+      "width": 405
+    },
+    "Options / Windows/smallest": {
+      "cut": 0,
+      "width": 405
+    },
     "Options/default": {
       "cut": 0,
-      "width": 560
+      "width": 458
     },
     "Options/smallest": {
       "cut": 0,
-      "width": 560
+      "width": 490
     },
     "Reports / Camp/default": {
       "cut": 0,
@@ -1215,7 +1255,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 502
+      "specs": 514
     }
   }
 }

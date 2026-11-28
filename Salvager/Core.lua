@@ -49,6 +49,9 @@ local DEFAULTS = {
         disenchantFilter = { qualities = { [2] = true, [3] = true, [4] = true },
             classes = { [2] = true, [4] = true }, minIlvl = 0, maxIlvl = 0 },
         disenchantAutoOpen = true, -- the Disenchant panel opens by itself when a batch arrives in the bags (SDD 130)
+        logLines = 5000,           -- log records kept (Log.lua; 0 = unlimited), Options, Data (SDD 133)
+        fullDays = 30,             -- days the records are kept in full before the roll-up (Ledger.Archive; 0 = never
+                                   -- rolled up), Options, Data (SDD 133)
     },
     prices = {},                   -- [matID] = { p = copper each, units, listings, t }
     history = {},                  -- [matID] = { { t, p, lo, n }, ... }: the price at each scan (History.lua)
@@ -1061,14 +1064,16 @@ end
 
 ------------------------------------------------------------------ load
 
---- Rolls up the records older than 30 days (Ledger.Archive, SDD 126): at load and every hour. One Log line when it
---- did something.
+--- Rolls up the records older than the Options' "Days kept in full" (Ledger.Archive, SDD 126, 133): at load, every
+--- hour and when that setting changes. One Log line when it did something.
 function ns.RollUp()
-    local r = Ledger.Archive(ns.db.ledger, time(), { posted = ns.db.posted, valueAt = valueAtPost })
+    local days, maxFull = Ledger.FullBounds(ns.db.settings.fullDays)
+    local r = Ledger.Archive(ns.db.ledger, time(), { posted = ns.db.posted, valueAt = valueAtPost, fullDays = days,
+        maxFull = maxFull })
     if r.disenchants + r.sales + r.posts + r.merged == 0 then return r end
     ns.Log("INFO", "ledger", string.format("rolled up %d disenchants and %d sales from before %s into the archive, %d "
         .. "posts from then dropped%s%s (totals and learning kept)", r.disenchants, r.sales, ns.Date("%m-%d %H:%M", r.upTo),
-        r.posts, r.early and string.format(" (past %d records of one kind)", Ledger.MAX_FULL) or "",
+        r.posts, r.early and string.format(" (past %d records of one kind)", maxFull or 0) or "",
         r.merged > 0 and string.format(", %d older days merged per 30 days", r.merged) or ""),
         { disenchants = r.disenchants, sales = r.sales, posts = r.posts, merged = r.merged, upTo = r.upTo,
             early = r.early or nil })
