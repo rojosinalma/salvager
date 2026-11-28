@@ -359,7 +359,7 @@ function Listings.CancelNext()
                 Listings.pending = { row = row, t = GetTime(), cost = cost }
                 if cost and cost > 0 then ns.Gold.Expect("cancel", -cost, ns.MaterialName(row.itemID), 15) end
                 ns.NoteRequest("cancel")
-                AH.CancelAuction(row.auctionID)
+                ns.Queue.Click("cancel", ns.MaterialName(row.itemID), AH.CancelAuction, row.auctionID)
                 ns.Log("INFO", "post", string.format("cancelling %dx %s at %s each%s", row.qty,
                     ns.MaterialName(row.itemID), ns.Money(row.each), cost and (", cost " .. ns.Money(cost)) or ""),
                     { item = row.itemID, auction = row.auctionID, qty = row.qty, each = row.each, cost = cost })

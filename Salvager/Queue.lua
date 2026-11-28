@@ -8,13 +8,17 @@
 --    results for is refreshed, never searched again (a second SendSearchQuery never answers).
 -- 3. In order: what the player clicked (a Post price, the search a Buy click needs), the scan's searches, then the
 --    looks and browses.
--- 4. Counted per kind, per Live round and per session: sent, answered, timed out, asked again, dropped, given up.
+-- 4. What the player clicks (a purchase, a commodity purchase's steps, a post, a cancel) is sent in the click, as the
+--    game needs (`Queue.Click`); the gate counts it and holds the scan's messages until its answer or its clock.
+-- 5. Counted per kind, per Live round and per session: sent, answered, timed out, asked again, dropped, given up.
 --    A retry is never said to the player, and logged at DEBUG; a message given up for good is said once.
 local _, ns = ...
 
 local AH = C_AuctionHouse
 -- `items`: waiting, in order; `flying`: the message sent and not answered yet (one at most); `current`: that one.
-local Queue = { items = {}, flying = {}, current = nil, open = false, lost = 0, late = 0, session = {}, round = {} }
+-- `clicks`: the player's messages sent and not answered yet (Queue.Click).
+local Queue = { items = {}, flying = {}, clicks = {}, current = nil, open = false, lost = 0, late = 0, session = {},
+    round = {} }
 ns.Queue = Queue
 
 -- Seconds a search waits for its answer (one normally comes in about 0.3 s; while purchases are answered it can take
@@ -59,13 +63,17 @@ function Queue.Count(kind, what)
     end
 end
 
+local KIND_NAME = { more = "next page", buy = "purchase", commodity = "commodity price", confirm = "commodity purchase",
+    cancelBuy = "commodity purchase cancelled", post = "post", cancel = "cancel" }
+
 --- "browse 4 sent, 4 answered; search 10 sent, 9 answered, 1 timed out, 1 asked again" (nil: none).
 function Queue.CountText(s)
     local parts = {}
-    for _, kind in ipairs({ "browse", "more", "search", "owned", "buy" }) do
+    for _, kind in ipairs({ "browse", "more", "search", "owned", "buy", "commodity", "confirm", "cancelBuy", "post",
+        "cancel" }) do
         local k = s[kind]
         if k and k.sent > 0 then
-            local p = { string.format("%s %d sent, %d answered", kind == "more" and "next page" or kind, k.sent,
+            local p = { string.format("%s %d sent, %d answered", KIND_NAME[kind] or kind, k.sent,
                 k.answered) }
             for _, x in ipairs({ { "timedOut", "timed out" }, { "retried", "asked again" }, { "dropped", "dropped" },
                 { "givenUp", "given up" }, { "late", "late" }, { "forced", "sent with the lock shut" } }) do
@@ -158,6 +166,57 @@ end
 
 local pump   -- (below)
 
+------------------------------------------------------------------ the player's clicks
+
+-- Seconds a clicked message holds the scan's messages without its answer (then it is let go, said at DEBUG). A
+-- message with none here has no answer to wait for.
+local CLICK_TIMEOUT = { buy = 3, commodity = 2, confirm = 3, post = 3, cancel = 3 }
+-- The events that answer each kind (the oldest one of that kind in flight).
+local CLICK_ANSWERS = {
+    AUCTION_HOUSE_PURCHASE_COMPLETED = { "buy" }, COMMODITY_PRICE_UPDATED = { "commodity" },
+    COMMODITY_PRICE_UNAVAILABLE = { "commodity" }, COMMODITY_PURCHASE_SUCCEEDED = { "confirm" },
+    COMMODITY_PURCHASE_FAILED = { "confirm" }, AUCTION_HOUSE_AUCTION_CREATED = { "post" },
+    AUCTION_CANCELED = { "cancel" }, AUCTION_HOUSE_SHOW_ERROR = { "buy", "commodity", "confirm", "post", "cancel" },
+}
+
+--- Sends a message the player clicked, now, in the click (the game needs its hardware event, so it is never queued):
+--- `kind` "buy" | "commodity" | "confirm" | "cancelBuy" | "post" | "cancel", `name` for the log, then the call and its
+--- arguments. Returns what the call returns (an error goes to the caller). The callers send it only when the lock is
+--- open (every Buy, Post and Cancel follows it); until its answer the scan's messages wait.
+function Queue.Click(kind, name, fn, ...)
+    Queue.Count(kind, "sent")
+    if CLICK_TIMEOUT[kind] then
+        Queue.clicks[#Queue.clicks + 1] = { kind = kind, name = name, sentAt = GetTime(), timeout = CLICK_TIMEOUT[kind] }
+    end
+    return fn(...)
+end
+
+local function clickAnswered(kinds)
+    for i, c in ipairs(Queue.clicks) do
+        for _, k in ipairs(kinds) do
+            if c.kind == k then
+                table.remove(Queue.clicks, i)
+                Queue.Count(c.kind, "answered")
+                return
+            end
+        end
+    end
+end
+for event, kinds in pairs(CLICK_ANSWERS) do ns.On(event, function() clickAnswered(kinds) end) end
+
+local function expireClicks(now)
+    for i = #Queue.clicks, 1, -1 do
+        local c = Queue.clicks[i]
+        if now - c.sentAt >= c.timeout then
+            table.remove(Queue.clicks, i)
+            Queue.Count(c.kind, "timedOut")
+            ns.Log("DEBUG", "search", string.format("no answer for the %s of %s in %ds: the scan goes on (the click's "
+                .. "own rules say what became of it)", KIND_NAME[c.kind] or c.kind, tostring(c.name), c.timeout),
+                { kind = c.kind, seconds = c.timeout })
+        end
+    end
+end
+
 --- Adds a message. A search: { commodity = itemID } or { itemKey = key } or { owned = true }; a browse:
 --- { kind = "browse", query = ..., timeout = s, retries = n }; the next page: { kind = "more", timeout, retries }.
 --- Plus onResult(task) and onFail(task). A search for the same thing as a queued one is not sent twice: the two become
@@ -215,6 +274,7 @@ end
 --- Drops the messages. With `keepUrgent`, the ones the player just clicked (a Post price) stay.
 function Queue.Clear(keepUrgent)
     Queue.quietUntil = nil
+    if not keepUrgent then wipe(Queue.clicks) end
     if not keepUrgent then
         wipe(Queue.items)
         wipe(Queue.flying)
@@ -270,7 +330,8 @@ local function send(task)
     task.sentAt = GetTime()
     task.refreshed = false
     if task.kind == "browse" then
-        local ok, err = ns.Scanner.SendBrowse(task.query)
+        -- (Marked as ours: a browse of another addon or window ends the scan's looks, SDD 105a.)
+        local ok, err = ns.Scanner.OurBrowse(function() AH.SendBrowseQuery(task.query) end)
         if not ok then error(err, 0) end
     elseif task.kind == "more" then
         task.rows = #(AH.GetBrowseResults() or {})
@@ -387,6 +448,8 @@ local function allowed(t)
     if ns.Scanner and ns.Scanner.Buying() and not t.forBuy then return false end
     -- (Not the read of your auctions: it is how a cancel is known, SDD 77a.)
     if ns.Listings and ns.Listings.Cancelling() and not t.owned then return false end
+    -- A message the player clicked waits for its answer: only what the player asked for goes meanwhile.
+    if #Queue.clicks > 0 and not (t.urgent or t.forBuy or t.owned) then return false end
     if (t.kind == "browse" or t.kind == "more") and GetTime() < (Queue.quietUntil or 0) then return false end
     return true
 end
@@ -394,6 +457,7 @@ end
 function pump()
     if not Queue.open then return end
     local now = GetTime()
+    expireClicks(now)
     -- The message in flight on its own clock.
     for i = #Queue.flying, 1, -1 do
         local t = Queue.flying[i]

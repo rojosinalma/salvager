@@ -632,10 +632,11 @@ ns.On("AUCTION_HOUSE_BROWSE_FAILURE", function()
 end)
 
 -- Another window's browse replaces our results: give up this scan and let Play retry.
---- Sends a browse of this addon (the hook below tells it from another window's).
-function Scanner.SendBrowse(query)
+--- Runs `fn` (the request gate's SendBrowseQuery) as a browse of this addon (the hook below tells it from another
+--- window's). Returns pcall's ok, err.
+function Scanner.OurBrowse(fn)
     ourSend = true
-    local ok, err = pcall(AH.SendBrowseQuery, query)
+    local ok, err = pcall(fn)
     ourSend = false
     return ok, err
 end
@@ -844,7 +845,7 @@ local function send(deal, later)
         return
     end
     ns.NoteRequest("buy")
-    AH.PlaceBid(deal.auctionID, deal.buyout)
+    ns.Queue.Click("buy", ns.LogItem(deal.itemID, deal.link), AH.PlaceBid, deal.auctionID, deal.buyout)
 end
 
 --- The auction house is ready for a waiting click: its Buy turns into "Buy now", and the chat says it.
@@ -1086,7 +1087,7 @@ function Scanner.SendWaiting(force)
     d.clickedAt = GetTime()
     lastBuyAt = d.clickedAt
     ns.NoteRequest("buy")
-    local ok, err = pcall(AH.PlaceBid, d.auctionID, d.buyout)
+    local ok, err = pcall(ns.Queue.Click, "buy", ns.LogItem(d.itemID, d.link), AH.PlaceBid, d.auctionID, d.buyout)
     ns.Log(ok and "INFO" or "ERROR", "buy", string.format("purchase of %s sent%s%s", ns.LogItem(d.itemID, d.link),
         d.queued and " (it waited for the auction house)" or string.format(" again (%d of %d)", d.resends,
         MAX_BUY_RESENDS), ok and "" or (": " .. tostring(err))), { item = d.itemID, auction = d.auctionID,

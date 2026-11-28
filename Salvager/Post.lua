@@ -285,9 +285,9 @@ function Post.Send(itemID, quantity, unitPrice, duration, confirmed)
     if quantity < 1 or unitPrice < 1 then return false, "quantity and price must be at least 1" end
     local loc = Post.FindLocation(itemID)
     if not loc then return false, "none in your bags" end
-    local fn = confirmed and AH.ConfirmPostCommodity or AH.PostCommodity
     ns.NoteRequest("post")
-    local ok, needsConfirm = pcall(fn, loc, duration, quantity, unitPrice)
+    local ok, needsConfirm = pcall(ns.Queue.Click, "post", ns.MaterialName(itemID),
+        confirmed and AH.ConfirmPostCommodity or AH.PostCommodity, loc, duration, quantity, unitPrice)
     if not ok then
         ns.Log("ERROR", "post", string.format("Lua error posting %s: %s", ns.MaterialName(itemID),
             tostring(needsConfirm)), { item = itemID, qty = quantity, each = unitPrice })
