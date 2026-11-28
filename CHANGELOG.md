@@ -1,5 +1,79 @@
 # Changelog
 
+## Salvager 0.4.9
+
+Restart the game after this update (a /reload does not load the new file).
+
+### Options
+- The Options are in tabs now: Scanning, Buying, Disenchant, Windows, Data. One setting per row, with a short grey
+  line under it that says what it does.
+- The line "Disenchant trading: ..." at the top of the Options is gone, also in the game's AddOns panel.
+- Sliders for the log lines kept and the days of full records kept, up to Unlimited, with the saved size now and at
+  your setting, and a warning when it gets large. Unmatched purchases still go after 30 days.
+- TSM settings on the Scanning tab: check and fill material prices with TSM, and which TSM prices to use. They are
+  off when TradeSkillMaster is not loaded.
+- "Restore backup" and "Clear history" are on rows of their own, apart from each other. A setting that is off says
+  why on hover.
+
+## Salvager 0.4.8
+
+Restart the game after this update (a /reload does not load the new file).
+
+### Scanning and buying
+- Every scan request now goes through one gate, the way TradeSkillMaster and ForeverForge Auction do it: one request
+  at a time, sent only when the auction house is ready. A request with no answer is asked again; a late answer is
+  used.
+- No more warnings such as "no first page ... sending the browse again" for a request that was asked again. A look
+  the auction house never answers is "no listings, skipped this round" in the log.
+- While the deals of the last round wait in the Gear list, the Live scan sends no new looks, for 30 seconds or until
+  you bought them. The status line says it: "Live: 12 deals waiting, next look in 24 s". This depends only on the
+  deals waiting, never on where your mouse is.
+- No search goes out any more when the mouse is over a row or Buy Top (that flooded the auction house). One click
+  buys a deal whose search is current; a deal with an older search is searched first, then bought.
+- A Live round never sits for 40 seconds: a look with no answer ends in under 7 seconds and the round goes on.
+- With TradeSkillMaster installed, the Live scan searches gear that TSM values far over its buy limit after the
+  other gear, and never leaves it out.
+- Purchases, posts and the material scans move to the same gate in a later version.
+- Your first Play session's log will be read to confirm that no request is dropped.
+
+## Salvager 0.4.7
+
+Restart the game after this update (a /reload does not load the new files).
+
+### Salvager Auction window
+- The Post window is now the Sell tab of a new window, Salvager Auction. Its Buy tab buys the cheapest units of an
+  item in one click, from the price lines of the last scan: set the quantity (or click a price line), then "Buy
+  cheapest N" with the total cost. Buy is off, with the reason on hover, while the auction house is busy or another
+  purchase is on its way.
+- The window stays open when you leave the auction house; its buttons are off there, with the reason.
+- Materials rows and Arcane Salvager rows have an AH button. It opens the Auction window on Sell when you hold some,
+  else on Buy. It replaces the Post button. The Runed Golden Rod has none: it cannot be bought or sold.
+
+### Material window (Breakdown)
+- At its top, the last auction house scan of the material: seller, price each, units, and units up to that price,
+  with the age of the scan. "Scan <material>" in the footer reads it again at the auction house; "Auction" opens the
+  Auction window for it.
+
+### Books
+- Crafting an Arcane Salvager takes its Vision Dust and Lesser Nether Essence out of your stock at their cost. The
+  Reports books check shows it, and the materials you bought.
+
+## Salvager 0.4.6
+
+A /reload is enough for this update.
+
+### Gear list
+- A change of the filters (min profit, min return, max price, bands, qualities, gear type, the Arcane Salvager box,
+  buy limits) no longer deletes deals: it hides the ones over the new limits. Loosen the filter again and they come
+  back at once, if no scan came since their search; otherwise their gear is searched first and they come back then.
+  Before, min return 0 %, then 20 %, then 15 % left the list empty.
+- A filter change starts a Live round at once, and that round searches first the gear the new filter lets through.
+- A hidden deal can never be bought: no Buy button, Buy Top or Gear Details buys it.
+
+### Not in this version yet
+- The dropped requests, the "no first page ... sending the browse again" lines and the stalled Live rounds are not
+  fixed here. They are fixed by the new request layer, which is in work.
+
 ## Salvager 0.4.5
 
 Restart the game after this update (a /reload does not load the new file).

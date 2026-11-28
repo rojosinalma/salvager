@@ -1058,7 +1058,7 @@ describe("Salvager scan safety", function()
         ns.Scanner.Scan()
         ns.Queue.Add({ commodity = 11083, onResult = function() end, onFail = function() end })
         wow.tick(ns, 1)
-        assert.is_nil(ns.Queue.current)
+        assert.are.equal("browse", ns.Queue.current.kind)   -- (the browse waits for its page; the search for both)
         ns.Scanner.Stop()
         env.ah.fullBrowse = true
     end)
@@ -1282,10 +1282,13 @@ describe("Salvager scan safety", function()
         ns.Scanner.Stop()
         env.ah.fullBrowse = false
         ns.Scanner.Scan()
+        wow.tick(ns, 1.5)                                          -- (the quiet after an earlier click is over)
+        assert.are.equal("browse", env.ah.sent[#env.ah.sent].kind)
         local deal = { auctionID = 991, buyout = 100, itemID = 2000, value = 200, profit = 100 }
         ns.Scanner.Buy(deal)
         local sent = #env.ah.sent
         wow.fire(ns, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")       -- a page came: the next one is not asked for yet
+        wow.tick(ns, 0.5)
         assert.are.equal(sent, #env.ah.sent)
         wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", 991)
         wow.tick(ns, 1.5)                                          -- the purchase is done, and the quiet second is over

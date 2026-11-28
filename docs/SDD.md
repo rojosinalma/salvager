@@ -932,6 +932,12 @@ flipping is out of scope for now.
        answers a request (`Scanner.Ready`, checked each tick), and on again the moment it is ready; a Buy that is on
        buys with one click. A click in the very instant it turned busy sends nothing and leaves nothing waiting. A
        stale search (rare since 105i) shows "..." while its gear is searched again, then a plain Buy.
+    - n. Stale against current purchases, measured 2026-11-28 (the user's log of 15:39–21:01, the purchase lines
+       of 0.4.1 that name their search): 23 purchases sent, all on a current search (20 bought, 3 "could not buy");
+       of 98 Buy clicks, 92 found the search current, 4 stale (each searched again first, none sent on the stale
+       search), 2 the auction house busy. No purchase on a stale search since 0.4.1, so the 2026-11-26 fact above
+       (1 of 147 went through) still decides: the epoch rule stays, narrowed to the click (d); the search on hover
+       (i) is gone (137e). With no look while deals wait (137d) a deal's search stays current while it waits.
 107. **Purchases by day, the Current batch, windows that fit their columns** (0.3.136, the user, 2026-11-26).
     - a. All purchases: a "Show" dropdown on the filter row (after Bands) replaces the "Not disenchanted" check box:
        All gear (first), Disenchanted, Not disenchanted (`purchaseFilter().show`: "all", "done", "waiting"; a saved
@@ -1473,7 +1479,7 @@ The TOC's order: pure modules first (no game API, the specs load them alone: `Ut
 the forecast glue, slash commands), `Log` (the activity log, 129), the game glue (`Queue` searches, `Items` item levels, `Prices`, `Scanner` the
 gear scan and buying, `Buy` buying from a price list (128), `Live` Play's Live scan (122), `Disenchant`, `Mail`, `Gold`
 the journal's glue, `Report` the chat report, `Backup`,
-`Tooltip`, `Listings` your auctions, `Convert` essences), the widgets (`Widgets`, `Tables`, `Chart`), and the
+`Tooltip`, `Listings` your auctions, `Convert` essences), the widgets (`Widgets`, `Slider` (133), `Tables`, `Chart`), and the
 windows (`Post` the Auction window's Sell tab, `MaterialsWindow`, `LimitsWindow`, `UI` the main window, `LedgerWindow`, `StandWindow`,
 `BreakdownWindow`, `GearWindow` Gear Details, `MarketWindow`, `OddsWindow`, `ReportsWindow`, `DisenchantWindow`,
 `LogView` the Log's table and filters, `LogWindow`, `Options`, `Macros` the two macros (127k), `MiniPanel`, `Minimap`, `Layout` the layout dump, 94); last `LastScan` (the last scan per item), `AuctionWindow` (Sell, Buy) and
@@ -1482,10 +1488,10 @@ windows (`Post` the Auction window's Sell tab, `MaterialsWindow`, `LimitsWindow`
 
 ## Data
 
-`SalvagerBackup` (account-wide): `list` of ledger copies (88). `SalvagerDB` (account-wide): `settings` (`timeZone`, 110, `highlightReturn`, 116h, `liveInterval`, 122, `disenchantAutoOpen`, 130, `tsmPrices` and `tsmRealm`, 134), `prices`, `ledger` (`purchases`, `stock`, `pools`, `disenchants`, `sales`),
+`SalvagerBackup` (account-wide): `list` of ledger copies (88). `SalvagerDB` (account-wide): `settings` (`timeZone`, 110, `highlightReturn`, 116h, `liveInterval`, 122, `disenchantAutoOpen`, 130, `logLines` and `fullDays`, 133, `tsmPrices` and `tsmRealm`, 134), `prices`, `ledger` (`purchases`, `stock`, `pools`, `disenchants`, `sales`),
 `money` (gold journal), `sessions` (97), `competition` (109), `quality` and `ilvl` (learned item data), `auraSeen` and `auraSnapshots` (to learn the Salvager's aura spell ID; matched by name until then),
 `posted` and `listings` (29), `history` (57), `log` (records, 129; `logDay` up to 0.4.0), `logExport` (129), `windows` and `window` (places, sizes, views and
-filters; `windows.mini.open`, 127c), `groups` (103), `columns` (95), `sorts` (127f), `layout` (94), and one-time flags (`historySeeded`, `buyResendBlocked`, 65,
+filters; `windows.mini.open`, 127c; `windows.options.tab`, 133), `groups` (103), `columns` (95), `sorts` (127f), `layout` (94), and one-time flags (`historySeeded`, `buyResendBlocked`, 65,
 `falseCancelsDropped`, 75, `firstSalvagerBatchFixed`, 74b, `purchasesRestored`, 124, `recostFixed`, 125, `macrosMade`,
 127k), `disenchantAuto` (`had`, `dismissed`: the Disenchant panel's opening by itself, 130; `disenchantSeen` up to
 0.4.0). `settings.salvagerBuy`: the main window's Arcane Salvager box (127b; `settings.salvager` until it is settled). In
@@ -1502,8 +1508,8 @@ filters; `windows.mini.open`, 127c), `groups` (103), `columns` (95), `sorts` (12
    half of the time: check with about 50 disenchants with the Salvager in 31-35 or 41-45.
 4. Whether the Blueprint is sold as single auctions and the Arcane Salvager as a commodity (128b: the game's answer is
    logged when it differs), and whether the recipe's tool is the Runed Golden Rod (128a).
-5. Whether the browse sorted by Price then Name comes back in price order on Forever (122c), and whether required
-   levels 8 under the item level reach the gear of each band (122a): the first Play session's "live round" lines.
+5. Whether required levels 8 under the item level reach the gear of each band (122a). (The browse sorted by Price
+   then Name comes back in price order: measured 2026-11-28, 122c.)
 
 Answered: essences get the Salvager bonus, about half the dust's (74a, 0.3.125), and the shape is learned per material
 kind from all bands (118).
@@ -1596,16 +1602,17 @@ kind from all bands (118).
        (`SORT_MIN_BREAKS`, `SORT_TOLERANCE`) logs "live: browse not price-sorted (<target>: N breaks in N rows, N
        allowed): Play runs full rounds for the rest of this session", says it in the chat, and starts the full round at
        once; Play then runs full rounds every `autoInterval` seconds. Measured with Price only until 0.4.0: not in price
-       order (Uncommon Armor 11 122 breaks in 23 968 listings, 2026-11-28 02:36). With Price then Name: **not measured
-       yet** (the first Play session after 0.4.1 says it in the log).
+       order (Uncommon Armor 11 122 breaks in 23 968 listings, 2026-11-28 02:36). With Price then Name: **in price
+       order** (measured 2026-11-28, the user's log of 19:04–21:01: 275 Live rounds, 1 106 pages, 379 799 gear
+       listings, 0 breaks in every round; the fallback never ran).
     - d. Search only what changed: `Live.seen[keyString] = { minPrice, quantity, t }` from the look the key was last
        searched after; a key under its limit is searched when new, cheaper, with more quantity, or its search is older
        than 60 s (`SEEN_MAX_AGE`); the others' rows stay. A look that shows a listed key dearer drops its rows under that
        price (they are sold). The best first, at most the item checks setting. Emptying the Gear list and any settings
-       change forget `seen`. The searches do not wait for each other: when the lock opens the next one goes, up to 3
-       in flight (`Queue.MAX_IN_FLIGHT`), each on its own 3 s clock; a late answer is used; on a drop only the newest is
-       sent again, at most twice, and not when a browse went out after it. Other searches still go one at a time. A
-       reply without the suffix for a suffixed key is not taken: the log of 2026-11-28 has no "answered without its
+       change forget `seen` (since 137: a settings change resets only the keys it concerns). The searches do not wait
+       for each other: when the lock opens the next one goes, up to 3 in flight (`Queue.MAX_IN_FLIGHT`), each on its
+       own 3 s clock; a late answer is used; on a drop only the newest is sent again, at most twice, and not when a
+       browse went out after it. Other searches still go one at a time. A reply without the suffix for a suffixed key is not taken: the log of 2026-11-28 has no "answered without its
        event" line.
     - e. Idle for buying: a round is its looks (4 a round, `LOOKS_PER_ROUND`, round-robin over the targets), the
        changed keys' searches and the top-3 refresh; then it rests `liveInterval` seconds (default 8, Options), and at
@@ -1722,7 +1729,8 @@ kind from all bands (118).
     disenchants (the old bound) were 17 days, and the reports (30 days, all time) lost their history; posts were the
     last 300. `Ledger.Archive`, at load (after `Ledger.Expire`) and every hour (`ns.RollUp`, one Log line when it did
     something):
-    - a. Disenchants, sales and posts are kept in full for 30 days (`Ledger.FULL_DAYS`), at most `Ledger.MAX_FULL`
+    - a. Disenchants, sales and posts are kept in full for 30 days (`Ledger.FULL_DAYS`; the Options' Days kept in full
+       since 133), at most `Ledger.MAX_FULL`
        (10 000) of each kind: past it the oldest of all three kinds are rolled up early (one time `archive.upTo` for
        all). Sales whose money is still due wait. Older disenchants go into one bucket per UTC day, band, Salvager or
        not and item (`archive.d`: counts, paid, values, planned and promised, per material units, hits, known units and
@@ -1934,7 +1942,7 @@ kind from all bands (118).
        files moved last; a layout self-check line is WARN `layout`, a setting INFO `options`); `spec/log_spec.lua`
        fails on a call without a level and a category of the lists (its SHIM list is empty). The shim stays for
        old saved lines and for the specs.
-    - c. Bounded at `LogBook.MAX` (5000), oldest first (`Util.Cap`, "log records"): its drop line is DEBUG (the
+    - c. Bounded at `LogBook.MAX` (5000; the Options' Log lines kept since 133), oldest first (`Util.Cap`, "log records"): its drop line is DEBUG (the
        log's rotation is how it works); every other bound's drop line is WARN.
     - d. The old text lines become records at the first read: their time from "HH:MM:SS" and the day line before
        them (lines before the first day line: the day before it; none: today), on the shown clock; level and
@@ -1969,7 +1977,7 @@ kind from all bands (118).
        which works with the panel closed.
     - d. After a fight it comes back only if it was open when the fight started, or a batch arrived during it.
     - e. Options, Disenchant panel: "Open the Disenchant panel when bought gear arrives in your bags"
-       (`settings.disenchantAutoOpen`, on by default).
+       (`settings.disenchantAutoOpen`, on by default; since 133 the Disenchant tab's "Open by itself").
     - f. Each opening by itself is one INFO `disenchant` record, "panel opened: a batch arrived (N pieces)"
        (`kv.pieces`). `spec/disenchant_spec.lua`: 5 pieces from the mail one by one open it once; closed by hand
        it stays closed through more pieces and ledger events; a new batch after the last one opens it again; a
@@ -2061,6 +2069,64 @@ kind from all bands (118).
     - h. Every cell of a last-scan table has its own colour code: the client's reused font string drew a plain cell in
        the colour of the text it had before (the grey empty note), so the first row read grey. Unknown seller grey,
        names and numbers white, You gold. `spec/scancolour_spec.lua` (the note first, then lines, and back).
+133. **The Options in tabs, sliders, the log's and the archive's bounds set there** (0.4.x, the user, 2026-11-28,
+    brief-options.md, branch options). Was: one long panel under a line "Disenchant trading: what gear to buy, and what
+    your materials cost you." (gone, in the window and in the game's panel), number boxes for every number, the
+    log's bound (5000) and the full records' 30 days fixed.
+    - a. Five tabs (`Widgets.Tab`, the tab seen last remembered, `windows.options.tab`): Scanning (Required level,
+       Rest between Live rounds, Full round every, Scan prices again after, Price from the cheapest, the two TSM rows
+       of h), Buying
+       (Starting chance, Highlight returns from, Macros), Disenchant (Quality, Gear, Item level, Open by itself: the
+       Disenchant panel's filter, 112b, 130), Windows (Times shown in, Open with the auction house, Reopen windows,
+       Minimap button, Mini panel), Data (Log lines kept, Days kept in full, Size, Backup: Restore backup, History:
+       Clear history, on a row of its own under it, apart from the frequent action, UI.md Controls 7). Counts are
+       digits only ("5000"), as everywhere in the addon. The game's AddOns panel shows the same tabs, one at a time (its title "Salvager" and Open Salvager
+       above them); its smallest width is what its widest tab needs.
+    - b. A row per setting (UI.md Controls 16): the name at the left, one column of names per tab, the control in the
+       next column (a check box there has no text of its own, as in the game's settings), a grey line under it with
+       what it does; the help on hover of the name and the control. A heading per group. Number boxes only for exact
+       values (required and item levels); other numbers are sliders. The window is as wide and as tall as the tab on
+       show (its widest row, measured; the game's dropdown measured as the client draws it).
+    - c. `Widgets.Slider` (`Slider.lua`): the game's `MinimalSliderTemplate` where the client has it, else a bar and
+       the game's knob drawn; a list of steps; the value next to it in words ("8 s", "5000", "Unlimited"); saved once
+       when the mouse lets go (a drag through the steps is not a setting each, and does not drop log lines on the
+       way). A 0 at the end of the steps is Unlimited (Never for Scan prices again after), a 0 first is Off (Highlight
+       returns from). A value saved off the steps shows as it is, the knob on the nearest step.
+    - d. Log lines kept (`settings.logLines`): 500, 1000, 2000, 3000, 5000 (default), 7500, 10000, 15000, 20000,
+       Unlimited (0). `Log.Max()`; the oldest go at the next line (Util.Cap, its DEBUG drop line, 129c).
+    - e. Days kept in full (`settings.fullDays`): 7, 14, 30 (default), 60, 90, 180, 365, Unlimited (0: never rolled
+       up). `Ledger.FullBounds(days)` gives Ledger.Archive its `fullDays` and `maxFull`: the count bound (MAX_FULL,
+       10000 a kind) grows with the days (10000 per 30 days, never less), so at the same pace the count does not
+       roll up what the days keep; Unlimited has neither. `ns.RollUp` passes them, and runs when the setting is saved
+       (a shorter time rolls up now, as the hourly roll-up would; nothing rolled up comes back). The roll-up keeps
+       every total and what the forecasts learn (126). `Ledger.EXPIRE_AFTER` stays 30 days: it drops what waits for
+       something that will not come (a purchase whose mail never matched or never disenchanted, a sale never paid),
+       not history, so keeping more days of records does not need it; posts follow the setting (they are rolled up
+       with the records). The materials bought (`matBuys`, 128) keep 30 days too (their cost stays in `matBuysOld`).
+       The row says it in a grey line of its own: "Unmatched purchases still go after 30 days." (from EXPIRE_AFTER).
+    - f. Sizes: under each of the two sliders the size now and at the setting, from what the saved data holds when the
+       Options show (`Options.Measure`: the log's bytes per line, the full records' bytes per day over the days they
+       span; `Util.SavedSize`): "Now 874.7 KB (5000 lines). At 10000 lines: about 1.71 MB.", Unlimited: "it grows
+       about X a day". A grey line under it where the whole saved data would pass 20 MB ("Saved data about N: the game
+       loads all of it at every login"; Unlimited: in a year); it takes room only while it shows. The Size row: the
+       saved data and the backups, the log's lines and the gold journal's changes.
+    - g. `spec/options_spec.lua`: every setting in its tab, a grey line under each row, one column of controls; no top
+       text; the tab remembered, the window as wide and tall as the tab; the sliders' ends (Unlimited, Never, Off), a
+       drag saved once; a value off the steps; the log's bound and Unlimited; the roll-up at 14 days and none at
+       Unlimited, `Ledger.FullBounds`; the size lines and the warning; the mini panel's box; the game's panel with the
+       same tabs; the TSM rows off with the reason without TSM, their defaults, the one-choice list; the macros
+       button. The fit, tight and sim gates walk each tab at both sizes (the sim's `check.sh` adds the Options where
+       the source has `Slider.lua`; Scanning 465 px, Buying, Disenchant and Windows 399, Data 480; nothing cut).
+    - h. TradeSkillMaster rows on the Scanning tab, the settings of the price sanity (134d, 134h, which reads them):
+       "Check and fill material prices with TSM" (check box, `settings.tsmPrices`, on by default) and "TSM prices from" (one-choice dropdown, `settings.tsmRealm`: `auto` Automatic (nil), `realm`
+       Your realm, `alt` TSM's other realm, `region` Region; `Options.TSM_REALMS`). Both are off, with "TradeSkillMaster
+       is not loaded." on hover (UI.md Actions 3), unless `TSM_API` exists (what 134 reads; `Options.TsmLoaded`,
+       checked each time the Options show). A row is one `page:Row` call, so a tab takes a new
+       setting in one place.
+    - i. The game's AddOns panel shows one tab at a time, not stacked: its canvas has a fixed height that the five
+       tabs stacked (about 1300 px) would overflow without a scroll frame, and one page at a time is the same
+       control as the window's.
+
 134. **Price sanity: thin markets and TSM as a second source** (0.4.2, the agent's brief of 2026-11-28 on the user's
     standing order, branch prices; open request 7). Measured: the user's prices against TSM's AppHelper data of that
     day, most within 10-20 %; two far over Normal-Horde's: Large Glimmering Shard and Small Radiant Shard. The saved
@@ -2094,7 +2160,7 @@ kind from all bands (118).
        median of |ln(TSM ÷ ours)| over the materials scanned in the last day, `Tsm.Choose`, `Tsm.Gap`); worked out
        again every 5 minutes, a change logged as INFO `scan` "TSM prices: your realm's values (...)". "realm", "alt",
        "region": that one. The Options row (a one-choice dropdown "TSM prices from": Automatic, Your realm, TSM's
-       other realm, Region) is added with the Options rebuild.
+       other realm, Region) is on the Options' Scanning tab (133h).
     - e. Outlier guard: our price (after the ceiling) over `Tsm.GUARD` (1.5) × TSM's market value of that kind (the
        region's when it has none) takes that value. `ns.PriceInfo` src "guard", marked `~` (`ns.PriceMark`), its note
        "TSM's market value N, yours M: the lower is used" (`ns.PriceNote`; the material tooltip shows it); a WARN
@@ -2111,7 +2177,7 @@ kind from all bands (118).
        `TSM_APPHELPER_LOAD_DATA(tag, realm, text)`: `Tsm.Hook` wraps it once, notes the text's `downloadTime` (its
        first 64 characters only) and passes every call on unchanged. Age = now − the newest
        `AUCTIONDB_NON_COMMODITY_DATA` (realm, alt) or `AUCTIONDB_REGION_STAT` (region) download; not known → "TSM".
-    - h. `settings.tsmPrices` (on): off = TSM is not asked. Its Options box, and the marks in the tables
+    - h. `settings.tsmPrices` (on): off = TSM is not asked. Its Options box (133h), and the marks in the tables
        (`ns.PriceMark(ns.PriceInfo(id))` before the price, `ns.PriceAgeText` in the age cell, `ns.PriceNote` on the
        row's hover), are wired at the merge: the window files are not in this branch. `spec/prices_spec.lua` (the
        scans of 2026-11-28 as fixtures: game prices only).
@@ -2184,6 +2250,115 @@ kind from all bands (118).
     - d. `spec/macros_spec.lua`: the icons made (a file ID, a bare name, never a path), the fallbacks, the 0.4.1
        macros repaired at load (and only once), a path and a question-mark name repaired by "Create the macros
        again", the player's edited macro untouched, the fight case.
+
+137. **Requests: one gate, as TSM and ForeverForge Auction do it; the filter hides deals, it never deletes them** (the
+    user, 2026-11-28: "I wanna make requests the same way they do, theirs actually work, ours is just shit"; first,
+    "I was searching with 0% return and I got some results at 16 and 17, now I switched it to 15% and I get 0
+    results, explain"). His log of 20:20–21:01:
+    min return 0 % filled the Gear list (633 deals); 20 % at 20:56:58 deleted all 633 ("left out, they are over their
+    buy limit now"), the 16–17 % ones too; 15 % at 21:01:10 brought nothing back: the deleted auctions were gone,
+    `seen` was wiped but a key is searched only when a look reaches it, and from 20:58:55 every Live round sat on one
+    look that got no page ("1 looks of 16 targets, 0 pages, 40.1s (took over 40s, ended)", rounds 258 and 259; the
+    auction house free 0 % of those 196 s). The same log, 19:04–21:01 (about 800 gear searches, 275 Live rounds):
+    12 searches dropped by the auction house, 20 answered without their event, 98 browse and look lines without a page
+    (15 Live looks, 67 "no first page" and 16 "no page" of the full scan's browses), and 85 searches on hover ("the
+    mouse is on its Buy and a browse came after its search"), up to 4 in one second and 13 in ten seconds: every Live
+    look is a browse, so every listed deal was stale after each round, and each row the mouse passed sent a search
+    ahead of every hold. Facts of FFA 2.8.19 and TSM 4.15.9 (behaviour only, no code):
+    `.agents/handoff/brief-requests.md`.
+    - a. Hidden, not deleted (`Scanner.Refilter`, on `SALVAGER_SETTINGS`: min profit, min return, max price, bands,
+       qualities, gear type, the Arcane Salvager box, limit overrides, the item-level filter). `Scanner.deals` holds
+       only the deals the filter shows now (every reader, the Gear list, Gear Details, Buy Top, takes that list, so
+       the windows did not change); the others move to `Scanner.hidden` with their numbers (`d.hidden`), kept 15 min
+       from their search (`HIDDEN_KEEP`). A looser filter shows a hidden deal again at once when its search is current
+       (no browse since, 105a); a stale one is searched first (c), then shown. A search answered after a settings
+       change sorts its new rows the same way. A row being bought is never hidden. A search of a key, a sold row,
+       emptying the list and closing the auction house drop its hidden rows as they drop the shown ones.
+    - b. Never bought: `Scanner.Buy` sends nothing for a hidden deal (one INFO line), `Scanner.Cheapest` and
+       `Scanner.Prefetch` skip it.
+    - c. Searched first: `Live.seen` keeps per key the buy limit of its last search and its band. A filter change
+       (its signature: the band limits and values, gear type, item-level filter, max price) moves to `Live.first` the
+       keys whose last search may have left out what is let through now (its cheapest listing is under the new limit
+       and the limit is higher than that search's, or the key has no shown deal) and the gear of the stale hidden
+       deals now let through; the next round searches them before the changed ones (best first, within the item
+       checks setting), and starts at once (no rest; one running ends first, then the next starts at once). The same
+       event without a filter change (a window opened) only re-sorts the rows.
+    - d. `spec/live_spec.lua`: 0 → 20 → 15 % shows the 16.5 % deal again with no request; the stale case searched
+       first in a round that starts at once; a hidden deal never bought by any button.
+    - e. The gate (`Queue.lua`): every scan message goes through it: item and commodity searches, your auctions, the
+       browses (the Live looks, the full scan's passes) and their next pages. One message in flight (`MAX_IN_FLIGHT`
+       1; only the search a Buy click waits for may go past one in flight). The next one goes when the one before is
+       answered or its clock ran out, and the lock is open (`IsThrottledMessageSystemReady`); a lock shut 1.2 s while
+       something waits lets one message go anyway, then 2 s, then 4 s, until it is seen open (`LOCK_FORCE`, FFA's rule).
+       Order: what the player clicked (urgent, a Post price; the search of a Buy click), the scan's searches, then
+       looks and browses. Each message completes on its answer event (a browse: RESULTS_UPDATED; its next page:
+       RESULTS_ADDED or a longer list; a search: its item key or commodity; your auctions: OWNED_AUCTIONS_UPDATED) or
+       on its own clock: a search 3 s, tried 3 times; a Live look or page 2.5 s, asked again once; a full-scan browse
+       or page 4 s, asked again twice. A search whose results the client holds 1 s after it went out is answered
+       (`RESULTS_SEEN`, was 3 s). A late answer is used and not sent again. A refresh answered under 0.1 s is the
+       client's cache. A browse given up holds the next browse 1.5 s (`BROWSE_QUIET`), so its late page is not read
+       as the next one's; a page is read only once its look or page went out. A drop (THROTTLED_MESSAGE_DROPPED) within
+       2 s of ours sends it again first in its line, at most twice, not while a purchase is on its way. The buying
+       holds (105 b–m, `Scanner.Buying`) stay: nothing but the search of a Buy click goes while a purchase is out.
+    - f. Said once, never as an error: a retry, a drop, an answer without its event and a refresh from the cache are
+       DEBUG, never in the chat. A search given up: one INFO line with its kind and gear. A Live look given up: DEBUG
+       "no listings, skipped this round"; the round's line counts "N looks not answered", and when more than one was,
+       one INFO line names them. The full scan's browse given up: one INFO line per scan ("the auction house did not
+       answer the browse of X (asked again): skipped this round"). Counted per kind (`Queue.Count`: sent, answered,
+       timed out, asked again, dropped, given up, late, sent with the lock shut): each Live round's line ends with
+       "requests: browse 4 sent, 4 answered; search 10 sent, ..." (and as fields), and closing the auction house logs
+       the session's counts.
+    - g. Deals waiting, no new looks (FFA's find life): a Live round that found new deals (shown now, not when it
+       started) holds the next look while the Gear list shows deals, for the find life (`settings.findLife`, 30 s;
+       `Live.Waiting`); no look and no search goes out then, so their searches stay current and a click buys at once.
+       The status says "Live: 12 deals waiting, next look in 24 s" (live, twice a second). When the list is empty
+       (bought) the plain rest starts from then. A settings change still starts a round at once. Where the mouse is
+       plays no part (UI.md Actions 2; the user rejected "the scan stops under the mouse" on 2026-11-27).
+    - h. No search on hover (`Scanner.Prefetch` and its call in UI.lua removed). A click on a deal whose search a
+       browse made stale searches it first (105d; measured 105n).
+    - i. A look with no listings three times in a row (`EMPTY_RUN`) is looked at every 4th of its turns
+       (`EMPTY_EVERY`), never dropped. A round ends when its looks and searches are answered or given up: a look with
+       no page ends in under 7 s (2 x 2.5 s and the 1.5 s quiet); the 40 s guard stays as a net.
+    - j. Specs: `spec/live_spec.lua` (a simulated lock that shuts 0.7 s at each message, every 4th dropped: nothing
+       sent into a shut lock, no WARN and no chat line, the round ends with its deals; one search at a time; an
+       answer without its event taken after 1 s; no look while deals wait and the status says it; a click while they
+       wait buys at once and the next look comes after the plain rest; a look not answered ends within two timeouts
+       and the next target's look follows within 7 s; a lock that stays shut: a look goes anyway after 1.2 s and the
+       round never reaches 40 s; the empty target); `spec/buyscan_spec.lua` (the mouse over 20 rows in 2 s sends no
+       search and holds no page).
+
+140. **TSM's gear prices as a hint for the Live scan's order of work** (the coordinator's brief of 2026-11-28, open
+    request 13, branch tsmgear; after 134). `TsmGear.lua` (pure: TSM's API passed in, read through `Tsm.lua`; the state
+    is the caller's, `TsmGear.New()`). A TSM price is a hint for the order, never a reason to skip gear or a target:
+    every gear under its limit is still searched and every target still looked at. Without TSM, with `tsmPrices` off,
+    or with TSM's data of the kind in use older than 48 h (`MAX_AGE`, age as in 134g) the order is the Live scan's own.
+    Whether it finds more deals in the client is not measured.
+    - a. Far over: TSM's market value of the gear's item ("i:<itemID>"), of the kind in use (134d: `ns.TsmKind()`, the
+       region's when the kind has none), over `FAR` (3) × the candidate's buy limit (`TsmGear.Far`).
+    - b. Searches (`TsmGear.Searches(state, list, max, valueOf, keep)`): the first `keep` stay in place (the keys a
+       settings change made worth a search, 137); then the gear the item checks cut in an earlier round
+       (`state.deferred`); then the gear not far over; then the far-over gear; each group in the order given (by margin
+       or return); cut to `max`. A far-over (or deferred) gear the cut leaves out is deferred: first in the next round
+       it is in. Returns the list, the number put last and the number deferred. No `valueOf`: only the cut.
+    - c. Looks (`TsmGear.Looked(state, target, round, candidates, valueOf)` after each look; `TsmGear.Slice(state,
+       targets, n, round)` before a round): a target whose last look showed gear under its limit that is all far over
+       it at TSM is "cold". `Slice` returns nil when no target is cold (the caller's round-robin, unchanged); else the
+       `n` targets looked at longest ago, a cold one counting `COLD_DELAY` (2) rounds younger, ties in the order
+       given: a cold target waits at most `COLD_DELAY` rounds longer than its round-robin turn (8 targets, 4 a round:
+       every target within 4 rounds, `spec/tsmgear_spec.lua`). A target is known by its `name`.
+    - d. Glue: `ns.TsmGearValueOf()` (Core) gives `valueOf`, or nil without TSM or with it off. `Tsm.Values` keeps at
+       most 5000 items (`CACHE_MAX`, gear too), then starts again.
+    - e. The hook for the Live scan (Live.lua is the requests stream's; it plugs in with these calls): (1) at the
+       session start and in `Live.Forget`: `Live.tsm = ns.TsmGear.New()` / `ns.TsmGear.Forget(Live.tsm)`; (2) in
+       `Live.Round`, where the slice is taken: `local valueOf = ns.TsmGearValueOf()` (kept in `round.valueOf`), then
+       `local slice = ns.TsmGear.Slice(Live.tsm, targets, LOOKS_PER_ROUND, Live.rounds + 1)`, and only when it is
+       nil the cursor's round-robin as now; (3) in `endLook` (every look's end, also given up or failed):
+       `ns.TsmGear.Looked(Live.tsm, round.look.target, round.n, <the candidates this look added to
+       round.ctx.candidates: note #round.ctx.candidates when the look starts>, round.valueOf)`; (4) in
+       `startSearches`, in place of the cut `for i = #list, maxChecks + 1, -1 do list[i] = nil end`: `local far,
+       deferred; list, far, deferred = ns.TsmGear.Searches(Live.tsm, list, ns.db.settings.maxChecks, round.valueOf,
+       #firsts)`, and the round's log line gets "; F put last on TSM's price, D to come first next round" when F or D
+       is above 0 (`kv.tsmLast`, `kv.tsmDeferred`).
 138. **Every tab pops out, one mechanism** (the user's brief of 2026-11-28, open request 8; branch popout).
     Was: two pop-outs of their own, the Odds' (a second Odds view, its button at the right end of its filter row,
     resizable sideways, SDD 114) and the main window's Materials (the Materials window, its button on the tab's filter

@@ -1,21 +1,34 @@
 -- Salvager: the Live scan, what Play runs (SDD 122).
 -- A round looks at a few targets (one browse each, sorted by price, page 1 and more only while it is under the buy
 -- limit), searches only the gear that changed since its last search, makes the top deals current again, and rests,
--- so the auction house is free when the player clicks Buy. If the auction house does not return the looks in price
--- order, the session falls back to the full rounds (Scanner.Scan).
+-- so the auction house is free when the player clicks Buy. While deals it found wait in the list, no new look goes out
+-- (the find life, SDD 137). Every message goes through the request gate (Queue.lua). If the auction house does not
+-- return the looks in price order, the session falls back to the full rounds (Scanner.Scan).
 local _, ns = ...
 
 local AH = C_AuctionHouse
 local Scanner = ns.Scanner
 
-local Live = { seen = {}, rounds = 0, targets = 0, unsorted = false, split = {}, cursor = 0 }
+-- `seen`: per key, what its last search was made after (the look's price and quantity, the buy limit it used, its band);
+-- `first`: the keys a settings change made worth a search, searched first in the next round (SDD 137);
+-- `empty`: per target, its looks in a row with no listings; `skips`: its turns skipped since its last look;
+-- `foundAt`: when a round last found new deals (they wait for the player for the find life).
+-- `tsm`: TSM's hints for the order of work (TsmGear state, SDD 140), one per session.
+local Live = { seen = {}, first = {}, empty = {}, skips = {}, rounds = 0, targets = 0, unsorted = false, split = {},
+    cursor = 0, tsm = ns.TsmGear.New() }
 ns.Live = Live
 
 local LOOKS_PER_ROUND = 4     -- looks a round sends (round-robin over the targets): about 0.7 s of the lock each
 local LOOK_PAGES = 3          -- most pages one look reads
-local LOOK_WAIT = 3           -- seconds a look waits for its page; then it is sent again once, then given up
-local LOOK_RESENDS = 2        -- times a look is sent again (no page, or dropped)
-local LOOK_AFTER_PREFETCH = 3 -- seconds no look goes out after a search for the deal under the mouse (fact 7, SDD 122)
+-- Seconds a look (or its next page) gets for its answer, and the times it is asked again: a look with no page ends in
+-- 2 x 2.5 s, then the gate's 1.5 s quiet, so its late page is not read as the next look's (SDD 137).
+local LOOK_TIMEOUT = 2.5
+local LOOK_RESENDS = 1
+local EMPTY_RUN = 3           -- looks in a row with no listings after which a target is looked at less often
+local EMPTY_EVERY = 4         -- such a target: looked at every this many of its turns (never dropped)
+-- Seconds the deals a round found wait for the player before the next look (FFA's find life; the setting
+-- `findLife`, SDD 137): no look goes out while they wait, so their searches stay current and a click buys at once.
+local FIND_LIFE = 30
 local REQ_BELOW = 8           -- a band's look asks for required levels from its lowest item level minus this
 local REQ_TOP = 60            -- the highest required level: a band reaching it asks for no upper level
 local ILVL_TOP = 100          -- (the item levels a band is looked at up to, for the open band 61+)
@@ -30,9 +43,29 @@ local ROUND_MAX = 40          -- seconds a round may take before it is ended (a 
 local REST_PER_ROUND = 2
 Live.LOOKS_PER_ROUND, Live.TOP_REFRESH, Live.SEEN_MAX_AGE = LOOKS_PER_ROUND, TOP_REFRESH, SEEN_MAX_AGE
 
---- Seconds to rest before the next round.
+--- The find life in seconds (the setting `findLife`; 30 when not set).
+local function findLife() return tonumber(ns.db.settings.findLife) or FIND_LIFE end
+
+--- The deals waiting for the player: their number and the seconds they still wait, or nil. Deals a round found wait
+--- the find life, while the Gear list shows any deal (the player buys them, or the time passes). Where the mouse is
+--- plays no part (UI.md Actions 2).
+function Live.Waiting()
+    if not Live.foundAt or #Scanner.deals == 0 then return nil end
+    local left = Live.foundAt + findLife() - GetTime()
+    if left <= 0 then return nil end
+    return #Scanner.deals, left
+end
+
+--- Seconds to rest before the next round: the setting, at least twice the last round, and while deals wait, until
+--- their find life is over.
 function Live.Rest()
-    return math.max(ns.db.settings.liveInterval, (Live.last and Live.last.seconds or 0) * REST_PER_ROUND)
+    if Live.soon then   -- (the settings changed during the last round: the next one starts at once, SDD 137)
+        Live.soon = nil
+        return 0
+    end
+    local rest = math.max(ns.db.settings.liveInterval, (Live.last and Live.last.seconds or 0) * REST_PER_ROUND)
+    local _, left = Live.Waiting()
+    return math.max(rest, left or 0)
 end
 
 
@@ -51,8 +84,62 @@ end
 --- Does Play run Live rounds this session? (No once a look came back out of price order.)
 function Live.Usable() return not Live.unsorted end
 
---- Forgets what was searched: every gear is new to the next round (the Gear list was emptied, or settings changed).
-function Live.Forget() wipe(Live.seen) end
+--- Forgets what was searched: every gear is new to the next round (the Gear list was emptied).
+function Live.Forget()
+    wipe(Live.seen)
+    wipe(Live.first)
+    if Live.tsm then ns.TsmGear.Forget(Live.tsm) end
+end
+
+--- The filter changed (Scanner.Refilter, SDD 137). A key whose last search may have left out what the filter lets
+--- through now (its buy limit is higher than that search's, or it has no shown deal while its cheapest listing is under
+--- the limit), and the gear of the hidden deals the filter shows again whose search is stale (`stale`): searched
+--- first in the next round, which starts at once. `f` = Scanner.FilterNow(); `changed` = the filter itself changed
+--- (else only `stale` counts, and no round starts early). Returns the number of keys to search.
+function Live.SettingsChanged(f, stale, changed)
+    local shown = {}
+    for _, d in ipairs(Scanner.deals) do shown[d.keyString] = true end
+    local function want(k, key, quality, classID, ilvl, price, quantity)
+        if not (key and f.classes[classID] and ilvl and ns.LevelAllowed(ilvl)) then return nil end
+        local band = Scanner.CurrentBand(quality, classID, ilvl, f.limits)
+        if not band or price > band.limit then return nil end
+        Live.first[k] = { key = key, keyString = k, net = band.net, limit = band.limit, ilvl = ilvl, quality = quality,
+            classID = classID, margin = band.net - price, price = price, quantity = quantity or 0 }
+        return band
+    end
+    local waiting = {}
+    for _, c in pairs(Live.first) do waiting[#waiting + 1] = c end
+    wipe(Live.first)
+    for _, c in ipairs(waiting) do   -- (the ones still waiting take the new limits too)
+        want(c.keyString, c.key, c.quality, c.classID, c.ilvl, c.price, c.quantity)
+    end
+    for k, s in pairs(changed and Live.seen or {}) do
+        local band = s.key and Scanner.CurrentBand(s.quality, s.classID, s.ilvl, f.limits)
+        if band and (band.limit > (s.limit or 0) or not shown[k])
+            and want(k, s.key, s.quality, s.classID, s.ilvl, s.minPrice, s.quantity) then
+            Live.seen[k] = nil
+        end
+    end
+    for _, d in ipairs(stale or {}) do
+        local c = Live.first[d.keyString]
+        if not c or d.buyout < c.price then
+            want(d.keyString, d.itemKey, d.quality, d.classID, d.ilvl, d.buyout, c and c.quantity)
+            Live.seen[d.keyString] = nil
+        end
+    end
+    local n = 0
+    for _ in pairs(Live.first) do n = n + 1 end
+    -- A round now, not after the rest: what the new filter lets through is searched at once.
+    if changed and Scanner.LiveMode() and ns.Queue.open and not Scanner.paused then
+        if round then
+            Live.soon = true
+        elseif Scanner.state == "idle" and not ns.Prices.scanning and not Live.afterPrices then
+            Scanner.CancelNext()
+            Scanner.StartCycle()
+        end
+    end
+    return n
+end
 
 ------------------------------------------------------------------ targets
 
@@ -125,43 +212,64 @@ Live.BuildTargets = buildTargets
 
 ------------------------------------------------------------------ the round
 
---- May a look (or its next page) go out now? Never while buying (a click a moment ago: 3 s; a purchase on its way;
---- a click that waits), never on top of a search (it would make it stale), never right after a search for the deal
---- under the mouse, and only when the lock is open.
-local function canSend()
-    if not ns.Queue.open or Scanner.paused or Scanner.Buying() then return false end
-    if #ns.Queue.flying > 0 then return false end
-    if Scanner.prefetchAt and GetTime() - Scanner.prefetchAt < LOOK_AFTER_PREFETCH then return false end
-    return Scanner.Ready()
-end
-
 -- The share of time the auction house was free for a click (ready, nothing of ours on its way), since the last round.
 local clock = { total = 0, free = 0 }
 local clockAt
 
 local finishRound   -- (below)
 
-local function sendLook(look)
-    local t = look.target
-    local query = {
-        searchString = "", sorts = SORTS,
-        filters = { Scanner.QUALITY_FILTER[t.quality] },
-        itemClassFilters = { { classID = t.classID } },
-    }
-    if t.minLevel then query.minLevel = t.minLevel end
-    if t.maxLevel then query.maxLevel = t.maxLevel end
-    look.askedAt = GetTime()
-    look.query = query
-    local ok, err = Scanner.SendBrowse(query)
-    if not ok then
-        ns.Log("ERROR", "scan", string.format("live: the look at %s failed: %s", t.name, tostring(err)),
-            { target = t.key, minLevel = t.minLevel, maxLevel = t.maxLevel })
-        finishRound("a look failed")
+--- The look ends. A look with no listings counts toward its target's run of empty looks (EMPTY_RUN).
+local function endLook()
+    local look = round.look
+    if look then
+        local name = look.target.name
+        Live.empty[name] = look.got == 0 and (Live.empty[name] or 0) + 1 or nil
+        -- TSM's hint (SDD 140c): the gear under its limit this look added.
+        local added = {}
+        for i = (look.candidatesFrom or 0) + 1, #round.ctx.candidates do added[#added + 1] = round.ctx.candidates[i] end
+        ns.TsmGear.Looked(Live.tsm, look.target, round.n, added, round.valueOf)
     end
+    round.look = nil
 end
 
-local function endLook()
-    round.look = nil
+--- A look the auction house did not answer, after it was asked again: no listings, skipped this round. Said at DEBUG
+--- (with what the client holds, to tell an empty browse from a lost one); the round's line counts it.
+local function noPage(look)
+    local t = look.target
+    local held = AH.GetBrowseResults and AH.GetBrowseResults() or {}
+    local full = AH.HasFullBrowseResults and AH.HasFullBrowseResults() or false
+    ns.Log("DEBUG", "scan", string.format("live: the auction house did not answer the look at %s (asked again): no "
+        .. "listings, skipped this round (in %.1fs; the client holds %d browse results, full %s, auction house %s)",
+        t.name, GetTime() - look.startedAt, #held, tostring(full), Scanner.Ready() and "ready" or "busy"),
+        { target = t.key, name = t.name, held = #held, full = full })
+    round.skipped[#round.skipped + 1] = t.name
+    endLook()
+end
+
+--- Sends the look (through the request gate) or, with `more`, asks for its next page.
+local function sendLook(look, more)
+    local t = look.target
+    local mine = round
+    local task = { kind = more and "more" or "browse", name = t.name, timeout = LOOK_TIMEOUT, retries = LOOK_RESENDS,
+        onFail = function()
+            if round ~= mine or round.look ~= look then return end
+            if look.pages == 0 then return noPage(look) end
+            ns.Log("DEBUG", "scan", string.format("live: no next page for the look at %s after page %d (asked again): "
+                .. "the pages so far are used", t.name, look.pages), { target = t.key, pages = look.pages })
+            endLook()
+        end }
+    if not more then
+        local query = {
+            searchString = "", sorts = SORTS,
+            filters = { Scanner.QUALITY_FILTER[t.quality] },
+            itemClassFilters = { { classID = t.classID } },
+        }
+        if t.minLevel then query.minLevel = t.minLevel end
+        if t.maxLevel then query.maxLevel = t.maxLevel end
+        look.query, task.query = query, query
+    end
+    look.task = task
+    ns.Queue.Add(task)
 end
 
 --- The search phase: the gear under its limit that changed since its last search (new, cheaper, more of it, or its
@@ -171,21 +279,32 @@ local function startSearches()
     round.phase = "search"
     setState("searching")
     local now = GetTime()
-    local list = {}
+    local list, firsts = {}, {}
     for _, c in ipairs(round.ctx.candidates) do
         local s = Live.seen[c.keyString]
-        if not s or c.price < s.minPrice or c.quantity > s.quantity or now - s.t >= SEEN_MAX_AGE then
+        if Live.first[c.keyString] then
+            Live.first[c.keyString] = c   -- (this look's numbers are newer)
+        elseif not s or c.price < s.minPrice or c.quantity > s.quantity or now - s.t >= SEEN_MAX_AGE then
             list[#list + 1] = c
         else
             round.unchanged = round.unchanged + 1
         end
     end
+    for _, c in pairs(Live.first) do firsts[#firsts + 1] = c end
     local byReturn = ns.db.settings.dealSort == "return"
-    table.sort(list, function(a, b)
+    local function better(a, b)
         if byReturn then return a.margin / math.max(1, a.price) > b.margin / math.max(1, b.price) end
         return a.margin > b.margin
-    end)
-    for i = #list, ns.db.settings.maxChecks + 1, -1 do list[i] = nil end
+    end
+    table.sort(list, better)
+    table.sort(firsts, better)
+    -- The keys a settings change made worth a search go first (SDD 137); then the changed ones; at most the setting.
+    for i = #firsts, 1, -1 do table.insert(list, 1, firsts[i]) end
+    -- (TSM's hint, SDD 140b: gear TSM values far over its limit after the other gear, never left out for good.)
+    local far, deferred
+    list, far, deferred = ns.TsmGear.Searches(Live.tsm, list, ns.db.settings.maxChecks, round.valueOf, #firsts)
+    round.tsmLast, round.tsmDeferred = far, deferred
+    for _, c in ipairs(list) do Live.first[c.keyString] = nil end
     local mine = round
     local function done()
         if round ~= mine then return end
@@ -201,7 +320,8 @@ local function startSearches()
         round.searchedKeys[c.keyString] = true
         Scanner.CheckItem(c, c.key, function(task)
             Scanner.ReadAuctions(task)
-            Live.seen[c.keyString] = { minPrice = c.price, quantity = c.quantity, t = GetTime() }
+            Live.seen[c.keyString] = { minPrice = c.price, quantity = c.quantity, t = GetTime(), limit = c.limit,
+                key = c.key, net = c.net, ilvl = c.ilvl, quality = c.quality, classID = c.classID }
             done()
         end, done, false, true)
     end
@@ -238,7 +358,7 @@ local function nextLook()
     local t = round.slice[round.index]
     if not t then return startSearches() end
     local pass = t.pass
-    round.look = { target = t, got = 0, pages = 0, resends = 0,
+    round.look = { target = t, got = 0, pages = 0, startedAt = GetTime(), candidatesFrom = #round.ctx.candidates,
         pass = { quality = t.quality, classID = t.classID, bands = pass.bands, top = pass.top, name = t.name, breaks = 0 } }
     round.looks = round.looks + 1
     sendLook(round.look)
@@ -258,21 +378,42 @@ function Live.Round(clear)
         Scanner.ScheduleNext()
         return
     end
-    local slice = {}
-    for _ = 1, math.min(LOOKS_PER_ROUND, #targets) do
-        Live.cursor = Live.cursor % #targets + 1
-        slice[#slice + 1] = targets[Live.cursor]
+    -- TSM's hint (SDD 140c) orders the slice when a target is cold; else the round-robin, where a target whose last
+    -- EMPTY_RUN looks had no listings takes every EMPTY_EVERY-th of its turns.
+    local valueOf = ns.TsmGearValueOf()
+    local slice = ns.TsmGear.Slice(Live.tsm, targets, LOOKS_PER_ROUND, Live.rounds + 1)
+    if not slice then
+        slice = {}
+        local inSlice = {}
+        for _ = 1, #targets * EMPTY_EVERY do
+            if #slice >= LOOKS_PER_ROUND then break end
+            Live.cursor = Live.cursor % #targets + 1
+            local t = targets[Live.cursor]
+            if inSlice[t.name] then break end   -- (round the list once: no target twice in a round)
+            if (Live.empty[t.name] or 0) >= EMPTY_RUN and (Live.skips[t.name] or 0) < EMPTY_EVERY - 1 then
+                Live.skips[t.name] = (Live.skips[t.name] or 0) + 1
+            else
+                Live.skips[t.name] = nil
+                inSlice[t.name] = true
+                slice[#slice + 1] = t
+            end
+        end
     end
-    -- The gear in the list, so a look that shows it dearer drops its rows that are sold.
+    Scanner.NoteFilter()
+    -- The gear in the list (and hidden by the filter), so a look that shows it dearer drops its rows that are sold.
     local dealKeys = {}
     for _, d in ipairs(Scanner.deals) do dealKeys[d.keyString] = true end
+    for _, d in ipairs(Scanner.hidden) do dealKeys[d.keyString] = true end
+    local before = {}   -- (the deals shown now: the ones the round adds are new, and wait for the player)
+    for _, d in ipairs(Scanner.deals) do before[d.auctionID] = true end
+    ns.Queue.TakeRound()
     round = { n = Live.rounds + 1, phase = "look", slice = slice, index = 0, startedAt = GetTime(),
         deadline = GetTime() + ROUND_MAX, ctx = { seen = {}, candidates = {} }, sum = Scanner.NewSum(), dealKeys = dealKeys,
         looks = 0, pages = 0, breaks = 0, rows = 0, searched = 0, unchanged = 0, refreshed = 0, sold = 0, waiting = 0,
-        searchedKeys = {} }
+        searchedKeys = {}, before = before, skipped = {}, valueOf = valueOf }
     Scanner.browsed = 0
     setState("looking")
-    if canSend() then nextLook() end
+    nextLook()
 end
 
 --- Rows of a gear whose cheapest auction now costs more than they do: those auctions are gone (sold).
@@ -284,6 +425,7 @@ local function dropSold(keyString, minPrice)
             round.sold = round.sold + 1
         end
     end
+    Scanner.DropHidden(function(d) return d.keyString == keyString and d.buyout < minPrice end)
 end
 
 --- The looks came back out of price order: this session runs the full rounds (they read every page).
@@ -301,7 +443,8 @@ end
 --- One page of a look. `added` = the new rows (later pages); nil = read the list (first page).
 local function onPage(added)
     local look = round and round.look
-    if not look or look.wantMore then return end
+    -- (Only once its look or page went out: a late page of the look before is not this one's.)
+    if not look or not (look.task and look.task.sentAt) then return end
     local list, from = added, 1
     if not list then
         list = AH.GetBrowseResults() or {}
@@ -309,7 +452,6 @@ local function onPage(added)
         -- The same list again (the game repeats this event when item data arrives): nothing new.
         if #list < from and look.pages > 0 then return end
     end
-    look.resend = nil   -- (the page came after all: not sent again)
 
     local pass, sum = look.pass, round.sum
     local before = pass.breaks
@@ -349,36 +491,19 @@ local function onPage(added)
             .. "its next look", look.target.name, look.pages), { target = look.target.key, pages = look.pages })
         endLook()
     else
-        look.wantMore = true   -- (asked for when the lock is open, see step)
+        sendLook(look, true)   -- (the next page, through the gate)
     end
     ns.Fire("SALVAGER_SCAN")
 end
 
 ns.On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() onPage(nil) end)
 ns.On("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", function(added) onPage(type(added) == "table" and added or nil) end)
-ns.On("AUCTION_HOUSE_BROWSE_FAILURE", function()
-    if round and round.look then
-        ns.Log("WARN", "scan", string.format("live: the auction house reported a failure for the look at %s",
-            round.look.target.name), { target = round.look.target.key })
-        endLook()
-    end
-end)
-
--- A request dropped just after a look (and no search after it): the look goes out again when the lock is open.
-ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
-    local look = round and round.look
-    if not look or look.wantMore or look.resend or not look.askedAt or GetTime() - look.askedAt > 2 then return end
-    if #ns.Queue.flying > 0 or look.resends >= LOOK_RESENDS then return end
-    look.resends = look.resends + 1
-    look.resend = true
-    ns.Log("WARN", "scan", string.format("live: the auction house dropped the look at %s, sending it again (%d of %d)",
-        look.target.name, look.resends, LOOK_RESENDS), { target = look.target.key, resend = look.resends })
-end)
 
 --- Another addon or window sent a browse: the looks' results are replaced; this round's looks end here.
 function Live.ForeignBrowse()
     if not round or round.phase ~= "look" then return end
     ns.Log("WARN", "scan", "live round dropped: another addon or window started a browse")
+    if round.look and round.look.task then ns.Queue.Cancel(round.look.task) end
     round = nil
     setState("idle")
     Scanner.ScheduleNext()
@@ -389,6 +514,9 @@ function Live.Abort()
     round = nil
     Live.afterPrices = nil
 end
+
+-- A new session at the auction house: TSM's hints start again (SDD 140e).
+ns.On("AUCTION_HOUSE_SHOW", function() Live.tsm = ns.TsmGear.New() end)
 
 --- The material prices are old: scan them, then the Live round.
 function Live.AfterPrices()
@@ -412,16 +540,31 @@ function finishRound(why)
     wipe(Scanner.holds)
     Live.rounds = r.n
     Live.last = { seconds = secs, at = now }
+    -- New deals (not shown when the round started) wait for the player: no look for the find life (SDD 137).
+    local new = 0
+    for _, d in ipairs(Scanner.deals) do if not r.before[d.auctionID] then new = new + 1 end end
+    if new > 0 then Live.foundAt = now end
     local free = clock.total > 0 and math.floor(clock.free / clock.total * 100 + 0.5) or 100
+    local counts = ns.Queue.TakeRound()
     ns.Log("INFO", "scan", string.format("live round %d: %d looks of %d targets, %d pages, %d gear listings, %d breaks, "
         .. "%d under their limit, %d searched, %d unchanged (not searched), %d top deals searched again, %d sold rows "
-        .. "gone, %.1fs%s; held for purchases %.1fs; auction house free %d%% of the %.0fs since the last round", r.n,
-        r.looks, Live.targets, r.pages, r.rows, r.breaks, #r.ctx.candidates, r.searched, r.unchanged, r.refreshed, r.sold,
-        secs, why and (" (" .. why .. ")") or "", held, free, clock.total),
-        { round = r.n, looks = r.looks, targets = Live.targets, pages = r.pages, rows = r.rows, breaks = r.breaks,
-            candidates = #r.ctx.candidates, searched = r.searched, unchanged = r.unchanged, refreshed = r.refreshed,
-            sold = r.sold, seconds = math.floor(secs * 10 + 0.5) / 10, why = why,
-            heldS = math.floor(held * 10 + 0.5) / 10, freePct = free })
+        .. "gone, %d new deals, %d looks not answered, %.1fs%s; held for purchases %.1fs; auction house free %d%% of the "
+        .. "%.0fs since the last round; requests: %s%s", r.n, r.looks, Live.targets, r.pages, r.rows, r.breaks,
+        #r.ctx.candidates, r.searched, r.unchanged, r.refreshed, r.sold, new, #r.skipped, secs,
+        why and (" (" .. why .. ")") or "", held, free, clock.total, ns.Queue.CountText(counts) or "none",
+        ((r.tsmLast or 0) + (r.tsmDeferred or 0)) > 0 and string.format("; %d put last on TSM's price, %d to come first "
+            .. "next round", r.tsmLast or 0, r.tsmDeferred or 0) or ""),
+        ns.Queue.CountFields(counts, { round = r.n, looks = r.looks, targets = Live.targets, pages = r.pages,
+            rows = r.rows, breaks = r.breaks, candidates = #r.ctx.candidates, searched = r.searched,
+            unchanged = r.unchanged, refreshed = r.refreshed, sold = r.sold, new = new, skipped = #r.skipped,
+            seconds = math.floor(secs * 10 + 0.5) / 10, why = why, heldS = math.floor(held * 10 + 0.5) / 10,
+            freePct = free, tsmLast = (r.tsmLast or 0) > 0 and r.tsmLast or nil,
+            tsmDeferred = (r.tsmDeferred or 0) > 0 and r.tsmDeferred or nil }))
+    if #r.skipped > 1 then
+        ns.Log("INFO", "scan", string.format("live round %d: the auction house did not answer %d looks (asked again): "
+            .. "no listings read for %s, they come again in a later round", r.n, #r.skipped,
+            table.concat(r.skipped, ", ")), { round = r.n, skipped = #r.skipped })
+    end
     clock.total, clock.free = 0, 0
     local sum = r.sum
     sum.seconds, sum.candidates, sum.live = secs, #r.ctx.candidates, true
@@ -431,65 +574,35 @@ function finishRound(why)
     Scanner.ScheduleNext()
 end
 
---- The round's next step, each tick: the next page or look when the lock is open, a look with no page sent again or
---- given up, the safety net.
+--- The round's next step, each tick: the next look (the gate sends it), the safety net; and the clock of the time
+--- the auction house was free. Deals that waited are bought (the list is empty): the next round comes sooner.
 local function step()
     local now = GetTime()
     if Scanner.auto then
         local dt = clockAt and now - clockAt or 0
         clock.total = clock.total + dt
-        local look = round and round.look
-        local waitingPage = look and not look.wantMore and not look.resend
-        if Scanner.Ready() and #ns.Queue.flying == 0 and not waitingPage then clock.free = clock.free + dt end
+        if Scanner.Ready() and ns.Queue.Pending() == 0 then clock.free = clock.free + dt end
     end
     clockAt = now
-    if not round then return end
+    if not round then
+        if Live.foundAt and #Scanner.deals == 0 and Scanner.LiveMode() and Scanner.state == "idle" and Scanner.nextAt then
+            Live.foundAt = nil   -- (nothing waits any more: the plain rest from now)
+            Scanner.CancelNext()
+            Scanner.ScheduleNext()
+        end
+        return
+    end
     if Scanner.paused then
         round.deadline = now + ROUND_MAX
-        if round.look then round.look.askedAt = now end
         return
     end
     if now > round.deadline then return finishRound("took over " .. ROUND_MAX .. "s, ended") end
-    if round.phase ~= "look" then return end
-    local look = round.look
-    if not look then
-        if canSend() then nextLook() end
-        return
-    end
-    if look.wantMore or look.resend then
-        if not canSend() then return end
-        if look.resend then
-            look.resend = nil
-            if look.pages == 0 then return sendLook(look) end
-            look.askedAt = now
-            AH.RequestMoreBrowseResults()
-            return
-        end
-        look.wantMore = nil
-        look.askedAt = now
-        AH.RequestMoreBrowseResults()
-        return
-    end
-    if now - look.askedAt >= LOOK_WAIT then
-        if Scanner.Buying() then look.askedAt = now return end   -- (a purchase goes first; its answer may be slow)
-        if look.resends < LOOK_RESENDS then
-            look.resends = look.resends + 1
-            look.resend = true
-            ns.Log("WARN", "scan", string.format("live: no page for the look at %s in %ds, sending it again (%d of %d)",
-                look.target.name, LOOK_WAIT, look.resends, LOOK_RESENDS), { target = look.target.key,
-                seconds = LOOK_WAIT, resend = look.resends })
-        else
-            ns.Log("WARN", "scan", string.format("live: no page for the look at %s, given up for this round",
-                look.target.name), { target = look.target.key })
-            endLook()
-        end
-    end
+    if round.phase == "look" and not round.look then nextLook() end
 end
 ns.OnTick(step)
-ns.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", step)
 
---- The status line of the Live scan: "Live: 20 targets, round 2.1 s, next in 6 s", or what the round does now. nil when
---- Play is off.
+--- The status line of the Live scan: "Live: 20 targets, round 2.1 s, next in 6 s", "Live: 12 deals waiting, next look
+--- in 24 s", or what the round does now. nil when Play is off.
 function Live.Status()
     if not Scanner.auto then return nil end
     if Live.unsorted then return "Full rounds: browse not price-sorted" end
@@ -497,6 +610,11 @@ function Live.Status()
     if round then
         if round.phase == "look" then return string.format("%s, looking %d/%d", head, round.index, #round.slice) end
         return string.format("%s, searching %d", head, round.searched + round.refreshed)
+    end
+    local waiting = Live.Waiting()
+    if waiting and Scanner.nextAt and Scanner.state == "idle" then
+        return string.format("Live: %d deal%s waiting, next look in %d s", waiting, waiting == 1 and "" or "s",
+            math.max(0, math.ceil(Scanner.nextAt - GetTime())))
     end
     local parts = { head }
     if Live.last then parts[#parts + 1] = string.format("round %.1f s", Live.last.seconds) end

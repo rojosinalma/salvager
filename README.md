@@ -61,9 +61,9 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    its Disenchant button disenchants the next piece (only gear you bought with Salvager, never your own). Bind a key
    to it in Key Bindings, AddOns, Salvager, "Disenchant next piece": each press is one cast. Below, what each
    disenchant gave. Close it and it stays closed until that batch is done. Open it any time from the mini panel or
-   with `/salv disenchant`; Options, Disenchant panel, turns the opening by itself off.
+   with `/salv disenchant`; Options, Disenchant, "Open by itself", turns the opening by itself off.
    Two macros are made at the first login: **Salvager Buy** (clicks Buy Top) and **Salvager DE** (clicks the
-   Disenchant button). Drag them from `/macro` to your bars or bind them to keys; Options, "Create the macros again",
+   Disenchant button). Drag them from `/macro` to your bars or bind them to keys; Options, Buying, "Create the macros again",
    makes a deleted one again and gives the macros their icons back if they have none.
 6. **Materials** shows price, stock, average cost and break-even. **AH** (the last column of the Materials tab,
    the Materials window and the Arcane Salvager tab) opens the **Salvager Auction** window: on its **Sell** tab when
@@ -123,9 +123,15 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    its window; click it, or the pop-out's X or its icon, to put it back. Several can be out at once, and they stay
    out after a /reload; filters, sort and scroll are the same in both places. `/salv popout ledger sales` does it
    from the chat.
-7. Options: Esc > Options > AddOns > Salvager, the **Options** button, or right-click the minimap button.
-   **Times shown in** picks the clock of every time and day the addon shows: your computer's (local time) or
-   the realm's (server time).
+7. Options: Esc > Options > AddOns > Salvager, the **Options** button, or right-click the minimap button. Five
+   tabs: **Scanning** (required level, Play's rests, material price rescans and units, and whether TSM's prices
+   check and fill yours, from which realm; off while TradeSkillMaster is not loaded), **Buying** (the Salvager's
+   starting chance, the high-return highlight, the macros), **Disenchant** (which bought gear the Disenchant panel
+   offers, and whether it opens by itself), **Windows** (**Times shown in**: your computer's clock or the realm's;
+   opening with the auction house, the minimap button, the mini panel) and **Data** (how many log lines and how
+   many days of full records are kept, up to Unlimited, with the saved size now and at that setting; Clear history
+   and Restore backup). Records older than the days kept are rolled up per day: every total stays. Purchases that
+   never matched their mail or a disenchant still go after 30 days.
 
 ## How the value is calculated
 
@@ -150,7 +156,7 @@ your minimum profit.
   return per day (Avg return ÷ the days until its materials sell, at least one day).
 - Arcane Salvager: how often it gives one more unit is learned per material kind from all your disenchants with
   it, starting from the community figure (a 50% chance of one extra dust or essence, never on shards) as if it were
-  50 results; Options, "Starting chance of one extra dust or essence (%)", sets that start. It is included in the
+  50 results; Options, Buying, "Starting chance", sets that start. It is included in the
   buy prices while the main window's **Arcane Salvager** box is ticked (`/salv salvager on|off`).
 - Material price: the average of the cheapest 20 units listed (your own listings left out).
   When those 20 units reach listings over 1.5 × the cheapest, their median instead; when fewer than 20 units are
@@ -159,6 +165,8 @@ your minimum profit.
   1.5 × TSM's is valued at TSM's and marked "~". A price that is missing or older than a day takes TSM's lowest value
   (marked "TSM", with the age of TSM's data). TSM's values are those of your realm, or of the region or TSM's other
   realm, whichever matches your last scans best, when TSM has none of yours.
+- Not active yet (it waits for the next change of the Live scan): with TSM installed, Play's Live scan will search
+  gear that TSM values at over 3 × its buy limit after the other gear, and never leave it out.
 
 ## Cost tracking
 
