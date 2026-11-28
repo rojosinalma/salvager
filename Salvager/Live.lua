@@ -258,10 +258,11 @@ local function noPage(look)
     local held = AH.GetBrowseResults and AH.GetBrowseResults() or {}
     local full = AH.HasFullBrowseResults and AH.HasFullBrowseResults() or false
     local ready = Scanner.Ready()
+    local sends = look.sends or 0
     ns.Log("INFO", "scan", string.format("live: no page for the look at %s in %.1fs (sent %s%s): taken as no "
         .. "listings, the round goes on; the client holds %d browse results, full %s, auction house %s", t.name,
-        look.spent, (look.sends or 0) == 1 and "once" or ((look.sends or 0) .. " times"), look.stuck and ", the lock shut" or "", #held, tostring(full),
-        ready and "ready" or "busy"), { target = t.key, name = t.name, seconds = math.floor(look.spent * 10 + 0.5) / 10,
+        look.spent, sends == 1 and "once" or (sends .. " times"), look.stuck and ", the lock shut" or "", #held,
+        tostring(full), ready and "ready" or "busy"), { target = t.key, name = t.name, seconds = math.floor(look.spent * 10 + 0.5) / 10,
         sent = look.sends, held = #held, full = full, ready = ready, stuck = look.stuck or nil })
     endLook()
 end
