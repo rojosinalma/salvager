@@ -172,13 +172,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 562
+      "width": 648
     },
     "main/Arcane Salvager/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 562
+      "width": 648
     },
     "main/Gear/default": {
       "cut": 0,
@@ -400,11 +400,11 @@
   "layout-extreme": {
     " / Arcane Salvager/default": {
       "cut": 0,
-      "width": 562
+      "width": 648
     },
     " / Arcane Salvager/smallest": {
       "cut": 0,
-      "width": 562
+      "width": 648
     },
     " / Gear/default": {
       "cut": 0,
@@ -424,7 +424,7 @@
     },
     "/default": {
       "cut": 0,
-      "width": 562
+      "width": 648
     },
     "/smallest": {
       "cut": 0,
@@ -928,13 +928,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 562
+      "width": 648
     },
     "main/Arcane Salvager/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 562
+      "width": 648
     },
     "main/Gear/default": {
       "cut": 0,
@@ -1209,12 +1209,13 @@
     "2026-11-28 looser (layout-empty:main/Materials/default:width, layout-empty:main/Materials/smallest:width, layout-empty:materials/-/default:width, layout-empty:materials/-/smallest:width, layout-typical:main/Materials/default:width, layout-typical:main/Materials/smallest:width, layout-typical:materials/-/default:width, layout-typical:materials/-/smallest:width): Highest at / Lowest at: two new Materials columns (SDD 131b)",
     "2026-11-28 looser (layout-empty:ledger/Accuracy/default:width, layout-empty:ledger/Accuracy/smallest:width, layout-empty:ledger/Sales/History/default:width, layout-empty:ledger/Sales/History/smallest:width, layout-empty:ledger/Sales/Open and sold/default:gap, layout-empty:ledger/Sales/Open and sold/default:width, layout-empty:ledger/Sales/Open and sold/smallest:gap, layout-empty:ledger/Sales/Open and sold/smallest:width, layout-empty:ledger/Sales/default:gap, layout-empty:ledger/Sales/default:width, layout-empty:reports/Gold/All gold changes/default:width, layout-empty:reports/Gold/All gold changes/smallest:width, layout-empty:reports/Gold/Statement/default:width, layout-empty:reports/Gold/Statement/smallest:width, layout-empty:reports/Gold/default:width, layout-empty:reports/Gold/smallest:width, layout-typical:ledger/Accuracy/default:width, layout-typical:ledger/Accuracy/smallest:width, layout-typical:ledger/Sales/History/default:width, layout-typical:ledger/Sales/History/smallest:width, layout-typical:ledger/Sales/Open and sold/default:width, layout-typical:ledger/Sales/Open and sold/smallest:width, layout-typical:ledger/Sales/default:width, layout-typical:reports/Gold/All gold changes/default:width, layout-typical:reports/Gold/All gold changes/smallest:width, layout-typical:reports/Gold/smallest:width): Sales titles each/total and Profit each, Accuracy SV/EV %, the Reports' sixth tab Camp (SDD 135)",
     "2026-11-28 looser (perf:ledger/Accuracy:value): Accuracy: the SV/EV % column and the pricing-fault section (SDD 135) cost about 4 ms: 27.7 and 28.7 ms against main's 23.5 and 25.0 ms, measured in turns in the same minutes under load",
-    "2026-11-28 looser (layout-empty:breakdown/-/smallest:width, layout-extreme:Post/default, layout-extreme:Post/smallest, layout-typical:post/-/default, layout-typical:post/-/smallest): SDD 132: the Post window became the Auction window's Sell tab; the Breakdown's never-scanned note is never cut"
+    "2026-11-28 looser (layout-empty:breakdown/-/smallest:width, layout-extreme:Post/default, layout-extreme:Post/smallest, layout-typical:post/-/default, layout-typical:post/-/smallest): SDD 132: the Post window became the Auction window's Sell tab; the Breakdown's never-scanned note is never cut",
+    "2026-11-28 looser (layout-empty:main/Arcane Salvager/default:width, layout-empty:main/Arcane Salvager/smallest:width, layout-typical:main/Arcane Salvager/default:width, layout-typical:main/Arcane Salvager/smallest:width): SDD 132g: the AH button column on the Arcane Salvager tab"
   ],
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 480
+      "specs": 502
     }
   }
 }
