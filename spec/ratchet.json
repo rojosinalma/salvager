@@ -144,6 +144,18 @@
       "overlap": 0,
       "width": 842
     },
+    "main/Arcane Salvager/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 562
+    },
+    "main/Arcane Salvager/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 562
+    },
     "main/Gear/default": {
       "cut": 0,
       "gap": 17,
@@ -160,13 +172,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 855
+      "width": 994
     },
     "main/Materials/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 855
+      "width": 994
     },
     "market/Bands/default": {
       "cut": 0,
@@ -220,13 +232,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 857
+      "width": 996
     },
     "materials/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 857
+      "width": 996
     },
     "odds/-/default": {
       "cut": 0,
@@ -350,6 +362,14 @@
     }
   },
   "layout-extreme": {
+    " / Arcane Salvager/default": {
+      "cut": 0,
+      "width": 562
+    },
+    " / Arcane Salvager/smallest": {
+      "cut": 0,
+      "width": 562
+    },
     " / Gear/default": {
       "cut": 0,
       "width": 1088
@@ -360,15 +380,15 @@
     },
     " / Materials/default": {
       "cut": 0,
-      "width": 938
+      "width": 1077
     },
     " / Materials/smallest": {
       "cut": 0,
-      "width": 938
+      "width": 1077
     },
     "/default": {
       "cut": 0,
-      "width": 938
+      "width": 562
     },
     "/smallest": {
       "cut": 0,
@@ -536,11 +556,11 @@
     },
     "Materials/default": {
       "cut": 0,
-      "width": 940
+      "width": 1079
     },
     "Materials/smallest": {
       "cut": 0,
-      "width": 940
+      "width": 1079
     },
     "Mini/default": {
       "cut": 0,
@@ -820,6 +840,18 @@
       "overlap": 0,
       "width": 842
     },
+    "main/Arcane Salvager/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 562
+    },
+    "main/Arcane Salvager/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 562
+    },
     "main/Gear/default": {
       "cut": 0,
       "gap": 17,
@@ -836,13 +868,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 911
+      "width": 1050
     },
     "main/Materials/smallest": {
       "cut": 0,
       "gap": 18,
       "overlap": 0,
-      "width": 911
+      "width": 1050
     },
     "market/Bands/default": {
       "cut": 0,
@@ -896,13 +928,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 913
+      "width": 1052
     },
     "materials/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 913
+      "width": 1052
     },
     "odds/-/default": {
       "cut": 0,
@@ -1063,6 +1095,7 @@
     "ledger/Sales/Open and sold": 3.031,
     "limits": 0.526,
     "log": 0.053,
+    "main/Arcane Salvager": 5.076,
     "main/Gear": 4.634,
     "main/Materials": 4.886,
     "market/Bands": 1.474,
@@ -1087,12 +1120,13 @@
     "2026-11-28 looser (layout-empty:reports/Competition/smallest:width, layout-empty:reports/Gold/Statement/smallest:width, layout-empty:reports/Materials/smallest:width, layout-empty:reports/Odds/smallest:width, layout-typical:reports/Competition/smallest:width, layout-typical:reports/Gold/Statement/smallest:width, layout-typical:reports/Materials/smallest:width, layout-typical:reports/Odds/smallest:width): Reports has a fixed width (the user, 2026-11-28): its smallest size is its view's width",
     "2026-11-28 looser (layout-empty:limits/-/default:width, layout-empty:limits/-/smallest:width, layout-typical:limits/-/default:width, layout-typical:limits/-/smallest:width): The Limits' titles renamed by the user (2026-11-28): Armor/Weapons: Recommended price and Override, centred over their columns",
     "2026-11-28 looser (layout-empty:breakdown/-/smallest:gap, layout-typical:odds/-/default:gap, layout-typical:odds/-/smallest:gap, layout-typical:reports/Odds/default:gap, layout-typical:reports/Odds/smallest:gap): Odds: the gaps at the group lines 1 px wider (centred columns after a line, rounding), groups asked by the user 2026-11-28; the empty Breakdown at its smallest shows two columns now (every table spans its window, the user 2026-11-28): a normal 17 px gap where one column was",
-    "2026-11-28 looser (layout-empty:ledger/Purchases/Current batch/default, layout-empty:ledger/Purchases/Current batch/smallest, layout-empty:ledger/Purchases/Not picked up/default, layout-empty:ledger/Purchases/Not picked up/smallest, layout-empty:market/Disenchant value/default, layout-empty:market/Disenchant value/smallest, layout-empty:market/Essences/default, layout-empty:market/Essences/smallest, layout-empty:post/-/default, layout-empty:post/-/smallest, layout-extreme:Ledger / Purchases / Current batch (1188)/default, layout-extreme:Ledger / Purchases / Current batch (1188)/smallest, layout-extreme:Ledger / Purchases / Not picked up (12)/default, layout-extreme:Ledger / Purchases / Not picked up (12)/smallest, layout-extreme:Market / Disenchant value/default, layout-extreme:Market / Disenchant value/smallest, layout-extreme:Market / Essences/default, layout-extreme:Market / Essences/smallest, layout-typical:ledger/Purchases/Current batch/default, layout-typical:ledger/Purchases/Current batch/smallest, layout-typical:ledger/Purchases/Not picked up/default, layout-typical:ledger/Purchases/Not picked up/smallest, layout-typical:market/Disenchant value/default, layout-typical:market/Disenchant value/smallest, layout-typical:market/Essences/default, layout-typical:market/Essences/smallest, perf:ledger/Purchases/Current batch, perf:ledger/Purchases/Not picked up, perf:market/Disenchant value, perf:market/Essences): Renamed or gone on the user's request (2026-11-28): Purchases' Mail and Pending, Charts' Bands, the Essences tab removed; the empty Post is not opened (it passed only on a window an earlier test left open)"
+    "2026-11-28 looser (layout-empty:ledger/Purchases/Current batch/default, layout-empty:ledger/Purchases/Current batch/smallest, layout-empty:ledger/Purchases/Not picked up/default, layout-empty:ledger/Purchases/Not picked up/smallest, layout-empty:market/Disenchant value/default, layout-empty:market/Disenchant value/smallest, layout-empty:market/Essences/default, layout-empty:market/Essences/smallest, layout-empty:post/-/default, layout-empty:post/-/smallest, layout-extreme:Ledger / Purchases / Current batch (1188)/default, layout-extreme:Ledger / Purchases / Current batch (1188)/smallest, layout-extreme:Ledger / Purchases / Not picked up (12)/default, layout-extreme:Ledger / Purchases / Not picked up (12)/smallest, layout-extreme:Market / Disenchant value/default, layout-extreme:Market / Disenchant value/smallest, layout-extreme:Market / Essences/default, layout-extreme:Market / Essences/smallest, layout-typical:ledger/Purchases/Current batch/default, layout-typical:ledger/Purchases/Current batch/smallest, layout-typical:ledger/Purchases/Not picked up/default, layout-typical:ledger/Purchases/Not picked up/smallest, layout-typical:market/Disenchant value/default, layout-typical:market/Disenchant value/smallest, layout-typical:market/Essences/default, layout-typical:market/Essences/smallest, perf:ledger/Purchases/Current batch, perf:ledger/Purchases/Not picked up, perf:market/Disenchant value, perf:market/Essences): Renamed or gone on the user's request (2026-11-28): Purchases' Mail and Pending, Charts' Bands, the Essences tab removed; the empty Post is not opened (it passed only on a window an earlier test left open)",
+    "2026-11-28 looser (layout-empty:main/Materials/default:width, layout-empty:main/Materials/smallest:width, layout-empty:materials/-/default:width, layout-empty:materials/-/smallest:width, layout-typical:main/Materials/default:width, layout-typical:main/Materials/smallest:width, layout-typical:materials/-/default:width, layout-typical:materials/-/smallest:width): Highest at / Lowest at: two new Materials columns (SDD 131b)"
   ],
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 428
+      "specs": 450
     }
   }
 }
