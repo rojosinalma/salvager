@@ -737,3 +737,35 @@ describe("Windows as tight as their titles with no data at all (SDD 120)", funct
         assert.are.equal("", table.concat(found, "\n"))
     end)
 end)
+
+describe("The Arcane Salvager tab in each state (SDD 131c)", function()
+    it("is tight, cut-free and fits at both sizes: with prices and without, the recipe known and not", function()
+        local env = wow.install({ layout = true })
+        local ns = wow.loadAddon()
+        wow.fire(ns, "ADDON_LOADED", "Salvager")
+        wow.fire(ns, "AUCTION_HOUSE_SHOW")
+        seed(env, ns)
+        local D, was = ns.Data, _G.IsPlayerSpell
+        local ids = { D.SALVAGER_BLUEPRINT, D.SALVAGER_ITEM, D.DUST.vision, D.ESS.lnether }
+        local PRICE = { [D.SALVAGER_BLUEPRINT] = 85000, [D.SALVAGER_ITEM] = 9150, [D.DUST.vision] = 843,
+            [D.ESS.lnether] = 2120 }
+        local found, numbers = {}, {}
+        ns.UI.Show()
+        local win = _G.SalvagerFrame
+        for _, state in ipairs({ "prices/unknown", "prices/known", "none/unknown", "none/known" }) do
+            local priced, known = state:match("^prices") ~= nil, state:match("/known$") ~= nil
+            for _, id in ipairs(ids) do ns.db.prices[id] = priced and { p = PRICE[id], t = env.clock - 600 } or nil end
+            _G.IsPlayerSpell = function(id) return known and id == D.SALVAGER_RECIPE_SPELL end
+            ns.Fire("SALVAGER_PRICES_DONE")
+            ns.UI.view = "salvager"
+            ns.UI.Refresh()
+            for _, size in ipairs({ "default", "smallest" }) do
+                look(ns, win, "main", "Arcane Salvager " .. state, size, found, numbers)
+            end
+            assert.is_true(ns.SalvagerTab.statement:IsVisible(), state)
+        end
+        _G.IsPlayerSpell = was
+        assert.are.equal(8, (function() local n = 0 for _ in pairs(numbers) do n = n + 1 end return n end)())
+        assert.are.equal("", table.concat(found, "\n"))
+    end)
+end)
