@@ -55,3 +55,4 @@ Macros.lua
 MiniPanel.lua
 Minimap.lua
 Layout.lua
+LastScan.lua
