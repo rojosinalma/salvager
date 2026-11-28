@@ -2233,3 +2233,9 @@ kind from all bands (118).
        smallest height: the widest Profit, "+54 26", is in a row not on show there; rows not on show count as
        measured, Tables 2, and the sim's gate reads only the main window's rows on show; at the default size, all
        rows on show, no gap is off).
+    - e. BUG-08 (the scenario stream): the AH button of the Materials tab and window was off with "..." while its
+       price search ran, with no reason; `Materials.AhState` gives both its state and reason ("Its price is being
+       searched: ..."), and UI.lua's Materials tab uses it too. `spec/offreason_spec.lua`: every button on show in
+       the Materials tab and window, the Arcane Salvager tab and the Breakdown window that is off has a reason, with
+       the auction house open and closed, no price, a material scan running, a price search and the Breakdown's scan
+       on their way.

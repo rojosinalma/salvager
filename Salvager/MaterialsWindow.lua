@@ -315,6 +315,16 @@ function Materials.WarnText(sug)
         sug.lowest and ns.Money(sug.lowest) or "not known", ns.Money(sug.breakEven), ns.Money(sug.breakEven - sug.price))
 end
 
+--- A row's AH button (the tab's and the window's): on, its text, its tooltip, and the reason when it is off (UI.md
+--- Actions 3: off with the reason, BUG-08: "..." while its price loads had none).
+function Materials.AhState(itemID)
+    local on, tip, reason = ns.Auction.ButtonState(itemID)
+    if on and ns.Post.loading[itemID] then
+        return false, "...", tip, "Its price is being searched: the button is back the moment the auction house answers."
+    end
+    return on, "AH", tip, reason
+end
+
 ------------------------------------------------------------------ the window
 
 local REFRESH_GAP = 0.25
@@ -334,9 +344,8 @@ function Materials.Refresh()
         if row.ah then
             -- AH: the Salvager Auction window, on Sell when you hold some, else on Buy (it replaced Post, SDD 132).
             local id = row.itemID
-            local on, tip, reason = ns.Auction.ButtonState(id)
-            local loading = ns.Post.loading[id]
-            row.action = { text = loading and "..." or "AH", enabled = on and not loading, tip = tip, reason = reason,
+            local on, text, tip, reason = Materials.AhState(id)
+            row.action = { text = text, enabled = on, tip = tip, reason = reason,
                 onClick = function() ns.Auction.Open(id) end }
             if row.suggest and row.suggest.below then
                 row.warn = { title = "Below your break-even", text = Materials.WarnText(row.suggest) }

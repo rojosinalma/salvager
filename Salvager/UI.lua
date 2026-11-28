@@ -830,11 +830,10 @@ function UI.Refresh()
         row.warn:SetShown((item and item.ah and s and s.below) and true or false)
         if item and item.ah then
             -- AH: the Salvager Auction window, on Sell when you hold some, else on Buy (SDD 132).
-            local loading = ns.Post.loading[item.itemID]
-            local on, tip, reason = ns.Auction.ButtonState(item.itemID)
+            local on, text, tip, reason = ns.Materials.AhState(item.itemID)   -- (off with the reason, BUG-08)
             row.buy:Show()
-            row.buy:SetEnabled(on and not loading)
-            row.buy:SetText(loading and "..." or "AH")
+            row.buy:SetEnabled(on)
+            row.buy:SetText(text)
             row.buy.reason, row.buy.tip = reason, tip or false
             row.buy:UnlockHighlight()
         elseif item and (item.deal or item.group) then
