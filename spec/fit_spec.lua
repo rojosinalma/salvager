@@ -537,7 +537,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
                 local where = case[1] .. (both and " (with and without the Salvager)" or "")
                 assert.are.equal(2, odds.stack.perRow, where .. " at the default width")
                 problems(win, where .. " default", seen, true)
-                -- (Reports has a fixed width since 0.4.0, the user; its pop-outs too since 0.4.8, SDD 138: one width.)
+                -- (Reports has a fixed width since 0.4.0, the user; its pop-outs too (SDD 138): one width.)
                 smallest(win)
                 assert.are.equal(2, odds.stack.perRow, where .. " at the smallest width (the fixed one)")
                 problems(win, where .. " smallest", seen, false)

@@ -1594,7 +1594,7 @@ local function build(host)
     UI.materialsBar = P.materialsBar
     materialsOnly = ns.Materials.DataOnlyCheck(P.materialsBar)
     P.materialsBar:AddCheck(materialsOnly)
-    -- (Its pop-out button is in the title bar since 0.4.8, as every tab's: SDD 138.)
+    -- (Its pop-out button is in the title bar, as every tab's (SDD 138).)
     scanOwned = ns.Materials.ScanOwnedButton(P.materialsBar)
     P.materialsBar:AddRight(scanOwned, 96)
     P.materialsBar:Hide()

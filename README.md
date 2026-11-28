@@ -74,7 +74,8 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    price line, its sellers, yours marked, how old the scan is); **Scan <material>** searches it again, **Auction**
    opens the Salvager Auction window for it. Crafting an Arcane Salvager takes its Vision Dust and Lesser Nether
    Essence out of your stock at their cost; the Reports' books check shows it.
-   **Pop out** moves the materials list to a window of its own; close it to put the list back.
+   **Pop out** (the icon in the title bar) moves the materials list to a window of its own; close it to put the list
+   back.
    **Highest at** and **Lowest at**: the 3 hours of the day when a material's price is highest (sell then) and
    lowest (buy then), from its prices of the last 14 days; hover the row for how much higher or lower than the day's
    average. Grey "few data" or "no clear time" where the prices do not show one.
@@ -109,7 +110,7 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    Competition who undercut you in the period, what it cost you and how you answered, per competitor and material;
    Odds the game's disenchant table of every band against your own disenchants (tick "Show with and without the
    Salvager" for the dust and essence with its bonus apart), with the chance to lose at the buy limit; point at a
-   band's "?" for its value, buy limit and prices. The button at the right of its filters pops it out.
+   band's "?" for its value, buy limit and prices.
    Camp plans the next Arcane Salvager camp: your Salvagers, free bag slots and gold, how many pieces a 15-minute
    camp can disenchant at your pace, and per band the gear on offer from the last gear scan, the best Avg profit
    per bag slot first, with the pieces and gold the camp can take and what limits it.
@@ -117,6 +118,11 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    **Search** (first on the filter row of Reports, Charts and the Ledger's Purchases) shows the rows whose name has
    the text you type; the X in the box or Escape clears it. Every list of materials is in the Materials window's
    order: dust, essences, shards, each from the lowest level up.
+   **Pop out**: every tab of every window (Gear, Materials, Arcane Salvager; the Ledger's, the Reports', the
+   Charts') can go to a window of its own: the pop-out icon in the title bar, left of the X. The tab stays dimmed in
+   its window; click it, or the pop-out's X or its icon, to put it back. Several can be out at once, and they stay
+   out after a /reload; filters, sort and scroll are the same in both places. `/salv popout ledger sales` does it
+   from the chat.
 7. Options: Esc > Options > AddOns > Salvager, the **Options** button, or right-click the minimap button.
    **Times shown in** picks the clock of every time and day the addon shows: your computer's (local time) or
    the realm's (server time).
