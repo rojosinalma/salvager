@@ -66,6 +66,7 @@ local function ago(seconds)
     if seconds < 3600 then return math.floor(seconds / 60) .. "m" end
     return math.floor(seconds / 3600) .. "h"
 end
+Materials.Ago = ago   -- (the Arcane Salvager tab's Age of the price)
 
 -- "Highest at" / "Lowest at" (SDD 128g, 131): Prices.BestTime per item and mode, kept until the prices, the settings
 -- or the hour change (a refresh draws every row: 26 items x 2 modes over 14 days of points each).

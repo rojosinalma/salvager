@@ -38,6 +38,7 @@ Post.lua
 Listings.lua
 Convert.lua
 MaterialsWindow.lua
+SalvagerTab.lua
 LimitsWindow.lua
 UI.lua
 LedgerWindow.lua
