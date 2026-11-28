@@ -56,12 +56,12 @@ Scanner.Sort = sortDeals
 --- Queues the search of one item. `c` = { keyString, net, limit, ilvl, quality, classID }.
 --- `forBuy` = for a Buy click: it goes first, and past the hold that buying puts on every other request.
 --- `overlap` = a Live search: it may go out while other Live searches wait for their answers (Queue, SDD 122).
-local function checkItem(c, itemKey, onResult, onFail, forBuy, overlap)
+local function checkItem(c, itemKey, onResult, onFail, forBuy, overlap, urgent)
     ns.Queue.Add({
         itemKey = itemKey, keyString = c.keyString, net = c.net, ilvl = c.ilvl, quality = c.quality,
         classID = c.classID, limit = c.limit, onResult = onResult, onFail = onFail, forBuy = forBuy,
         overlap = overlap or nil, settingsSeq = Scanner.settingsSeq,
-    }, forBuy)
+    }, forBuy or urgent)
 end
 Scanner.CheckItem = checkItem   -- (for the Live scan)
 
@@ -861,10 +861,18 @@ end
 
 local function isReady() return not AH.IsThrottledMessageSystemReady or AH.IsThrottledMessageSystemReady() end
 
+-- (Buy Top's gear while a Live look made its search stale: the round searches it again first, SDD 137k.)
+local function staleTopReason()
+    if not (ns.Live and ns.Live.TopStale and ns.Live.TopStale()) then return nil end
+    return "A look of the Live scan came after the search of Buy Top's gear: it is searched again first, and Buy Top "
+        .. "is on again the moment that is answered."
+end
+
 --- Why a click cannot send a purchase now, or nil: the auction house is busy (a purchase sent now is lost without
 --- an answer, SDD 105e). Buy Top shows "..." with this reason; its click does nothing until it is ready.
 function Scanner.BuyBusy()
-    if not ns.Queue.open or isReady() then return nil end
+    if not ns.Queue.open then return nil end
+    if isReady() then return staleTopReason() end
     if next(pendingBuys) then
         return "The auction house is still answering your last purchase: Buy Top buys the next one the moment it has "
             .. "answered."
@@ -1036,10 +1044,18 @@ function Scanner.Recheck(deal, forBuy, live)
             end
             ns.Fire("SALVAGER_DEALS")
             done()
-        end, forBuy, live and true)
+        end, forBuy, live and true, live and live.urgent)
     return true
 end
 
+
+--- The deal a click on Buy Top buys now (the main window's pick: the active sort, within the gold), or nil.
+function Scanner.BuyTopDeal()
+    if ns.UI and ns.UI.TopDeal then return (ns.UI.TopDeal()) end
+    local d = Scanner.Cheapest(Scanner.deals)
+    if d and GetMoney() >= d.buyout then return d end
+    return nil
+end
 
 --- The auction a group's Buy buys: one the player clicked that waits or says "Buy now", else the cheapest one not
 --- being bought already.
