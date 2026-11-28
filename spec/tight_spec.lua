@@ -13,11 +13,11 @@ local check = require("spec.layoutcheck")
 local ratchet = require("spec.ratchetout")
 
 local WINDOWS = { "SalvagerFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
-    "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLimitsFrame", "SalvagerPostFrame", "SalvagerGearFrame",
+    "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLimitsFrame", "SalvagerAuctionFrame", "SalvagerGearFrame",
     "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame" }
 local SHORT = { SalvagerFrame = "main", SalvagerLedgerFrame = "ledger", SalvagerOddsFrame = "odds",
     SalvagerMaterialsFrame = "materials", SalvagerMarketFrame = "market", SalvagerReportsFrame = "reports",
-    SalvagerLimitsFrame = "limits", SalvagerPostFrame = "post", SalvagerGearFrame = "gear",
+    SalvagerLimitsFrame = "limits", SalvagerAuctionFrame = "auction", SalvagerGearFrame = "gear",
     SalvagerBreakdownFrame = "breakdown", SalvagerStandFrame = "stand", SalvagerDisenchantFrame = "disenchant" }
 
 -- The shapes of a real ledger (2026-11-27): the gear bought most, its material prices (copper a unit), a few gold.
@@ -157,7 +157,7 @@ local function openers(ns)
         SalvagerMarketFrame = function() if not (_G.SalvagerMarketFrame or {}).shown then ns.Market.Toggle() end end,
         SalvagerReportsFrame = function() ns.Reports.Show() end,
         SalvagerLimitsFrame = function() ns.LimitsWindow.Show() end,
-        SalvagerPostFrame = function() ns.Post.Open(mat) answer() end,
+        SalvagerAuctionFrame = function() ns.Post.Open(mat) answer() end,
         SalvagerBreakdownFrame = function() ns.Breakdown.Open(mat) end,
         SalvagerDisenchantFrame = function() ns.DisenchantPanel.Show() end,
         SalvagerStandFrame = function()
@@ -730,9 +730,9 @@ describe("Windows as tight as their titles with no data at all (SDD 120)", funct
         wow.fire(ns, "ADDON_LOADED", "Salvager")
         wow.fire(ns, "AUCTION_HOUSE_SHOW")
         local found, numbers = {}, {}
-        -- (No Post with no data: nothing in the bags to post. Until 0.4.0 this passed on the Post window the typical
-        -- data's test had left open, a global of the stand-in.)
-        everyWindow(ns, found, numbers, { SalvagerStandFrame = true, SalvagerGearFrame = true, SalvagerPostFrame = true })
+        -- (The Salvager Auction window opens with nothing in the bags too: Sell with its Post off and the reason, Buy
+        -- with its "never scanned" note. Until 0.4.1 the Post window was skipped here: it needed something to post.)
+        everyWindow(ns, found, numbers, { SalvagerStandFrame = true, SalvagerGearFrame = true })
         ratchet.write("layout-empty", numbers)
         assert.are.equal("", table.concat(found, "\n"))
     end)

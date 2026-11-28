@@ -56,3 +56,4 @@ MiniPanel.lua
 Minimap.lua
 Layout.lua
 LastScan.lua
+AuctionWindow.lua

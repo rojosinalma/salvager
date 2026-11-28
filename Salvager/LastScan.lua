@@ -137,6 +137,71 @@ function LastScan.Cost(itemID, qty)
     return { qty = got, total = total, each = math.floor(total / got + 0.5), top = top, short = got < need }
 end
 
+------------------------------------------------------------------ the table (Breakdown window, Auction window's Buy tab)
+
+local GREY, GOLD = "|cff808080", "|cffffd100"
+
+--- The columns of a last-scan table: sortable by a click (UI.md Tables 10; a list sorted by its price at first).
+function LastScan.Columns()
+    return {
+        { "Price each", 90, "RIGHT", help = { "Price each", "One price line of the last scan: the game shows the "
+            .. "auctions of one price as one line." } },
+        { "Units", 60, "RIGHT", help = { "Units", "The other sellers' units at that price: the ones you can buy.",
+            "\"+N yours\": your own units at that price too (you cannot buy them)." } },
+        { "Units up to here", 100, "RIGHT", help = { "Units up to here", "The other sellers' units at this price or "
+            .. "cheaper, at the last scan: what a purchase of that many costs at most this price each." } },
+        { "Seller", 100, help = { "Seller", "Who lists it, as the auction house names them: Unknown seller where it "
+            .. "gave no name. You = your own auctions." } },
+    }
+end
+
+--- The seller text of a line: the names the client gave, "Unknown seller" for the others, "You" for yours.
+function LastScan.SellerText(line)
+    local parts, seen = {}, {}
+    for _, name in ipairs(line.who or {}) do
+        local n = (name ~= "" and name ~= "...") and name or "Unknown seller"
+        if not seen[n] then seen[n] = true parts[#parts + 1] = n end
+    end
+    local named = #(line.who or {})
+    if (line.q or 0) > 0 and (#parts == 0 or ((line.n or 0) - ((line.mine or 0) > 0 and 1 or 0) > named
+        and not seen["Unknown seller"])) then
+        parts[#parts + 1] = "Unknown seller"
+    end
+    if (line.mine or 0) > 0 then parts[#parts + 1] = GOLD .. "You|r" end
+    return table.concat(parts, ", ")
+end
+
+--- The rows of the table, cheapest first; an empty store says why it is empty and what fills it (UI.md Tables 6).
+function LastScan.Rows(itemID, scanHint)
+    local rows = {}
+    local e = LastScan.Get(itemID)
+    local name = ns.MaterialName(itemID)
+    if not e then
+        return { { cells = { GREY .. string.format("No scan of %s yet: %s", name, scanHint
+            or ("click Scan " .. name .. " at the auction house.")) .. "|r" }, span = true } }
+    end
+    for _, l in ipairs(LastScan.Ladder(itemID)) do
+        local seller = LastScan.SellerText(l)
+        rows[#rows + 1] = {
+            cells = { ns.Money(l.p), (l.q > 0 and tostring(l.q) or "") .. (l.mine > 0 and
+                ((l.q > 0 and " " or "") .. GREY .. "+" .. l.mine .. " yours|r") or ""), tostring(l.upTo), seller },
+            sort = { l.p, l.q, l.upTo, (seller:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) },
+        }
+    end
+    if #rows == 0 then
+        rows[1] = { cells = { GREY .. string.format("Nobody listed %s at the last scan.", name) .. "|r" }, span = true }
+    end
+    return rows
+end
+
+--- The heading of the table: "Auction house  last scan 3 min ago" (the age live while it shows).
+function LastScan.Heading(itemID)
+    local e = LastScan.Get(itemID)
+    local age = e and (GREY .. "  last scan " .. LastScan.AgoText(LastScan.Age(itemID))
+        .. (e.partial and ", the cheapest lines" or "") .. "|r") or (GREY .. "  never scanned|r")
+    return GOLD .. "Auction house|r" .. age
+end
+
 -- Every search answered: its lines into the store (one search answer = one scan; more pages replace it again).
 local function commodity(itemID)
     if not (itemID and tracked(itemID) and ns.db) then return end

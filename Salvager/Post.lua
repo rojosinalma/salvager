@@ -1,7 +1,7 @@
 -- Salvager: posting a material on the auction house from the Materials tab.
--- Post asks the auction house for the material's price right now, then opens a small
--- window with the price (1 copper under the lowest listing), the quantity in your bags,
--- your break-even and what the sale brings. Posting itself needs your click.
+-- Post asks the auction house for the material's price right now, then opens the Sell tab of the Salvager Auction
+-- window (AuctionWindow.lua, SDD 132; a window of its own until 0.4.1) with the price (1 copper under the lowest
+-- listing), the quantity in your bags, your break-even and what the sale brings. Posting itself needs your click.
 local _, ns = ...
 
 local AH = C_AuctionHouse
@@ -309,7 +309,11 @@ function Post.Send(itemID, quantity, unitPrice, duration, confirmed)
     return true
 end
 
-local d    -- the dialog frame, built on first use
+local d    -- the Sell tab's panel (in the Salvager Auction window), built with the window
+local win  -- that window
+
+--- Is the Sell tab on show?
+function Post.Showing() return d ~= nil and ns.Auction.Shown("sell") end
 
 ns.On("AUCTION_HOUSE_AUCTION_CREATED", function(auctionID)
     local p = Post.Pending()
@@ -321,7 +325,7 @@ ns.On("AUCTION_HOUSE_AUCTION_CREATED", function(auctionID)
     ns.Log("INFO", "post", string.format("posted %dx %s at %s each%s", p.quantity, ns.MaterialName(p.itemID),
         ns.Money(p.unitPrice), p.deposit and (", deposit " .. ns.Money(p.deposit)) or ""), { item = p.itemID,
         qty = p.quantity, each = p.unitPrice, deposit = p.deposit, auction = auctionID })
-    if d and d:IsShown() and d.itemID == p.itemID then d:Hide() end
+    if Post.Showing() and d.itemID == p.itemID then win:Hide() end
     ns.Fire("SALVAGER_LEDGER")
 end)
 
@@ -354,7 +358,7 @@ end
 
 --- Fills the lines under the inputs from what is typed now.
 local function recalc()
-    if not d or not d.itemID then return end
+    if not d or not d.itemID or not Post.Showing() then return end
     local id, bags = d.itemID, Post.BagCount(d.itemID)
     local qty, price = quantityOf(), d.price:Get()
     local s = Post.Suggest(id)
@@ -401,22 +405,28 @@ local function recalc()
     d.list:SetSource(#rows, function(i) return rows[i] end)
     d.list:Refresh()
     -- The form at the left (its prose wraps in LEFT_W), the listings' table at the right as wide as its columns (SDD 120).
-    W.FitTables(d, { d.list }, "post")
+    W.FitTables(win, { d.list }, "sell")
     d.toEven:SetEnabled(s.breakEven ~= nil)
     d.toLowest:SetEnabled(s.lowest ~= nil)
     local blocked = Post.Blocked()
+    if not blocked then
+        if bags < 1 then blocked = "None in your bags."
+        elseif qty < 1 or qty > bags then blocked = string.format("Type a quantity from 1 to %d (in your bags).", bags)
+        elseif price < 1 then blocked = "Type a price." end
+    end
     d.post.reason = blocked
-    d.post:SetEnabled(not blocked and qty >= 1 and qty <= bags and price >= 1)
+    d.post:SetEnabled(not blocked)
     d.post:SetText(d.confirm and "Confirm" or "Post")
 end
 
-local function build()
-    -- A window of its own: drag it where you want it, and it opens there the next time.
-    d = W.Window("SalvagerPostFrame", "Salvager Post", "post", 730, 400, 730, 400, true)
-    d.layoutName = "post"
-    -- (Its width is its content's: a size set from elsewhere fits it again.)
-    d.onResize = function() if d:IsShown() and d.list then W.FitTables(d, { d.list }, "post") end end
-    d:SetFrameStrata("DIALOG")
+--- Builds the Sell tab into the Salvager Auction window `w`, `top` px under its top (its tabs' row). @return table
+--- { frame, footer, list, extraNeed, refresh, setItem } (AuctionWindow.lua)
+function Post.BuildPanel(w, top)
+    win = w
+    -- (Its global name stays the old window's: the specs and the layout dump find it.)
+    d = CreateFrame("Frame", "SalvagerPostFrame", w)
+    d:SetPoint("TOPLEFT", w, "TOPLEFT", 0, -top)
+    d:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 0, 0)
 
     d.icon = d:CreateTexture(nil, "ARTWORK")
     d.icon:SetSize(28, 28)
@@ -504,15 +514,16 @@ local function build()
     }, "post.market")
     d.list:SetPoint("TOPLEFT", d, "TOPLEFT", 382, -70)
     d.list.margin = 382 + 14   -- (the form at its left: 350 px of prose that wraps, a layout constant)
-    d.extraNeed = function()
-        local w = 0
-        for _, l in ipairs(d.marketLines) do w = math.max(w, tonumber((l:GetStringWidth())) or 0) end
-        return math.ceil(384 + w + 14)
+    local extraNeed = function()
+        local most = 0
+        for _, l in ipairs(d.marketLines) do most = math.max(most, tonumber((l:GetStringWidth())) or 0) end
+        return math.ceil(384 + most + 14)
     end
     d.list:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -14, 44)
     -- The footer: at the left the two buttons that set the price, under the price; at the right end the main
-    -- action, Post, then Cancel, the last one (UI.md Actions 5, Controls 7).
-    local footer = W.Bar(d, "footer"):PlaceBottom(8, 14, 14)
+    -- action, Post, then Close, the last one (UI.md Actions 5, Controls 7). A footer of the window itself (its width
+    -- counts there, Widgets.ControlsWidth), shown with this tab.
+    local footer = W.Bar(w, "footer"):PlaceBottom(8, 14, 14)
     d.footer = footer
     d.toLowest = W.Button(footer, "Undercut lowest", 120, function()
         local s = Post.Suggest(d.itemID)
@@ -538,8 +549,8 @@ local function build()
             ns.Print("could not post: %s", tostring(why))
         end
     end)
-    local cancel = W.Button(footer, "Cancel", 90, function() d:Hide() end)
-    footer:AddRight(cancel, 90)
+    local close = W.Button(footer, "Close", 90, function() w:Hide() end)
+    footer:AddRight(close, 90)
     footer:AddRight(d.post, 100)
     -- A switched-off Post button says why.
     d.post:SetMotionScriptsWhileDisabled(true)
@@ -551,15 +562,16 @@ local function build()
         GameTooltip:Show()
     end)
     d.post:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    -- A post not answered yet is no longer followed once the window is gone.
-    d:HookScript("OnHide", function() Post.pending = nil end)
+    -- (A post not answered yet is no longer followed once the window is gone: AuctionWindow.lua.)
     d:Hide()
+    footer:Hide()
+    return { frame = d, footer = footer, list = d.list, extraNeed = extraNeed, refresh = recalc }
 end
 
 -- The Post button follows a purchase on its way, and a post that got no answer.
 local lastBlocked
 ns.OnTick(function()
-    if not (d and d:IsShown()) then return end
+    if not Post.Showing() then return end
     local blocked = Post.Blocked()
     if blocked ~= lastBlocked then
         lastBlocked = blocked
@@ -568,7 +580,7 @@ ns.OnTick(function()
 end)
 
 local function show(itemID, stale)
-    if not d then build() end
+    ns.Auction.Frame()
     local s = Post.Suggest(itemID)
     d.itemID, d.stale, d.confirm = itemID, stale, nil
     d.market, d.otherMarket = Post.Market(itemID), nil
@@ -576,16 +588,16 @@ local function show(itemID, stale)
     d.name:SetText(ns.MaterialName(itemID))
     d.qty:SetText(tostring(Post.BagCount(itemID)))
     d.price:Set(s.price)
-        d.duration:Update()
-    d:Show()
+    d.duration:Update()
+    ns.Auction.ShowTab(itemID, "sell")
     recalc()
 end
 
---- The Post button of a material: gets its price now, then opens the window.
+--- The Post button of a material: gets its price now, then opens the Sell tab. Away from the auction house, or with
+--- none in the bags, the tab opens at once with the last price, its Post button off with the reason.
 function Post.Open(itemID)
-    if not Data.MATERIAL_BY_ID[itemID] then return end
-    if not ns.Queue.open then ns.Print("open the auction house first") return end
-    if Post.BagCount(itemID) < 1 then ns.Print("no %s in your bags", ns.MaterialName(itemID)) return end
+    if not ns.Auction.CanSell(itemID) then return end
+    if not ns.Queue.open or Post.BagCount(itemID) < 1 then show(itemID, true) return end
     if Post.loading[itemID] then return end
     Post.loading[itemID] = true
     ns.Log("DEBUG", "post", "getting the price of " .. ns.MaterialName(itemID), { item = itemID })
@@ -602,7 +614,7 @@ function Post.Open(itemID)
         local pair = Data.ESSENCE_PAIR[itemID]
         if pair then
             ns.Prices.Refresh(pair.other, function(got)
-                if d and d:IsShown() and d.itemID == itemID then
+                if Post.Showing() and d.itemID == itemID then
                     d.otherMarket = got and Post.Market(pair.other) or nil
                     recalc()
                 end
@@ -611,7 +623,8 @@ function Post.Open(itemID)
     end)
 end
 
+-- The tab stays open away from the auction house (its Post button off, with the reason).
 ns.On("AUCTION_HOUSE_CLOSED", function()
     wipe(Post.loading)
-    if d then d:Hide() end
+    recalc()
 end)
