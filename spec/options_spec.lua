@@ -265,6 +265,34 @@ describe("The Options (SDD 133)", function()
         for _, t in ipairs(texts(page)) do assert.is_nil(t:find("%d %d%d%d"), t) end
     end)
 
+    it("leaves no control off without its reason, on every tab of the window and the game's panel (UI.md Actions 3)",
+        function()
+        local function walk(frame, out)
+            for _, c in ipairs(frame._children or {}) do
+                if c:IsVisible() and c.IsEnabled and not c:IsEnabled() then out[#out + 1] = c end
+                walk(c, out)
+            end
+            return out
+        end
+        _G.TSM_API = nil
+        _G.SalvagerBackup = nil                        -- (no copy yet: Restore backup is off)
+        local off = 0
+        for _, panel in ipairs({ win, _G.SalvagerOptionsPanel }) do
+            panel:Show()
+            for _, t in ipairs(ns.Options.TABS) do
+                local page = tab(panel, t[1])
+                ns.Options.Refresh(true)
+                for _, c in ipairs(walk(page, {})) do
+                    off = off + 1
+                    local reason = rawget(c, "reason")
+                    assert.is_true(type(reason) == "string" and reason ~= "", t[1] .. ": " .. tostring(c.text))
+                    if c.scripts.OnEnter then c.scripts.OnEnter(c) end   -- (its hover runs while off)
+                end
+            end
+        end
+        assert.is_true(off >= 3)   -- (the two TSM rows and Restore backup, before a copy)
+    end)
+
     it("shows and hides the mini panel and the minimap button from the Windows tab", function()
         local page = tab(win, "windows")
         ns.MiniPanel.Show()

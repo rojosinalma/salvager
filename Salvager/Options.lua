@@ -545,7 +545,7 @@ local function dataTab(page, s, refit)
     local restoreButton = W.Button(box, "Restore backup", 120, function() ns.Backup.AskRestore() end,
         "Puts the last copy of the ledger back (one is made before each clear). It asks first.")
     restoreButton:SetPoint("LEFT", box, "LEFT", 0, 0)
-    restoreButton:SetMotionScriptsWhileDisabled(true)
+    W.ReasonTip(restoreButton)   -- (off before the first copy: the reason on hover, UI.md Actions 3)
     local last = W.Label(box, "", HINT_FONT)
     last:SetPoint("LEFT", restoreButton, "RIGHT", 8, 0)
     local function boxWidth() return 120 + 8 + math.ceil(tw(last:GetText() or "", HINT_FONT)) end
@@ -564,6 +564,7 @@ local function dataTab(page, s, refit)
             count(#(ns.db.money.entries or {}))))
         local b = ns.Backup.Last()
         restoreButton:SetEnabled(b ~= nil)
+        restoreButton.reason = not b and "No copy yet: Clear history makes one before it deletes anything." or nil
         last:SetText(b and ("last copy: " .. ns.Date("%m-%d %H:%M", b.t)) or "no backup yet")
         box:SetWidth(boxWidth())
     end }
