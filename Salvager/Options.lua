@@ -1,6 +1,8 @@
--- Salvager: the options. The same controls are shown in two places:
+-- Salvager: the options, in five tabs (SDD 131): Scanning, Buying, Disenchant, Windows, Data. Each setting is one row:
+-- its name at the left (one column of names per tab), its control (one column of controls), and a grey line under it
+-- that says what it does; the help on hover says the rest. The same tabs are shown in two places:
 --   a window of its own (the Options button, the minimap button's right-click, /salv config), which
---   opens without closing anything; and
+--   opens without closing anything, as wide and as tall as the tab on show; and
 --   the game's AddOns settings (Esc > Options > AddOns > Salvager). The game closes other windows
 --   when its settings open, so the addon's own buttons do not go there.
 local _, ns = ...
@@ -11,7 +13,18 @@ local Options = {}
 ns.Options = Options
 
 local gamePanel, ownWindow, category
-local controls   -- the controls of the panel being filled (see populate)
+
+local LABEL_FONT, HINT_FONT = "GameFontHighlightSmall", "GameFontDisableSmall"
+local INSET = 12          -- the tab's page from the window's edges
+local ROW_X = 12          -- a row's name from the page's left edge (a heading is at 4)
+local COLUMN_GAP = 16     -- between the column of names and the column of controls
+local ROW_H, HINT_H, ROW_GAP, HEAD_H = 24, 13, 8, 22
+local SLIDER_W = 180
+local BIG = 20 * 1024 * 1024   -- saved data over this: the game loads it at every login (a grey warning)
+
+local function tw(text, font)
+    return W.TextWidth(text, font) or W.EstimateWidth(text)
+end
 
 local function changed(what, value)
     ns.Log("INFO", "options", string.format("option %s = %s", what, tostring(value)),
@@ -19,226 +32,534 @@ local function changed(what, value)
     ns.Fire("SALVAGER_SETTINGS")
 end
 
-local function numberBox(parent, label, width, get, set, help)
-    local l = W.Label(parent, label, "GameFontHighlightSmall")
+--- 5000 -> "5 000".
+local function grouped(n)
+    local s = tostring(math.floor(n))
+    while true do
+        local k
+        s, k = s:gsub("^(%d+)(%d%d%d)", "%1 %2")
+        if k == 0 then return s end
+    end
+end
+Options.Grouped = grouped
+
+-- The steps of the sliders (SDD 131). A 0 at the end is "Unlimited" (or "Never"), a 0 first "Off".
+local function steps(lo, hi, by, out)
+    out = out or {}
+    for v = lo, hi, by do out[#out + 1] = v end
+    return out
+end
+Options.LOG_STEPS = { 500, 1000, 2000, 3000, 5000, 7500, 10000, 15000, 20000, 0 }
+Options.DAY_STEPS = { 7, 14, 30, 60, 90, 180, 365, 0 }
+local RESCAN_STEPS = steps(5, 120, 5)
+RESCAN_STEPS[#RESCAN_STEPS + 1] = 0
+local UNIT_STEPS = steps(10, 100, 5, { 1, 2, 3, 4, 5 })
+local HIGHLIGHT_STEPS = steps(0, 200, 10)
+
+------------------------------------------------------------------ a tab's page: rows in two columns
+
+--- A page of settings (one tab): rows are added in order, then page:Layout() places them, the names in one column,
+--- the controls in the next. page.need: the width its widest row needs (from the page's left edge).
+local function newPage(panel, top)
+    local page = CreateFrame("Frame", nil, panel)
+    page.uiKind = "settings"   -- (a block of settings: the layout checks measure each of its lines)
+    page:SetPoint("TOPLEFT", panel, "TOPLEFT", INSET, -top)
+    page:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -INSET, -top)
+    page.items = {}
+    page.controls = {}
+
+    function page.Heading(_, text)
+        local h = W.Label(page, text, "GameFontNormal")
+        page.items[#page.items + 1] = { heading = h }
+        return h
+    end
+    --- A row: `name`, the `control` (`width` wide) and the grey `hint` lines under it (texts, or font strings the
+    --- caller fills: `{ fs }`). `help`: the hover help of the name. `after`: a text right of the control (a slider's
+    --- value), `afterW` wide.
+    function page.Row(_, name, control, width, hints, help, after, afterW)
+        local l = W.Label(page, name, LABEL_FONT)
+        l:SetJustifyH("LEFT")
+        if help then W.HelpArea(page, l, name, help) end
+        local lines = {}
+        for _, h in ipairs(hints or {}) do
+            local fs = type(h) == "table" and h[1] or W.Label(page, h, HINT_FONT)
+            fs:SetJustifyH("LEFT")
+            fs:SetWordWrap(false)
+            lines[#lines + 1] = fs
+        end
+        local row = { label = l, control = control, width = width, hints = lines, after = after, afterW = afterW or 0 }
+        page.items[#page.items + 1] = row
+        return row
+    end
+
+    function page.Layout()
+        local col = 0
+        for _, it in ipairs(page.items) do
+            if it.label then col = math.max(col, tw(it.label:GetText(), LABEL_FONT)) end
+        end
+        col = math.ceil(col)
+        page.column = ROW_X + col + COLUMN_GAP
+        local y, first = 0, true
+        for _, it in ipairs(page.items) do
+            if it.heading then
+                y = y - (first and 0 or 6)
+                it.heading:ClearAllPoints()
+                it.heading:SetPoint("TOPLEFT", page, "TOPLEFT", 4, y)
+                y = y - HEAD_H
+            else
+                local mid = y - ROW_H / 2
+                it.label:ClearAllPoints()
+                it.label:SetPoint("LEFT", page, "TOPLEFT", ROW_X, mid)
+                it.control:ClearAllPoints()
+                it.control:SetPoint("LEFT", page, "TOPLEFT", page.column, mid)
+                y = y - ROW_H
+                for _, h in ipairs(it.hints) do
+                    h:ClearAllPoints()
+                    h:SetPoint("TOPLEFT", page, "TOPLEFT", ROW_X, y)
+                    y = y - HINT_H
+                end
+                y = y - ROW_GAP
+            end
+            first = false
+        end
+        page.height = -y
+        page:SetHeight(page.height)
+        page.Measure()
+    end
+    --- The width the widest row needs now (its texts measured as they read now).
+    function page.Measure()
+        local need = 0
+        for _, it in ipairs(page.items) do
+            if it.heading then
+                need = math.max(need, 4 + tw(it.heading:GetText(), "GameFontNormal"))
+            else
+                local w = it.width
+                if type(w) == "function" then w = w() end
+                need = math.max(need, page.column + w + (it.after and (10 + it.afterW) or 0))
+                for _, h in ipairs(it.hints) do need = math.max(need, ROW_X + tw(h:GetText() or "", HINT_FONT)) end
+            end
+        end
+        page.need = math.ceil(need) + 4
+        return page.need
+    end
+    return page
+end
+
+-- A number box (exact values: item levels, required levels).
+local function numberBox(parent, width, get, set, title, help, controls)
     local e = W.Edit(parent, width, false)
-    e:SetPoint("LEFT", l, "RIGHT", 10, 0)
     e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     e:SetScript("OnEditFocusLost", function(self)
         local n = tonumber(self:GetText())
         if n then set(n) end
         self:SetText(tostring(get()))
     end)
-    if help then W.Tooltip(e, label, help) end
+    if help then W.Tooltip(e, title, help) end
     e.refresh = function() if not e:HasFocus() then e:SetText(tostring(get())) end end
     controls[#controls + 1] = e
-    return l, e
+    return e
 end
 
---- Fills `panel` with the option controls. `standalone` = the addon's own window (it has a title bar).
-local function populate(panel, standalone)
-    local s = ns.db.settings
-    controls = {}
-    panel.controls = controls
-    local y = standalone and -32 or -16
-    local function at(region, x, gap)
-        y = y - (gap or 0)
-        region:SetPoint("TOPLEFT", panel, "TOPLEFT", x or 16, y)
-        y = y - 26
-    end
-    local function heading(text)
-        local h = W.Label(panel, text, "GameFontNormal")
-        at(h, 16, 10)
-    end
+-- "from [  ] to [  ]": two number boxes in one control.
+local BOX_W = 40
+local function rangeBoxes(page, getLo, setLo, getHi, setHi, title, helpLo, helpHi)
+    local box = CreateFrame("Frame", nil, page)
+    local lo = numberBox(box, BOX_W, getLo, setLo, title, helpLo, page.controls)
+    lo:SetPoint("LEFT", box, "LEFT", 6, 0)   -- (the box's art reaches 5 px left of it)
+    local to = W.Label(box, "to", LABEL_FONT)
+    to:SetPoint("LEFT", lo, "RIGHT", 10, 0)
+    local hi = numberBox(box, BOX_W, getHi, setHi, title, helpHi, page.controls)
+    hi:SetPoint("LEFT", to, "RIGHT", 12, 0)
+    local w = 6 + BOX_W + 10 + math.ceil(tw("to", LABEL_FONT)) + 12 + BOX_W
+    box:SetSize(w, 22)
+    box.lo, box.hi = lo, hi
+    return box, w
+end
 
-    if not standalone then
-        local title = W.Label(panel, "Salvager", "GameFontNormalLarge")
-        at(title)
-    end
-    local sub = W.Label(panel, "Disenchant trading: what gear to buy, and what your materials cost you.",
-        "GameFontHighlightSmall")
-    at(sub, 16, -8)
+-- A check box alone in the column of controls (its name is the row's): as the game's own settings.
+local function checkBox(page, title, help, onClick)
+    local c = W.Check(page, "", nil, onClick)
+    if help then W.Tooltip(c, title, help) end
+    return c, 24
+end
 
-    -- (What the main window sets is not here: gear, quality, min profit, max price, the Arcane Salvager bonus,
-    -- cautious pricing, item levels, Show top (the gear each scan searches).)
-    heading("Scanning")
-    local minL, minE = numberBox(panel, "Required level from", 36,
+------------------------------------------------------------------ the tabs
+
+local TABS = {
+    { "scanning", "Scanning", "What Play and the scans look at, and how often." },
+    { "buying", "Buying", "How the deals are valued and marked, and the macros." },
+    { "disenchant", "Disenchant", "Which gear the Disenchant panel offers, and when it opens." },
+    { "windows", "Windows", "The clock of the times shown, and which windows and buttons show." },
+    { "data", "Data", "How much the addon keeps, its size, and the history with its backups." },
+}
+Options.TABS = TABS
+
+local function scanningTab(page, s)
+    page:Heading("Gear scan")
+    local levels, lw = rangeBoxes(page,
         function() return s.minLevel end, function(n) s.minLevel = math.max(0, math.floor(n)) changed("minLevel", n) end,
-        "0 and 0 = all levels. The auction house filters by required level.")
-    at(minL, 24)
-    local toL = numberBox(panel, "to", 36,
-        function() return s.maxLevel end, function(n) s.maxLevel = math.max(0, math.floor(n)) changed("maxLevel", n) end)
-    toL:SetPoint("LEFT", minE, "RIGHT", 12, 0)
-
-    local liveL = numberBox(panel, "Play, Live: rest between rounds (seconds)", 36,
-        function() return s.liveInterval end,
-        function(n) s.liveInterval = math.max(3, math.floor(n)) changed("liveInterval", s.liveInterval) end,
+        function() return s.maxLevel end, function(n) s.maxLevel = math.max(0, math.floor(n)) changed("maxLevel", n) end,
+        "Required level", "The lowest required level the gear scan asks the auction house for. 0 and 0 = all levels.",
+        "The highest required level the gear scan asks for. 0 and 0 = all levels.")
+    page:Row("Required level", levels, lw, { "0 and 0 = all levels. The auction house filters by it." },
+        "The auction house filters the gear by the level a character needs to wear it.")
+    page.levels = levels
+    local function seconds(v) return v .. " s" end
+    local live = W.Slider(page, SLIDER_W, steps(3, 30, 1), function() return s.liveInterval end,
+        function(v) s.liveInterval = math.max(3, v) changed("liveInterval", s.liveInterval) end, seconds, nil,
         "Play's Live scan: how long it waits after a round before the next one. The auction house is free for your Buy "
-            .. "clicks while it waits. 3 or more.")
-    at(liveL, 24)
-    local intL = numberBox(panel, "Play, full rounds: scan the gear every (seconds)", 36,
-        function() return s.autoInterval end,
-        function(n) s.autoInterval = math.max(5, math.floor(n)) changed("autoInterval", s.autoInterval) end,
-        "When the auction house does not sort the listings by price, Play reads every page instead: this often. "
-            .. "5 or more.")
-    at(intL, 24)
+            .. "clicks while it waits.", "Rest between Live rounds")
+    page:Row("Rest between Live rounds", live, SLIDER_W, { "Play waits this long; your Buy clicks go through meanwhile." },
+        "Play's Live scan rests between its rounds. A longer rest leaves the auction house free longer, a shorter one "
+            .. "sees new auctions sooner.", live.valueText, live.valueWidth)
+    local full = W.Slider(page, SLIDER_W, steps(5, 120, 5), function() return s.autoInterval end,
+        function(v) s.autoInterval = math.max(5, v) changed("autoInterval", s.autoInterval) end, seconds, nil,
+        "When the auction house does not sort the listings by price, Play reads every page instead: this often.",
+        "Full round every")
+    page:Row("Full round every", full, SLIDER_W, { "When the auction house does not sort by price, Play reads every page." },
+        "Play falls back to full rounds where the Live scan cannot work: each reads every page of the gear.",
+        full.valueText, full.valueWidth)
 
-    local rescanL = numberBox(panel, "Play: scan material prices again after (minutes, 0 = never)", 36,
-        function() return s.priceRescan end,
-        function(n) s.priceRescan = math.max(0, math.floor(n)) changed("priceRescan", s.priceRescan) end,
+    page:Heading("Material prices")
+    local rescan = W.Slider(page, SLIDER_W, RESCAN_STEPS, function() return s.priceRescan end,
+        function(v) s.priceRescan = v changed("priceRescan", v) end,
+        function(v) return v == 0 and "Never" or (v .. " min") end, nil,
         "While Play runs, the material prices are scanned again before a gear scan when they are older than this. "
-            .. "A material scan takes about 20 seconds. 10 minutes suits prices that move a few percent per hour.")
-    at(rescanL, 24)
+            .. "A material scan takes about 20 seconds. 10 minutes suits prices that move a few percent per hour.",
+        "Scan prices again after")
+    page:Row("Scan prices again after", rescan, SLIDER_W, { "While Play runs, before a gear scan. A scan takes about 20 s." },
+        "Never: Play does not scan the material prices by itself; Scan once does.", rescan.valueText, rescan.valueWidth)
+    local units = W.Slider(page, SLIDER_W, UNIT_STEPS, function() return s.priceUnits end,
+        function(v) s.priceUnits = math.max(1, v) changed("priceUnits", s.priceUnits) end,
+        function(v) return v == 1 and "1 unit" or (v .. " units") end, nil,
+        "A material's price is the average of this many of the cheapest units listed (your own listings left out). "
+            .. "More units = a price that one cheap listing moves less.", "Price from the cheapest")
+    page:Row("Price from the cheapest", units, SLIDER_W, { "A material's price: the average of these cheapest units." },
+        "More units = a price that one cheap listing moves less.", units.valueText, units.valueWidth)
+    page.sliders = { live = live, full = full, rescan = rescan, units = units }
+    for _, sl in pairs(page.sliders) do page.controls[#page.controls + 1] = { refresh = sl.Update } end
+end
 
-    -- (The bonus in the buy prices is the main window's "Arcane Salvager" box since 0.4.0: a setting of the scan.)
-    heading("Arcane Salvager")
-    local chL = numberBox(panel, "Starting chance of one extra dust or essence (%)", 36,
-        function() return math.floor(s.salvagerChance * 100 + 0.5) end,
-        function(n) s.salvagerChance = math.min(100, math.max(0, n)) / 100 changed("salvagerChance", s.salvagerChance) end,
+local function buyingTab(page, s)
+    page:Heading("Arcane Salvager")
+    local chance = W.Slider(page, SLIDER_W, steps(0, 100, 5), function() return math.floor(s.salvagerChance * 100 + 0.5) end,
+        function(v) s.salvagerChance = v / 100 changed("salvagerChance", s.salvagerChance) end,
+        function(v) return v .. "%" end, nil,
         "Where your results with the Salvager are few, the forecast starts from this chance (community data: 50%). "
-            .. "Your own results take over as they grow. " .. ns.LEARNING_LINES[1] .. " " .. ns.LEARNING_LINES[2])
-    at(chL, 24)
+            .. "Your own results take over as they grow. " .. ns.LEARNING_LINES[1] .. " " .. ns.LEARNING_LINES[2],
+        "Starting chance")
+    page:Row("Starting chance", chance, SLIDER_W, { "Of one extra dust or essence, while your own results are few." },
+        "The Salvager's extra unit: where your results with it are few, the forecast starts from this chance.",
+        chance.valueText, chance.valueWidth)
+    page:Heading("Gear list")
+    local high = W.Slider(page, SLIDER_W, HIGHLIGHT_STEPS, function() return s.highlightReturn end,
+        function(v) s.highlightReturn = v changed("highlightReturn", v) end,
+        function(v) return v == 0 and "Off" or (v .. "%") end, nil,
+        "The Gear list marks a deal whose average return is this or more (orange, with \"!\" after its buyout): "
+            .. "check it before you buy. Off: no mark.", "Highlight returns from")
+    page:Row("Highlight returns from", high, SLIDER_W, { "Such a deal is orange with \"!\" after its buyout: check it first." },
+        "An unusually high average return is often a mistake in the data: a price that is old, or an item level read "
+            .. "wrong.", high.valueText, high.valueWidth)
+    page.sliders = { chance = chance, high = high }
+    for _, sl in pairs(page.sliders) do page.controls[#page.controls + 1] = { refresh = sl.Update } end
+    page:Heading("Macros")
+    -- The two macros (SDD 127): made once at the first login; this makes a deleted one again.
+    local macros = W.Button(page, "Create the macros again", 170, function() ns.Macros.Create(true) end,
+        "Makes the macros Salvager Buy (clicks Buy Top) and Salvager DE (clicks the Disenchant button) where one is "
+            .. "missing, as account macros. One you changed is left as it is. Drag them from /macro to your bars, or "
+            .. "bind them to keys.\n\nIn combat the game keeps the Disenchant button as it was: the macro casts on the "
+            .. "piece it aimed at before the fight, or does nothing.")
+    page:Row("Macros", macros, 170, { "Salvager Buy and Salvager DE, where one is missing (/macro)." },
+        "Made once at your first login; this makes a deleted one again.")
+end
 
+local function disenchantTab(page, s)
     -- Which bought gear the Disenchant panel offers (SDD 112b): it never offers gear you did not buy.
-    heading("Disenchant panel")
+    page:Heading("Disenchant panel")
     local dx = s.disenchantFilter
-    local function dChanged(what) changed("disenchantFilter." .. what, true) if ns.DisenchantPanel then
-        ns.DisenchantPanel.Refresh() end end
+    local function dChanged(what)
+        changed("disenchantFilter." .. what, true)
+        if ns.DisenchantPanel then ns.DisenchantPanel.Refresh() end
+    end
     -- At least one stays ticked (as in every filter).
     local function lastOne(set, v)
         for k, on in pairs(set) do if on and k ~= v then return false end end
         return true
     end
-    local dqL = W.Label(panel, "Quality", "GameFontHighlightSmall")
-    at(dqL, 24)
-    local dq = W.Dropdown(panel, 200, { { 2, "|cff1eff00Uncommon|r" }, { 3, "|cff0070ddRare|r" }, { 4, "|cffa335eeEpic|r" } },
+    local dq = W.Dropdown(page, 200, { { 2, "|cff1eff00Uncommon|r" }, { 3, "|cff0070ddRare|r" }, { 4, "|cffa335eeEpic|r" } },
         function(v) return dx.qualities[v] and true or false end,
         function(v, on)
             if not on and lastOne(dx.qualities, v) then return end
             dx.qualities[v] = on or false
             dChanged("qualities")
         end, "Which qualities of the gear you bought the Disenchant panel offers.", "Quality")
-    dq:SetPoint("LEFT", dqL, "RIGHT", 12, 0)
-    local dgL = W.Label(panel, "Gear", "GameFontHighlightSmall")
-    dgL:SetPoint("LEFT", dq, "RIGHT", 20, 0)
-    local dg = W.Dropdown(panel, 140, { { 4, "Armor" }, { 2, "Weapons" } },
+    page:Row("Quality", dq, 200, { "The qualities of your bought gear it offers." })
+    local dg = W.Dropdown(page, 140, { { 4, "Armor" }, { 2, "Weapons" } },
         function(v) return dx.classes[v] and true or false end,
         function(v, on)
             if not on and lastOne(dx.classes, v) then return end
             dx.classes[v] = on or false
             dChanged("classes")
         end, "Which gear types the Disenchant panel offers.", "Gear")
-    dg:SetPoint("LEFT", dgL, "RIGHT", 12, 0)
-    local dMinL, dMinE = numberBox(panel, "Item level from", 36,
-        function() return dx.minIlvl end,
-        function(n) dx.minIlvl = math.max(0, math.floor(n)) dChanged("minIlvl") end,
-        "The lowest item level the Disenchant panel offers. 0 = no limit.")
-    at(dMinL, 24)
-    local dToL = numberBox(panel, "to", 36,
-        function() return dx.maxIlvl end,
-        function(n) dx.maxIlvl = math.max(0, math.floor(n)) dChanged("maxIlvl") end,
+    page:Row("Gear", dg, 140, { "Armor, weapons or both." })
+    local levels, lw = rangeBoxes(page,
+        function() return dx.minIlvl end, function(n) dx.minIlvl = math.max(0, math.floor(n)) dChanged("minIlvl") end,
+        function() return dx.maxIlvl end, function(n) dx.maxIlvl = math.max(0, math.floor(n)) dChanged("maxIlvl") end,
+        "Item level", "The lowest item level the Disenchant panel offers. 0 = no limit.",
         "The highest item level the Disenchant panel offers. 0 = no limit.")
-    dToL:SetPoint("LEFT", dMinE, "RIGHT", 12, 0)
-    local dHint = W.Label(panel, "0 = no limit. The panel only ever offers gear you bought.", "GameFontDisableSmall")
-    at(dHint, 24, -6)
-    local dAuto = W.Check(panel, "Open the Disenchant panel when bought gear arrives in your bags",
+    page:Row("Item level", levels, lw, { "0 = no limit. It only ever offers gear you bought." })
+    page.levels = levels
+    local dAuto = checkBox(page, "Open by itself",
         "It opens once when a batch arrives: the first pieces of your purchases land in your bags. Closed, it stays "
             .. "closed until that batch is done. Not in a fight: then it opens when the fight ends. The mini panel, "
             .. "/salv disenchant and the Salvager DE macro work either way.",
         function(on) s.disenchantAutoOpen = on changed("disenchantAutoOpen", on) end)
-    at(dAuto, 20)
-    panel.disenchantAutoBox = dAuto   -- (the specs click it)
-    controls[#controls + 1] = { refresh = function()
+    page:Row("Open by itself", dAuto, 24, { "When bought gear arrives in your bags: once per batch." })
+    page.disenchantAutoBox = dAuto
+    page.controls[#page.controls + 1] = { refresh = function()
         dq:Update() dg:Update() dAuto:SetChecked(s.disenchantAutoOpen ~= false)
     end }
+end
 
-    heading("Prices and window")
-    local unL = numberBox(panel, "Material price = average of the cheapest units", 36,
-        function() return s.priceUnits end,
-        function(n) s.priceUnits = math.max(1, math.floor(n)) changed("priceUnits", s.priceUnits) end,
-        "More units = a price that one cheap listing moves less.")
-    at(unL, 24)
-    local hiL = numberBox(panel, "Highlight returns from (%)", 36,
-        function() return s.highlightReturn end,
-        function(n) s.highlightReturn = math.max(0, math.floor(n)) changed("highlightReturn", s.highlightReturn) end,
-        "The Gear list marks a deal whose average return is this or more (orange, with \"!\" after its buyout): "
-            .. "check it before you buy. 0 = off.")
-    at(hiL, 24)
+local function windowsTab(page, s)
+    page:Heading("Times")
     -- The clock of every time shown (SDD 110): one choice.
     local TIMES_HELP = "Local time: your computer's clock. Server time: the realm's clock, read at login and every "
         .. "hour. Every time and day in the windows, the log and the chat follows it; what is saved does not change."
-    local timesL = W.Label(panel, "Times shown in", "GameFontHighlightSmall")
-    at(timesL, 24)
     local times
-    times = W.Dropdown(panel, 220, { { "local", "Local time (your computer)" }, { "server", "Server time (the realm)" } },
+    times = W.Dropdown(page, 220, { { "local", "Local time (your computer)" }, { "server", "Server time (the realm)" } },
         function(v) return s.timeZone == v end,
         function(v)
             times:Close()
             if s.timeZone == v then times:Update() return end
             s.timeZone = v
             changed("timeZone", v)
-                end, TIMES_HELP, "Times shown in", nil, true)
-    times:SetPoint("LEFT", timesL, "RIGHT", 12, 0)
-    panel.timesDrop = times
-    controls[#controls + 1] = { refresh = function() times:Update() end }
-    local autoOpen = W.Check(panel, "Open the window with the auction house", nil,
+        end, TIMES_HELP, "Times shown in", nil, true)
+    page:Row("Times shown in", times, 220, { "Every time and day in the windows, the log and the chat." })
+    page.timesDrop = times
+    page:Heading("Opening")
+    local autoOpen = checkBox(page, "Open with the auction house", "The main window opens when you open the auction house.",
         function(on) s.autoOpen = on changed("autoOpen", on) end)
-    at(autoOpen, 20)
-    local restore = W.Check(panel, "and reopen the windows that were open last time",
+    page:Row("Open with the auction house", autoOpen, 24, { "The main window opens with it." })
+    local restore = checkBox(page, "Reopen windows",
         "Open is remembered from the buttons, the commands and a window's X. Escape and leaving the auction house "
             .. "close everything at once and do not change it.",
         function(on) s.restoreWindows = on changed("restoreWindows", on) end)
-    at(restore, 36)
-    local mini = W.Check(panel, "Show the minimap button", nil,
+    page:Row("Reopen windows", restore, 24, { "With the main window, the windows that were open last time." })
+    page:Heading("Buttons")
+    local mini = checkBox(page, "Minimap button", "Left click: the main window. Right click: these options. Shift + left "
+        .. "click: shows or hides the mini panel.",
         function(on) s.minimap.hide = not on changed("minimap", on) end)
-    at(mini, 20)
-    controls[#controls + 1] = { refresh = function()
+    page:Row("Minimap button", mini, 24, { "Right click: these options. Shift + left click: the mini panel." })
+    local function miniShown()
+        local f = ns.MiniPanel and ns.MiniPanel.Frame()
+        if f then return f:IsShown() and true or false end
+        return not (ns.db.windows.mini and ns.db.windows.mini.open == false)
+    end
+    local panelBox = checkBox(page, "Mini panel", "The small window with a button for each Salvager window. Its X hides "
+        .. "it too; it stays as you left it.",
+        function(on)
+            if on then ns.MiniPanel.Show() else ns.MiniPanel.Hide() end
+            changed("miniPanel", on)
+        end)
+    page:Row("Mini panel", panelBox, 24, { "The buttons of the windows, at the auction house and away from it." })
+    page.miniBox = panelBox
+    page.controls[#page.controls + 1] = { refresh = function()
+        times:Update()
         autoOpen:SetChecked(s.autoOpen) restore:SetChecked(s.restoreWindows) mini:SetChecked(not s.minimap.hide)
+        panelBox:SetChecked(miniShown())
     end }
-    -- The two macros (SDD 127): made once at the first login; this makes a deleted one again.
-    local macros = W.Button(panel, "Create the macros again", 170, function() ns.Macros.Create(true) end,
-        "Makes the macros Salvager Buy (clicks Buy Top) and Salvager DE (clicks the Disenchant button) where one is "
-            .. "missing, as account macros. One you changed is left as it is. Drag them from /macro to your bars, or "
-            .. "bind them to keys.\n\nIn combat the game keeps the Disenchant button as it was: the macro casts on the "
-            .. "piece it aimed at before the fight, or does nothing.")
-    macros:SetPoint("LEFT", mini.label, "RIGHT", 24, 0)
+end
 
-    heading("Data")
-    -- How much the addon keeps on disk, and the history with its backups.
-    local size = W.Label(panel, "", "GameFontHighlightSmall")
-    size:SetWidth(520)
-    size:SetJustifyH("LEFT")
-    size:SetWordWrap(false)
-    at(size, 20)
-    local clear = W.Button(panel, "Clear history", 110, function() StaticPopup_Show("SALVAGER_CLEAR_LEDGER") end,
+------------------------------------------------------------------ the Data tab: what is kept, and its size
+
+--- What the saved data holds now, measured once when the Options show (the size walks the whole saved data):
+--- the log's bytes and lines, the full records' bytes (disenchants, sales, posts) and the days they span.
+local measured
+function Options.Measure(now)
+    now = now or time()
+    local Util = ns.Util
+    local log = ns.db.log
+    local first = log[1] and type(log[1]) == "table" and log[1].t or nil
+    local L = ns.db.ledger
+    local oldest
+    for _, list in ipairs({ L.disenchants or {}, L.sales or {}, ns.db.posted or {} }) do
+        for _, r in ipairs(list) do if r.t and (not oldest or r.t < oldest) then oldest = r.t end end
+    end
+    local data, backups = ns.Backup.Sizes()
+    measured = {
+        now = now, data = data, backups = backups,
+        logBytes = Util.SavedSize(log), logLines = #log,
+        logDays = first and math.max(1, (now - first) / 86400) or nil,
+        fullBytes = Util.SavedSize(L.disenchants or {}) + Util.SavedSize(L.sales or {}) + Util.SavedSize(ns.db.posted or {}),
+        fullDays = oldest and math.max(1, (now - oldest) / 86400) or nil,
+    }
+    return measured
+end
+
+--- The size lines of a slider of the Data tab at `value` (0 = unlimited): the size now and at that setting, and
+--- the warning when the saved data would pass BIG. @return string size, string warning ("" = none)
+function Options.SizeLines(which, value, m)
+    m = m or measured or Options.Measure()
+    local F = ns.Util.FormatBytes
+    local now, each, perDay, what
+    if which == "log" then
+        now = string.format("Now %s (%s lines).", F(m.logBytes), grouped(m.logLines))
+        if m.logLines == 0 then return now, "" end
+        each = m.logBytes / m.logLines
+        perDay = m.logDays and each * m.logLines / m.logDays or nil
+        what = value > 0 and each * value or nil
+    else
+        local days = m.fullDays and math.floor(m.fullDays + 0.5) or 0
+        now = string.format("Now %s (the full records of %d day%s).", F(m.fullBytes), days, days == 1 and "" or "s")
+        if not m.fullDays or m.fullBytes <= 0 then return now, "" end
+        perDay = m.fullBytes / m.fullDays
+        what = value > 0 and perDay * value or nil
+    end
+    local part = which == "log" and m.logBytes or m.fullBytes
+    if what then
+        local total = m.data - part + what
+        local line = string.format("%s At %s: about %s.", now,
+            which == "log" and (grouped(value) .. " lines") or (value .. " days"), F(what))
+        return line, total > BIG and string.format("Saved data about %s: the game loads all of it at every login.",
+            F(total)) or ""
+    end
+    if not perDay then return now, "" end
+    local year = m.data - part + perDay * 365
+    return string.format("%s Unlimited: it grows about %s a day.", now, F(perDay)),
+        year > BIG and string.format("In a year about %s: the game loads all of it at every login.", F(year)) or ""
+end
+
+local function dataTab(page, s, refit)
+    page:Heading("Kept")
+    local logSize, logWarn = W.Label(page, "", HINT_FONT), W.Label(page, "", HINT_FONT)
+    local function lines(v) return v == 0 and "Unlimited" or grouped(v) end
+    local logSlider = W.Slider(page, SLIDER_W, Options.LOG_STEPS, function() return s.logLines end,
+        function(v) s.logLines = v changed("logLines", v) end, lines,
+        function(v)
+            local a, b = Options.SizeLines("log", v)
+            logSize:SetText(a) logWarn:SetText(b)
+            refit()
+        end,
+        "The Log window's records: past this many the oldest go first, at the next line. Unlimited: none go; the "
+            .. "saved data grows by the log's lines each day.", "Log lines kept")
+    page:Row("Log lines kept", logSlider, SLIDER_W, { "The oldest lines go first.", { logSize }, { logWarn } },
+        "The log is what the addon did (the Log window, /salv log export).", logSlider.valueText, logSlider.valueWidth)
+    local daySize, dayWarn = W.Label(page, "", HINT_FONT), W.Label(page, "", HINT_FONT)
+    local function days(v) return v == 0 and "Unlimited" or (v .. " days") end
+    local daySlider = W.Slider(page, SLIDER_W, Options.DAY_STEPS, function() return s.fullDays end,
+        function(v)
+            s.fullDays = v
+            changed("fullDays", v)
+            -- (A shorter time rolls up the older records now, as the hourly roll-up would.)
+            local r = ns.RollUp()
+            if r and r.disenchants + r.sales + r.posts + r.merged > 0 then ns.Fire("SALVAGER_LEDGER") end
+        end, days,
+        function(v)
+            local a, b = Options.SizeLines("full", v)
+            daySize:SetText(a) dayWarn:SetText(b)
+            refit()
+        end,
+        "Disenchants, sales and posts are kept one by one this long. Older ones are rolled up per day: every total "
+            .. "and what the forecasts learn stay, the single records go (the lists of records show the full ones). "
+            .. "Unlimited: nothing is rolled up. Purchases still waiting for their mail, or never disenchanted, go after "
+            .. "30 days whatever this says.", "Days kept in full")
+    page:Row("Days kept in full", daySlider, SLIDER_W,
+        { "Older records are rolled up per day: the totals stay.", { daySize }, { dayWarn } },
+        "The full records: your disenchants, sales and posts, one by one.", daySlider.valueText, daySlider.valueWidth)
+    page.logSlider, page.daySlider = logSlider, daySlider
+
+    page:Heading("Saved data")
+    local size = W.Label(page, "", LABEL_FONT)
+    local sizeHint = W.Label(page, "", HINT_FONT)
+    page:Row("Size", size, function() return tw(size:GetText() or "", LABEL_FONT) end, { { sizeHint } },
+        "About what the game writes to its saved variables file for Salvager (SalvagerDB), and the backups beside it "
+            .. "(SalvagerBackup).")
+    local box = CreateFrame("Frame", nil, page)
+    local clear = W.Button(box, "Clear history", 110, function() StaticPopup_Show("SALVAGER_CLEAR_LEDGER") end,
         "Deletes every purchase, disenchant and sale record. Your stock and its costs stay, and so do purchases not "
             .. "disenchanted yet. It asks first, and keeps a copy you can restore.")
-    at(clear, 28)
-    local restoreButton = W.Button(panel, "Restore backup", 120, function() ns.Backup.AskRestore() end,
+    clear:SetPoint("LEFT", box, "LEFT", 0, 0)
+    local restoreButton = W.Button(box, "Restore backup", 120, function() ns.Backup.AskRestore() end,
         "Puts the last copy of the ledger back (one is made before each clear). It asks first.")
     restoreButton:SetPoint("LEFT", clear, "RIGHT", 8, 0)
     restoreButton:SetMotionScriptsWhileDisabled(true)
-    local last = W.Label(panel, "", "GameFontDisableSmall")
+    local last = W.Label(box, "", HINT_FONT)
     last:SetPoint("LEFT", restoreButton, "RIGHT", 8, 0)
+    local function boxWidth() return 110 + 8 + 120 + 8 + math.ceil(tw(last:GetText() or "", HINT_FONT)) end
+    box:SetSize(boxWidth(), 22)
+    page:Row("History", box, boxWidth, { "Clear asks first and keeps a copy; Restore puts the last copy back." })
     -- (The size walks the whole saved data: on show only, not on every settings change.)
-    controls[#controls + 1] = { onShow = true, refresh = function()
-        local data, backups = ns.Backup.Sizes()
-        size:SetText(string.format("Saved data: about %s (log %d lines, gold journal %d changes). Backups: %s.",
-            ns.Util.FormatBytes(data), #ns.db.log, #(ns.db.money.entries or {}), ns.Util.FormatBytes(backups)))
+    page.controls[#page.controls + 1] = { onShow = true, refresh = function()
+        local m = Options.Measure()
+        size:SetText(string.format("about %s, backups %s", ns.Util.FormatBytes(m.data), ns.Util.FormatBytes(m.backups)))
+        sizeHint:SetText(string.format("Log %s lines, gold journal %s changes.", grouped(#ns.db.log),
+            grouped(#(ns.db.money.entries or {}))))
         local b = ns.Backup.Last()
         restoreButton:SetEnabled(b ~= nil)
         last:SetText(b and ("last copy: " .. ns.Date("%m-%d %H:%M", b.t)) or "no backup yet")
+        box:SetWidth(boxWidth())
     end }
+    page.controls[#page.controls + 1] = { refresh = function() logSlider.Update() daySlider.Update() end }
+end
 
+local BUILD = { scanning = scanningTab, buying = buyingTab, disenchant = disenchantTab, windows = windowsTab,
+    data = dataTab }
+
+------------------------------------------------------------------ the panel: tabs over the pages
+
+--- Fills `panel` with the tabs and their pages. `standalone` = the addon's own window (it has a title bar and fits
+--- the tab on show); else the game's AddOns settings (its title, and a button to open Salvager).
+local function populate(panel, standalone)
+    local s = ns.db.settings
+    panel.pages, panel.tabs, panel.controls = {}, {}, {}
+    local saved = standalone and ns.db.windows.options or {}
+    local tabsTop = 28
     if not standalone then
+        local title = W.Label(panel, "Salvager", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, -16)
         local open = W.Button(panel, "Open Salvager", 120, function() ns.UI.Show() end)
-        at(open, 24, 8)
+        open:SetPoint("LEFT", title, "RIGHT", 16, 0)
+        tabsTop = 44
     end
+    local bar = W.Bar(panel, "tabs"):Place(tabsTop, INSET, INSET)
+    panel.tabBar = bar
+    local pageTop = tabsTop + 30 + 10
+    local function fit()
+        local page = panel.pages[panel.tab]
+        if not (standalone and page and page.need) then return end
+        page.Measure()
+        local width = math.max(W.ControlsWidth(panel), page.need + 2 * INSET)
+        panel.FitWidth(math.ceil(width))
+        panel:SetHeight(pageTop + page.height + 30)   -- (and the version line under it)
+    end
+    local function pick(key)
+        panel.tab = key
+        if standalone then saved.tab = key end
+        for k, page in pairs(panel.pages) do page:SetShown(k == key) end
+        for k, t in pairs(panel.tabs) do t:SetSelected(k == key) end
+        fit()
+    end
+    panel.Select = pick
+    for _, t in ipairs(TABS) do
+        local tab = W.Tab(bar, t[2], function() pick(t[1]) end, t[3])
+        bar:Add(tab)
+        panel.tabs[t[1]] = tab
+        local page = newPage(panel, pageTop)
+        BUILD[t[1]](page, s, fit)
+        page.Layout()
+        for _, c in ipairs(page.controls) do panel.controls[#panel.controls + 1] = c end
+        panel.pages[t[1]] = page
+        page:Hide()
+    end
+    -- (The specs reach these controls.)
+    panel.disenchantAutoBox = panel.pages.disenchant.disenchantAutoBox
+    panel.timesDrop = panel.pages.windows.timesDrop
 
     local version = W.Label(panel, "Version " .. ns.VERSION, "GameFontDisableSmall")
     version:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 16, 16)
-    panel.contentHeight = -y
-    panel:SetScript("OnShow", function() Options.Refresh(true) end)
+    panel:SetScript("OnShow", function() Options.Refresh(true) fit() end)
+    pick(BUILD[saved.tab or ""] and saved.tab or "scanning")
 end
 
 local function refresh(panel, shown)
@@ -254,16 +575,18 @@ function Options.Refresh(shown)
     refresh(ownWindow, shown)
 end
 
---- Opens the addon's own options window. Nothing else closes.
+--- Opens the addon's own options window (on the tab seen last). Nothing else closes.
 function Options.Open()
     if not ownWindow then
-        ownWindow = W.Window("SalvagerOptionsFrame", "Salvager Options", "options", 560, 706, 560, 706, true)
+        ownWindow = W.Window("SalvagerOptionsFrame", "Salvager Options", "options", 560, 400, 560, 400, true)
         populate(ownWindow, true)
-        ownWindow:SetHeight(ownWindow.contentHeight + 44)   -- as tall as its content, plus the version line
     end
     ownWindow:SetShown(not ownWindow:IsShown())
     if ownWindow:IsShown() and ownWindow.Raise then ownWindow:Raise() end
 end
+
+--- The window and the game's panel, for the specs.
+function Options.Frames() return ownWindow, gamePanel end
 
 ns.On("SALVAGER_READY", function()
     gamePanel = CreateFrame("Frame", "SalvagerOptionsPanel")
