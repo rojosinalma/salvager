@@ -36,7 +36,7 @@ Tab.TOOL_NOTE = "a tool: not used up"
 function Tab.Rows()
     local out, maxAge = {}, ns.PriceOldAfter()
     for _, x in ipairs(Data.SALVAGER_ITEMS) do
-        local row = { itemID = x.id, notes = {} }
+        local row = { itemID = x.id, notes = {}, ah = true }   -- (ah: its AH button, the Auction window, SDD 132)
         local name = ns.MaterialName(x.id)
         if x.auction == false then
             row.cells = { name, grey(Tab.TOOL_NOTE), grey("-"), grey("-"), grey("-") }

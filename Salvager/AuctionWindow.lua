@@ -97,6 +97,21 @@ function Auction.Frame()
     return f
 end
 
+--- The "AH" button of a row (the Materials tab and window, the Arcane Salvager tab): on where the auction house sells
+--- the item. @return boolean enabled, string tooltip (which tab it opens), string|nil reason (off)
+function Auction.ButtonState(itemID)
+    if not Auction.Is(itemID) then
+        return false, nil, string.format("%s binds when picked up: it is not sold at the auction house.",
+            ns.MaterialName(itemID))
+    end
+    local bags = ns.Post.BagCount(itemID)
+    if Auction.CanSell(itemID) and bags > 0 then
+        return true, string.format("Opens the Salvager Auction window on Sell: you hold %d. Its Buy tab buys more.", bags)
+    end
+    if not Auction.CanSell(itemID) then return true, "Opens the Salvager Auction window on Buy." end
+    return true, "Opens the Salvager Auction window on Buy: you hold none. Its Sell tab posts what you hold."
+end
+
 --- Is the window open on this tab?
 function Auction.Shown(key) return f ~= nil and f:IsShown() and (key == nil or Auction.tab == key) end
 

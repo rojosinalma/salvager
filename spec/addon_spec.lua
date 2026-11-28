@@ -1770,23 +1770,25 @@ describe("Salvager posting", function()
         ns.UI.Refresh()
         assert.are.equal("deals", ns.UI.view)              -- the main window gave up the list
         assert.is_true(ns.Scanner.auto)
-        -- The window's row for the dust has a Post button.
+        -- The window's row for the dust has an AH button (the Auction window on Sell: some in the bags, SDD 132).
         local posted
         for _, fr in ipairs(env.frames) do
             local data = rawget(fr, "data")
             if data and data.itemID == DUST and data.action then posted = data.action end
         end
         assert.is_table(posted)
-        assert.are.equal("Post", posted.text)
+        assert.are.equal("AH", posted.text)
         assert.is_true(posted.enabled)
-        -- A material you have none of still has its button, switched off.
+        assert.is_truthy(posted.tip:find("on Sell", 1, true))
+        -- A material you have none of: its AH button opens the Auction window on Buy.
         local none
         for _, fr in ipairs(env.frames) do
             local data = rawget(fr, "data")
             if data and data.itemID == 11137 and data.action then none = data.action end
         end
         assert.is_table(none)
-        assert.is_false(none.enabled)
+        assert.is_true(none.enabled)
+        assert.is_truthy(none.tip:find("on Buy", 1, true))
         _G.SalvagerMaterialsFrame:Hide()                   -- closed with its X
         _G.SalvagerMaterialsFrame.scripts.OnHide()
         assert.is_false(ns.Materials.IsPoppedOut())
@@ -2597,8 +2599,8 @@ describe("Salvager column chooser", function()
         assert.is_table(mats)
         assert.is_true(mats.chooser:IsShown())
         mats.chooser:Click()
-        assert.is_truthy(check(mats.chooser, "Post"))               -- the buttons' column, greyed
-        assert.is_false(check(mats.chooser, "Post"):IsEnabled())
+        assert.is_truthy(check(mats.chooser, "AH"))                 -- the buttons' column, greyed
+        assert.is_false(check(mats.chooser, "AH"):IsEnabled())
         mats.chooser:Click()
         ns.Materials.PutBack()
         -- The Ledger's tables, each view.

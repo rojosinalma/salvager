@@ -139,7 +139,10 @@ end
 
 ------------------------------------------------------------------ the table (Breakdown window, Auction window's Buy tab)
 
-local GREY, GOLD = "|cff808080", "|cffffd100"
+-- Every cell has its own colour code (a reused font string keeps no colour of its text before): white for what is
+-- known, grey for what is not (Unknown seller, UI.md Tables 7) and for notes, gold for You.
+local GREY, GOLD, WHITE = "|cff808080", "|cffffd100", "|cffffffff"
+local function white(t) return WHITE .. t .. "|r" end
 
 --- The columns of a last-scan table: sortable by a click (UI.md Tables 10; a list sorted by its price at first).
 function LastScan.Columns()
@@ -156,20 +159,24 @@ function LastScan.Columns()
     }
 end
 
---- The seller text of a line: the names the client gave, "Unknown seller" for the others, "You" for yours.
+--- The seller text of a line: the names the client gave (white), "Unknown seller" for the others (grey), "You" for
+--- yours (gold); each part with its own colour code.
+local UNKNOWN = "Unknown seller"
 function LastScan.SellerText(line)
-    local parts, seen = {}, {}
+    local list, seen = {}, {}
     for _, name in ipairs(line.who or {}) do
-        local n = (name ~= "" and name ~= "...") and name or "Unknown seller"
-        if not seen[n] then seen[n] = true parts[#parts + 1] = n end
+        local n = (name ~= "" and name ~= "...") and name or UNKNOWN
+        if not seen[n] then seen[n] = true list[#list + 1] = n end
     end
     local named = #(line.who or {})
-    if (line.q or 0) > 0 and (#parts == 0 or ((line.n or 0) - ((line.mine or 0) > 0 and 1 or 0) > named
-        and not seen["Unknown seller"])) then
-        parts[#parts + 1] = "Unknown seller"
+    if (line.q or 0) > 0 and (#list == 0 or ((line.n or 0) - ((line.mine or 0) > 0 and 1 or 0) > named
+        and not seen[UNKNOWN])) then
+        list[#list + 1] = UNKNOWN
     end
+    local parts = {}
+    for _, n in ipairs(list) do parts[#parts + 1] = (n == UNKNOWN and GREY or WHITE) .. n .. "|r" end
     if (line.mine or 0) > 0 then parts[#parts + 1] = GOLD .. "You|r" end
-    return table.concat(parts, ", ")
+    return table.concat(parts, WHITE .. ", |r")
 end
 
 --- The rows of the table, cheapest first; an empty store says why it is empty and what fills it (UI.md Tables 6).
@@ -184,8 +191,8 @@ function LastScan.Rows(itemID, scanHint)
     for _, l in ipairs(LastScan.Ladder(itemID)) do
         local seller = LastScan.SellerText(l)
         rows[#rows + 1] = {
-            cells = { seller, ns.Money(l.p), (l.q > 0 and tostring(l.q) or "") .. (l.mine > 0 and
-                ((l.q > 0 and " " or "") .. GREY .. "+" .. l.mine .. " yours|r") or ""), tostring(l.upTo) },
+            cells = { seller, white(ns.Money(l.p)), white(tostring(l.q)) .. (l.mine > 0 and
+                (GREY .. " +" .. l.mine .. " yours|r") or ""), white(tostring(l.upTo)) },
             sort = { (seller:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), l.p, l.q, l.upTo },
         }
     end

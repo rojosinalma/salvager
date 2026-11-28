@@ -2,9 +2,15 @@ local wow = require("spec.wow")
 
 -- The Breakdown window's last scan and its Scan button, and the Salvager Auction window (Sell, Buy): SDD 132.
 
+local function plain(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+-- The rows' cells as the player reads them (no colour codes).
 local function cellsOf(list)
     local out = {}
-    for r = 1, rawget(list, "count") or 0 do out[#out + 1] = list.getRow(r).cells end
+    for r = 1, rawget(list, "count") or 0 do
+        local cells = {}
+        for i, c in ipairs(list.getRow(r).cells) do cells[i] = plain(c) end
+        out[#out + 1] = cells
+    end
     return out
 end
 
