@@ -722,8 +722,12 @@ function UI.Refresh()
         P.statement:SetPoint("TOPLEFT", P.inset, "BOTTOMLEFT", 0, -6)
         P.statement:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
         ns.SalvagerTab.UpdateScan()
-        ns.SalvagerTab.RefreshStatement()
+        local lines = ns.SalvagerTab.RefreshStatement()
+        -- (Tall enough for the whole statement: its least height, Layout 6; the other tabs keep MIN_H.)
+        UI.leastHeight = math.min(math.floor(UIParent:GetHeight()), insetTop + h + 6 + (#lines + 1) * 22 + 6
+            + (UI.listBottom or LIST_BOTTOM))
     else
+        UI.leastHeight = nil
         P.inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
     end
     materialsOnly:SetChecked(ns.db.settings.materialsDataOnly)
@@ -751,13 +755,21 @@ function UI.Refresh()
             math.max(least, UI.tableNeed and math.ceil(UI.tableNeed + 4 + LIST_MARGIN) or least,
                 stmt and math.ceil(stmt + P.statement.margin) or 0))
         f.contentNeed = want
-        if want ~= f.minWidth then
-            f.minWidth = want
-            if f.SetResizeBounds then f:SetResizeBounds(want, MIN_H, want, UIParent:GetHeight())
+        local minH = math.max(MIN_H, UI.leastHeight or 0)
+        if want ~= f.minWidth or minH ~= f.minHeight then
+            f.minWidth, f.minHeight = want, minH
+            if f.SetResizeBounds then f:SetResizeBounds(want, minH, want, UIParent:GetHeight())
             elseif f.SetMinResize then
-                f:SetMinResize(want, MIN_H)
+                f:SetMinResize(want, minH)
                 if f.SetMaxResize then f:SetMaxResize(want, UIParent:GetHeight()) end
             end
+        end
+        if (tonumber((f:GetHeight())) or 0) < minH - 0.5 then
+            UI.fitting = true
+            f:SetHeight(minH)
+            UI.fitting = false
+            ROWS = fitRows()
+            if salvager then P.statement:Refresh() end
         end
         if math.abs((tonumber((f:GetWidth())) or 0) - want) >= 1 then
             UI.fitting = true
