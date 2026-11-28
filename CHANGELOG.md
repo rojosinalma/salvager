@@ -1,5 +1,22 @@
 # Changelog
 
+## Salvager 0.4.4
+
+Restart the game after this update (a /reload does not load the new files).
+
+### Ledger
+- The Sales tables say whether a number is for one unit or for the whole row: Price each, Price total, Profit
+  total, and a new column, Profit each.
+- Accuracy has a new column, SV/EV %, next to AP/EP %: what the materials sold for against their average value. A
+  small error in value can be a big error in profit; now you see both.
+- Gear bought while the scan priced it wrongly (the two Red Mageweave Headbands that were valued as Rare) is in its
+  own section in Accuracy, "Bought under a pricing fault", and is left out of the other numbers.
+
+### Reports
+- New tab, Camp: how many pieces of gear and how much gold your next Arcane Salvager camp can take, band by band,
+  the best average profit per bag slot first, and what limits the camp (Salvagers, bag slots, gold, time or the
+  gear on offer).
+
 ## Salvager 0.4.3
 
 Restart the game after this update (a /reload does not load the new file).
