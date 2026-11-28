@@ -1162,6 +1162,23 @@ end, function(t)
     popTab = t.tab
     Window.view = t.tab or ownView or Window.view
 end)
+
+-- The scroll of each tab's table (UI.md Layout 2, SDD 138): one per tab and subtab, kept with the window, in the window
+-- and in its pop-out. `keep()`: the table's scroll now, kept for the view on show; `restore()`: a view back on show
+-- gets it.
+local function viewKey() return Window.view .. "/" .. tostring(saved().salesTab) .. "/" .. Window.PurchaseTab() end
+local function scrolls()
+    local s = saved()
+    s.scroll = type(s.scroll) == "table" and s.scroll or {}
+    return s.scroll
+end
+local function keep() if list then scrolls()[viewKey()] = list.offset end end
+local function restore()
+    if list and rawget(list, "shownView") ~= viewKey() then
+        list.offset, list.shownView = tonumber(scrolls()[viewKey()]) or 0, viewKey()
+    end
+end
+
 -- Where the view starts: under the tabs, or right under the title bar in a pop-out (it has no tabs).
 local function top0() return popTab and 28 or (TABS_TOP + W.BAR_H.tabs + 4) end
 
@@ -1188,6 +1205,7 @@ function draw()
         Window.view = Window.pops.FirstIn(Window.view)
         Window.pops.Dim(tabs)
     end
+    restore()
     -- Sales (its first subtab) and Accuracy are two tables, each in its own panel; the other views are one.
     local accuracy = Window.view == "accuracy"
     local sales = Window.view == "sales"
@@ -1298,6 +1316,7 @@ function draw()
     -- and no wider (SDD 113): each view sets it again, so a view that needs less makes it narrower.
     local shown = split and { salesParts[2], salesParts[4] } or { list }
     summary:SetText((Window.Summary()))
+    keep()
     W.FitTables(f, shown, Window.view .. (sales and ("/" .. salesTab) or purchases and ("/" .. purchaseTab) or ""))
     for name, button in pairs(tabs) do button:SetSelected(name == Window.view) end
     -- The two listing buttons belong to the Sales view; the bag space to the Purchases view. The totals have a
@@ -1367,9 +1386,9 @@ local function build(host)
     bars.tabs = W.Bar(f, "tabs"):Place(TABS_TOP, 12, 12)
     for _, t in ipairs({ { "sales", "Sales" }, { "purchases", "Purchases" }, { "accuracy", "Accuracy" } }) do
         local b = W.Tab(bars.tabs, t[2], on(function()
+            keep()
             Window.view = t[1]
             saved().view = t[1]
-            list.offset = 0
             Window.Refresh()
         end))
         bars.tabs:Add(b, 90)
@@ -1488,8 +1507,8 @@ local function build(host)
         { "competition", "Competition", "Who undercuts you: each seller whose listing was under one of your auctions, "
             .. "the most seen first, with what it cost you. Click one to see each time." } }) do
         local b = W.Subtab(bars.sales, t[2], on(function()
+            keep()
             saved().salesTab = t[1]
-            list.offset = 0
             Window.Refresh()
         end), t[3])
         bars.sales:Add(b, t[1] == "open" and 100 or t[1] == "competition" and 84 or 60)
@@ -1505,8 +1524,8 @@ local function build(host)
             .. "value, and what it has made so far. A piece leaves when all its materials are posted. The number counts "
             .. "every piece, the ones in the mail too." } }) do
         local b = W.Subtab(bars.purchases, t[2], on(function()
+            keep()
             saved().purchaseTab = t[1] ~= "all" and t[1] or nil
-            list.offset = 0
             Window.Refresh()
         end), t[3])
         bars.purchases:Add(b, t[1] == "all" and 90 or 120)
@@ -1562,6 +1581,7 @@ local function build(host)
     end
     f.onResize = on(function() draw() end)
     f:HookScript("OnShow", Window.Refresh)
+    f:HookScript("OnHide", on(keep))
 end
 
 local function ensure()

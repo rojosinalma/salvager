@@ -311,12 +311,12 @@ local function tablesOf(win, ns)
                             for _, c in ipairs(hr and controlsIn(row, hr) or {}) do controls[#controls + 1] = c end
                         end
                     end
-                    -- Every row of the data (up to 400, as the table measures them), the first column's on screen only.
+                    -- Every row of the data (as the table measures them), the first column's on screen only.
                     local texts = {}
                     local getRow, count = rawget(obj, "getRow"), rawget(obj, "count") or 0
                     if getRow then
                         local short = ns and ns.Widgets.CellText or function(t) return t end
-                        for r = 1, math.min(count, 400) do
+                        for r = 1, math.min(count, ns and ns.Widgets.MEASURE_ROWS or 400) do
                             local d = getRow(r)
                             if d and not d.span and d.cells and d.cells[i] and d.cells[i] ~= "" then
                                 -- (The first column's text sits after the row's indent, open sign and icon.)

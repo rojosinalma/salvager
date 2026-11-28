@@ -701,7 +701,7 @@ local popTab
 local UI_KEYS = { "list", "bar", "offset", "view", "listBottom", "textNeed", "tableNeed", "leastHeight", "leastWidth",
     "fitReadouts", "scanButtons", "footerBar", "tabBar", "materialsBar", "salvagerBar", "listArea", "playButton", "gold",
     "bags", "buyTop", "topItem", "footerLines", "columnsButton", "headers", "actionHeader", "rows", "optionsButton",
-    "minimizeButton" }
+    "minimizeButton", "shownView" }
 local inst = W.Instances(function(t)
     t.f, t.rows, t.headers, t.status, t.footer, t.minProfit, t.playButton, t.gearChoice, t.tabs = f, rows, headers,
         status, footer, minProfit, playButton, gearChoice, tabs
@@ -736,6 +736,11 @@ end, function(t)
 end)
 UI.instances = inst
 local function shift() return popTab and 30 or 0 end
+-- The scroll of each tab (UI.md Layout 2, SDD 138): one per tab, kept with the window, in the window and its pop-out.
+local function scrollOf()
+    ns.db.window.scroll = type(ns.db.window.scroll) == "table" and ns.db.window.scroll or {}
+    return ns.db.window.scroll
+end
 
 --- Does the window or one of its pop-outs show this view now?
 function UI.Shows(view)
@@ -757,8 +762,12 @@ function draw()
     -- A tab in its own window: the window shows the first tab still in it (not remembered), the tab dims.
     if not popTab then
         local v = UI.pops.FirstIn(UI.view)
-        if v ~= UI.view then UI.view, UI.offset = v, 0 end
+        if v ~= UI.view then UI.view = v end
         UI.pops.Dim(tabs)
+    end
+    -- A tab back on show: where it was scrolled to (here or in its pop-out).
+    if UI.shownView ~= UI.view then
+        UI.offset, UI.shownView = tonumber(scrollOf()[UI.view]) or 0, UI.view
     end
     gold:SetText(ns.Money(GetMoney() or 0))
     bags:SetText(ns.LedgerWindow.BagText())
@@ -841,6 +850,7 @@ function draw()
         end
     end
     UI.offset = math.max(0, math.min(UI.offset, #data - ROWS))
+    scrollOf()[UI.view] = UI.offset
     UI.UpdateScrollBar(#data)
     if columnsView ~= UI.view then columnsButton.Close() columnsView = UI.view end
     columnsButton:SetShown(view.id ~= nil)
@@ -1563,9 +1573,9 @@ local function build(host)
     UI.tabBar = P.tabBar
     for _, t in ipairs({ { "deals", "Gear" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } }) do
         local b = W.Tab(P.tabBar, t[2], own(function()
+            scrollOf()[UI.view] = UI.offset   -- (kept for the way back)
             UI.view = t[1]
             ns.db.window.view = t[1]
-            UI.offset = 0
             UI.Refresh()
         end))
         tabs[t[1]] = b
@@ -1962,7 +1972,6 @@ local function ensure()
     end
 end
 
-local popInst = {}   -- the pop-outs' instances, by tab
 -- Every tab pops out into a window of its own (SDD 138): Gear and Arcane Salvager into an instance of this window,
 -- Materials into the Materials window (MaterialsWindow.lua; its name and place from before).
 UI.pops = W.PopOuts({ name = "", key = "main", keys = { materials = "materials" },
@@ -1970,15 +1979,7 @@ UI.pops = W.PopOuts({ name = "", key = "main", keys = { materials = "materials" 
     tabs = { { "deals", "Gear" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } },
     build = function(h)
         if h.tab == "materials" then return ns.Materials.Build(h) end
-        local t = inst.New({ tab = h.tab }, function() build(h) end)
-        popInst[h.tab] = t
-        return t.f
-    end,
-    -- The scroll moves with the tab: the pop-out starts where the window was (and the window where it was after).
-    before = function(tab)
-        local t = popInst[tab]
-        local off = t and inst.main and inst.With(inst.main, function() return UI.view == tab and UI.offset end)
-        if off then inst.With(t, function() UI.offset = off end) end
+        return inst.New({ tab = h.tab }, function() build(h) end).f
     end,
     show = function(tab) UI.ShowView(tab) end,
     current = function() return inst.main and inst.With(inst.main, function() return UI.view end) or nil end,
@@ -2007,10 +2008,8 @@ end)
 function UI.ShowView(tab)
     if UI.pops.IsOut(tab) then UI.pops.frames[tab]:Raise() return end
     ensure()
-    -- (Back from its pop-out: where that one was scrolled to.)
-    local t = popInst[tab]
-    local off = t and inst.With(t, function() return UI.offset end) or 0
-    UI.view, UI.offset = tab, off
+    if UI.view ~= tab then scrollOf()[UI.view] = UI.offset end
+    UI.view = tab
     ns.db.window.view = tab
     if f:IsShown() then UI.Refresh() else f:Show() end
 end

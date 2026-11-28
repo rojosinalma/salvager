@@ -792,6 +792,22 @@ local function saved()
     return ns.db.windows.reports
 end
 
+
+-- The scroll of each tab's table (UI.md Layout 2, SDD 138): one per tab, kept with the window, in the window and in
+-- its pop-out. `keep()`: the table's scroll now, kept for the tab on show; `restore()`: a tab back on show gets it.
+local function scrolls()
+    local s = saved()
+    s.scroll = type(s.scroll) == "table" and s.scroll or {}
+    return s.scroll
+end
+local function keep() if list then scrolls()[Reports.FitKey()] = list.offset end end
+local function restore()
+    if not list then return end
+    if rawget(list, "shownView") ~= Reports.FitKey() then
+        list.offset, list.shownView = tonumber(scrolls()[Reports.FitKey()]) or 0, Reports.FitKey()
+    end
+end
+
 --- Keeps the time and the subtabs with the window.
 function Reports.Save()
     local s = saved()
@@ -884,6 +900,7 @@ function draw()
         Reports.view = Reports.pops.FirstIn(Reports.view)
         Reports.pops.Dim(tabs)
     end
+    restore()
     local odds = Reports.view == "odds"
     local gold, gear = Reports.view == "gold", Reports.view == "gear"
     -- The filter row: under the view's subtabs (Gold, Gear), else right under the tabs; the content under it.
@@ -957,6 +974,7 @@ function draw()
     local shown = (competition and { comp.summary, comp.names, comp.mats }) or (odds and { oddsView.stack })
         or (campView and { camp.summary, camp.bands }) or { list }
     W.FitTables(f, shown, Reports.FitKey())
+    keep()
     if competition then comp.drop:Update() end
     for key, b in pairs(tabs) do b:SetSelected(key == Reports.view) end
     if popTab then ns.Odds.out = popTab == "odds" and oddsView or ns.Odds.out end
@@ -1009,9 +1027,9 @@ local function build(host)
         bars.tabs = W.Bar(f, "tabs"):Place(TABS_TOP, 12, 12)
         for _, key in ipairs(ORDER) do
             local b = W.Tab(bars.tabs, TITLES[key], on(function()
+                keep()
                 Reports.view = key
                 saved().view = key
-                list.offset = 0
                 oddsView.stack.offset = 0
                 Reports.Refresh()
             end), HELP[key])
@@ -1135,9 +1153,9 @@ local function build(host)
     bars.gold = W.Bar(f, "subtabs"):Place(top0(), 12, 12)
     for _, t in ipairs(GOLD_TABS) do
         local b = W.Subtab(bars.gold, t[2], on(function()
+            keep()
             Reports.goldTab = t[1]
             Reports.Save()
-            list.offset = 0
             Reports.Refresh()
         end), t[3])
         bars.gold:Add(b, t[1] == "changes" and 110 or 70)
@@ -1147,9 +1165,9 @@ local function build(host)
     bars.gear = W.Bar(f, "subtabs"):Place(top0(), 12, 12)
     for _, t in ipairs(GEAR_TABS) do
         local b = W.Subtab(bars.gear, t[2], on(function()
+            keep()
             Reports.gearTab = t[1]
             Reports.Save()
-            list.offset = 0
             Reports.Refresh()
         end), t[3])
         bars.gear:Add(b, 70)
@@ -1200,6 +1218,7 @@ local function build(host)
     end
     f.onResize = on(Reports.Resized)
     f:HookScript("OnShow", Reports.Refresh)
+    f:HookScript("OnHide", on(keep))
 end
 
 local function ensure()

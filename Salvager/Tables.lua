@@ -637,7 +637,7 @@ function Widgets.List(parent, opts)
     end
     function list:SortBy(i)
         local all = {}
-        for r = 1, math.min(self.rawCount or 0, 400) do all[#all + 1] = self.rawGet(r) end
+        for r = 1, math.min(self.rawCount or 0, Widgets.MEASURE_ROWS) do all[#all + 1] = self.rawGet(r) end
         Widgets.SortClick(self:SortState(true), self.columns, i, all)
         self.sortDirty, self.offset = true, 0
         local fn = rawget(self, "onSortChanged") or rawget(self, "onColumnsChanged")
@@ -747,7 +747,7 @@ function Widgets.List(parent, opts)
         -- An empty table's note (a row with `span`) is shown in full (UI.md Tables 6): it is content too.
         local noteNeed = 0
         if need then
-            for r = 1, math.min(self.count, 400) do
+            for r = 1, math.min(self.count, Widgets.MEASURE_ROWS) do
                 local data = self.getRow(r)
                 if data and data.span then
                     noteNeed = math.max(noteNeed, math.ceil(Widgets.TextWidth(data.cells[1]) or 0) + BAR_W + 12)

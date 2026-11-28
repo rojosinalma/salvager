@@ -44,6 +44,20 @@ local function saved()
     return ns.db.windows.market
 end
 
+-- The scroll of each tab's table (UI.md Layout 2, SDD 138): one per tab, kept with the window, in the window and in
+-- its pop-out. `keep()`: the table's scroll now, kept for the tab on show; `restore()`: a tab back on show gets it.
+local function scrolls()
+    local s = saved()
+    s.scroll = type(s.scroll) == "table" and s.scroll or {}
+    return s.scroll
+end
+local function keep() if list then scrolls()[Market.view] = list.offset end end
+local function restore()
+    if rawget(list, "shownView") ~= Market.view then
+        list.offset, list.shownView = tonumber(scrolls()[Market.view]) or 0, Market.view
+    end
+end
+
 local function since()
     for _, r in ipairs(RANGES) do
         if r[1] == Market.range then return r[3] and (time() - r[3]) or nil end
@@ -384,12 +398,14 @@ function draw()
         Market.view = Market.pops.FirstIn(Market.view)
         Market.pops.Dim(tabs)
     end
+    restore()
     local view = VIEWS[Market.view]
     local rows, picked = Market.Rows()
     -- The sorted column shows an arrow in its title (Widgets.List); the rows come sorted (Market.Rows).
     list:SetColumns(view.columns, "market." .. Market.view)
     list:SetSource(#rows, function(i) return rows[i] end)
     list:Refresh()
+    keep()
     -- The list is as wide as its columns need (all of them, the first in full), the chart at least CHART_MIN at its
     -- right; the window as wide as both, or its rows of controls, up to the screen (SDD 107, 120). The player may make
     -- it wider (the chart takes it, and that width stays); one that only came from another view shrinks back.
@@ -490,9 +506,9 @@ local function build(host)
     }
     for _, key in ipairs(ORDER) do
         local b = W.Tab(tabBar, VIEWS[key].title, on(function()
+            keep()
             Market.view = key
             saved().view = key
-            list.offset = 0
             Market.Refresh()
         end), help[key])
         tabBar:Add(b, key == "hour" and 110 or 90)
@@ -521,6 +537,7 @@ local function build(host)
         end), "How far back the charts and the Change column go.", "Time", nil, true)
     timeLabel = filters:AddFilter("Time", rangeDrop, 120, "How far back the charts and the Change column go.")
     list = W.List(f, { rowHeight = 22 })
+    if not host then Market.list = list end   -- (the specs scroll it)
     list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -(top + 30))
     list:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 14)
     list:SetWidth(370)   -- (until the first fit: Market.Refresh sets it from the columns)
@@ -541,6 +558,7 @@ local function build(host)
     chart:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 14)
     f.onResize = on(function() draw() end)
     f:HookScript("OnShow", Market.Refresh)
+    f:HookScript("OnHide", on(keep))
 end
 
 local function ensure()

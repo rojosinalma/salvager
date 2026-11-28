@@ -43,9 +43,13 @@ function Widgets.HelpButton(parent, title, getLines, opts)
     panel:SetFrameStrata("DIALOG")
     -- Under the button, opening to the left; with `opts.left` (a button at a left edge), to the right.
     -- (`opts.up`: over the button, for a button in a footer.)
-    if opts.up then
-        panel:SetPoint(opts.left and "BOTTOMLEFT" or "BOTTOMRIGHT", b, opts.left and "TOPLEFT" or "TOPRIGHT", 0, 2)
-    elseif opts.left then panel:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2) else panel:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", 0, -2) end
+    local function place(right)
+        panel:ClearAllPoints()
+        if opts.up then
+            panel:SetPoint(right and "BOTTOMLEFT" or "BOTTOMRIGHT", b, right and "TOPLEFT" or "TOPRIGHT", 0, 2)
+        elseif right then panel:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2) else panel:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", 0, -2) end
+    end
+    place(opts.left)
     panel:SetWidth(WIDTH)
     if panel.SetBackdrop then
         panel:SetBackdrop({
@@ -69,7 +73,24 @@ function Widgets.HelpButton(parent, title, getLines, opts)
     body:SetSpacing(4)
     panel:Hide()
     b.panel, b.body = panel, body
+    -- The window the button is in: the box is never wider than it, and opens to the side that has room (BUG-10: a
+    -- narrow window's box stood past its edge, UI.md Layout 6).
+    local function windowOf()
+        local w = b
+        while w.GetParent and w:GetParent() and w:GetParent() ~= UIParent do w = w:GetParent() end
+        return w
+    end
     local function fill()
+        local win = windowOf()
+        local w = math.max(160, math.min(WIDTH, math.floor((tonumber((win:GetWidth())) or WIDTH) - 16)))
+        panel:SetWidth(w)
+        body:SetWidth(w - 24)
+        local right = opts.left
+        local bl, br, wl, wr = b:GetLeft(), b:GetRight(), win:GetLeft(), win:GetRight()
+        if bl and br and wl and wr then
+            if not right and br - w < wl then right = true elseif right and bl + w > wr then right = false end
+        end
+        place(right)
         -- (Each explanation on its own line, one empty line between: Widgets.Explanations, UI.md Words 4.)
         local lines = Widgets.Explanations(getLines())
         head:SetText(type(title) == "function" and title() or title)
@@ -1413,7 +1434,7 @@ function Widgets.CellText(text)
     local hit = shortOf[text]
     if hit then return hit end
     local short = Util.ShortMoneyText(text)
-    if shortN > 4000 then shortOf, shortN = {}, 0 end
+    if shortN > 60000 then shortOf, shortN = {}, 0 end
     shortOf[text], shortN = short, shortN + 1
     return short
 end
@@ -1847,7 +1868,7 @@ function Widgets.TextWidth(text, font)
     meter:SetText(text)
     local measure = meter.GetUnboundedStringWidth or meter.GetStringWidth
     w = tonumber((measure(meter)))
-    if cached > 6000 then widthOf, cached = {}, 0 of = {} widthOf[font] = of end
+    if cached > 60000 then widthOf, cached = {}, 0 of = {} widthOf[font] = of end
     of[text], cached = w or false, cached + 1
     return w
 end
@@ -1872,11 +1893,15 @@ end
 ---                           so a column whose values change (a countdown) keeps its width
 --- @return table|nil  widths per column; nil when the client cannot measure text
 --- @return table  per column the widest text measured, in px (the self-check places it in the column's box)
+-- Every row of the data is measured (UI.md Tables 2, BUG-05: the first 400 only cut wider rows after them), up to
+-- this many: the Log keeps 5000, a table more than this is a bug of its own. The widths are cached per text.
+Widgets.MEASURE_ROWS = 20000
 function Widgets.FitColumns(titles, count, cellsOf, pad, samples)
     local need = {}
+    count = math.min(count or 0, Widgets.MEASURE_ROWS)
     -- (A live column keeps its sample's width while it has rows; an empty table is as wide as its titles.)
     local any = false
-    for r = 1, math.min(count, 400) do if cellsOf(r) then any = true break end end
+    for r = 1, count do if cellsOf(r) then any = true break end end
     if not any then samples = nil end
     for i, title in ipairs(titles) do
         local w = Widgets.TextWidth(title, Widgets.TITLE_FONT)
@@ -1886,7 +1911,7 @@ function Widgets.FitColumns(titles, count, cellsOf, pad, samples)
         if not s then return nil end
         need[i] = math.max(w, s)
     end
-    for r = 1, math.min(count, 400) do
+    for r = 1, count do
         local cells, extra, font = cellsOf(r)
         font = font or Widgets.CELL_FONT
         for i = 1, #titles do
