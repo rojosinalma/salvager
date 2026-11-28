@@ -124,6 +124,11 @@ local function newMethods()
         GetValue = function(self) return rawget(self, "value") or 0 end,
         -- A button's art while disabled (the Options' check boxes keep their box, SDD 133).
         SetDisabledTexture = function(self, t) self.disabledTexture = t end,
+        -- What an edit box takes from the keyboard (spec/player.lua types into it as the client would).
+        SetNumeric = function(self, on) rawset(self, "numeric", on and true or false) end,
+        IsNumeric = function(self) return rawget(self, "numeric") or false end,
+        SetMaxLetters = function(self, n) rawset(self, "maxLetters", n) end,
+        GetMaxLetters = function(self) return rawget(self, "maxLetters") or 0 end,
     }
     return setmetatable(methods, { __index = function() return noop end })
 end
@@ -579,6 +584,8 @@ function M.install(opts)
             f.CloseButton:SetSize(24, 24)
             f.CloseButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
             f.CloseButton.uiKind = "close"
+            -- (The template's X hides its window; the addon's hooks run after it, as in the client.)
+            f.CloseButton.scripts.OnClick = function() f:Hide() end
         end
         return f
     end
@@ -827,6 +834,49 @@ function M.tick(ns, seconds)
             if t.at <= env.now then table.remove(env.timers, i) t.fn() end
         end
     end
+end
+-- (Appended for the scenario and monkey specs: spec/player.lua sets M.closer, off for every other spec, so their
+-- numbers stay.) Two gaps closer to the client:
+--   1. A field a frame was never given is nil, as in the client; only an API method (a capital first letter) the
+--      stand-in does not have is a no-op. (A no-op for every key made `d.market` of a Post window not filled yet a
+--      function: a Lua error the client never has.)
+--   2. A wrapping text counts its lines with the runs of spaces between its words as the client draws them: the
+--      Charts' legend joins its names with five spaces; counted as one, it wrapped a line late and read as cut.
+local installBase = M.install
+function M.install(opts)
+    local env = installBase(opts)
+    if M.closer then
+        local api = getmetatable(M.widget("Frame")).__index
+        setmetatable(api, { __index = function(_, k) if type(k) == "string" and k:match("^%u") then return noop end end })
+    end
+    if M.layout and M.closer then
+        local g = getmetatable(M.widget("FontString")).__index
+        local numLines = g.GetNumLines
+        g.GetNumLines = function(self)
+            local n = numLines(self)
+            local text = rawget(self, "text") or ""
+            if rawget(self, "wordWrap") == false or not text:find("%S  +%S") then return n end
+            local width = tonumber((self:GetWidth())) or 0
+            if width <= 1 then return n end
+            local _, size = self:GetFont()
+            local count = 0
+            for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+                local k, cur = 1, ""
+                for sp, word in line:gmatch("(%s*)(%S+)") do
+                    local try = cur == "" and word or (cur .. sp .. word)
+                    if cur ~= "" and M.textWidth(try, size) > width + 0.5 then k, cur = k + 1, word else cur = try end
+                end
+                count = count + k
+            end
+            return math.max(n, count)
+        end
+        g.GetStringHeight = function(self)
+            local n = g.GetNumLines(self)
+            local _, size = self:GetFont()
+            return n * size + math.max(0, n - 1) * (rawget(self, "spacing") or 2)
+        end
+    end
+    return env
 end
 
 return M
