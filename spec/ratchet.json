@@ -1256,7 +1256,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 570
+      "specs": 627
     }
   }
 }
