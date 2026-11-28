@@ -2358,6 +2358,13 @@ kind from all bands (118).
        time before and after (no message waits); with deals shown 74.7 before, 47.5 after; Buy Top lit at most 1.6 s
        after a look started and 0.1 s into the searches; every lit click sent PlaceBid. FFA's rule "no look while a
        find waits" stays the one of g (between rounds).
+    - l. Show top in Play (2026-11-29, BUG-02: each Live round added its gear, 49 gear at Show top 20): after each
+       Live round and each settings change, `Scanner.CapTop` keeps the deals of the best `maxChecks` gear by the active
+       sort, as a fresh scan holds; the others are hidden as in a (`d.overTop`), and a higher Show top shows them again
+       (a stale one is searched first, c). Rows in hand stay.
+    - m. Scan once during a scan (2026-11-29, BUG-11: Both and Gear were on and their click did nothing, without a
+       word): Gear while the gear scan runs says that scan goes on; Gear during a Live round, and Both during any
+       scan, wait and start by themselves when it is done (`ns.Defer`: a chat line and an INFO line say so).
 
 139. **Price marks and market depth in the Materials table; the picture review's cell faults** (stream M, open request
     14, 2026-11-28; the review of the sim pictures, `.agents/handoff/review-pictures.md` items 7, 8, 10, 15, 17, 18,
