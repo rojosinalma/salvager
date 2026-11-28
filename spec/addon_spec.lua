@@ -2105,7 +2105,8 @@ describe("Salvager listings", function()
         assert.is_truthy(text:find("+10%", 1, true))
         local row
         for _, r in ipairs(ns.Market.Rows()) do if r.itemID == DUST then row = r end end
-        assert.is_true(row.group)                                  -- the picked one
+        assert.is_true(row.picked)                                 -- the picked one: a band, not a heading
+        assert.is_falsy(row.group)
         assert.is_truthy(row.cells[3]:find("+10%", 1, true))
         -- Every view draws, with and without data.
         for _, view in ipairs({ "value", "profit", "hour", "material" }) do
@@ -2126,6 +2127,27 @@ describe("Salvager listings", function()
             function(t) return t == 3 and 5 or 2 end)
         assert.are.same({ { 2, 200 }, { 5, 50 } }, byHour)
         assert.are.equal(500, ns.History.At(ns.db.history, DUST, time() - 100))
+        -- A click on a row picks it and never re-sorts the list (0.4.2: the picked row was a fixed "group" row, so
+        -- the rows around it sorted in runs before and after it).
+        for _, view in ipairs({ "material", "value", "hour" }) do
+            ns.Market.view = view
+            for col = 1, #ns.Market.VIEWS[view].columns do
+                ns.Market.sort[view] = { col = col, desc = col % 2 == 0 }
+                local function order()
+                    local keys = {}
+                    for _, r in ipairs(ns.Market.Rows()) do keys[#keys + 1] = tostring(r.key) end
+                    return table.concat(keys, ",")
+                end
+                local before = order()
+                for _, r in ipairs(ns.Market.Rows()) do
+                    if r.key ~= nil then
+                        r.onClick()
+                        assert.are.equal(before, order(), view .. " sorted by " .. col .. " after a click on " .. tostring(r.key))
+                    end
+                end
+            end
+            ns.Market.sort[view] = nil
+        end
         -- Sorting by a column, and every time range.
         ns.Market.view = "material"
         local byOrder = ns.Market.Rows()                           -- with no click: the materials' order (Data.MaterialRank)

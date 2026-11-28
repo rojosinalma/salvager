@@ -441,7 +441,7 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         function()
         local W = ns.Widgets
         local found, sorted = {}, 0
-        local function isFixed(d) return d.head or d.group or d.rule or d.bold or d.span or d.fixed end
+        local function isFixed(d) return W.FixedRow(d) end
         local function rowsOf(l)
             local out = {}
             for r = 1, rawget(l, "count") or 0 do out[#out + 1] = l.getRow(r) end

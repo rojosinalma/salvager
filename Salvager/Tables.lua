@@ -83,7 +83,10 @@ function Widgets.SortTitle(title, i, sortedBy, desc)
     return tostring(title) .. (desc and Widgets.SORT_DOWN or Widgets.SORT_UP)
 end
 
-local function fixedRow(d) return d.head or d.group or d.rule or d.bold or d.span or d.fixed end
+-- (Fixed in the sort: headings, totals and notes. `item`: a row of its own that opens to rows under it, a competitor or
+-- a material, sorts with them; `picked`: only the band, 0.4.2.)
+local function fixedRow(d) return d.head or (d.group and not d.item) or d.rule or d.bold or d.span or d.fixed end
+Widgets.FixedRow = fixedRow
 local function sortValue(d, i)
     local v = type(d.sort) == "table" and d.sort[i] or nil
     if v ~= nil then return v, type(v) == "number" and "number" or "text" end
@@ -365,7 +368,8 @@ end
 ---         rule = "total" (a line over the amounts: a subtotal) or "final" (that line and a double one under),
 ---         bold = true (a total: its texts in the larger font, BOLD_FONT),
 ---         span = true (a note, an empty table's why: its first cell spans the row; it sets no column's width) }
---- row.group = true marks the first row of a group (an item with its materials under it): it gets a band.
+--- row.group = true marks the first row of a group (an item with its materials under it): it gets a band, and the
+--- sort keeps it in place (a heading). row.picked = true: the band only (the row picked, the next one): it sorts.
 --- opts = { rowHeight = 22, header = true, plain = false }
 --- Unless `plain`, the list is drawn as a sunken table: dark panel, title band, every second row shaded.
 -- The fonts a table draws in, and measures in (Widgets.TextWidth): titles, cells, a total's texts (12 pt).
@@ -376,7 +380,7 @@ function Widgets.List(parent, opts)
     local TOGGLE = math.min(ROW_H, 18)   -- the open / close sign
     local HEAD_H = opts.header == false and 0 or ROW_H
     -- MAX_COLS: the cells made per row; a table with more columns is refused (SetColumns), not cut.
-    local MAX_ROWS, MAX_COLS, BAR_W = 60, 12, 18
+    local MAX_ROWS, MAX_COLS, BAR_W = 60, 14, 18
     local MIN_FIRST = 90       -- the first column never gets narrower than this
     -- The buttons' column (opts.actionWidth set): the warning sign (22) and the button (64), right after the last
     -- column, then 4 px. Its width is the button's: a true constant.
@@ -782,7 +786,7 @@ function Widgets.List(parent, opts)
             local row = rows[r]
             local data = r <= fit and (r + self.offset) <= self.count and self.getRow(r + self.offset) or nil
             row.data = data
-            if SKIN then row.groupBand:SetShown(data ~= nil and data.group == true) end
+            if SKIN then row.groupBand:SetShown(data ~= nil and (data.group == true or data.picked == true)) end
             if ACTION_W > 0 then
                 local a = data and data.action
                 row.action:SetShown(a ~= nil)
