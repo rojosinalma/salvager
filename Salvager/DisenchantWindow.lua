@@ -227,7 +227,7 @@ function Panel.Rows(pieces, batch)
         local row = LW.BatchWaitingRow(piece.p)
         row.indent, row.link = nil, piece.link
         row.cells = pick(row.cells, BAG_KEYS)
-        if i == 1 then row.group = true end   -- (the next piece: the highlight band)
+        if i == 1 then row.picked = true end   -- (the next piece: the highlight band, not a heading)
         top[#top + 1] = row
     end
     if #top == 0 then
