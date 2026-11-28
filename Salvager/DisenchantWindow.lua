@@ -399,9 +399,14 @@ local function build()
     f:HookScript("OnShow", Panel.Refresh)
     -- Closed by the player (its X, Close, Escape, the mini panel) while a batch is in the bags: it stays closed until
     -- the batch is done (SDD 130). Not the fight's own hide.
+    -- Closed with the main window (it opened there, UI.md Layout 5) is not the player closing the panel: the next
+    -- batch may still open it by itself (UI.md Layout 11; it was taken as a close, a suspect of the scenario stream).
+    f:HookScript("OnShow", function() state.owner = rawget(f, "owner") end)   -- (after Widgets.Window set it)
     f:HookScript("OnHide", function()
         local auto = Panel.Auto()
-        if not state.fightHide and auto.had then auto.dismissed = true end
+        local main = _G.SalvagerFrame
+        local withMain = state.owner == "main" and main and not main:IsShown()
+        if not state.fightHide and not withMain and auto.had then auto.dismissed = true end
     end)
 end
 

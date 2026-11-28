@@ -353,5 +353,13 @@ function Widgets.Chart(parent)
     end
 
     chart:SetScript("OnSizeChanged", function() chart:Refresh() end)
+    -- The plot moves inside the chart (the scale's width, the legend's lines): the client may give its new size only
+    -- at its next layout pass, so it draws again then (a suspect of the scenario stream: drawn in the old width).
+    local lastW, lastH
+    plot:SetScript("OnSizeChanged", function(_, w, h)
+        if w == lastW and h == lastH then return end
+        lastW, lastH = w, h
+        chart:Refresh()
+    end)
     return chart
 end

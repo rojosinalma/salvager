@@ -207,3 +207,22 @@ describe("Bugs of the scenario stream in Reports and Chart (BUG-06, BUG-09)", fu
         for _, m in ipairs(chart.tickMarks) do assert.is_false(m:IsShown()) end
     end)
 end)
+
+describe("The Disenchant panel closed with the main window (a suspect of the scenario stream)", function()
+    local ns
+    setup(function() ns = select(2, load()) end)
+
+    it("is no close by the player: the next batch may still open it; its own close is one", function()
+        local P = ns.DisenchantPanel
+        local auto = P.Auto()
+        auto.had, auto.dismissed = true, false
+        ns.UI.Show()
+        P.Show()                                    -- opened while the main window shows: owner "main"
+        _G.SalvagerFrame:Hide()                     -- the main window's X: the panel closes with it
+        assert.is_false(P.Frame():IsShown())
+        assert.is_false(P.Auto().dismissed)
+        P.Show()
+        P.Frame().UserHide()                        -- its own Close
+        assert.is_true(P.Auto().dismissed)
+    end)
+end)

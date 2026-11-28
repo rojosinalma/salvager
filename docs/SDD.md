@@ -2212,3 +2212,38 @@ kind from all bands (118).
        event without a filter change (a window opened) only re-sorts the rows.
     - d. `spec/live_spec.lua`: 0 → 20 → 15 % shows the 16.5 % deal again with no request; the stale case searched
        first in a round that starts at once; a hidden deal never bought by any button.
+
+141. **Polish from the picture review** (0.4.8, stream P, 2026-11-28; the review of the simulator pictures,
+    `.agents/handoff/review-pictures.md`, and two bugs of the scenario stream).
+    - a. Money: a coin after a larger one has two digits in every text (`Util.FormatMoney`: "8g 08s", "130g 00s 64c",
+       "8s 07c"; a zero coin at the end is still left out), so the Ledger's footer, the Charts' scale and every cell
+       of `ns.Money` read right (UI.md Tables 9). The column form (`ns.MoneyColumn`) is unchanged.
+    - b. Signs and colours (UI.md Tables 7): the Ledger's profits (`signed`) and Actual profit have their "+"; the
+       Charts' day profit and its total too; a 0 % change is plain white, not grey (Charts, Reports); Gear Details: Avg
+       return and its per day green or red with the sign (grey with "*" only on few sales), Loss chance plain (no
+       green: a risk is no gain), the Buyout red with "-", "Under the limit by" green "+" or red "-"; the Camp's 0
+       Salvagers in the warning's orange, as its "What limits the camp" line. A plain value has a colour code of its
+       own where a reused cell could draw it in the colour before (SDD 132h): the Ledger's countdowns (white, no longer
+       the titles' gold), its 0 gaps, Accuracy's value each columns, Gear's plain cells, the Odds' fact values.
+    - c. Odds (UI.md Data 2, Tables 2): Your rates and Salvager rates are grey with "*" when the weight of the
+       disenchants they rest on is under `Model.FEW_RESULTS` (`ns.Outcomes(..., false/true).n`, as the Salvager filter
+       counts them), the column help and the row's hover say so; a shard's Salvager cells "-" (blank before). The
+       facts on the gold band: labels light grey (`|cffc0c0c0`), values white (contrast 4.5:1 there, Controls 12); no
+       red or green on Weighted ("(few)" says it); "Disenchants a, with b" (b, with the Salvager, light blue) names
+       which count is which. The cards are 26 px wider for it.
+    - d. Ledger: SV - DV (and SV/DV %) from the values as shown, rounded to the copper, so the cells subtract as read;
+       the Accuracy view has no actions line: its totals are the bottom line; titles "Time left" (was "Time"),
+       "Results" (was "Materials got", the Disenchant panel's too), their saved keys kept.
+    - e. Gear Details: "Other auctions" has State first ("For sale", "Being bought"; it was an empty last column and a
+       money column alone at the left); "Value now" (was "Value"); too low for every table, the history gives way
+       first, then the outcomes, then the deal: the deal's total stays in view.
+    - f. Charts: "Price change" and "Value change" (was "Change", keys kept); on opening and on a tab change the picked
+       row is scrolled into view (the Time of day chart showed a material whose row was out of view); not on a
+       refresh (Actions 4).
+    - g. Disenchant panel: no "0 left" next to "Nothing left to disenchant"; closed with the main window it is not
+       dismissed (the next batch may open it, Layout 11). Log texts of the panel and the Odds pop-out as sentences.
+    - h. BUG-06: the Reports' main table fits the window again after a sort click (`onColumnsChanged`). BUG-09: an
+       empty chart hides the time marks and labels of the chart before. The chart draws again when its plot's size
+       changes (the client may resolve it a pass later).
+    - i. Specs: `spec/polish_spec.lua` (each case failed on 0.4.7), and the changed expectations in
+       `addon_spec`, `reports_spec`, `camp_spec`, `disenchant_spec`, `util_spec`, `cache_spec`.
