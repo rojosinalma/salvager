@@ -60,6 +60,16 @@ describe("The Auction window after the picture review (SDD 132i)", function()
         end
     end)
 
+    it("13: gives every listing cell of the Sell table its own colour code (a reused font string keeps none)", function()
+        local market = { rows = { { price = 400, qty = 3, mine = 2 }, { price = 900, qty = 5, mine = 0 } }, units = 8,
+            listings = 2 }
+        for _, row in ipairs(ns.Post.MarketRows(market, 500, 300)) do
+            for i, cell in ipairs(row.cells) do
+                if cell ~= "" then assert.is_truthy(cell:find("^|c%x%x%x%x%x%x%x%x"), i .. ": " .. cell) end
+            end
+        end
+    end)
+
     it("14, 29: names the counts of the Sell tab in full, 'price lines' as the Buy tab does", function()
         local ahead = plain(sell.marketLines[2]:GetText())
         assert.is_truthy(ahead:find("^Ahead of your price: %d+ units in %d+ price lines?$"), ahead)

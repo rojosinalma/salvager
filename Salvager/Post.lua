@@ -117,20 +117,22 @@ end
 ---              under, underListings (units and listings under your break-even) }
 function Post.MarketRows(market, price, breakEven)
     local rows, c = {}, { ahead = 0, aheadListings = 0, under = 0, underListings = 0 }
-    local GREY, GOLD, RED = "|cff808080", "|cffffd100", "|cffff6060"
+    -- (Every cell its own colour code: a reused font string keeps no colour of the text it drew before, SDD 132h.)
+    local GREY, GOLD, RED, WHITE = "|cff808080", "|cffffd100", "|cffff6060", "|cffffffff"
     local total, didPrice, didEven = 0, false, false
     local function evenMark(nextPrice)
         if breakEven and not didEven and (not nextPrice or nextPrice >= breakEven) then
             didEven = true
             -- (The price under Price each, its name after it, as a listing at that price carries it: UI.md Tables 5.)
             rows[#rows + 1] = { group = true, pick = breakEven,
-                cells = { ns.Money(breakEven) .. GOLD .. "  Your break-even|r", "", "" } }
+                cells = { WHITE .. ns.Money(breakEven) .. "|r" .. GOLD .. "  Your break-even|r", "", "" } }
         end
     end
     local function priceMark(nextPrice)
         if price > 0 and not didPrice and (not nextPrice or nextPrice > price) then
             didPrice = true
-            rows[#rows + 1] = { group = true, cells = { ns.Money(price) .. GOLD .. "  Your price|r", "", "" } }
+            rows[#rows + 1] = { group = true,
+                cells = { WHITE .. ns.Money(price) .. "|r" .. GOLD .. "  Your price|r", "", "" } }
         end
     end
     -- The two lines go in before the first listing that is dearer, the lower of the two first.
@@ -154,12 +156,12 @@ function Post.MarketRows(market, price, breakEven)
         local under = breakEven ~= nil and r.price < breakEven
         if ahead then c.ahead, c.aheadListings = c.ahead + r.qty, c.aheadListings + 1 end
         if under then c.under, c.underListings = c.under + r.qty, c.underListings + 1 end
-        local color = under and RED or (ahead and "" or GREY)
+        local color = under and RED or (ahead and WHITE or GREY)
         -- (pick = the price a click on the line sets: exactly the line's price.)
         rows[#rows + 1] = { pick = r.price, group = tag ~= "", cells = {
-            color .. ns.Money(r.price) .. (color ~= "" and "|r" or "") .. tag,
-            color .. r.qty .. (color ~= "" and "|r" or "") .. (r.mine > 0 and (GREY .. " +" .. r.mine .. " yours|r") or ""),
-            color .. total .. (color ~= "" and "|r" or "") } }
+            color .. ns.Money(r.price) .. "|r" .. tag,
+            color .. r.qty .. "|r" .. (r.mine > 0 and (GREY .. " +" .. r.mine .. " yours|r") or ""),
+            color .. total .. "|r" } }
     end
     marks(nil)
     if #market.rows == 0 then
