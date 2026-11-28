@@ -15,6 +15,7 @@ Model.lua
 Ledger.lua
 History.lua
 Tsm.lua
+TsmGear.lua
 Craft.lua
 Journal.lua
 Statement.lua

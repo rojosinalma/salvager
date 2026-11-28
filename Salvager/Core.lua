@@ -384,6 +384,12 @@ function ns.TsmKind()
     ns.Tsm.said = kind and ns.Tsm.chosen or ns.Tsm.said
     return kind, why
 end
+--- TSM's gear prices for the Live scan's order of work (TsmGear.ValueOf, SDD 140): a function of a candidate, or nil
+--- without TSM, with it off, or with its data too old.
+function ns.TsmGearValueOf()
+    if not tsmOn() then return nil end
+    return ns.TsmGear.ValueOf(rawget(_G, "TSM_API"), ns.TsmKind() or "realm", time())
+end
 ns.TSM_KIND_NAME = { realm = "your realm's", alt = "TSM's other realm's", region = "the region's" }
 
 --- Where a material's price comes from (SDD 3, 67b, 134): { p, src, ours, tsm, tsmKind, t, age, pair } or nil.

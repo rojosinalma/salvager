@@ -26,11 +26,12 @@ local KEYS = {
     region = { market = "region" },
 }
 
-local cache = {}
+local cache, cached = {}, 0
+Tsm.CACHE_MAX = 5000          -- items kept at most (gear too, SDD 140): over it the cache starts again
 
 --- Forgets the values asked so far and the kind chosen (`Tsm.chosen`, set by the glue: ns.TsmKind).
 function Tsm.Clear()
-    cache = {}
+    cache, cached = {}, 0
     Tsm.chosen = nil
 end
 
@@ -46,6 +47,10 @@ function Tsm.Values(api, itemID, now)
     for key, source in pairs(Tsm.SOURCES) do
         local ok, x = pcall(api.GetCustomPriceValue, source, "i:" .. itemID)
         if ok and type(x) == "number" and x > 0 then v[key] = math.floor(x + 0.5) end
+    end
+    if not c then
+        if cached >= Tsm.CACHE_MAX then cache, cached = {}, 0 end
+        cached = cached + 1
     end
     cache[itemID] = { at = now, v = v }
     return v
