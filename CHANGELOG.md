@@ -1,5 +1,18 @@
 # Changelog
 
+## Salvager 0.4.5
+
+Restart the game after this update (a /reload does not load the new file).
+
+### Prices
+- Materials with few listings are no longer priced too high. When fewer than 20 units are listed, the price is at
+  most the median of the last day. Large Glimmering Shard and Small Radiant Shard were priced about twice too high.
+- With TradeSkillMaster installed, Salvager checks its material prices against TSM's. A price far over TSM's market
+  value uses TSM's value and shows "~". A price that is missing or older than a day uses TSM's lowest value and
+  shows "TSM" with its age. Without TSM nothing changes.
+- For now the marks show in the item tooltip. The Materials table and two Options settings for it come in a later
+  version.
+
 ## Salvager 0.4.4
 
 Restart the game after this update (a /reload does not load the new files).
