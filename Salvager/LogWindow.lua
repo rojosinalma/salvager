@@ -45,6 +45,15 @@ local function build()
         Window.Refresh()
     end)
     Window.controls = controls   -- (the specs set them)
+    -- Its smallest width is its filter row's, measured (UI.md Tables 18), not the 560 it opens with.
+    local least = math.max(560, math.ceil(filters.used + 24))
+    f.minWidth = least
+    if f.SetResizeBounds then
+        f:SetResizeBounds(least, 160, UIParent:GetWidth(), UIParent:GetHeight())
+    elseif f.SetMinResize then
+        f:SetMinResize(least, 160)
+    end
+    if (tonumber((f:GetWidth())) or 0) < least then f:SetWidth(least) end
     local footer = W.Bar(f, "footer"):PlaceBottom(8, 12, 24)
     local clear = W.Button(footer, "Clear", 80, function()
         wipe(ns.db.log)

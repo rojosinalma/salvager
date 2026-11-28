@@ -146,7 +146,7 @@ reply must say so.
     Filters: Search (the message), Level (the least level shown, a one-choice list, Info and up at first),
     Category (tick or untick each, at least one stays). The message is the last column, cut with "..." to the room
     the other three leave; its hover shows the level, category and time, the whole message and its data, one field
-    per line. Its smallest width (560) is its filter row's. A message is one short sentence in the player's words:
+    per line. Its smallest width is its filter row's, measured. A message is one short sentence in the player's words:
     names, never IDs (the IDs are in its data).
 19. The main window's Arcane Salvager tab (SDD 131c): the items' table (Item | Price now | Age of the price | Highest
     at | Lowest at) as tall as its rows, the statement of one craft under it taking the rest of the height (the window is

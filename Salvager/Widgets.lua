@@ -899,7 +899,8 @@ function Widgets.Bar(parent, kind, height)
         return self:Add(l, textWidth(text), gap)
     end
     function bar.AddFilter(self, text, control, width, help)
-        local l = self:AddLabel(text, last and 16 or nil)
+        -- (The label ends with a colon, UI.md Controls 5: "Period:"; its help's title is the bare name.)
+        local l = self:AddLabel(text .. ":", last and 16 or nil)
         self:Add(control, width, 6)
         return l, help and Widgets.HelpArea(self, l, text, help) or nil
     end

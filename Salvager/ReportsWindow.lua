@@ -1141,7 +1141,7 @@ local function build(host)
         oldUpdate(self)
     end
     -- (In the place of the Gear view's filters, right after the period: only one of them shows.)
-    local matLabel = W.Label(filterRow, "Material", "GameFontHighlightSmall")
+    local matLabel = W.Label(filterRow, "Material:", "GameFontHighlightSmall")
     matLabel:SetPoint("LEFT", rangeDrop, "RIGHT", 16, 0)
     comp.drop:ClearAllPoints()
     comp.drop:SetPoint("LEFT", matLabel, "RIGHT", 6, 0)
