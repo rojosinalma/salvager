@@ -63,7 +63,7 @@ function Live.Rest()
         Live.soon = nil
         return 0
     end
-    local rest = math.max(ns.db.settings.liveInterval, (Live.last and Live.last.seconds or 0) * REST_PER_ROUND)
+    local rest = math.max(ns.db.settings.liveInterval, (Live.last and (Live.last.busy or Live.last.seconds) or 0) * REST_PER_ROUND)
     local _, left = Live.Waiting()
     return math.max(rest, left or 0)
 end
@@ -353,7 +353,45 @@ function refreshTop()
 end
 
 --- Starts the next look of the round, or the searches after the last one.
+-- Times a round searches Buy Top's gear again (a look made it stale, or the one before it was bought): one per look,
+-- and a few more for the next ones after a purchase or a sold one.
+local TOP_CHECKS = LOOKS_PER_ROUND + TOP_REFRESH
+
+--- Buy Top's deal when a click on it could not buy at once: its search is stale (a look came after it, SDD 105a) and
+--- the round will search it again (SDD 137k). nil otherwise.
+local function staleTop()
+    if not round or (round.topChecks or 0) >= TOP_CHECKS then return nil end
+    local d = Scanner.BuyTopDeal()
+    if not d or d.wait or d.buyNow or d.pending or not d.epoch or d.epoch >= Scanner.browseEpoch then return nil end
+    return d
+end
+
+--- Is Buy Top's gear being made current by the round (Buy Top is off until then: its click would not buy)?
+function Live.TopStale() return staleTop() ~= nil end
+
+--- Between looks and in the searches: Buy Top's gear, stale, is searched again first, so a click on Buy Top in the
+--- gate's click window buys at once (SDD 137k). True while that search is on its way (no next look meanwhile).
+local function keepTopCurrent()
+    if round.topWait then return true end
+    if round.look then return false end   -- (no search between a look and its pages: a page would be dropped)
+    local d = staleTop()
+    if not d then return false end
+    local mine = round
+    round.topWait = true
+    round.topChecks = (round.topChecks or 0) + 1
+    local queued = Scanner.Recheck(d, false, { why = "Buy Top's gear, a look came after its search", urgent = true,
+        onDone = function() if round == mine then round.topWait = nil end end })
+    if not queued then
+        round.topWait = nil
+        return false
+    end
+    round.refreshed = round.refreshed + 1
+    ns.Queue.Pump()   -- (sent now when the lock is open: no tick with a stale Buy Top lit)
+    return true
+end
+
 local function nextLook()
+    if keepTopCurrent() then return end
     round.index = round.index + 1
     local t = round.slice[round.index]
     if not t then return startSearches() end
@@ -539,12 +577,14 @@ function finishRound(why)
     for _, t in pairs(Scanner.holds) do held = held + t end
     wipe(Scanner.holds)
     Live.rounds = r.n
-    Live.last = { seconds = secs, at = now }
+    -- (`busy`: the round less the player's click windows, for the rest after it: the auction house was free then.)
+    Live.last = { seconds = secs, busy = secs - (r.gapS or 0), at = now }
     -- New deals (not shown when the round started) wait for the player: no look for the find life (SDD 137).
     local new = 0
     for _, d in ipairs(Scanner.deals) do if not r.before[d.auctionID] then new = new + 1 end end
     if new > 0 then Live.foundAt = now end
     local free = clock.total > 0 and math.floor(clock.free / clock.total * 100 + 0.5) or 100
+    Scanner.CapTop()   -- (Show top: the list holds at most that many gear, BUG-02)
     local counts = ns.Queue.TakeRound()
     ns.Log("INFO", "scan", string.format("live round %d: %d looks of %d targets, %d pages, %d gear listings, %d breaks, "
         .. "%d under their limit, %d searched, %d unchanged (not searched), %d top deals searched again, %d sold rows "
@@ -578,6 +618,11 @@ end
 --- the auction house was free. Deals that waited are bought (the list is empty): the next round comes sooner.
 local function step()
     local now = GetTime()
+    -- (The player's click window holds the round's messages: that time is the player's, SDD 137k.)
+    if round and clockAt and ns.Queue.ClickGap() then
+        round.deadline = round.deadline + (now - clockAt)
+        round.gapS = (round.gapS or 0) + (now - clockAt)
+    end
     if Scanner.auto then
         local dt = clockAt and now - clockAt or 0
         clock.total = clock.total + dt
@@ -597,6 +642,7 @@ local function step()
         return
     end
     if now > round.deadline then return finishRound("took over " .. ROUND_MAX .. "s, ended") end
+    if keepTopCurrent() then return end
     if round.phase == "look" and not round.look then nextLook() end
 end
 ns.OnTick(step)
