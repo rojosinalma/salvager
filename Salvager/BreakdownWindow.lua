@@ -35,6 +35,7 @@ end
 
 local f, parts, summary, icon, name = nil, {}, {}, nil, nil
 local scan = {}   -- the last scan's title, table and split bar; the footer's buttons
+Breakdown.scanParts = scan   -- (the specs read them)
 Breakdown.scanning = {}   -- [matID] = true: its Scan is on its way
 
 local function signed(c)

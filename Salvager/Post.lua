@@ -427,6 +427,7 @@ function Post.BuildPanel(w, top)
     d = CreateFrame("Frame", "SalvagerPostFrame", w)
     d:SetPoint("TOPLEFT", w, "TOPLEFT", 0, -top)
     d:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 0, 0)
+    d.itemID, d.stale, d.confirm = false, false, false   -- (nothing shown yet)
 
     d.icon = d:CreateTexture(nil, "ARTWORK")
     d.icon:SetSize(28, 28)

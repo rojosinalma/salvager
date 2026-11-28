@@ -145,6 +145,7 @@ function Auction.BuildBuy(win, top)
     d:SetPoint("TOPLEFT", win, "TOPLEFT", 0, -top)
     d:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, 0)
     p.frame = d
+    d.itemID, d.searching = false, false   -- (nothing shown yet)
 
     d.icon = d:CreateTexture(nil, "ARTWORK")
     d.icon:SetSize(28, 28)
@@ -220,7 +221,7 @@ function Auction.BuildBuy(win, top)
         d.searching = true
         p.refresh()
         ns.Prices.Refresh(id, function()
-            d.searching = nil
+            d.searching = false
             p.refresh()
         end)
     end, "One search of this item now, ahead of the background scans: the price lines and the total come from its "
@@ -261,7 +262,7 @@ function Auction.BuildBuy(win, top)
 
     function p.setItem(itemID)
         if d.itemID == itemID then return end
-        d.itemID, d.searching = itemID, nil
+        d.itemID, d.searching = itemID, false
         local commodity = ns.Prices.IsCommodity(itemID)
         d.qty:SetText(tostring(commodity and (ns.db.settings.priceUnits or 20) or 1))
         d.qty:SetEnabled(commodity)
@@ -328,10 +329,11 @@ function Auction.BuildBuy(win, top)
         -- Buy: one click buys (Buy.Can: off while anything else is on its way, the reason in its tooltip).
         local why = x.why
         if x.ok and qty < 1 then why = "Type how many to buy." end
-        d.buy.reason = (not x.ok or qty < 1) and why or nil
-        d.buy:SetEnabled(d.buy.reason == nil)
+        local reason = (not x.ok or qty < 1) and why or nil
+        d.buy.reason = reason
+        d.buy:SetEnabled(reason == nil)
         d.buy:SetText(x.commodity and ("Buy cheapest " .. math.max(1, qty)) or "Buy cheapest")
-        p.lastWhy = d.buy.reason
+        p.lastWhy = reason
         p.lastHeading = d.marketLines[1]:GetText()
     end
 
