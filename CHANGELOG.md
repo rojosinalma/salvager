@@ -1,5 +1,21 @@
 # Changelog
 
+## Salvager 0.4.6
+
+A /reload is enough for this update.
+
+### Gear list
+- A change of the filters (min profit, min return, max price, bands, qualities, gear type, the Arcane Salvager box,
+  buy limits) no longer deletes deals: it hides the ones over the new limits. Loosen the filter again and they come
+  back at once, if no scan came since their search; otherwise their gear is searched first and they come back then.
+  Before, min return 0 %, then 20 %, then 15 % left the list empty.
+- A filter change starts a Live round at once, and that round searches first the gear the new filter lets through.
+- A hidden deal can never be bought: no Buy button, Buy Top or Gear Details buys it.
+
+### Not in this version yet
+- The dropped requests, the "no first page ... sending the browse again" lines and the stalled Live rounds are not
+  fixed here. They are fixed by the new request layer, which is in work.
+
 ## Salvager 0.4.5
 
 Restart the game after this update (a /reload does not load the new file).
