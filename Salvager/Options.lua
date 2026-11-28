@@ -56,6 +56,17 @@ RESCAN_STEPS[#RESCAN_STEPS + 1] = 0
 local UNIT_STEPS = steps(10, 100, 5, { 1, 2, 3, 4, 5 })
 local HIGHLIGHT_STEPS = steps(0, 200, 10)
 
+-- Where TSM's prices come from (settings.tsmRealm, read by the price stream; nil = "auto").
+Options.TSM_REALMS = { { "auto", "Automatic" }, { "realm", "Your realm" }, { "alt", "TSM's other realm" },
+    { "region", "Region" } }
+
+--- Is TradeSkillMaster loaded (its API, or the add-on)?
+function Options.TsmLoaded()
+    if rawget(_G, "TSM_API") then return true end
+    local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or rawget(_G, "IsAddOnLoaded")
+    return type(loaded) == "function" and loaded("TradeSkillMaster") and true or false
+end
+
 ------------------------------------------------------------------ a tab's page: rows in two columns
 
 --- A page of settings (one tab): rows are added in order, then page:Layout() places them, the names in one column,
@@ -258,6 +269,40 @@ local function scanningTab(page, s, refit)
         "More units = a price that one cheap listing moves less.", units.valueText)
     page.sliders = { live = live, full = full, rescan = rescan, units = units }
     for _, sl in pairs(page.sliders) do page.controls[#page.controls + 1] = { refresh = sl.Update } end
+
+    -- TradeSkillMaster as a second source of material prices (the price stream, SDD 133h): the settings are kept
+    -- here; both rows are off, with the reason, while TSM is not loaded (UI.md Actions 3).
+    page:Heading("TradeSkillMaster")
+    local tsmCheck = checkBox(page, "Check and fill material prices with TSM",
+        "A material price far above TSM's market value uses the lower one, marked \"~\". A price that is missing or "
+            .. "older than a day comes from TSM, marked as TSM's. TSM's data is only read, never changed.",
+        function(on) s.tsmPrices = on changed("tsmPrices", on) end)
+    W.ReasonTip(tsmCheck)
+    page:Row("Check and fill material prices with TSM", tsmCheck, 24,
+        { "Too high or missing prices are checked against TSM's market value." })
+    local tsmFrom
+    tsmFrom = W.Dropdown(page, 200, Options.TSM_REALMS,
+        function(v) return (s.tsmRealm or "auto") == v end,
+        function(v)
+            tsmFrom:Close()
+            if (s.tsmRealm or "auto") == v then tsmFrom:Update() return end
+            s.tsmRealm = v
+            changed("tsmRealm", v)
+        end, "Automatic: your realm's TSM prices where TSM has them, else the region's. Your realm, TSM's other "
+            .. "realm (TSM keeps two per realm group) or the region: always that one.", "TSM prices from", nil, true)
+    W.ReasonTip(tsmFrom)
+    page:Row("TSM prices from", tsmFrom, 200, { "Which of TSM's market values the check above reads." })
+    page.tsmCheck, page.tsmFrom = tsmCheck, tsmFrom
+    page.controls[#page.controls + 1] = { refresh = function()
+        local on = Options.TsmLoaded()
+        local reason = not on and "TradeSkillMaster is not loaded." or nil
+        tsmCheck:SetChecked(s.tsmPrices ~= false)
+        tsmFrom:Update()
+        for _, c in ipairs({ tsmCheck, tsmFrom }) do
+            c:SetEnabled(on)
+            c.reason = reason
+        end
+    end }
 end
 
 local function buyingTab(page, s, refit)
@@ -466,6 +511,8 @@ local function dataTab(page, s, refit)
     page:Row("Log lines kept", logSlider, SLIDER_W, { "The oldest lines go first.", { logSize }, { logWarn, optional = true } },
         "The log is what the addon did (the Log window, /salv log export).", logSlider.valueText)
     local daySize, dayWarn = W.Label(page, "", HINT_FONT), W.Label(page, "", HINT_FONT)
+    -- (Ledger.EXPIRE_AFTER does not follow this setting, SDD 133e: it bounds what waits, not the history.)
+    local expire = math.floor(ns.Ledger.EXPIRE_AFTER / 86400)
     local function days(v) return v == 0 and "Unlimited" or (v .. " days") end
     local daySlider = W.Slider(page, SLIDER_W, Options.DAY_STEPS, function() return s.fullDays end,
         function(v)
@@ -483,9 +530,12 @@ local function dataTab(page, s, refit)
         "Disenchants, sales and posts are kept one by one this long. Older ones are rolled up per day: every total "
             .. "and what the forecasts learn stay, the single records go (the lists of records show the full ones). "
             .. "Unlimited: nothing is rolled up. Purchases still waiting for their mail, or never disenchanted, go after "
-            .. "30 days whatever this says.", "Days kept in full")
+            .. expire .. " days whatever this says: they wait for something that will not come, they are no history.",
+        "Days kept in full")
     page:Row("Days kept in full", daySlider, SLIDER_W,
-        { "Older records are rolled up per day: the totals stay.", { daySize }, { dayWarn, optional = true } },
+        { "Older records are rolled up per day: the totals stay.",
+            string.format("Unmatched purchases still go after %d days.", expire), { daySize },
+            { dayWarn, optional = true } },
         "The full records: your disenchants, sales and posts, one by one.", daySlider.valueText)
     page.logSlider, page.daySlider = logSlider, daySlider
 

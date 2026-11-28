@@ -32,7 +32,7 @@ local function tab(panel, key) panel.tabs[key]:Click() return panel.pages[key] e
 -- The settings each tab has, by the names of their rows (the brief of 2026-11-28).
 local ROWS = {
     scanning = { "Required level", "Rest between Live rounds", "Full round every", "Scan prices again after",
-        "Price from the cheapest" },
+        "Price from the cheapest", "Check and fill material prices with TSM", "TSM prices from" },
     buying = { "Starting chance", "Highlight returns from", "Macros" },
     disenchant = { "Quality", "Gear", "Item level", "Open by itself" },
     windows = { "Times shown in", "Open with the auction house", "Reopen windows", "Minimap button", "Mini panel" },
@@ -181,13 +181,68 @@ describe("The Options (SDD 133)", function()
         local page = tab(win, "data")
         win:Hide() ns.Options.Open()
         assert.is_true(has(texts(page), "Older records are rolled up per day: the totals stay."))
+        -- Ledger.EXPIRE_AFTER stays 30 days whatever the setting (SDD 133e), and the row says so.
+        assert.is_true(has(texts(page), "Unmatched purchases still go after 30 days."))
         local found
         for _, t in ipairs(texts(page)) do if t:find("^Now .* lines%)%. At 5 000 lines: about ") then found = t end end
         assert.is_string(found)
         -- No warning (the saved data is small): its line takes no room.
         for _, it in ipairs(page.items) do
-            if it.hints and it.hints[3] then assert.is_false(it.hints[3]:IsShown(), it.label.text) end
+            for _, h in ipairs(it.hints or {}) do
+                if rawget(h, "optional") then assert.is_false(h:IsShown(), it.label.text) end
+            end
         end
+    end)
+
+    it("keeps the TSM settings on the Scanning tab, off with the reason while TSM is not loaded", function()
+        local page = tab(win, "scanning")
+        local check, from = page.tsmCheck, page.tsmFrom
+        _G.TSM_API = nil
+        ns.Options.Refresh()
+        assert.is_false(check:IsEnabled())
+        assert.is_false(from:IsEnabled())
+        assert.are.equal("TradeSkillMaster is not loaded.", check.reason)
+        assert.are.equal("TradeSkillMaster is not loaded.", from.reason)
+        -- The defaults, read where nothing is saved: on, Automatic.
+        assert.is_nil(ns.db.settings.tsmRealm)
+        assert.is_true(check:GetChecked())
+        assert.are.equal("Automatic", from:GetText())
+        _G.TSM_API = {}
+        ns.Options.Refresh()
+        assert.is_true(check:IsEnabled())
+        assert.is_true(from:IsEnabled())
+        assert.is_nil(rawget(check, "reason"))
+        -- A one-choice list (UI.md Controls 2): four values, a click picks one and closes the list.
+        assert.is_true(from.single)
+        local values = {}
+        for _, o in ipairs(from.options) do values[#values + 1] = o[1] end
+        assert.are.same({ "auto", "realm", "alt", "region" }, values)
+        from:Click()
+        assert.is_true(from.list:IsShown())
+        from.checks[4]:Click()
+        assert.is_false(from.list:IsShown())
+        assert.are.equal("region", ns.db.settings.tsmRealm)
+        assert.are.equal("Region", from:GetText())
+        check:SetChecked(false) check:Click()
+        assert.is_false(ns.db.settings.tsmPrices)
+        check:SetChecked(true) check:Click()
+        assert.is_true(ns.db.settings.tsmPrices)
+        from:Click() from.checks[1]:Click()
+        assert.are.equal("auto", ns.db.settings.tsmRealm)
+        _G.TSM_API = nil
+        ns.Options.Refresh()
+    end)
+
+    it("makes the macros again from the Buying tab", function()
+        local page = tab(win, "buying")
+        local called
+        local create = ns.Macros.Create
+        ns.Macros.Create = function(force) called = force end
+        for _, it in ipairs(page.items) do
+            if it.label and it.label.text == "Macros" then it.control:Click() end
+        end
+        ns.Macros.Create = create
+        assert.is_true(called)
     end)
 
     it("shows and hides the mini panel and the minimap button from the Windows tab", function()
