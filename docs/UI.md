@@ -96,7 +96,11 @@ reply must say so.
    rests on few results or sales is grey with "*", the column's help and the row's hover say what it means.
    A material price has one mark before it, and its hover says what it means (SDD 134): "*" the last price seen
    (the last scan found none), "~" from the other essence form or TSM's market value (ours was over 1.5 × it), grey
-   "TSM" TSM's value filling a missing or day-old price, its age cell grey "TSM, 3 h old".
+   "TSM" TSM's value filling a missing or day-old price, its age cell grey "TSM, 3 h old". The mark is the one of
+   `ns.PriceMark` in every table (Materials tab and window, Arcane Salvager tab); a statement line that uses such a
+   price says it in its label ("at the price now (from the other essence form)"), its amount has no mark. A price is
+   no signed number: white, never red (the Profit next to it is red with its "-"); an age is white, orange only when
+   older than twice the rescan setting, grey "-" when not known. Every cell carries its own colour code (SDD 139c).
    Three gates hold this, and the numbers are ratcheted (they may only get better, `spec/ratchet.json`, `make
    ratchet`): `spec/tight_spec.lua` (typical data, every window, view and size, in `make check`, the addon's own
    self-check silent too; `spec/textwidth_spec.lua`: the stand-in and the width authority against widths the client
@@ -166,7 +170,12 @@ reply must say so.
 23. A last-scan table (the Breakdown window's top, the Auction window's Buy tab, SDD 132): Seller | Price each | Units
     | Units up to here, cheapest first and sortable; the age of the scan in the heading ("Auction house  last scan 3
     min ago", live); your units at a price as "+N yours" and "You" among its sellers. Never scanned: "No scan of
-    <material> yet: click Scan <material> at the auction house."
+    <material> yet: click Scan <material> at the auction house." Under it in the Breakdown window, the market depth
+    of that scan: "Units within 5% 920   Within 10% 1288   of the cheapest 4s 37c" (SDD 139b).
+24. Market depth (SDD 139b): the Materials tab's and window's "Units within 5%" and "Units within 10%" (after Lowest
+    at): the other sellers' units at most that much over the cheapest of their listings at the last scan; grey with
+    "*" when the scan is older than a day or has fewer than 3 price lines, "N+" when the scan kept only its cheapest
+    lines and all are within, "-" with no scan; sortable; the row's hover says the cheapest price and the scan's age.
 
 ## Statements
 

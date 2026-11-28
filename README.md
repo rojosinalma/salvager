@@ -74,6 +74,10 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    price line, its sellers, yours marked, how old the scan is); **Scan <material>** searches it again, **Auction**
    opens the Salvager Auction window for it. Crafting an Arcane Salvager takes its Vision Dust and Lesser Nether
    Essence out of your stock at their cost; the Reports' books check shows it.
+   **Units within 5%** and **Units within 10%** (Materials): how many units other sellers list at most 5% and 10%
+   over the cheapest listing, from the last scan of it (grey with * when the scan is older than a day or has few
+   price lines): how many you can buy before the price rises that much, or how many sit ahead of a post at that
+   price. The Breakdown shows the same under its last-scan table.
    **Pop out** moves the materials list to a window of its own; close it to put the list back.
    **Highest at** and **Lowest at**: the 3 hours of the day when a material's price is highest (sell then) and
    lowest (buy then), from its prices of the last 14 days; hover the row for how much higher or lower than the day's
@@ -152,7 +156,9 @@ your minimum profit.
 - TradeSkillMaster (optional): when it is installed, its market value checks each material price; a price over
   1.5 × TSM's is valued at TSM's and marked "~". A price that is missing or older than a day takes TSM's lowest value
   (marked "TSM", with the age of TSM's data). TSM's values are those of your realm, or of the region or TSM's other
-  realm, whichever matches your last scans best, when TSM has none of yours.
+  realm, whichever matches your last scans best, when TSM has none of yours. The Materials list and the Arcane
+  Salvager tab show the mark before the price (grey "TSM" with "TSM, 3 h old" in Age); hover the row for what it
+  means.
 
 ## Cost tracking
 

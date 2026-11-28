@@ -140,9 +140,10 @@ function Breakdown.BandRows(matID)
         or Breakdown.Rows(b.bands, matID, bandLabel)
 end
 
---- The height the three tables share: the window less the heading and the first title (122 px), the two other titles
---- (24 each) and the footer (42).
-function Breakdown.RoomAll() return math.max(0, (tonumber((f:GetHeight())) or 0) - 122 - 24 - 24 - 42) end
+--- The height the three tables share: the window less the heading and the first title (122 px), the depth line under
+--- the last scan (DEPTH_H), the two other titles (24 each) and the footer (42).
+local DEPTH_H = 20
+function Breakdown.RoomAll() return math.max(0, (tonumber((f:GetHeight())) or 0) - 122 - DEPTH_H - 24 - 24 - 42) end
 
 --- The last scan's table height: its share of the room (a bar under it moves it), each table at least TABLE_MIN.
 function Breakdown.ScanHeight()
@@ -215,6 +216,8 @@ function Breakdown.Refresh()
     local lines = ns.LastScan.Rows(matID)
     scan.list:SetSource(#lines, function(i) return lines[i] end)
     scan.list:Refresh()
+    -- Market depth from the same scan (SDD 139b), under its table.
+    scan.depth:SetText(ns.Depth.Line(ns.Depth.Of(ns.LastScan.Get(matID), time()), ns.Money))
     Breakdown.RefreshFooter()
     -- The upper table takes a little over half of the room at first; the bar between the tables moves it (SDD 113).
     parts[2]:SetHeight(W.SplitHeight(Breakdown.Room(), f.saved.split or 0.55))
@@ -229,7 +232,7 @@ function Breakdown.Refresh()
 end
 
 local function build()
-    f = W.Window("SalvagerBreakdownFrame", "Salvager Breakdown", "breakdown", MIN_W, 600, MIN_W, 410)
+    f = W.Window("SalvagerBreakdownFrame", "Salvager Breakdown", "breakdown", MIN_W, 600, MIN_W, 410 + DEPTH_H)
     f.layoutName = "breakdown"
     icon = f:CreateTexture(nil, "ARTWORK")
     icon:SetSize(26, 26)
@@ -258,12 +261,17 @@ local function build()
         f.saved.scanSplit = part
         Breakdown.Refresh()
     end)
+    -- (Under the split bar's handle: the bar lies over this line and the next title, as it lay over the title.)
+    scan.depth = W.Label(f, "", "GameFontHighlightSmall")
+    scan.depth:SetPoint("TOPLEFT", scan.list, "BOTTOMLEFT", 2, -8)
+    scan.depth:SetJustifyH("LEFT")
+    scan.depth:SetWordWrap(false)
     local titleA = W.Label(f, "", "GameFontNormal")
-    titleA:SetPoint("TOPLEFT", scan.list, "BOTTOMLEFT", 2, -6)
+    titleA:SetPoint("TOPLEFT", scan.list, "BOTTOMLEFT", 2, -6 - DEPTH_H)
     local listA = W.List(f, { rowHeight = 22 })
     listA:SetColumns(columns("Gear"), "breakdown.item")
-    listA:SetPoint("TOPLEFT", scan.list, "BOTTOMLEFT", 0, -24)
-    listA:SetPoint("TOPRIGHT", scan.list, "BOTTOMRIGHT", 0, -24)
+    listA:SetPoint("TOPLEFT", scan.list, "BOTTOMLEFT", 0, -24 - DEPTH_H)
+    listA:SetPoint("TOPRIGHT", scan.list, "BOTTOMRIGHT", 0, -24 - DEPTH_H)
     listA:SetHeight(140)
     local titleB = W.Label(f, "", "GameFontNormal")
     titleB:SetPoint("TOPLEFT", listA, "BOTTOMLEFT", 2, -6)
@@ -289,7 +297,7 @@ local function build()
         local function sw(fs) return tonumber((fs:GetStringWidth())) or 0 end
         local w = 14 + 26 + 8 + sw(name) + 14
         for _, l in ipairs({ summary[1], summary[2] }) do w = math.max(w, 14 + sw(l) + 14) end
-        for _, l in ipairs({ scan.title, titleA, titleB }) do w = math.max(w, 14 + sw(l) + 14) end
+        for _, l in ipairs({ scan.title, scan.depth, titleA, titleB }) do w = math.max(w, 14 + sw(l) + 14) end
         return math.ceil(w)
     end
     parts = { titleA, listA, titleB, listB, W.SplitBar(f, listA, Breakdown.Room, function(part)

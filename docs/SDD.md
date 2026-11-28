@@ -1469,7 +1469,7 @@ flipping is out of scope for now.
 ## Files
 
 The TOC's order: pure modules first (no game API, the specs load them alone: `Util`, `Data`, `NoDisenchant`,
-`Model`, `Ledger`, `History`, `Tsm` TSM's prices through `TSM_API` (134), `Craft` the recipe in money (128), `Journal`, `Statement`, `Competition`), then `Core` (namespace, saved data, events,
+`Model`, `Ledger`, `History`, `Tsm` TSM's prices through `TSM_API` (134), `Craft` the recipe in money (128), `Journal`, `Statement`, `Competition`, `Depth` market depth (139)), then `Core` (namespace, saved data, events,
 the forecast glue, slash commands), `Log` (the activity log, 129), the game glue (`Queue` searches, `Items` item levels, `Prices`, `Scanner` the
 gear scan and buying, `Buy` buying from a price list (128), `Live` Play's Live scan (122), `Disenchant`, `Mail`, `Gold`
 the journal's glue, `Report` the chat report, `Backup`,
@@ -2184,3 +2184,50 @@ kind from all bands (118).
     - d. `spec/macros_spec.lua`: the icons made (a file ID, a bare name, never a path), the fallbacks, the 0.4.1
        macros repaired at load (and only once), a path and a question-mark name repaired by "Create the macros
        again", the player's edited macro untouched, the fight case.
+139. **Price marks and market depth in the Materials table; the picture review's cell faults** (stream M, open request
+    14, 2026-11-28; the review of the sim pictures, `.agents/handoff/review-pictures.md` items 7, 8, 10, 15, 17, 18,
+    20, 21, 40).
+    - a. Price marks (the hooks of 134h): the Materials tab and window and the Arcane Salvager tab show the one mark of
+       `ns.PriceMark(ns.PriceInfo(id))` before the price (`Materials.PriceCell`): "*" the last price seen, "~" the
+       other essence form or the TSM guard, grey "TSM" a TSM gap fill (the price white after it); the age cell
+       `Materials.AgeCell`: grey `ns.PriceAgeText` ("TSM, 3 h old", "TSM") for a TSM fill, else the scan's age, white,
+       orange past `ns.PriceOldAfter`, grey "-" when not known; the row's hover adds `ns.PriceNote`. The price sorts
+       by its copper, the TSM age by TSM's. Until 0.4.6 the cell guessed "*" or "~" from the saved entry and knew
+       nothing of TSM. The Arcane Salvager tab's statement says the mark in a line's label ("1 Lesser Nether Essence,
+       at the price now (from the other essence form)", `SalvagerTab.MarkWords`); its amounts carry no mark.
+       `spec/pricemark_spec.lua` (TSM's AppHelper values of 2026-11-28 as stand-ins: each mark, none without TSM or
+       with it turned off, each cell's colour after another table's red text).
+    - b. Market depth (`Depth.lua`, pure): from the last scan of each material (132a), the other sellers' units at
+       most 5 % and 10 % over the cheapest of their price lines (whole copper: a line counts when price × 100 ≤
+       cheapest × (100 + step)); your own units never count. Grey with "*" when the scan is older than a day
+       (`Depth.OLD`) or has fewer than 3 price lines of others (`Depth.FEW_LINES`); "N+" when the scan kept only its
+       cheapest lines (`partial`) and the dearest kept line is still within the step; "0*" when nobody else listed
+       it; "-" with no scan. Shown (1) as the Materials tab's and window's last two columns before AH, "Units within
+       5%" and "Units within 10%" (Words 3: the brief's "Units to -5 %" named a price move, the column holds a count
+       of units within a band over the cheapest), sortable by the count (no scan last), help on the titles, the row's
+       hover "Units within 5% / 10%: 920 / 1288 units listed by others at most 5% / 10% over the cheapest (4s 37c),
+       at the last scan, 3 min ago (9 price lines)."; appended after Lowest at so the saved sorts and the other
+       columns' indices stay; (2) as a line under the Breakdown window's last-scan table ("Units within 5% 920
+       Within 10% 1288   of the cheapest 4s 37c", "* over a day old" or "* 2 price lines"; the heading above says
+       the scan's age), 20 px between the table and the next title, under the split bar's handle; the window's
+       smallest height 430 (was 410: each of the three tables keeps TABLE_MIN). The Materials window refreshes on
+       `SALVAGER_LASTSCAN`. `Widgets.List` makes 16 cells a row (was 14), the main window 15 (was 13).
+       `spec/depth_spec.lua` (price lines shaped as the scans of 2026-11-28: Soul Dust from 4.37s, Small Radiant
+       Shard 6 + 6 + 8, Large Glimmering Shard 308 in one line), `spec/depthui_spec.lua`; the sim state `depth`
+       (every material scanned: deep, thin, a day old, cut) in the main window, the Materials and Breakdown windows.
+    - c. The review's cell faults: every cell of the Materials rows and the Arcane Salvager rows has its own colour
+       code (`Materials.OwnColours`: "-" grey, a text without one white): the client's reused font string drew a 10
+       minute age and an unknown "-" in the orange of the stale age it drew before (review 18). Profit is "+" green,
+       "-" red, 0 white (Tables 7; review 10). Sold is white like Listed (gold is the titles' colour; review 20). A
+       price under the break-even is white: a price is no signed number and the Profit says the loss in red with its
+       "-" (review 21). "Scan owned" and "Scan materials" are off with the reason (`Materials.ScanReason`: the auction
+       house closed, a material scan running, no material in the bags for Scan owned), as the Arcane Salvager tab's
+       Scan (Actions 3; until 0.4.6 a click printed "open the auction house first"; review 15). The Breakdown's
+       tables hold one value per cell (Tables 1, Words 3; review 17): "Disenchants" (all of the source's) and
+       "Results" (those that gave this material) where one cell said "2 of 2", and "Gear profit" / "Band profit"
+       where "Source profit" said "-1 33 (2)"; the count of disenchants with a recorded purchase moved to the row's
+       hover; signed amounts there carry "+" too. `spec/materialcells_spec.lua` (each fails on the code before).
+    - d. Not faults: review 7 (the Breakdown at its smallest width cuts its first cells: only a first cell may be cut,
+       Tables 2; the gate counts column gaps at the default size only; the sim draws a cut without the "..." the
+       client adds); review 8 (Break-even > Profit 20 px at the Materials tab's smallest size: 16 px with the signed
+       Profit, measured in the sim).
