@@ -111,6 +111,11 @@ local function newMethods()
         end,
         GetDrawLayer = function(self) return rawget(self, "layer") end,
         GetScale = function() return 1 end,
+        -- What an edit box takes from the keyboard (spec/player.lua types into it as the client would).
+        SetNumeric = function(self, on) rawset(self, "numeric", on and true or false) end,
+        IsNumeric = function(self) return rawget(self, "numeric") or false end,
+        SetMaxLetters = function(self, n) rawset(self, "maxLetters", n) end,
+        GetMaxLetters = function(self) return rawget(self, "maxLetters") or 0 end,
     }
     return setmetatable(methods, { __index = function() return noop end })
 end
@@ -566,6 +571,8 @@ function M.install(opts)
             f.CloseButton:SetSize(24, 24)
             f.CloseButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
             f.CloseButton.uiKind = "close"
+            -- (The template's X hides its window; the addon's hooks run after it, as in the client.)
+            f.CloseButton.scripts.OnClick = function() f:Hide() end
         end
         return f
     end
