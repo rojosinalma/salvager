@@ -58,8 +58,10 @@ end
 local function pct(part, whole)
     if not whole or whole == 0 then return GREY .. "-|r" end
     local p = math.floor(part / whole * 100 + 0.5)
-    return (p >= 0 and (GREEN .. "+") or RED) .. p .. "%|r"
+    if p == 0 then return "|cffffffff0%|r" end   -- (no gain, no loss: plain, UI.md Tables 7)
+    return (p > 0 and (GREEN .. "+") or RED) .. p .. "%|r"
 end
+Reports.Pct = pct   -- (the specs read it)
 local function note(text) return { cells = { GREY .. text .. "|r" }, span = true } end
 local function count(n) return (n < FEW and GREY or "") .. n .. (n < FEW and "|r" or "") end
 local function lostCol(c)   -- money lost: red with its "-" (UI.md Tables 7)

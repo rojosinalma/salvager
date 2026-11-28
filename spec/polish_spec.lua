@@ -1,0 +1,176 @@
+-- Stream P (0.4.8, SDD 141): the picture review's findings in signs, colours, money and titles. Each case failed on
+-- the code before it (UI.md Tables 7: a signed number is green with "+" or red with "-", 0 plain; grey only for what
+-- is not known or rests on few data; a plain value has a colour code of its own, SDD 132h).
+local wow = require("spec.wow")
+
+local DUST = 11083
+local GREEN, RED, WHITE, GREY = "|cff40ff40", "|cffff4040", "|cffffffff", "|cff808080"
+
+local function load()
+    local env = wow.install({ layout = true })
+    env.items[DUST] = { name = "Soul Dust", quality = 1, ilvl = 1, classID = 7 }
+    _G.SalvagerDB = nil
+    local ns = wow.loadAddon()
+    wow.fire(ns, "ADDON_LOADED", "Salvager")
+    return env, ns
+end
+local function starts(text, prefix) return tostring(text):sub(1, #prefix) == prefix end
+
+describe("Gear Details' signs and colours (findings 11, 12, 31)", function()
+    local ns
+    setup(function() ns = select(2, load()) end)
+    local function deal(t)
+        local d = { auctionID = 1, itemID = 5001, quality = 2, classID = 4, ilvl = 28, buyout = 10000, value = 30000,
+            profit = 20000, lose = 0.27, days = 1, sellSeconds = 3600, link = "|cff1eff00|Hitem:5001::|h[Alpha Boots]|h|r" }
+        for k, v in pairs(t or {}) do d[k] = v end
+        return d
+    end
+
+    it("shows Avg return and its per day green with +, red with -; Loss chance plain, no green", function()
+        local m = ns.GearWindow.MeasureRows(deal())[1].cells
+        assert.is_true(starts(m[1], GREEN .. "+200%"), m[1])
+        assert.are.equal(WHITE .. "27%|r", m[2])
+        assert.is_true(starts(m[6], GREEN .. "+"), m[6])
+        local loss = ns.GearWindow.MeasureRows(deal({ profit = -2000, value = 8000 }))[1].cells
+        assert.is_true(starts(loss[1], RED .. "-20%"), loss[1])
+        assert.is_true(starts(loss[6], RED .. "-"), loss[6])
+        -- On few sales the per day rests on all your sales together: grey with "*".
+        local few = ns.GearWindow.MeasureRows(deal({ daysFew = true }))[1].cells
+        assert.is_true(starts(few[6], GREY .. "+") and few[6]:find("*", 1, true) ~= nil, few[6])
+    end)
+
+    it("shows the buyout red with - in the deal, the other auctions' state first and the room to the limit signed", function()
+        local d = deal()
+        assert.are.equal(RED .. "-" .. ns.MoneyColumn(10000) .. "|r", ns.GearWindow.DealRows(d)[2].cells[2])
+        local realLimit = ns.GearWindow.Limit
+        ns.GearWindow.Limit = function() return { limit = 12000, band = 30, setBy = "Min profit" } end
+        ns.Scanner.deals = { deal({ auctionID = 2, buyout = 11000 }), deal({ auctionID = 3, buyout = 13000, pending = true }) }
+        local rows = ns.GearWindow.OtherRows(d)
+        ns.GearWindow.Limit = realLimit
+        ns.Scanner.deals = {}
+        assert.are.same({ WHITE .. "For sale|r", WHITE .. "Being bought|r" }, { rows[1].cells[1], rows[2].cells[1] })
+        assert.are.equal(GREEN .. "+" .. ns.MoneyColumn(1000) .. "|r", rows[1].cells[4])
+        assert.are.equal(RED .. "-" .. ns.MoneyColumn(1000) .. "|r", rows[2].cells[4])
+    end)
+end)
+
+describe("The Ledger's numbers (findings 6, 10, 20, 27, 30)", function()
+    local env, ns
+    setup(function() env, ns = load() end)
+
+    it("subtracts SV - DV from the values as shown", function()
+        local real = ns.Ledger.Accuracy
+        -- 124.6c and 122.4c a unit show as 1s 25c and 1s 22c: the gap reads -3c (it said -2c from the fractions).
+        ns.Ledger.Accuracy = function() return { mats = { { id = DUST, units = 10, valued = 1246, soldUnits = 10,
+            soldNet = 1224 } } } end
+        local row = ns.LedgerWindow.AccuracyMaterialRows()[1]
+        ns.Ledger.Accuracy = real
+        assert.are.equal(WHITE .. ns.Money(125) .. "|r", row.cells[3])
+        assert.are.equal(WHITE .. ns.Money(122) .. "|r", row.cells[4])
+        assert.are.equal(RED .. ns.Money(-3) .. "|r", row.cells[5])
+    end)
+
+    it("draws a sale's countdown white, not in the titles' gold, also in a reused cell and when it ticks", function()
+        ns.db.ledger.sales = { { id = DUST, count = 2, gross = 1000, net = 950, cost = 400, profit = 550, t = env.clock,
+            unpaid = 950, due = env.clock + 3000 } }
+        local row = ns.LedgerWindow.SoldRows(false)[1]
+        assert.is_true(starts(row.cells[3], WHITE), row.cells[3])
+        assert.is_true(starts((row.live[3]()), WHITE))
+        -- Drawn in the Sales view after the cells held gold text: the countdown cell has its own colour code.
+        ns.LedgerWindow.Toggle()
+        ns.LedgerWindow.view = "sales"
+        local listB = ns.LedgerWindow.salesParts[4]
+        for _, r in ipairs(listB.rows) do for _, fs in ipairs(r.cells or {}) do fs:SetText("|cffffd1000:00|r") end end
+        ns.LedgerWindow.Refresh()
+        local cell = listB.rows[1].cells[3]
+        assert.is_true(starts(cell:GetText(), WHITE), cell:GetText())
+    end)
+
+    it("puts the totals at the bottom of the Accuracy view, which has no actions line", function()
+        local W = ns.LedgerWindow
+        W.view = "accuracy"
+        W.Refresh()
+        assert.are.equal(8, W.bars.totals.bottom)
+        assert.is_false(W.bars.footer:IsShown())
+        W.view = "sales"
+        W.Refresh()
+        assert.is_true(W.bars.totals.bottom > 8)
+        assert.is_true(W.bars.footer:IsShown())
+    end)
+
+    it("names its time columns for what they hold", function()
+        local cols = ns.LedgerWindow.COLUMNS
+        assert.are.equal("Time left", cols.listed[3][1])
+        assert.are.equal("Time", ns.Widgets.ColumnKey(cols.listed[3]))   -- (the saved column choices stay)
+        assert.are.equal("Results", cols.batch[6][1])
+    end)
+end)
+
+describe("The Charts' and Reports' signs (findings 4, 10)", function()
+    local env, ns
+    setup(function() env, ns = load() end)
+
+    it("shows a day's profit with its sign and a change of 0% plain white, not grey", function()
+        ns.db.ledger.sales = { { id = DUST, count = 1, gross = 600, net = 570, cost = 70, profit = 500, t = env.clock - 60 } }
+        local profit = ns.Market.VIEWS.profit.Rows()[1].cells[3]
+        assert.are.equal(GREEN .. "+" .. ns.Money(500) .. "|r", profit)
+        ns.History.Add(ns.db.history, DUST, env.clock - 3600, 900, 900, 10)
+        ns.History.Add(ns.db.history, DUST, env.clock - 60, 900, 900, 10)
+        ns.Market.view = "material"
+        local row
+        for _, r in ipairs(ns.Market.Rows()) do if r.key == DUST then row = r end end
+        assert.are.equal(WHITE .. "0%|r", row.cells[3])
+        assert.are.equal("Price change", ns.Market.VIEWS.material.columns[3][1])
+        assert.are.equal(WHITE .. "0%|r", ns.Reports.Pct(0, 100))
+        assert.are.equal(GREEN .. "+5%|r", ns.Reports.Pct(5, 100))
+    end)
+
+    it("scrolls the picked row into view when the window opens", function()
+        for _, m in ipairs(ns.Data.MATERIALS) do
+            ns.db.prices[m.id] = { p = 1000, t = env.clock }
+            ns.History.Add(ns.db.history, m.id, env.clock - 3600, 900, 900, 10)
+            ns.History.Add(ns.db.history, m.id, env.clock - 60, 1000, 1000, 10)
+        end
+        local rows = ns.Market.VIEWS.hour.Rows()
+        local last = rows[#rows].key
+        ns.db.windows.market = { view = "hour", pick = { hour = last } }
+        ns.Market.Toggle()
+        assert.are.equal("hour", ns.Market.view)
+        local shown, picked = ns.Market.Rows()
+        assert.are.equal(last, picked)
+        local list = ns.Market.list
+        assert.is_true(list.offset > 0, "offset " .. tostring(list.offset))
+        assert.is_true(#shown - list.offset >= 1)
+        ns.Market.Toggle()
+    end)
+end)
+
+describe("The Odds' facts on the gold band (findings 3, 23)", function()
+    local ns
+    setup(function() ns = select(2, load()) end)
+
+    it("say which disenchant count is with the Salvager, draw the labels light grey and no count red or green", function()
+        local d = ns.Odds.DisenchantsText(112, 759)
+        assert.is_truthy(d:find("|cffffffff112|r", 1, true))
+        assert.is_truthy(d:find(ns.SALVAGER_COLOR .. "with 759|r", 1, true))
+        local w = ns.Odds.WeightedText({ n = 3, few = true })
+        assert.is_nil(w:find(RED, 1, true))
+        assert.is_nil(w:find(GREY, 1, true))
+        assert.is_truthy(w:find("(few)", 1, true))
+        assert.is_nil(ns.Odds.WeightedText({ n = 80 }):find(GREEN, 1, true))
+        assert.is_nil(ns.Odds.ResultsText(5):find(GREY, 1, true))
+    end)
+end)
+
+describe("The Disenchant panel's footer (finding 34)", function()
+    local ns
+    setup(function() ns = select(2, load()) end)
+
+    it("says once that nothing is left: the reason, no \"0 left\" next to it", function()
+        local P = ns.DisenchantPanel
+        P.Show()
+        P.Update({})
+        assert.is_truthy(P.nextLabel:GetText():find("Nothing left to disenchant", 1, true))
+        assert.are.equal("", P.leftLabel:GetText())
+    end)
+end)

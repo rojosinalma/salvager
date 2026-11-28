@@ -247,8 +247,10 @@ describe("Salvager in a simulated client", function()
         -- results left the table: on the row's hover, and the band's total in the card's facts.
         assert.is_truthy(dust.cells[2]:find("75%", 1, true))
         assert.are.equal("1-2", dust.cells[3])                     -- one value per cell: the quantity apart
-        assert.are.equal("100%", dust.cells[4])
-        assert.are.equal("2.00", dust.cells[5])
+        -- One disenchant: few results, so your rates are grey with "*" (UI.md Data 2, Tables 2; white before 0.4.8).
+        assert.are.equal("|cff808080100%*|r", dust.cells[4])
+        assert.are.equal("|cff8080802.00*|r", dust.cells[5])
+        assert.is_truthy(table.concat(dust.lines, " "):find("few results", 1, true))
         assert.are.equal(5, #dust.cells)
         assert.is_truthy(dust.lines[1]:find("Results: 1 of your 1 disenchants", 1, true))
         -- The band: its buy limit and the chance one disenchant is worth less than it.
@@ -279,11 +281,14 @@ describe("Salvager in a simulated client", function()
         assert.are.equal(3, #card.rows)                            -- dust, essence, shard
         assert.are.equal(11083, card.rows[1].itemID)
         -- Its facts: Results first, Disenchants without / with the Salvager (with in light blue), Weighted (results by
-        -- age, SDD 118: red with "(few)" under the floor) and Loss chance, each with its help; the "?" has the rest.
+        -- age, SDD 118: "(few)" under the floor) and Loss chance, each with its help; the "?" has the rest. The labels
+        -- light grey on the gold band (contrast 4.5:1, 0.4.8), no red or green on a count.
         assert.are.equal(4, #card.facts)
-        assert.are.equal(1, card.facts[1][1]:find("|cff808080Results|r 1", 1, true))   -- (the dust)
-        assert.is_truthy(card.facts[2][1]:find("Disenchants|r 0|cff808080/|r" .. ns.SALVAGER_COLOR .. "1|r", 1, true))
-        assert.is_truthy(card.facts[3][1]:find("Weighted|r |cffff4040", 1, true))
+        assert.are.equal(1, card.facts[1][1]:find("|cffc0c0c0Results|r |cffffffff1|r", 1, true))   -- (the dust)
+        assert.is_truthy(card.facts[2][1]:find("Disenchants|r |cffffffff0|r|cffc0c0c0, |r"
+            .. ns.SALVAGER_COLOR .. "with 1|r", 1, true))
+        assert.is_truthy(card.facts[3][1]:find("Weighted|r |cffffffff", 1, true))
+        assert.is_nil(card.facts[3][1]:find("|cffff4040", 1, true))
         assert.is_truthy(card.facts[3][1]:find("(few)", 1, true))
         assert.is_truthy(card.facts[4][1]:find("Loss chance", 1, true))
         for n = 1, 4 do assert.is_table(card.facts[n].help) end
@@ -329,8 +334,10 @@ describe("Salvager in a simulated client", function()
         -- The Salvager's two columns: after a line of their own, titles and values in the Salvager's color (its help
         -- says so); their chooser keys are the plain titles.
         local SALV = ns.SALVAGER_COLOR
-        assert.are.same({ "100%", "1.00", SALV .. "100%|r", SALV .. "2.00|r" }, { dust.cells[4], dust.cells[5],
-            dust.cells[6], dust.cells[7] })
+        -- (One disenchant each way: few results, so grey with "*" on both sides, 0.4.8.)
+        assert.are.same({ "|cff808080100%*|r", "|cff8080801.00*|r", "|cff808080100%*|r", "|cff8080802.00*|r" },
+            { dust.cells[4], dust.cells[5], dust.cells[6], dust.cells[7] })
+        assert.is_truthy(SALV)
         local cols = ns.Odds.Columns()
         assert.is_true(cols[6].sep)
         assert.is_nil(cols[7].sep)
@@ -345,7 +352,8 @@ describe("Salvager in a simulated client", function()
         assert.are_not.equal(SALV, "|cff40ff40")   -- (not the green of a gain, UI.md Controls 12)
         local shard
         for i, r in ipairs(both) do if r == dust then shard = both[i + 2] break end end
-        assert.are.same({ "", "" }, { shard.cells[6], shard.cells[7] })
+        -- ("-" as in every other cell with nothing in it, 0.4.8; it was blank.)
+        assert.are.same({ "|cff808080-|r", "|cff808080-|r" }, { shard.cells[6], shard.cells[7] })
         -- The Salvager filter has no effect meanwhile: off, with the reason.
         ns.Reports.ShowView("odds")
         assert.is_false(ns.Reports.oddsView.salvagerDrop:IsEnabled())
@@ -401,7 +409,7 @@ describe("Salvager in a simulated client", function()
         local vs, cells = vsExpected(1000, 2000, 2500)              -- expected 1000, actual 1500
         assert.are.equal("|cff40ff40+50%|r", vs)                    -- better than the forecast: green, signed
         assert.are.equal("+" .. ns.Money(1000), cells[9]:match("^|cff40ff40(.*)|r$"))    -- Expected profit, green
-        assert.are.equal(ns.Money(1500), cells[10]:match("^|c%x%x%x%x%x%x%x%x(.*)|r$"))  -- Actual profit
+        assert.are.equal("+" .. ns.Money(1500), cells[10]:match("^|cff40ff40(.*)|r$"))  -- Actual profit: its +
         assert.are.equal("|cffff4040-25%|r", (vsExpected(1000, 2000, 1750)))          -- actual 750: less, red
         assert.are.equal("|cffff4040-100%|r", (vsExpected(1000, 800, 600)))           -- expected -200, actual -400
         assert.are.equal("|cff808080-|r", (vsExpected(1000, 1000, 1500)))             -- nothing expected
@@ -3480,7 +3488,7 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         assert.are.same({ "Average value of one disenchant", "Buyout", "Average profit" },
             { deal[1].cells[1], deal[2].cells[1], deal[3].cells[1] })
         assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(d.value) .. "|r", deal[1].cells[2])  -- comes in: green, +
-        assert.are.equal("-" .. ns.MoneyColumn(d.buyout), deal[2].cells[2])                    -- goes out: -
+        assert.are.equal("|cffff4040-" .. ns.MoneyColumn(d.buyout) .. "|r", deal[2].cells[2])  -- goes out: red, -
         assert.are.same({ "final", true }, { deal[3].rule, deal[3].bold })
         assert.are.equal(14, deal[1].indent)                                                    -- lines one step in
         local m = g.MeasureRows(d)[1].cells
@@ -3506,7 +3514,7 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         assert.is_truthy(hist[2].cells[1]:find("Its band: ", 1, true))
         local others = g.OtherRows(d)
         assert.are.equal(1, #others)                                         -- the other Alpha Boots, 3c
-        assert.are.equal(ns.MoneyColumn(3), others[1].cells[1])
+        assert.are.same({ "|cffffffffFor sale|r", ns.MoneyColumn(3) }, { others[1].cells[1], others[1].cells[2] })
         -- The window draws every part, with its tables under their titles.
         for _, key in ipairs({ "deal", "measures", "build", "history", "others" }) do
             assert.is_true(g.parts[key].list:IsShown(), key)

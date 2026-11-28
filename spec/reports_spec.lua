@@ -25,9 +25,9 @@ describe("The Ledger's Sales tables (item 12)", function()
 
     it("say in every money title whether it is one unit's or the row's, each with its help", function()
         local cols = ns.LedgerWindow.COLUMNS
-        assert.are.same({ "Material", "Status", "Time", "Price each", "Price total", "You get", "Cost", "Profit total",
+        assert.are.same({ "Material", "Status", "Time left", "Price each", "Price total", "You get", "Cost", "Profit total",
             "Profit each" }, titles(cols.listed))
-        assert.are.same({ "Material", "Sold", "Time", "Price each", "Price total", "You get", "Cost", "Profit total",
+        assert.are.same({ "Material", "Sold", "Time left", "Price each", "Price total", "You get", "Cost", "Profit total",
             "Profit each" }, titles(cols.paid))
         assert.are.same({ "Material", "Sold", "Collected", "Price each", "Price total", "You got", "Cost",
             "Profit total", "Profit each" }, titles(cols.history))
@@ -55,8 +55,8 @@ describe("The Ledger's Sales tables (item 12)", function()
         assert.are.equal(ns.Money(500), sale.cells[4])                  -- Price each
         assert.are.equal(ns.Money(2500), sale.cells[5])                 -- Price total
         assert.is_truthy(sale.cells[7]:find("+1?", 1, true))            -- the unit of no known cost
-        assert.are.equal("|cff40ff40" .. ns.Money(780) .. "|r", sale.cells[8])
-        assert.are.equal("|cff40ff40" .. ns.Money(195) .. "|r", sale.cells[9])
+        assert.are.equal("|cff40ff40+" .. ns.Money(780) .. "|r", sale.cells[8])   -- its "+" (0.4.8)
+        assert.are.equal("|cff40ff40+" .. ns.Money(195) .. "|r", sale.cells[9])
         -- An auction that expired: its deposit in Profit total, nothing sold, so no Profit each.
         assert.are.equal(9, #lost.cells)
         assert.are.equal("", lost.cells[9])
@@ -69,8 +69,8 @@ describe("The Ledger's Sales tables (item 12)", function()
         ns.db.listings.rows = { { itemID = DUST, qty = 20, each = 500, commodity = true, t = t } }
         local open = ns.LedgerWindow.ListingRows()[1]
         assert.are.equal(9, #open.cells)
-        assert.are.equal("|cff40ff40" .. ns.Money(3500) .. "|r", open.cells[8])   -- 20 x 500 x 0.95 - 20 x 300
-        assert.are.equal("|cff40ff40" .. ns.Money(175) .. "|r", open.cells[9])
+        assert.are.equal("|cff40ff40+" .. ns.Money(3500) .. "|r", open.cells[8])   -- 20 x 500 x 0.95 - 20 x 300
+        assert.are.equal("|cff40ff40+" .. ns.Money(175) .. "|r", open.cells[9])
     end)
 end)
 
@@ -97,7 +97,7 @@ describe("Accuracy's SV/EV % (item 10)", function()
         local sv, ap = cell(30, 2000, 1940, 10, 10)
         assert.are.same({ "|cffff4040-3%|r", "|cffff4040-6%|r" }, { sv, ap })
         assert.are.equal("|cff40ff40+3%|r", (cell(30, 2000, 2060, 10, 10)))
-        assert.are.equal("0%", (cell(30, 2000, 2000, 10, 10)))
+        assert.are.equal("|cffffffff0%|r", (cell(30, 2000, 2000, 10, 10)))
         assert.are.equal("|cff808080-3%*|r", (cell(19, 2000, 1940, 10, 10)))       -- under 20 disenchants
         assert.are.equal("|cff808080+3%*|r", (cell(30, 2000, 2060, 10, 4)))        -- most materials not sold yet
         assert.are.equal("|cff808080-|r", (cell(30, 0, 100, 10, 10)))              -- no Average value
