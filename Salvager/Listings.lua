@@ -356,10 +356,14 @@ function Listings.CancelNext()
                     local okCost, c = pcall(AH.GetCancelCost, row.auctionID)
                     cost = okCost and c or nil
                 end
+                ns.NoteRequest("cancel")
+                local sent, busy = ns.Queue.CancelAuction(ns.MaterialName(row.itemID), row.auctionID)
+                if not sent then
+                    ns.Print("%s", busy)
+                    return false
+                end
                 Listings.pending = { row = row, t = GetTime(), cost = cost }
                 if cost and cost > 0 then ns.Gold.Expect("cancel", -cost, ns.MaterialName(row.itemID), 15) end
-                ns.NoteRequest("cancel")
-                AH.CancelAuction(row.auctionID)
                 ns.Log("INFO", "post", string.format("cancelling %dx %s at %s each%s", row.qty,
                     ns.MaterialName(row.itemID), ns.Money(row.each), cost and (", cost " .. ns.Money(cost)) or ""),
                     { item = row.itemID, auction = row.auctionID, qty = row.qty, each = row.each, cost = cost })
@@ -378,14 +382,12 @@ end
 -- gone from it, unsold. AUCTION_CANCELED for such an auction counts too, in case a client sends it.
 local askedCancel = {}   -- [auctionID] = time a cancel was asked
 local CANCEL_ANSWER = 60
-if hooksecurefunc and AH and AH.CancelAuction then
-    hooksecurefunc(AH, "CancelAuction", function(auctionID)
-        if not auctionID then return end
-        askedCancel[auctionID] = GetTime()
-        -- The answer is the next read of your auctions.
-        C_Timer.After(1, function() Listings.Refresh(true) end)
-    end)
-end
+ns.Queue.OnCancelAuction(function(auctionID)
+    if not auctionID then return end
+    askedCancel[auctionID] = GetTime()
+    -- The answer is the next read of your auctions.
+    C_Timer.After(1, function() Listings.Refresh(true) end)
+end)
 
 --- An auction a cancel was asked for is gone: book its deposit as lost. `rows` = the list it was in.
 local function cancelDone(auctionID, rows)
