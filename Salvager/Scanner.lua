@@ -9,13 +9,16 @@ local _, ns = ...
 local AH = C_AuctionHouse
 local Data = ns.Data
 
-local Scanner = { state = "idle", deals = {}, checked = 0, toCheck = 0, browsed = 0, auto = false, summary = nil,
-    browseEpoch = 0 }
+-- `deals`: what the Gear list shows (every reader takes this list: only deals the filter shows now are in it);
+-- `hidden`: the deals the filter hides now, kept with their numbers so a looser filter shows them again (SDD 137).
+local Scanner = { state = "idle", deals = {}, hidden = {}, checked = 0, toCheck = 0, browsed = 0, auto = false,
+    summary = nil, browseEpoch = 0, settingsSeq = 0 }
 ns.Scanner = Scanner
 
 local MAX_PAGES = 80       -- pages of 500 per pass
 local BROWSE_STALL = 4     -- seconds without a browse page before asking again
 local STALL_RETRIES = 2    -- times a page is asked for again before the pass is given up
+local HIDDEN_KEEP = 900     -- seconds a deal the filter hides is kept (from its search): a bound (SDD 137)
 local QUALITY_FILTER = {
     [2] = Enum.AuctionHouseFilter.UncommonQuality, [3] = Enum.AuctionHouseFilter.RareQuality,
     [4] = Enum.AuctionHouseFilter.EpicQuality,
@@ -58,7 +61,7 @@ local function checkItem(c, itemKey, onResult, onFail, forBuy, overlap)
     ns.Queue.Add({
         itemKey = itemKey, keyString = c.keyString, net = c.net, ilvl = c.ilvl, quality = c.quality,
         classID = c.classID, limit = c.limit, onResult = onResult, onFail = onFail, forBuy = forBuy,
-        overlap = overlap or nil,
+        overlap = overlap or nil, settingsSeq = Scanner.settingsSeq,
     }, forBuy)
 end
 Scanner.CheckItem = checkItem   -- (for the Live scan)
@@ -77,23 +80,45 @@ local function currentBand(quality, classID, ilvl, limits)
     end
     return nil
 end
+Scanner.CurrentBand = currentBand   -- (for the Live scan)
+
+--- The filter now, for `Scanner.Shows` (one for many deals): the buy limits, the gear types.
+function Scanner.FilterNow() return { limits = ns.Limits(), classes = ns.GearClasses() } end
+
+--- Does the filter show this deal now (SDD 137)? Its gear type and item level are scanned, and its band has a value
+--- and a buy limit that it is at or under. `f` = Scanner.FilterNow().
+function Scanner.Shows(d, f)
+    if not f.classes[d.classID] or not (d.ilvl and ns.LevelAllowed(d.ilvl)) then return false end
+    local band = currentBand(d.quality, d.classID, d.ilvl, f.limits)
+    return band ~= nil and d.buyout <= band.limit
+end
 
 --- A row the player is buying: on its way, waiting for the auction house, or showing "Buy now". Scans never
 --- remove or replace it.
 local function inHand(d) return d.pending or d.wait or d.buyNow end
 Scanner.InHand = inHand
 
+--- Drops the hidden deals for which `fn(d)` is true.
+local function dropHidden(fn)
+    for i = #Scanner.hidden, 1, -1 do
+        if fn(Scanner.hidden[i]) then table.remove(Scanner.hidden, i) end
+    end
+end
+Scanner.DropHidden = dropHidden   -- (for the Live scan)
+
 local function removeKey(keyString)
     for i = #Scanner.deals, 1, -1 do
         local d = Scanner.deals[i]
         if d.keyString == keyString and not inHand(d) then table.remove(Scanner.deals, i) end
     end
+    dropHidden(function(d) return d.keyString == keyString end)
 end
 
 local function removeDeal(auctionID)
     for i = #Scanner.deals, 1, -1 do
         if Scanner.deals[i].auctionID == auctionID then table.remove(Scanner.deals, i) end
     end
+    dropHidden(function(d) return d.auctionID == auctionID end)
 end
 
 local afterSearch   -- (buying, below: a row that waited for its item's search)
@@ -109,6 +134,7 @@ local function readAuctions(task)
         if inHand(d) then buying[d.auctionID] = d
         elseif d.keyString == task.keyString then table.remove(Scanner.deals, i) end
     end
+    dropHidden(function(d) return d.keyString == task.keyString end)
     local listed = {}   -- [auctionID] = true: the auctions this answer lists
     local n = AH.GetNumItemSearchResults(key) or 0
     local before = #Scanner.deals
@@ -153,6 +179,18 @@ local function readAuctions(task)
                 epoch = Scanner.browseEpoch,   -- (the browse count at its search: SDD 105)
                 searchedAt = GetTime(),
             }
+        end
+    end
+    -- The settings changed while this search was out: what the filter hides now waits in `hidden` (SDD 137).
+    if task.settingsSeq ~= Scanner.settingsSeq and #Scanner.deals > before then
+        local f = Scanner.FilterNow()
+        for i = #Scanner.deals, before + 1, -1 do
+            local d = Scanner.deals[i]
+            if not Scanner.Shows(d, f) then
+                table.remove(Scanner.deals, i)
+                d.hidden = true
+                Scanner.hidden[#Scanner.hidden + 1] = d
+            end
         end
     end
     -- Rows the player is buying of this item: this answer makes them current again, or says they are gone.
@@ -233,6 +271,12 @@ local function scheduleNext()
     end)
 end
 Scanner.ScheduleNext = scheduleNext
+
+--- Drops the round that waits for its time (a new one starts now instead).
+function Scanner.CancelNext()
+    cycleToken = cycleToken + 1
+    Scanner.nextAt = nil
+end
 
 --- The time the scans of this round waited for purchases, by reason (`Scanner.HoldReason`), counted while a material
 --- or gear scan runs; said once at its end and started again (SDD 105k).
@@ -420,6 +464,9 @@ local function queueChecks()
             if how == "part" then kept = kept + 1 else table.remove(Scanner.deals, i) end
         end
     end
+    dropHidden(function(d)
+        return not live[d.keyString] and read[tostring(d.quality) .. ":" .. tostring(d.classID)] ~= "part"
+    end)
     if kept > 0 then
         ns.Log("WARN", "scan", string.format("gear scan: %d deals kept as they were, their browse did not load in full",
             kept), { deals = kept })
@@ -569,6 +616,7 @@ end
 --- Empties the Gear list. (The Live scan forgets what it searched: every key is new again.)
 function Scanner.ClearDeals()
     wipe(Scanner.deals)
+    wipe(Scanner.hidden)
     if ns.Live then ns.Live.Forget() end
     ns.Fire("SALVAGER_DEALS")
 end
@@ -586,6 +634,7 @@ function Scanner.Scan(clear)
     end
     if not next(ns.db.prices) then ns.Print("scan material prices first") return end
     local passes = buildPlan()
+    Scanner.NoteFilter()
     Scanner.browseSeq = (Scanner.browseSeq or 0) + 1
     scan = {
         seq = Scanner.browseSeq, passes = passes, index = 0, candidates = {}, seen = {}, startedAt = GetTime(),
@@ -728,6 +777,7 @@ ns.On("AUCTION_HOUSE_CLOSED", function()
     Scanner.state = "idle"
     Scanner.nextAt = nil
     wipe(Scanner.deals)
+    wipe(Scanner.hidden)
 end)
 
 ------------------------------------------------------------------ buying
@@ -809,7 +859,7 @@ function Scanner.Buying() return Scanner.HoldReason() ~= nil end
 --- current search and buys at once. Once per gear and browse.
 local prefetched = {}   -- [keyString] = browseEpoch searched at
 function Scanner.Prefetch(d)
-    if not d or d.pending or d.wait or d.buyNow or not d.task or not ns.Queue.open then return end
+    if not d or d.hidden or d.pending or d.wait or d.buyNow or not d.task or not ns.Queue.open then return end
     if d.epoch == nil or d.epoch >= Scanner.browseEpoch then return end
     if prefetched[d.keyString] == Scanner.browseEpoch then return end
     prefetched[d.keyString] = Scanner.browseEpoch
@@ -932,6 +982,12 @@ end
 --- the button says "..." with the reason), so clicking Buy Top again and again buys one auction per answer.
 function Scanner.Buy(deal, top)
     if deal.pending or deal.wait or pendingBuys[deal.auctionID] then return end
+    -- A deal the filter hides now is never bought, whatever row or button still pointed at it (SDD 137).
+    if deal.hidden then
+        ns.Log("INFO", "buy", string.format("Buy click on %s: the filter hides it now, nothing sent",
+            ns.LogItem(deal.itemID, deal.link)), { item = deal.itemID, auction = deal.auctionID })
+        return
+    end
     if GetMoney() < deal.buyout then ns.Print("not enough money for %s", deal.link or "this gear") return end
     local ready = isReady()
     -- Busy (the answer to the last purchase, or a scan request, is still out): a purchase sent now is lost, and it
@@ -1063,10 +1119,10 @@ end
 function Scanner.Cheapest(deals)
     local best
     for _, d in ipairs(deals) do
-        if (d.wait or d.buyNow) and not d.pending then return d end
+        if (d.wait or d.buyNow) and not d.pending and not d.hidden then return d end
     end
     for _, d in ipairs(deals) do
-        if not d.pending and (not best or d.buyout < best.buyout) then best = d end
+        if not d.pending and not d.hidden and (not best or d.buyout < best.buyout) then best = d end
     end
     return best
 end
@@ -1212,23 +1268,67 @@ ns.On("AUCTION_HOUSE_SHOW_ERROR", function()
     ns.Fire("SALVAGER_DEALS")
 end)
 
--- New settings (a buy limit, the most to pay, the gear type): rows that are no deal under them go at once.
-ns.On("SALVAGER_SETTINGS", function()
-    if ns.Live then ns.Live.Forget() end   -- (limits may have moved: every gear is new to the next Live round)
-    local gone, limits = 0, nil
-
-    for i = #Scanner.deals, 1, -1 do
-        local d = Scanner.deals[i]
-        if not limits and not inHand(d) then limits = ns.Limits() end
-        local band = not inHand(d) and currentBand(d.quality, d.classID, d.ilvl, limits)
-        if not inHand(d) and (not band or d.buyout > band.limit) then
-            table.remove(Scanner.deals, i)
-            gone = gone + 1
+-- New settings (min profit, min return, the most to pay, bands, qualities, gear type, the Arcane Salvager box, a limit
+-- override): the deals the filter hides now move to `hidden`, kept; the hidden ones it shows again come back at once
+-- when their search is current (no browse since, SDD 105), else their gear is searched first (SDD 137). Nothing is
+-- deleted. A change of the filter itself (the same event also says "a window opened") also makes the Live scan search
+-- again what its last searches may have left out, in a round that starts at once.
+local filterSig
+local function filterSignature(f)
+    local s = ns.db.settings
+    local parts = { s.gearClasses, s.ilvlMin, s.ilvlMax, s.maxPrice }
+    for _, row in ipairs(f.limits) do
+        for _, x in ipairs({ row.armor or false, row.weapon or false }) do
+            parts[#parts + 1] = string.format("%d:%d:%s:%s", row.quality, row.up, x and tostring(x.limit) or "-",
+                x and (x.blocked and "blocked" or tostring(x.value)) or "-")
         end
     end
-    if gone > 0 then
-        ns.Log("INFO", "scan", string.format("settings changed: %d deals left out, they are over their buy limit now",
-            gone), { deals = gone })
-        ns.Fire("SALVAGER_DEALS")
+    for _, b in ipairs(ns.LevelBands()) do parts[#parts + 1] = ns.LevelAllowed(b.up) and "1" or "0" end
+    return table.concat(parts, ",")
+end
+
+--- Remembers the filter a scan starts with: a SALVAGER_SETTINGS that leaves it as it is does nothing.
+function Scanner.NoteFilter(f) filterSig = filterSignature(f or Scanner.FilterNow()) end
+
+function Scanner.Refilter()
+    local f = Scanner.FilterNow()
+    local sig = filterSignature(f)
+    local changed = sig ~= filterSig
+    filterSig = sig
+    Scanner.settingsSeq = Scanner.settingsSeq + 1
+    local hid, back, stale = 0, 0, {}
+    for i = #Scanner.deals, 1, -1 do
+        local d = Scanner.deals[i]
+        if not inHand(d) and not Scanner.Shows(d, f) then
+            table.remove(Scanner.deals, i)
+            d.hidden = true
+            Scanner.hidden[#Scanner.hidden + 1] = d
+            hid = hid + 1
+        end
     end
-end)
+    local now = GetTime()
+    for i = #Scanner.hidden, 1, -1 do
+        local d = Scanner.hidden[i]
+        if now - (d.searchedAt or 0) > HIDDEN_KEEP then
+            table.remove(Scanner.hidden, i)
+        elseif Scanner.Shows(d, f) then
+            if d.epoch == nil or d.epoch >= Scanner.browseEpoch then
+                table.remove(Scanner.hidden, i)
+                d.hidden = nil
+                Scanner.deals[#Scanner.deals + 1] = d
+                back = back + 1
+            else
+                stale[#stale + 1] = d
+            end
+        end
+    end
+    if back > 0 then sortDeals() end
+    local first = ns.Live and ns.Live.SettingsChanged(f, stale, changed) or 0
+    if hid + back > 0 or (changed and first > 0) then
+        ns.Log("INFO", "scan", string.format("settings changed: %d deals hidden (over their buy limit now, kept), %d shown "
+            .. "again, %d gear to search first", hid, back, first), { hidden = hid, shown = back, first = first,
+            kept = #Scanner.hidden })
+    end
+    ns.Fire("SALVAGER_DEALS")
+end
+ns.On("SALVAGER_SETTINGS", function() Scanner.Refilter() end)
