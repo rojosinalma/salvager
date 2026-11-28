@@ -1,5 +1,30 @@
 # Changelog
 
+## Salvager 0.4.10
+
+Restart the game after this update (a /reload does not load the new file).
+
+### Requests
+- Buy, Post and Cancel now go through the same gate as the scans: sent in your click when the auction house is
+  ready; when it is not, the button says why. A click is never held to send later.
+- Every auction house request of the addon now goes through this one gate.
+
+### Materials
+- Two new columns, "Units within 5%" and "Units within 10%": how many units other sellers list at most 5 % and 10 %
+  over the cheapest, from the last scan. Grey with "*" when the scan is over a day old or has few price lines. The
+  Breakdown window shows the same under its last scan.
+- Prices show one mark: "*" the last price seen, "~" from the other essence form or TSM's check, grey "TSM" for a
+  price filled in from TSM, with its age.
+- Profit has its "+". Ages are white, orange only when the price is old, grey when not known. A price is never red.
+- The scan buttons and the AH button say why they are off.
+- The Breakdown window has one value per cell: Disenchants, Results, Gear profit.
+
+### Salvager Auction window
+- The Sell tab says how old its lowest listing and its price lines are when the auction house was not searched just
+  now. Undercut lowest and Break-even are off, with the reason, when there is nothing to set.
+- The Buy tab names its two averages apart and shows your own units in their own column. Its explanation is behind
+  the "?", and the window is no taller than it needs.
+
 ## Salvager 0.4.9
 
 Restart the game after this update (a /reload does not load the new file).
