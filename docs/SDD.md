@@ -2052,6 +2052,12 @@ kind from all bands (118).
        Auction window (both tabs) where they opened Post; tight checks the Breakdown and the Auction window scanned, never
        scanned, with a purchase on its way and with the auction house closed; the sim draws the window `auction` and the
        states `lastscan-never`, `lastscan-some`, `lastscan-closed` (where the source has the files).
+    - g. The AH button (0.4.5): a last column "AH" in the Materials tab, the Materials window (it replaced Post) and the
+       Arcane Salvager tab, `ns.Auction.Open(itemID)` (Sell when you hold some, else Buy; its tooltip says which), off
+       for Runed Golden Rod with the reason (`Auction.ButtonState`). `spec/ahbutton_spec.lua`.
+    - h. Every cell of a last-scan table has its own colour code: the client's reused font string drew a plain cell in
+       the colour of the text it had before (the grey empty note), so the first row read grey. Unknown seller grey,
+       names and numbers white, You gold. `spec/scancolour_spec.lua` (the note first, then lines, and back).
 135. **Reports of 2026-11-28: Sales titles each or total, SV/EV %, gear bought under a pricing fault, the camp
     planner** (stream F; open requests 9-12 of 2026-11-28).
     - a. Sales tables (the Ledger's Open auctions, Sold, History): `Material | Status or Sold | Time or Collected |

@@ -67,7 +67,8 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    makes a deleted one again and gives the macros their icons back if they have none.
 6. **Materials** shows price, stock, average cost and break-even. **Post** sells what is in your bags at
    1 copper under the lowest listing; a warning sign shows when that is below your break-even.
-   **Post** opens the **Salvager Auction** window on its **Sell** tab; its **Buy** tab buys the cheapest units of
+   **AH** (the last column of the Materials tab, the Materials window and the Arcane Salvager tab) opens the
+   **Salvager Auction** window: on its **Sell** tab when you hold some, else on **Buy**; its **Buy** tab buys the cheapest units of
    the item at the price lines of the last scan: type how many, one click on "Buy cheapest N" buys them (it says why
    when it cannot: the auction house is busy, another purchase is on its way). What you buy goes into your stock at
    what it cost. A click on a material opens its **Breakdown**: at its top the last auction house scan of it (each
