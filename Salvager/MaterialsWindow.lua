@@ -70,7 +70,7 @@ Materials.Ago = ago   -- (the Arcane Salvager tab's Age of the price)
 
 -- "Highest at" / "Lowest at" (SDD 128g, 131): Prices.BestTime per item and mode, kept until the prices, the settings
 -- or the hour change (a refresh draws every row: 26 items x 2 modes over 14 days of points each).
-local GREY = "|cff808080"
+local GREY, WHITE = "|cff808080", "|cffffffff"
 local bestCache, bestHour = {}, nil
 local function bestTime(id, mode)
     local hour = math.floor(time() / 3600)
@@ -102,7 +102,10 @@ function Materials.BestCell(id, mode)
         return GREY .. "no clear time|r", nil, string.format("%s: no clear time (the best 3 hours, %s, are only %s; %s).",
             title, ns.History.WindowText(r) or "-", how, rests)
     end
-    return ns.History.WindowText(r), r.from, string.format("%s %s: %s (%s).", title, ns.History.WindowText(r), how, rests)
+    -- (White in its own code: the cell's colour never depends on what its reused font string drew before, a Gear
+    -- range that began in red; a time is no signed number, UI.md Tables 7.)
+    return WHITE .. ns.History.WindowText(r) .. "|r", r.from,
+        string.format("%s %s: %s (%s).", title, ns.History.WindowText(r), how, rests)
 end
 
 --- One row per material: { cells, itemID, post (it has a Post button), canPost (some in the bags),
