@@ -1,0 +1,140 @@
+-- The Materials cells the picture review of 2026-11-28 found (SDD 139c): a signed Profit has its sign (UI.md Tables 7),
+-- Sold is white like Listed (gold is the titles' colour), a price below the break-even is not red (a price is no signed
+-- number: the Profit says the loss), every cell has its own colour code (a reused font string drew a 10 minute age in
+-- the orange of the stale one before it), the scan buttons are off with the reason while they cannot scan (Actions 3),
+-- the Breakdown's tables hold one value per cell (Tables 1), the Arcane Salvager tab's statement says a price's mark.
+local wow = require("spec.wow")
+
+describe("Materials cells (SDD 139c)", function()
+    local env, ns, D
+    local WHITE, GREY, GREEN, RED, ORANGE = "ffffffff", "ff808080", "ff40ff40", "ffff4040", "ffff8040"
+
+    local function plain(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+    local function colourOf(t) return (tostring(t or ""):match("^|c(%x%x%x%x%x%x%x%x)") or "own"):lower() end
+    local function rowOf(rows, id) for _, r in ipairs(rows) do if r.itemID == id then return r end end end
+
+    setup(function()
+        env = wow.install({ layout = true })
+        ns = wow.loadAddon()
+        wow.fire(ns, "ADDON_LOADED", "Salvager")
+        D = ns.Data
+        ns.db.settings.materialsDataOnly = false
+    end)
+
+    before_each(function()
+        for _, m in ipairs(D.MATERIALS) do ns.db.prices[m.id], ns.db.ledger.stock[m.id] = nil, nil end
+        ns.db.listings.rows = {}
+    end)
+
+    it("signs the Profit: + green, - red; Sold white; a price under the break-even white", function()
+        local VD, DREAM = D.DUST.vision, D.DUST.dream
+        ns.db.prices[VD] = { p = 1000, t = env.clock - 60 }
+        ns.db.prices[DREAM] = { p = 1000, t = env.clock - 60 }
+        ns.db.ledger.stock[VD] = { qty = 2, cost = 1000, unknown = 0 }      -- 5s each: a gain of 4s 50c
+        ns.db.ledger.stock[DREAM] = { qty = 2, cost = 3000, unknown = 0 }   -- 15s each: under the break-even
+        ns.db.listings.rows = { { itemID = VD, qty = 3, sold = true }, { itemID = VD, qty = 2 } }
+        local rows = ns.Materials.Rows()
+        local vd, dream = rowOf(rows, VD), rowOf(rows, DREAM)
+        assert.are.equal(GREEN, colourOf(vd.cells[9]))
+        assert.are.equal("+" .. plain(ns.Money(450)), plain(vd.cells[9]))
+        assert.are.equal(RED, colourOf(dream.cells[9]))
+        assert.are.equal("-", plain(dream.cells[9]):sub(1, 1))
+        assert.are.equal(WHITE, colourOf(dream.cells[2]))
+        assert.are.same({ WHITE, "3" }, { colourOf(vd.cells[6]), plain(vd.cells[6]) })
+        assert.are.same({ WHITE, "2" }, { colourOf(vd.cells[5]), plain(vd.cells[5]) })
+    end)
+
+    it("gives every cell of the Materials rows and the Arcane Salvager rows a colour code of its own", function()
+        ns.db.prices[D.DUST.vision] = { p = 843, t = env.clock - 600 }
+        ns.db.prices[D.ESS.gnether] = { p = 6360, t = env.clock - 600 }
+        for _, rows in ipairs({ ns.Materials.Rows(), ns.SalvagerTab.Rows() }) do
+            for _, r in ipairs(rows) do
+                for i, c in ipairs(r.cells) do
+                    if type(c) == "string" then
+                        assert.is_truthy(c:find("^|c"), plain(r.cells[1]) .. " cell " .. i .. ": " .. c)
+                    end
+                end
+            end
+        end
+        -- A 10 minute old price is white, an unknown age grey, a stale one orange (twice the rescan setting).
+        local tab = ns.SalvagerTab.Rows()
+        assert.are.same({ WHITE, "10m" }, { colourOf(rowOf(tab, D.DUST.vision).cells[3]),
+            plain(rowOf(tab, D.DUST.vision).cells[3]) })
+        assert.are.equal(GREY, colourOf(rowOf(tab, D.SALVAGER_ITEM).cells[3]))
+        ns.db.prices[D.DUST.vision].t = env.clock - 3 * ns.PriceOldAfter()
+        assert.are.equal(ORANGE, colourOf(rowOf(ns.SalvagerTab.Rows(), D.DUST.vision).cells[3]))
+    end)
+
+    it("draws the Arcane Salvager tab's ages in their own colour after a stale one drew orange", function()
+        ns.db.prices[D.DUST.vision] = { p = 843, t = env.clock - 600 }
+        ns.UI.Show()
+        ns.UI.view = "salvager"
+        for _, row in ipairs(ns.UI.rows) do
+            for _, fs in ipairs(row.cells) do fs:SetText("|cffff804018h|r") end
+        end
+        ns.UI.Refresh()
+        local seen = false
+        for _, row in ipairs(ns.UI.rows) do
+            local d = row:IsShown() and rawget(row, "item")
+            if d and d.itemID == D.DUST.vision then
+                seen = true
+                assert.are.equal(WHITE, colourOf(row.cells[3]:GetText()))
+            end
+        end
+        assert.is_true(seen)
+        ns.UI.view = "deals"
+    end)
+
+    it("turns the scan buttons off with the reason while the auction house is closed", function()
+        ns.Materials.PopOut()
+        local buttons = {}
+        local function walk(x)
+            for _, c in ipairs(x._children) do
+                local t = tostring(rawget(c, "text") or "")
+                if t == "Scan owned" or t == "Scan materials" then buttons[#buttons + 1] = c end
+                walk(c)
+            end
+        end
+        walk(_G.SalvagerMaterialsFrame)
+        walk(_G.SalvagerFrame)
+        assert.are.equal(3, #buttons)   -- the window's two, the tab's Scan owned
+        ns.Queue.open = false
+        ns.Materials.UpdateScans()
+        for _, b in ipairs(buttons) do
+            assert.is_false(b:IsEnabled(), tostring(b.text))
+            assert.are.equal(ns.Widgets.AH_CLOSED, b.reason)
+        end
+        ns.Queue.open = true
+        env.bags[D.DUST.soul] = 3
+        wow.fire(ns, "BAG_UPDATE_DELAYED")
+        for _, b in ipairs(buttons) do assert.is_true(b:IsEnabled(), tostring(b.text)) end
+        ns.Queue.open = false
+        ns.Materials.PutBack()
+    end)
+
+    it("says a price's mark in the statement's label: the table marks it, the amount has none", function()
+        ns.db.prices[D.ESS.gnether] = { p = 6360, t = env.clock - 600 }   -- Lesser Nether from the greater form
+        local found
+        for _, r in ipairs(ns.SalvagerTab.StatementRows()) do
+            local label = plain(r.cells[1])
+            if label:find("Lesser Nether Essence", 1, true) then found = label end
+        end
+        assert.are.equal("1 Lesser Nether Essence, at the price now (from the other essence form)", found)
+        assert.are.equal("~", plain(rowOf(ns.SalvagerTab.Rows(), D.ESS.lnether).cells[2]):sub(1, 1))
+    end)
+
+    it("keeps one value per cell in the Breakdown's tables: Disenchants, Results, the source's profit", function()
+        local cols = {}
+        ns.Breakdown.Open(D.DUST.soul)
+        local list = ns.Breakdown.scanParts and _G.SalvagerBreakdownFrame
+        assert.is_truthy(list)
+        local rows = ns.Breakdown.Rows({ { all = 3, gave = 2, units = 5, knownUnits = 5, cost = 1500, known = 2,
+            got = 4000, paid = 1500, itemID = 7001 } }, D.DUST.soul, function() return "x" end)
+        local c = rows[1].cells
+        assert.are.same({ "3", "2", "5" }, { plain(c[2]), plain(c[3]), plain(c[4]) })
+        assert.are.equal("+" .. plain(ns.Money(2500)), plain(c[8]))
+        assert.is_truthy(rows[1].notes[1]:find("2 disenchants", 1, true))
+        for i, x in ipairs(c) do cols[i] = colourOf(x) end
+        for i = 2, #c do assert.are_not.equal("own", cols[i], "cell " .. i) end
+    end)
+end)

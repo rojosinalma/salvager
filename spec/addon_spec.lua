@@ -478,7 +478,7 @@ describe("Salvager in a simulated client", function()
             if info.columns[10] == "Actual profit (AP)\t70" then bandList = info end
         end
         assert.is_table(bandList)
-        assert.are.equal(14, bandList.cells)          -- (Widgets.List makes 14 cells a row: the Materials' 13)
+        assert.are.equal(16, bandList.cells)          -- (Widgets.List makes 16 cells a row: the Materials' 15)
         assert.are.equal("AP/EP %\tS", bandList.headers[11]:match("^[^\t]*\t[^\t]*"))
         assert.is_true(layout.entries <= 2000 and layout.size <= 600 * 1024)
         ns.Widgets.TextWidth = realWidth
@@ -859,7 +859,7 @@ describe("Salvager window and options", function()
         frame.SetWidth = function(_, w) width = w end
         ns.db.columns = ns.db.columns or {}
         ns.db.columns.materials = { ["Sell price ratio"] = false, ["Time to sell"] = false, ["Highest at"] = false,
-            ["Lowest at"] = false }
+            ["Lowest at"] = false, ["Units within 5%"] = false, ["Units within 10%"] = false }
         ns.Materials.Refresh()
         assert.is_number(width)
         assert.is_true(width < 800)                               -- narrower than before, as wide as it needs
@@ -2817,7 +2817,7 @@ describe("The cost of disenchanted gear in a simulated client", function()
         local found
         for _, r in ipairs(ns.Materials.Rows()) do if r.itemID == DUST then found = r end end
         assert.is_table(found)
-        assert.are.equal(ns.Money(even), found.cells[8])
+        assert.are.equal(ns.Money(even), (found.cells[8]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))   -- (own colour, SDD 139c)
         for _, m in ipairs(env.chat) do assert.is_nil(m:find("error", 1, true), m) end
     end)
 end)
@@ -2881,11 +2881,11 @@ describe("The forecast learns from your own sales in a simulated client", functi
         -- The Materials list and the tooltip show it.
         local row
         for _, m in ipairs(ns.Materials.Rows()) do if m.itemID == DUST then row = m end end
-        assert.are.equal("80.0%", row.cells[10])
+        assert.are.equal("80.0%", (row.cells[10]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
         -- Time to sell: each sale knows its post (postedAt); sold as soon as posted here.
         assert.is_number(ns.db.ledger.sales[1].postedAt)
         assert.are.same({ 5, false }, { ns.TimeToSell(DUST).n, ns.TimeToSell(DUST).few })
-        assert.are.equal("< 1 min", row.cells[11])
+        assert.are.equal("< 1 min", (row.cells[11]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
         assert.are.equal("3 h 05 min", ns.DurationText(3 * 3600 + 5 * 60))
         assert.are.equal("2 d 4 h", ns.DurationText(52 * 3600))
         -- Return per day: minutes to sell count as a day, so it is the Return.
