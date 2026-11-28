@@ -1971,7 +1971,7 @@ kind from all bands (118).
        it stays closed through more pieces and ledger events; a new batch after the last one opens it again; a
        /reload with pieces does not; the Options box off never opens it.
 
-131. **Picked rows, Highest at / Lowest at, the Arcane Salvager tab** (0.4.2, the user's brief of 2026-11-28,
+131. **Picked rows, Highest at / Lowest at, the Arcane Salvager tab** (the user's brief of 2026-11-28,
     brief-salvager-tab.md points 1, 1a, 1b, 3, 4; the AH button and the market window come later).
     - a. Picked rows are no headings. The Charts' picked row and the Disenchant panel's next piece were `group` rows
        for their band, and `Widgets.SortRows` keeps a group row in place: the rows around it sorted in runs before and
@@ -1989,7 +1989,7 @@ kind from all bands (118).
     - c. The main window's third tab, "Arcane Salvager" (`SalvagerTab.lua`, view `salvager` of `UI.lua`): a table of
        `Data.SALVAGER_ITEMS` in its order (Blueprint, Arcane Salvager, Vision Dust, Lesser Nether Essence, Runed Golden
        Rod) with Item | Price now (`ns.PriceOf`: the cheapest-N average of a commodity, the cheapest buyout of the
-       Blueprint; "not scanned" / "none listed" in grey; the rod "a tool: not used up", no price, its hover says it
+       Blueprint; "not scanned" / "none listed" in grey, * and ~ as the Materials' price; the rod "a tool: not used up", no price, its hover says it
        binds when picked up) | Age of the price | Highest at | Lowest at; every column sorts, the column chooser and
        the titles' help as the other tabs. Under it a statement (a `Widgets.List`, `statement`) of one craft from
        `Prices.Salvager()` (Craft.Summary, nothing computed again): You know the recipe; Craft one (each reagent at
@@ -1999,7 +1999,8 @@ kind from all bands (118).
        per stack of 20; without the recipe, the Blueprint's price and the crafts sold to pay it back ("never at these
        prices" when a craft makes no profit). A cost from the stock's average cost labels it and what uses it "Avg".
        The statement's title names the character and "at the prices now". The table is as tall as its rows, the
-       statement takes the rest of the height and scrolls when short. The window's width: the table's, the
+       statement takes the rest; on this tab the window is at least as tall as the whole statement needs (its
+       least height, up to the screen), so no line is scrolled away. The window's width: the table's, the
        statement's or the controls', the widest.
     - d. Its Scan is at the right end of the tab's filter row (no filter there): `Prices.ScanSalvager()`, the four
        items the auction house sells; off with the reason away from the auction house, and while a material scan runs

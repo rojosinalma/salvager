@@ -84,7 +84,7 @@ function Widgets.SortTitle(title, i, sortedBy, desc)
 end
 
 -- (Fixed in the sort: headings, totals and notes. `item`: a row of its own that opens to rows under it, a competitor or
--- a material, sorts with them; `picked`: only the band, 0.4.2.)
+-- a material, sorts with them; `picked`: only the band, SDD 131a.)
 local function fixedRow(d) return d.head or (d.group and not d.item) or d.rule or d.bold or d.span or d.fixed end
 Widgets.FixedRow = fixedRow
 local function sortValue(d, i)

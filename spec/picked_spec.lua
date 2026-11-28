@@ -1,5 +1,5 @@
 -- A picked row (the Charts' picked one, the Disenchant panel's next piece) has the band only: it is no heading, so a
--- sort moves it with the others, and a click on a row never re-sorts the list (0.4.2: the picked row was a `group`
+-- sort moves it with the others, and a click on a row never re-sorts the list (until SDD 131a: the picked row was a `group`
 -- row, which the sort keeps in place, so the rows around it sorted in runs before and after it). SDD 131a.
 local wow = require("spec.wow")
 

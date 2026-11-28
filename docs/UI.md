@@ -146,8 +146,8 @@ reply must say so.
     per line. Its smallest width (560) is its filter row's. A message is one short sentence in the player's words:
     names, never IDs (the IDs are in its data).
 19. The main window's Arcane Salvager tab (SDD 131c): the items' table (Item | Price now | Age of the price | Highest
-    at | Lowest at) as tall as its rows, the statement of one craft under it taking the rest of the height (it scrolls
-    when the window is short); its Scan at the right end of the tab's filter row, off away from the auction house and
+    at | Lowest at) as tall as its rows, the statement of one craft under it taking the rest of the height (the window is
+    at least as tall as the whole statement on this tab); its Scan at the right end of the tab's filter row, off away from the auction house and
     while a material scan runs, with the reason. A value from the stock's average cost says "Avg" in its label.
 20. Highest at / Lowest at (Materials tab and window, Arcane Salvager tab): the window's hours ("18:00-21:00") on the
     Times option's clock, sorted by the start hour, grey "few data" or "no clear time" (sorted last); the row's hover

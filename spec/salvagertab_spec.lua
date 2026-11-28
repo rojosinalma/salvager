@@ -63,6 +63,12 @@ describe("The Arcane Salvager tab", function()
         assert.is_truthy(st:find("Cost to craft one=not scanned", 1, true), st)
         assert.is_truthy(st:find("Crafts sold to pay it back=not known", 1, true), st)
         assert.is_true(ns.SalvagerTab.statement:IsShown())
+        -- Worked out from the other essence form: "~", as the Materials' price, said on the hover.
+        ns.db.prices[D.ESS.gnether] = { p = 9000, t = env.clock }
+        local lne = ns.UI.Rows("salvager")[4]
+        assert.is_truthy(tostring(lne.cells[2]):find("^~"), tostring(lne.cells[2]))
+        assert.is_truthy(table.concat(lne.notes, " "):find("other essence form", 1, true))
+        ns.db.prices[D.ESS.gnether] = nil
     end)
 
     it("shows the prices and one craft in money from Craft.Summary, recipe not known: the Blueprint's payback", function()

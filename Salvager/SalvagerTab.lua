@@ -23,8 +23,8 @@ Tab.HELP = {
     [2] = { "Price now", "The price of one now. Arcane Salvager, Vision Dust and Lesser Nether Essence are sold as "
         .. "commodities: the average of the cheapest units (20 by default, Options), without your own listings, as in "
         .. "the Materials tab. The Blueprint is sold as single auctions: the cheapest buyout.\n\n* = none listed now: "
-        .. "the last price seen.\n\nRuned Golden Rod binds when picked up: it is never on the auction house, and a "
-        .. "craft does not use it up." },
+        .. "the last price seen. ~ = worked out from the other essence form.\n\nRuned Golden Rod binds when picked "
+        .. "up: it is never on the auction house, and a craft does not use it up." },
     [3] = { "Age of the price", "How long ago this price was scanned. Orange = older than twice your rescan setting.\n\n"
         .. "Scan (above the table) searches these items again." },
     [4] = ns.Materials.HELP[12],
@@ -48,14 +48,19 @@ function Tab.Rows()
             local price = ns.PriceOf(x.id)
             local age = e and e.t and (time() - e.t)
             local priceText = price and ns.Money(price) or grey(e and "none listed" or "not scanned")
-            if price and e and not e.p then priceText = "*" .. priceText end
+            -- (As the Materials' price: * the last price seen, ~ worked out from the other essence form.)
+            local derived = price and not (e and e.p)
+            if derived then priceText = ((e and e.last) and "*" or "~") .. priceText end
             local ageText = ns.Materials.Ago(age)
             if age and age > maxAge then ageText = ORANGE .. ageText .. "|r" end
             local highText, highAt, highNote = ns.Materials.BestCell(x.id, "high")
             local lowText, lowAt, lowNote = ns.Materials.BestCell(x.id, "low")
             row.cells = { name, priceText, ageText, highText, lowText }
             row.sort = { nil, price or false, age or false, highAt or false, lowAt or false }
-            if price and e and not e.p then row.notes[#row.notes + 1] = "* none listed now: the last price seen." end
+            if derived then
+                row.notes[#row.notes + 1] = (e and e.last) and "* none listed now: the last price seen."
+                    or "~ worked out from the other essence form (3 lesser = 1 greater)."
+            end
             row.notes[#row.notes + 1] = highNote
             row.notes[#row.notes + 1] = lowNote
         end
