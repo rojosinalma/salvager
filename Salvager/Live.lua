@@ -13,8 +13,9 @@ local Scanner = ns.Scanner
 -- `first`: the keys a settings change made worth a search, searched first in the next round (SDD 137);
 -- `empty`: per target, its looks in a row with no listings; `skips`: its turns skipped since its last look;
 -- `foundAt`: when a round last found new deals (they wait for the player for the find life).
+-- `tsm`: TSM's hints for the order of work (TsmGear state, SDD 140), one per session.
 local Live = { seen = {}, first = {}, empty = {}, skips = {}, rounds = 0, targets = 0, unsorted = false, split = {},
-    cursor = 0 }
+    cursor = 0, tsm = ns.TsmGear.New() }
 ns.Live = Live
 
 local LOOKS_PER_ROUND = 4     -- looks a round sends (round-robin over the targets): about 0.7 s of the lock each
@@ -87,6 +88,7 @@ function Live.Usable() return not Live.unsorted end
 function Live.Forget()
     wipe(Live.seen)
     wipe(Live.first)
+    if Live.tsm then ns.TsmGear.Forget(Live.tsm) end
 end
 
 --- The filter changed (Scanner.Refilter, SDD 137). A key whose last search may have left out what the filter lets
@@ -222,6 +224,10 @@ local function endLook()
     if look then
         local name = look.target.name
         Live.empty[name] = look.got == 0 and (Live.empty[name] or 0) + 1 or nil
+        -- TSM's hint (SDD 140c): the gear under its limit this look added.
+        local added = {}
+        for i = (look.candidatesFrom or 0) + 1, #round.ctx.candidates do added[#added + 1] = round.ctx.candidates[i] end
+        ns.TsmGear.Looked(Live.tsm, look.target, round.n, added, round.valueOf)
     end
     round.look = nil
 end
@@ -294,7 +300,10 @@ local function startSearches()
     table.sort(firsts, better)
     -- The keys a settings change made worth a search go first (SDD 137); then the changed ones; at most the setting.
     for i = #firsts, 1, -1 do table.insert(list, 1, firsts[i]) end
-    for i = #list, ns.db.settings.maxChecks + 1, -1 do list[i] = nil end
+    -- (TSM's hint, SDD 140b: gear TSM values far over its limit after the other gear, never left out for good.)
+    local far, deferred
+    list, far, deferred = ns.TsmGear.Searches(Live.tsm, list, ns.db.settings.maxChecks, round.valueOf, #firsts)
+    round.tsmLast, round.tsmDeferred = far, deferred
     for _, c in ipairs(list) do Live.first[c.keyString] = nil end
     local mine = round
     local function done()
@@ -349,7 +358,7 @@ local function nextLook()
     local t = round.slice[round.index]
     if not t then return startSearches() end
     local pass = t.pass
-    round.look = { target = t, got = 0, pages = 0, startedAt = GetTime(),
+    round.look = { target = t, got = 0, pages = 0, startedAt = GetTime(), candidatesFrom = #round.ctx.candidates,
         pass = { quality = t.quality, classID = t.classID, bands = pass.bands, top = pass.top, name = t.name, breaks = 0 } }
     round.looks = round.looks + 1
     sendLook(round.look)
@@ -362,7 +371,6 @@ function Live.Round(clear)
     if not next(ns.db.prices) then ns.Print("scan material prices first") return end
     if clear then Scanner.ClearDeals() end
     local targets = buildTargets()
-    -- (SDD 140: the one place a round may order its targets, by TSM's gear prices: TsmGear, wired at its merge.)
     Live.targets = #targets
     if #targets == 0 then
         ns.Log("WARN", "scan", "live: nothing to look at (no quality, gear type and level band with a buy limit above "
@@ -370,19 +378,25 @@ function Live.Round(clear)
         Scanner.ScheduleNext()
         return
     end
-    -- Round-robin; a target whose last EMPTY_RUN looks had no listings takes every EMPTY_EVERY-th of its turns.
-    local slice, inSlice = {}, {}
-    for _ = 1, #targets * EMPTY_EVERY do
-        if #slice >= LOOKS_PER_ROUND then break end
-        Live.cursor = Live.cursor % #targets + 1
-        local t = targets[Live.cursor]
-        if inSlice[t.name] then break end   -- (round the list once: no target twice in a round)
-        if (Live.empty[t.name] or 0) >= EMPTY_RUN and (Live.skips[t.name] or 0) < EMPTY_EVERY - 1 then
-            Live.skips[t.name] = (Live.skips[t.name] or 0) + 1
-        else
-            Live.skips[t.name] = nil
-            inSlice[t.name] = true
-            slice[#slice + 1] = t
+    -- TSM's hint (SDD 140c) orders the slice when a target is cold; else the round-robin, where a target whose last
+    -- EMPTY_RUN looks had no listings takes every EMPTY_EVERY-th of its turns.
+    local valueOf = ns.TsmGearValueOf()
+    local slice = ns.TsmGear.Slice(Live.tsm, targets, LOOKS_PER_ROUND, Live.rounds + 1)
+    if not slice then
+        slice = {}
+        local inSlice = {}
+        for _ = 1, #targets * EMPTY_EVERY do
+            if #slice >= LOOKS_PER_ROUND then break end
+            Live.cursor = Live.cursor % #targets + 1
+            local t = targets[Live.cursor]
+            if inSlice[t.name] then break end   -- (round the list once: no target twice in a round)
+            if (Live.empty[t.name] or 0) >= EMPTY_RUN and (Live.skips[t.name] or 0) < EMPTY_EVERY - 1 then
+                Live.skips[t.name] = (Live.skips[t.name] or 0) + 1
+            else
+                Live.skips[t.name] = nil
+                inSlice[t.name] = true
+                slice[#slice + 1] = t
+            end
         end
     end
     Scanner.NoteFilter()
@@ -396,7 +410,7 @@ function Live.Round(clear)
     round = { n = Live.rounds + 1, phase = "look", slice = slice, index = 0, startedAt = GetTime(),
         deadline = GetTime() + ROUND_MAX, ctx = { seen = {}, candidates = {} }, sum = Scanner.NewSum(), dealKeys = dealKeys,
         looks = 0, pages = 0, breaks = 0, rows = 0, searched = 0, unchanged = 0, refreshed = 0, sold = 0, waiting = 0,
-        searchedKeys = {}, before = before, skipped = {} }
+        searchedKeys = {}, before = before, skipped = {}, valueOf = valueOf }
     Scanner.browsed = 0
     setState("looking")
     nextLook()
@@ -501,6 +515,9 @@ function Live.Abort()
     Live.afterPrices = nil
 end
 
+-- A new session at the auction house: TSM's hints start again (SDD 140e).
+ns.On("AUCTION_HOUSE_SHOW", function() Live.tsm = ns.TsmGear.New() end)
+
 --- The material prices are old: scan them, then the Live round.
 function Live.AfterPrices()
     Live.afterPrices = true
@@ -532,14 +549,17 @@ function finishRound(why)
     ns.Log("INFO", "scan", string.format("live round %d: %d looks of %d targets, %d pages, %d gear listings, %d breaks, "
         .. "%d under their limit, %d searched, %d unchanged (not searched), %d top deals searched again, %d sold rows "
         .. "gone, %d new deals, %d looks not answered, %.1fs%s; held for purchases %.1fs; auction house free %d%% of the "
-        .. "%.0fs since the last round; requests: %s", r.n, r.looks, Live.targets, r.pages, r.rows, r.breaks,
+        .. "%.0fs since the last round; requests: %s%s", r.n, r.looks, Live.targets, r.pages, r.rows, r.breaks,
         #r.ctx.candidates, r.searched, r.unchanged, r.refreshed, r.sold, new, #r.skipped, secs,
-        why and (" (" .. why .. ")") or "", held, free, clock.total, ns.Queue.CountText(counts) or "none"),
+        why and (" (" .. why .. ")") or "", held, free, clock.total, ns.Queue.CountText(counts) or "none",
+        ((r.tsmLast or 0) + (r.tsmDeferred or 0)) > 0 and string.format("; %d put last on TSM's price, %d to come first "
+            .. "next round", r.tsmLast or 0, r.tsmDeferred or 0) or ""),
         ns.Queue.CountFields(counts, { round = r.n, looks = r.looks, targets = Live.targets, pages = r.pages,
             rows = r.rows, breaks = r.breaks, candidates = #r.ctx.candidates, searched = r.searched,
             unchanged = r.unchanged, refreshed = r.refreshed, sold = r.sold, new = new, skipped = #r.skipped,
             seconds = math.floor(secs * 10 + 0.5) / 10, why = why, heldS = math.floor(held * 10 + 0.5) / 10,
-            freePct = free }))
+            freePct = free, tsmLast = (r.tsmLast or 0) > 0 and r.tsmLast or nil,
+            tsmDeferred = (r.tsmDeferred or 0) > 0 and r.tsmDeferred or nil }))
     if #r.skipped > 1 then
         ns.Log("INFO", "scan", string.format("live round %d: the auction house did not answer %d looks (asked again): "
             .. "no listings read for %s, they come again in a later round", r.n, #r.skipped,

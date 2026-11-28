@@ -153,6 +153,8 @@ your minimum profit.
   1.5 × TSM's is valued at TSM's and marked "~". A price that is missing or older than a day takes TSM's lowest value
   (marked "TSM", with the age of TSM's data). TSM's values are those of your realm, or of the region or TSM's other
   realm, whichever matches your last scans best, when TSM has none of yours.
+- Not active yet (it waits for the next change of the Live scan): with TSM installed, Play's Live scan will search
+  gear that TSM values at over 3 × its buy limit after the other gear, and never leave it out.
 
 ## Cost tracking
 

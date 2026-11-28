@@ -2267,3 +2267,36 @@ kind from all bands (118).
        and the next target's look follows within 7 s; a lock that stays shut: a look goes anyway after 1.2 s and the
        round never reaches 40 s; the empty target); `spec/buyscan_spec.lua` (the mouse over 20 rows in 2 s sends no
        search and holds no page).
+
+140. **TSM's gear prices as a hint for the Live scan's order of work** (the coordinator's brief of 2026-11-28, open
+    request 13, branch tsmgear; after 134). `TsmGear.lua` (pure: TSM's API passed in, read through `Tsm.lua`; the state
+    is the caller's, `TsmGear.New()`). A TSM price is a hint for the order, never a reason to skip gear or a target:
+    every gear under its limit is still searched and every target still looked at. Without TSM, with `tsmPrices` off,
+    or with TSM's data of the kind in use older than 48 h (`MAX_AGE`, age as in 134g) the order is the Live scan's own.
+    Whether it finds more deals in the client is not measured.
+    - a. Far over: TSM's market value of the gear's item ("i:<itemID>"), of the kind in use (134d: `ns.TsmKind()`, the
+       region's when the kind has none), over `FAR` (3) × the candidate's buy limit (`TsmGear.Far`).
+    - b. Searches (`TsmGear.Searches(state, list, max, valueOf, keep)`): the first `keep` stay in place (the keys a
+       settings change made worth a search, 137); then the gear the item checks cut in an earlier round
+       (`state.deferred`); then the gear not far over; then the far-over gear; each group in the order given (by margin
+       or return); cut to `max`. A far-over (or deferred) gear the cut leaves out is deferred: first in the next round
+       it is in. Returns the list, the number put last and the number deferred. No `valueOf`: only the cut.
+    - c. Looks (`TsmGear.Looked(state, target, round, candidates, valueOf)` after each look; `TsmGear.Slice(state,
+       targets, n, round)` before a round): a target whose last look showed gear under its limit that is all far over
+       it at TSM is "cold". `Slice` returns nil when no target is cold (the caller's round-robin, unchanged); else the
+       `n` targets looked at longest ago, a cold one counting `COLD_DELAY` (2) rounds younger, ties in the order
+       given: a cold target waits at most `COLD_DELAY` rounds longer than its round-robin turn (8 targets, 4 a round:
+       every target within 4 rounds, `spec/tsmgear_spec.lua`). A target is known by its `name`.
+    - d. Glue: `ns.TsmGearValueOf()` (Core) gives `valueOf`, or nil without TSM or with it off. `Tsm.Values` keeps at
+       most 5000 items (`CACHE_MAX`, gear too), then starts again.
+    - e. The hook for the Live scan (Live.lua is the requests stream's; it plugs in with these calls): (1) at the
+       session start and in `Live.Forget`: `Live.tsm = ns.TsmGear.New()` / `ns.TsmGear.Forget(Live.tsm)`; (2) in
+       `Live.Round`, where the slice is taken: `local valueOf = ns.TsmGearValueOf()` (kept in `round.valueOf`), then
+       `local slice = ns.TsmGear.Slice(Live.tsm, targets, LOOKS_PER_ROUND, Live.rounds + 1)`, and only when it is
+       nil the cursor's round-robin as now; (3) in `endLook` (every look's end, also given up or failed):
+       `ns.TsmGear.Looked(Live.tsm, round.look.target, round.n, <the candidates this look added to
+       round.ctx.candidates: note #round.ctx.candidates when the look starts>, round.valueOf)`; (4) in
+       `startSearches`, in place of the cut `for i = #list, maxChecks + 1, -1 do list[i] = nil end`: `local far,
+       deferred; list, far, deferred = ns.TsmGear.Searches(Live.tsm, list, ns.db.settings.maxChecks, round.valueOf,
+       #firsts)`, and the round's log line gets "; F put last on TSM's price, D to come first next round" when F or D
+       is above 0 (`kv.tsmLast`, `kv.tsmDeferred`).
