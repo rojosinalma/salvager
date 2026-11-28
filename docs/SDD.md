@@ -1501,8 +1501,8 @@ filters; `windows.mini.open`, 127c), `groups` (103), `columns` (95), `sorts` (12
    half of the time: check with about 50 disenchants with the Salvager in 31-35 or 41-45.
 4. Whether the Blueprint is sold as single auctions and the Arcane Salvager as a commodity (128b: the game's answer is
    logged when it differs), and whether the recipe's tool is the Runed Golden Rod (128a).
-5. Whether the browse sorted by Price then Name comes back in price order on Forever (122c), and whether required
-   levels 8 under the item level reach the gear of each band (122a): the first Play session's "live round" lines.
+5. Whether required levels 8 under the item level reach the gear of each band (122a). (The browse sorted by Price
+   then Name comes back in price order: measured 2026-11-28, 122c.)
 
 Answered: essences get the Salvager bonus, about half the dust's (74a, 0.3.125), and the shape is learned per material
 kind from all bands (118).
@@ -1595,16 +1595,17 @@ kind from all bands (118).
        (`SORT_MIN_BREAKS`, `SORT_TOLERANCE`) logs "live: browse not price-sorted (<target>: N breaks in N rows, N
        allowed): Play runs full rounds for the rest of this session", says it in the chat, and starts the full round at
        once; Play then runs full rounds every `autoInterval` seconds. Measured with Price only until 0.4.0: not in price
-       order (Uncommon Armor 11 122 breaks in 23 968 listings, 2026-11-28 02:36). With Price then Name: **not measured
-       yet** (the first Play session after 0.4.1 says it in the log).
+       order (Uncommon Armor 11 122 breaks in 23 968 listings, 2026-11-28 02:36). With Price then Name: **in price
+       order** (measured 2026-11-28, the user's log of 19:04–21:01: 275 Live rounds, 1 106 pages, 379 799 gear
+       listings, 0 breaks in every round; the fallback never ran).
     - d. Search only what changed: `Live.seen[keyString] = { minPrice, quantity, t }` from the look the key was last
        searched after; a key under its limit is searched when new, cheaper, with more quantity, or its search is older
        than 60 s (`SEEN_MAX_AGE`); the others' rows stay. A look that shows a listed key dearer drops its rows under that
        price (they are sold). The best first, at most the item checks setting. Emptying the Gear list and any settings
-       change forget `seen`. The searches do not wait for each other: when the lock opens the next one goes, up to 3
-       in flight (`Queue.MAX_IN_FLIGHT`), each on its own 3 s clock; a late answer is used; on a drop only the newest is
-       sent again, at most twice, and not when a browse went out after it. Other searches still go one at a time. A
-       reply without the suffix for a suffixed key is not taken: the log of 2026-11-28 has no "answered without its
+       change forget `seen` (since 137: a settings change resets only the keys it concerns). The searches do not wait
+       for each other: when the lock opens the next one goes, up to 3 in flight (`Queue.MAX_IN_FLIGHT`), each on its
+       own 3 s clock; a late answer is used; on a drop only the newest is sent again, at most twice, and not when a
+       browse went out after it. Other searches still go one at a time. A reply without the suffix for a suffixed key is not taken: the log of 2026-11-28 has no "answered without its
        event" line.
     - e. Idle for buying: a round is its looks (4 a round, `LOOKS_PER_ROUND`, round-robin over the targets), the
        changed keys' searches and the top-3 refresh; then it rests `liveInterval` seconds (default 8, Options), and at
@@ -2136,3 +2137,30 @@ kind from all bands (118).
     - d. `spec/macros_spec.lua`: the icons made (a file ID, a bare name, never a path), the fallbacks, the 0.4.1
        macros repaired at load (and only once), a path and a question-mark name repaired by "Create the macros
        again", the player's edited macro untouched, the fight case.
+
+137. **The filter hides deals, it never deletes them** (the user, 2026-11-28: "I was searching with 0% return and I
+    got some results at 16 and 17, now I switched it to 15% and I get 0 results, explain"). His log of 20:20–21:01:
+    min return 0 % filled the Gear list (633 deals); 20 % at 20:56:58 deleted all 633 ("left out, they are over their
+    buy limit now"), the 16–17 % ones too; 15 % at 21:01:10 brought nothing back: the deleted auctions were gone,
+    `seen` was wiped but a key is searched only when a look reaches it, and from 20:58:55 every Live round sat on one
+    look that got no page ("1 looks of 16 targets, 0 pages, 40.1s (took over 40s, ended)", rounds 258 and 259; the
+    auction house free 0 % of those 196 s). (The requests themselves: the next part of this item.)
+    - a. Hidden, not deleted (`Scanner.Refilter`, on `SALVAGER_SETTINGS`: min profit, min return, max price, bands,
+       qualities, gear type, the Arcane Salvager box, limit overrides, the item-level filter). `Scanner.deals` holds
+       only the deals the filter shows now (every reader, the Gear list, Gear Details, Buy Top, takes that list, so
+       the windows did not change); the others move to `Scanner.hidden` with their numbers (`d.hidden`), kept 15 min
+       from their search (`HIDDEN_KEEP`). A looser filter shows a hidden deal again at once when its search is current
+       (no browse since, 105a); a stale one is searched first (c), then shown. A search answered after a settings
+       change sorts its new rows the same way. A row being bought is never hidden. A search of a key, a sold row,
+       emptying the list and closing the auction house drop its hidden rows as they drop the shown ones.
+    - b. Never bought: `Scanner.Buy` sends nothing for a hidden deal (one INFO line), `Scanner.Cheapest` and
+       `Scanner.Prefetch` skip it.
+    - c. Searched first: `Live.seen` keeps per key the buy limit of its last search and its band. A filter change
+       (its signature: the band limits and values, gear type, item-level filter, max price) moves to `Live.first` the
+       keys whose last search may have left out what is let through now (its cheapest listing is under the new limit
+       and the limit is higher than that search's, or the key has no shown deal) and the gear of the stale hidden
+       deals now let through; the next round searches them before the changed ones (best first, within the item
+       checks setting), and starts at once (no rest; one running ends first, then the next starts at once). The same
+       event without a filter change (a window opened) only re-sorts the rows.
+    - d. `spec/live_spec.lua`: 0 → 20 → 15 % shows the 16.5 % deal again with no request; the stale case searched
+       first in a round that starts at once; a hidden deal never bought by any button.

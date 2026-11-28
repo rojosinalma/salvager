@@ -379,4 +379,88 @@ describe("The Live scan", function()
         assert.are.equal(1, #sentSince(0, "more"))                   -- page 2 too, though page 1 was over the limit
         assert.are.equal(0, ns.Live.rounds)
     end)
+    -- The user's report of 2026-11-28 (SDD 137): min return 0 %, then 20 % (the 16-17 % deals went), then 15 %: they
+    -- did not come back.
+    local function returnPrice(L0, pct) return math.floor(L0 / (1 + pct / 100)) end
+    local function setReturn(pct)
+        ns.db.settings.minReturn = pct
+        ns.Fire("SALVAGER_SETTINGS")
+    end
+
+    it("hides the deals a tighter filter leaves out and shows them again at once with a looser one, no request sent",
+        function()
+        fresh({ 30 })
+        local L0 = limit(30)                                         -- min return 0 %: the limit is the value
+        local a = add(500001, 28, returnPrice(L0, 16.5))             -- a return of 16.5 %
+        local b = add(500002, 28, returnPrice(L0, 30))
+        ns.Scanner.Play()
+        untilRound(1)
+        ns.Scanner.Stop()                                            -- (no round, so the searches stay current)
+        assert.are.equal(1, dealsOf(a.id))
+        assert.are.equal(1, dealsOf(b.id))
+        local from = #env.ah.sent
+        setReturn(20)
+        assert.are.equal(0, dealsOf(a.id))                           -- hidden, not shown
+        assert.are.equal(1, #ns.Scanner.hidden)
+        assert.is_truthy(logged("settings changed: 1 deals hidden (over their buy limit now, kept), 0 shown again"))
+        setReturn(15)
+        assert.are.equal(1, dealsOf(a.id))                           -- back at once
+        assert.are.equal(0, #ns.Scanner.hidden)
+        assert.is_nil(ns.Scanner.deals[1].hidden)
+        assert.are.equal(0, #sentSince(from))                        -- without a browse or a search
+        assert.is_truthy(logged("0 deals hidden (over their buy limit now, kept), 1 shown again"))
+    end)
+
+    it("searches first, in a round that starts at once, the gear a looser filter lets through whose search is stale",
+        function()
+        fresh({ 30 })
+        local L0 = limit(30)
+        local a = add(500001, 28, returnPrice(L0, 16.5))
+        add(500002, 28, returnPrice(L0, 30))
+        for i = 3, 8 do add(500000 + i, 28, returnPrice(L0, 40) + i) end
+        ns.Scanner.Play()
+        untilRound(1)
+        setReturn(20)
+        assert.are.equal(0, dealsOf(a.id))
+        run(0.2)
+        assert.are.equal("looking", ns.Scanner.state)                -- a round at once, not after the rest
+        untilRound(2)
+        assert.is_true(ns.Scanner.hidden[1].epoch < ns.Scanner.browseEpoch)   -- a look came after its search
+        local from = #env.ah.sent
+        setReturn(15)
+        assert.are.equal(0, dealsOf(a.id))                           -- stale: not shown before it is searched
+        assert.is_truthy(logged("1 gear to search first"))
+        run(0.2)
+        assert.are.equal("looking", ns.Scanner.state)
+        untilRound(3)
+        local list = searches(from)
+        assert.are.equal(a.id, list[1].key.itemID)                   -- searched first
+        assert.are.equal(1, dealsOf(a.id))                           -- and shown
+        for _, d in ipairs(ns.Scanner.deals) do
+            if d.itemID == a.id then assert.are.equal(ns.Scanner.browseEpoch, d.epoch) end   -- its search is current
+        end
+    end)
+
+    it("never buys a deal the filter hides, from any button", function()
+        fresh({ 30 })
+        local L0 = limit(30)
+        local a = add(500001, 28, returnPrice(L0, 16.5))
+        ns.Scanner.Play()
+        untilRound(1)
+        ns.Scanner.Stop()
+        run(4)
+        local d = ns.Scanner.deals[1]
+        assert.are.equal(a.id, d.itemID)
+        setReturn(20)
+        assert.is_true(d.hidden)
+        local bids = #env.ah.bids
+        ns.Scanner.Buy(d)                                            -- (a row or Buy Top that still points at it)
+        ns.Scanner.Buy(d, true)
+        assert.are.equal(bids, #env.ah.bids)
+        assert.is_nil(ns.Scanner.Cheapest({ d }))
+        assert.is_truthy(logged("the filter hides it now, nothing sent"))
+        setReturn(15)
+        ns.Scanner.Buy(d)                                            -- shown again: Buy buys
+        assert.are.equal(bids + 1, #env.ah.bids)
+    end)
 end)
