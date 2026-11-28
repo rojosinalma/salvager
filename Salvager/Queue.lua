@@ -356,7 +356,7 @@ function Queue.Add(task, urgent)
     else
         insert(task)
     end
-    if task.kind == "browse" or task.kind == "more" or urgent then pump() end
+    if task.kind == "browse" or task.kind == "more" then pump() end
 end
 
 --- Takes a message out of line (or out of flight: its answer is then not waited for). Its callbacks are not called.

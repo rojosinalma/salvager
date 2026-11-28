@@ -386,6 +386,7 @@ local function keepTopCurrent()
         return false
     end
     round.refreshed = round.refreshed + 1
+    ns.Queue.Pump()   -- (sent now when the lock is open: no tick with a stale Buy Top lit)
     return true
 end
 
