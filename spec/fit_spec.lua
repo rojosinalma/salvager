@@ -525,12 +525,10 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
                 local where = case[1] .. (both and " (with and without the Salvager)" or "")
                 assert.are.equal(2, odds.stack.perRow, where .. " at the default width")
                 problems(win, where .. " default", seen, true)
-                -- (Reports has a fixed width since 0.4.0, the user: only the pop-out can be made narrower.)
-                if case[1] == "SalvagerOddsFrame" then
-                    smallest(win)
-                    assert.are.equal(1, odds.stack.perRow, where .. " at the smallest width")
-                    problems(win, where .. " smallest", seen, false)
-                end
+                -- (Reports has a fixed width since 0.4.0, the user; its pop-outs too since 0.4.8, SDD 138: one width.)
+                smallest(win)
+                assert.are.equal(2, odds.stack.perRow, where .. " at the smallest width (the fixed one)")
+                problems(win, where .. " smallest", seen, false)
                 -- Two cards of a row share its width; each card's columns end at its right edge (problems, above).
                 default(win)
                 local a, b = odds.stack.cards[3], odds.stack.cards[4]   -- (Armor, Uncommon, then the first two bands)
@@ -591,55 +589,24 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
             assert.is_true(math.abs(win:GetWidth() - lo) < 1, v)
         end
     end)
-    it("resizes the Odds smoothly both ways: one or two cards per row as the width allows, nothing jumps back", function()
+    it("gives the Odds pop-out the Reports' fixed width, two cards per row, kept over a refresh (SDD 138)", function()
         local seen = {}
         for _, both in ipairs({ false, true }) do
             ns.Odds.Filter().both = both or nil
-            -- (Only the pop-out resizes sideways: Reports has a fixed width since 0.4.0, checked below.)
-            for _, case in ipairs({
-                { "SalvagerOddsFrame", function() ns.Odds.PopOut() end, function() return ns.Odds.out end } }) do
-                ns.UI.Show()
-                case[2]()
-                local win, odds = _G[case[1]], case[3]()
-                default(win)
-                local lo, loH, hi = win:GetResizeBounds()
-                local stack = odds.stack
-                assert.is_true(hi > lo, case[1] .. " " .. lo .. " " .. hi)
-                -- The narrowest width with two per row: what the stack says two need.
-                local two = stack.fitWidth + 24
-                local steps = {}
-                for k = 0, 12 do steps[#steps + 1] = { hi - (hi - lo) * k / 12, loH + 200 - 10 * k } end
-                for k = 11, 0, -1 do steps[#steps + 1] = { hi - (hi - lo) * k / 12, loH + 200 - 10 * k } end
-                local cards, realCards = 0, ns.Odds.Cards
-                ns.Odds.Cards = function(...) cards = cards + 1 return realCards(...) end
-                local prev, flips = nil, 0
-                drag(win, steps, function(i, w, h)
-                    local where = string.format("%s%s drag step %d (%dx%d)", case[1], both and " (both)" or "", i, w, h)
-                    assert.are.equal(w, win:GetWidth(), where .. ": width")
-                    -- Two per row exactly where two fit, from the window's width (not the width before).
-                    assert.are.equal(w >= two - 1 and 2 or 1, stack.perRow, where .. ": cards per row (two need " .. two .. ")")
-                    if prev and prev ~= stack.perRow then flips = flips + 1 end
-                    prev = stack.perRow
-                    -- No card reaches past the scroll bar.
-                    local sr = rect(stack)
-                    for _, c in ipairs(stack.cards) do
-                        if c:IsShown() and c.data and not c.data.heading then
-                            local cr = rect(c)
-                            assert.is_true(cr.r <= sr.r - 18 + EPS, where .. ": a card past the scroll bar")
-                        end
-                    end
-                    problems(win, where, seen, false)
-                end)
-                ns.Odds.Cards = realCards
-                assert.are.equal(0, cards, case[1] .. ": the cards were built again during the drag")
-                assert.are.equal(2, flips, case[1] .. ": one or two per row changed " .. flips .. " times (down, then up)")
-                -- Let go at a width: it holds through a refresh (an event that draws the cards again).
-                local w = win:GetWidth()
-                ns.Odds.Refresh()
-                sized(win)
-                assert.are.equal(w, win:GetWidth(), case[1] .. ": the width after a refresh")
-                if case[1] == "SalvagerOddsFrame" then ns.Odds.PutBack() end
-            end
+            ns.UI.Show()
+            ns.Odds.PopOut()
+            local win = _G.SalvagerOddsFrame
+            default(win)
+            local lo, _, hi = win:GetResizeBounds()
+            assert.are.equal(lo, hi, "the pop-out's width is fixed, as its window's")
+            assert.is_true(math.abs(win:GetWidth() - lo) < 1)
+            assert.are.equal(2, ns.Odds.out.stack.perRow)
+            local w = win:GetWidth()
+            ns.Odds.Refresh()
+            sized(win)
+            assert.are.equal(w, win:GetWidth(), "the width after a refresh")
+            problems(win, "SalvagerOddsFrame" .. (both and " (both)" or ""), seen, true)
+            ns.Odds.PutBack()
         end
         ns.Odds.Filter().both = nil
         assert.are.equal("", table.concat(seen, "\n"))

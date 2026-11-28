@@ -359,27 +359,22 @@ end
 
 ------------------------------------------------------------------ the view
 
-local views = {}         -- every Odds view (the Reports' tab, the pop-out)
-local oddsFrame, oddsOut -- the pop-out window and its view
+local views = {}         -- every Odds view (the Reports' tab, and its pop-out's)
 
---- Is the Odds view in its window of its own now?
-function Odds.PoppedOut() return oddsFrame ~= nil and oddsFrame:IsShown() end
-
-local POP_TIP = { "Pop out the odds", "Moves the odds to a window of their own. Close that window, or click this in "
-    .. "it, to put them back in the Reports' Odds tab." }
-local BACK_TIP = { "Put the odds back", "Closes this window and shows the odds in the Reports' Odds tab again." }
+--- Is the Odds tab in its window of its own now (the Reports' pop-out, SDD 138)?
+function Odds.PoppedOut() return ns.Reports.pops.IsOut("odds") end
 
 --- An Odds view on `parent`: its filter row(s) and the stack of cards. `bar`: its filter row; `checkBar`: a second
---- filter row for the two checks where the first is full (nil: they end the first). `poppedOut`: the view of the
---- pop-out window (its button puts the odds back).
-function Odds.NewView(parent, bar, checkBar, poppedOut)
+--- filter row for the two checks where the first is full (nil: they end the first).
+function Odds.NewView(parent, bar, checkBar)
     local view = { bar = bar, checkBar = checkBar }
     local x = Odds.Filter()
     local function changed()
         view.stack.offset = 0
         Odds.Refresh()
     end
-    -- The filter row, as everywhere: Gear, Quality, Bands, Salvager; then the two checks; the pop-out at the right.
+    -- The filter row, as everywhere: Gear, Quality, Bands, Salvager; then the two checks. (The pop-out is in the
+    -- window's title bar, SDD 138.)
     view.controls = ns.LedgerWindow.FilterRow(bar, x, changed, true)
     view.salvagerDrop = view.controls[#view.controls]
     W.ReasonTip(view.salvagerDrop)
@@ -399,12 +394,6 @@ function Odds.NewView(parent, bar, checkBar, poppedOut)
             changed()
         end)
     row:AddCheck(view.both)
-    view.pop = W.IconButton(bar, 22, function()
-        if poppedOut then Odds.PutBack() else Odds.PopOut() end
-    end)
-    view.pop:SetPopOutGlyph()
-    W.Tooltip(view.pop, (poppedOut and BACK_TIP or POP_TIP)[1], (poppedOut and BACK_TIP or POP_TIP)[2])
-    bar:AddRight(view.pop, 22)
     view.stack = W.CardList(parent)
     view.stack.onColumnsChanged = function() Odds.Refresh() end
     view.stack.sortId = "odds"   -- (one order with and without the Salvager columns)
@@ -430,71 +419,13 @@ function Odds.NewView(parent, bar, checkBar, poppedOut)
     return view
 end
 
---- Draws every Odds view on show: the Reports' tab (through the Reports) and the pop-out.
+--- Draws every Odds view on show: the Reports' tab and its pop-out (the Reports draw both).
 function Odds.Refresh()
     if ns.Reports and ns.Reports.Refresh then ns.Reports.Refresh() end
-    if oddsFrame and oddsFrame:IsShown() then Odds.RefreshOut() end
 end
 
--- The pop-out window: no tabs, the filter rows right under the title bar. As wide as two cards per row; it can be
--- made narrower down to one per row (SDD 113, 114).
-local OUT_TOP = 28
-local OUT_MIN_W = 760   -- the width it opens with, before its content is measured (Widgets.FitTables sets it)
-local OUT_CONTENT = OUT_TOP + 2 * (W.BAR_H.filters + 2) + 6
-
-function Odds.RefreshOut()
-    if not (oddsFrame and oddsFrame:IsShown()) then return end
-    oddsOut:Refresh()
-    W.FitTables(oddsFrame, { oddsOut.stack }, "odds")
-end
-
--- A size change: only the cards are laid out again in the new width (the cards are not built again).
-local function resizedOut()
-    if not (oddsFrame and oddsFrame:IsShown()) then return end
-    oddsOut.stack:Refresh()
-    W.FitTables(oddsFrame, { oddsOut.stack }, "odds")
-end
-
-local function buildOut()
-    oddsFrame = W.Window("SalvagerOddsFrame", "Salvager Odds", "odds", OUT_MIN_W, 520, OUT_MIN_W,
-        OUT_CONTENT + W.TABLE_MIN + 14)
-    oddsFrame.onResize = resizedOut
-    oddsFrame.layoutName = "odds"
-    oddsOut = Odds.NewView(oddsFrame, W.Bar(oddsFrame, "filters"):Place(OUT_TOP, 12, 12),
-        W.Bar(oddsFrame, "filters"):Place(OUT_TOP + W.BAR_H.filters + 2, 12, 12), true)
-    oddsOut.stack:SetPoint("TOPLEFT", oddsFrame, "TOPLEFT", 12, -OUT_CONTENT)
-    oddsOut.stack:SetPoint("BOTTOMRIGHT", oddsFrame, "BOTTOMRIGHT", -12, 14)
-    oddsOut.stack.widthOf = function() return (tonumber((oddsFrame:GetWidth())) or 0) - 24 end   -- (12 px each side)
-    oddsFrame:HookScript("OnShow", Odds.Refresh)
-    oddsFrame:HookScript("OnHide", function() if ns.Reports.Refresh then ns.Reports.Refresh() end end)
-    Odds.out = oddsOut   -- (the specs read it)
-end
-
---- Moves the odds to their own window (from the Reports' Odds tab).
-function Odds.PopOut()
-    if not oddsFrame then buildOut() end
-    oddsFrame.UserShow()
-    ns.Log("INFO", "ui", "odds popped out")
-end
+--- Moves the odds to their own window (the Reports' pop-out of the Odds tab, SDD 138).
+function Odds.PopOut() ns.Reports.pops.PopOut("odds") end
 
 --- Puts the odds back in the Reports' Odds tab, and shows it.
-function Odds.PutBack()
-    if Odds.PoppedOut() then
-        oddsFrame.UserHide()
-        ns.Log("INFO", "ui", "odds put back")
-    end
-    if ns.Reports.ShowView then ns.Reports.ShowView("odds") end
-end
-
---- Opens the pop-out again if it was open the last time.
-function Odds.Restore()
-    local saved = ns.db.windows.odds
-    if saved and saved.open then
-        if not oddsFrame then buildOut() end
-        oddsFrame:Show()
-    end
-end
-
-for _, e in ipairs({ "SALVAGER_LEDGER", "SALVAGER_PRICES_DONE", "SALVAGER_SETTINGS" }) do
-    ns.On(e, function() Odds.RefreshOut() end)
-end
+function Odds.PutBack() ns.Reports.pops.PutBack("odds") end

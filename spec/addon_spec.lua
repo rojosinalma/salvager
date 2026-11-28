@@ -2069,12 +2069,12 @@ describe("Salvager listings", function()
         assert.are.equal("odds", ns.Reports.view)
         assert.is_true(ns.Reports.oddsView.stack:IsShown())
         assert.is_false(ns.Odds.PoppedOut())
-        ns.Reports.oddsView.pop:Click()                             -- the button at the right end of its filter row
+        ns.Reports.pops.buttons.main:Click()                        -- the pop-out button in its title bar (SDD 138)
         assert.is_true(ns.Odds.PoppedOut())
         assert.is_true(ns.db.windows.odds.open)
         assert.are.equal("gold", ns.Reports.view)                  -- the Reports show another view meanwhile
         assert.are.equal("odds", ns.db.windows.reports.view)       -- (not remembered)
-        ns.Odds.out.pop:Click()                                    -- the pop-out's own button puts them back
+        ns.Reports.pops.buttons.odds:Click()                       -- the pop-out's own button puts them back
         assert.is_false(ns.Odds.PoppedOut())
         assert.is_false(ns.db.windows.odds.open)
         assert.are.equal("odds", ns.Reports.view)

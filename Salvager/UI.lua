@@ -1811,7 +1811,7 @@ function UI.RestoreWindows()
     ns.Materials.Restore()
     ns.Market.Restore()
     ns.Reports.Restore()
-    ns.Odds.Restore()
+    ns.Reports.pops.Restore()
     ns.LimitsWindow.Restore()
 end
 

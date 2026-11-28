@@ -769,12 +769,34 @@ local GEAR_TABS = {
 local TABS_TOP = 24
 local bars = {}   -- tabs, gold and gear (the views' subtabs), filters
 
+-- The window and its pop-outs (SDD 138): each an instance of the widgets above (Widgets.Instances). `popTab`: the
+-- tab of the pop-out whose widgets are loaded (nil: the window itself); `ownView`: the window's own tab meanwhile.
+local popTab, ownView
+local inst = W.Instances(function(t)
+    t.f, t.list, t.filterRow, t.rangeDrop, t.oddsView = f, list, filterRow, rangeDrop, oddsView
+    t.searchBox, t.searchParts, t.periodLabel, t.tabs, t.filters = searchBox, searchParts, periodLabel, tabs, filters
+    t.goldTabs, t.gearTabs, t.comp, t.camp, t.bars = goldTabs, gearTabs, comp, camp, bars
+    if not t.tab then ownView = Reports.view end
+end, function(t)
+    f, list, filterRow, rangeDrop, oddsView = t.f, t.list, t.filterRow, t.rangeDrop, t.oddsView
+    searchBox, searchParts, periodLabel, tabs, filters = t.searchBox, t.searchParts, t.periodLabel, t.tabs, t.filters
+    goldTabs, gearTabs, comp, camp, bars = t.goldTabs, t.gearTabs, t.comp, t.camp, t.bars
+    popTab = t.tab
+    Reports.view = t.tab or ownView or Reports.view
+end)
+-- Where the view starts: under the tabs, or right under the title bar in a pop-out (it has no tabs).
+local function top0() return popTab and 28 or (TABS_TOP + W.BAR_H.tabs + 4) end
+-- The window's saved data: the state every instance shares (the pop-outs keep only their place and size).
+local function saved()
+    ns.db.windows.reports = ns.db.windows.reports or {}
+    return ns.db.windows.reports
+end
+
 --- Keeps the time and the subtabs with the window.
 function Reports.Save()
-    if f then
-        f.saved.range, f.saved.goldTab, f.saved.gearTab = Reports.range, Reports.goldTab, Reports.gearTab
-        f.saved.compMaterial = Reports.compMaterial
-    end
+    local s = saved()
+    s.range, s.goldTab, s.gearTab = Reports.range, Reports.goldTab, Reports.gearTab
+    s.compMaterial = Reports.compMaterial
 end
 local FILTERED = { gear = true }
 local MIN_W = 1050   -- the width it opens with, before its content is measured (Widgets.FitTables sets it)
@@ -800,7 +822,7 @@ function Reports.LayoutCompetition(top)
     local room = compRest(top)
     local hSum = math.max(W.TABLE_MIN, math.min(math.floor(room * 0.45), (#summary + 1) * ROW + 4, room - 2 * W.TABLE_MIN))
     comp.rest = function() return compRest(top) - hSum end
-    local hNames = W.SplitHeight(room - hSum, f.saved.compSplit or 0.6)
+    local hNames = W.SplitHeight(room - hSum, saved().compSplit or 0.6)
     comp.summary:ClearAllPoints()
     comp.summary:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -top)
     comp.summary:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -top)
@@ -843,21 +865,29 @@ function Reports.FitKey() return Reports.SearchKey() or Reports.view .. "." .. R
 
 --- A size change. On the Odds tab only the cards are laid out again in the new width (0.3.151: each step of a drag
 --- built every card again, from every disenchant, and the cards chose one or two per row from the width before).
+local draw
 function Reports.Resized()
     if not f or not f:IsShown() then return end
-    if Reports.view ~= "odds" or ns.Odds.PoppedOut() then return Reports.Refresh() end
+    if Reports.view ~= "odds" then return draw() end
     oddsView.stack:Refresh()
     W.FitTables(f, { oddsView.stack }, Reports.FitKey())
 end
 
-function Reports.Refresh()
+--- Draws the window and each of its pop-outs that shows.
+function Reports.Refresh() inst.Each(function() draw() end) end
+
+-- Draws the instance whose widgets are loaded.
+function draw()
     if not f or not f:IsShown() then return end
-    -- While the odds are in their own window, the Reports show the Gold view in their place (not remembered).
-    if Reports.view == "odds" and ns.Odds.PoppedOut() then Reports.view = "gold" end
+    -- A tab in its own window: the window shows the first tab still in it (not remembered), the tab dims.
+    if not popTab then
+        Reports.view = Reports.pops.FirstIn(Reports.view)
+        Reports.pops.Dim(tabs)
+    end
     local odds = Reports.view == "odds"
     local gold, gear = Reports.view == "gold", Reports.view == "gear"
     -- The filter row: under the view's subtabs (Gold, Gear), else right under the tabs; the content under it.
-    local top = TABS_TOP + W.BAR_H.tabs + 4
+    local top = top0()
     bars.gold:SetShown(gold)
     bars.gear:SetShown(gear)
     if gold or gear then top = top + W.BAR_H.subtabs + 4 end
@@ -929,62 +959,91 @@ function Reports.Refresh()
     W.FitTables(f, shown, Reports.FitKey())
     if competition then comp.drop:Update() end
     for key, b in pairs(tabs) do b:SetSelected(key == Reports.view) end
+    if popTab then ns.Odds.out = popTab == "odds" and oddsView or ns.Odds.out end
     rangeDrop:SetOptions(Reports.PeriodOptions(), 190)
     rangeDrop:Update()
 end
 
-local function build()
+-- The state every instance shares, from the saved data, once (the window or a pop-out may be built first).
+local stateLoaded = false
+local function loadState()
+    if stateLoaded then return end
+    stateLoaded = true
+    local s = saved()
+    local old = OLD_VIEW[s.view]
+    if old then s.view, s.gearTab = old[1], old[2] end
+    if TITLES[s.view] then Reports.view, ownView = s.view, s.view end
+    for _, t in ipairs(GEAR_TABS) do if t[1] == s.gearTab then Reports.gearTab = t[1] end end
+    for _, r in ipairs(RANGES) do if r[1] == s.range then Reports.range = r[1] end end
+    if tostring(s.range):match("^s:%d+$") then Reports.range = s.range end
+    for _, t in ipairs(GOLD_TABS) do if t[1] == s.goldTab then Reports.goldTab = t[1] end end
+    if type(s.search) == "table" then Reports.search = s.search end
+    s.search = Reports.search
+    local x0 = s.filter
+    if type(x0) == "table" then
+        for _, k in ipairs({ "classes", "qualities", "bandsOff" }) do
+            if type(x0[k]) == "table" then Reports.filter[k] = x0[k] end
+        end
+        if x0.salvager then Reports.filter.salvager = x0.salvager end
+    end
+    s.filter = Reports.filter
+    if s.compMaterial then Reports.compMaterial = s.compMaterial end
+end
+
+-- Builds the window (host nil) or the pop-out of one tab (host: Widgets.PopOuts), with fresh widgets.
+local function build(host)
+    loadState()
+    tabs, filters, goldTabs, gearTabs, comp, camp, bars, searchParts = {}, {}, {}, {}, {}, {}, {}, {}
+    popTab = host and host.tab or nil
+    local me = inst.Current()
+    local function on(fn) return inst.On(me, fn) end
     -- (The width follows the view; only the height can be dragged: the user, 0.4.0.)
-    f = W.Window("SalvagerReportsFrame", "Salvager Reports", "reports", MIN_W, 480, MIN_W, MIN_H, "vertical")
-    f.layoutName = "reports"
-    local old = OLD_VIEW[f.saved.view]
-    if old then f.saved.view, f.saved.gearTab = old[1], old[2] end
-    if TITLES[f.saved.view] then Reports.view = f.saved.view end
-    for _, t in ipairs(GEAR_TABS) do if t[1] == f.saved.gearTab then Reports.gearTab = t[1] end end
-    for _, r in ipairs(RANGES) do if r[1] == f.saved.range then Reports.range = r[1] end end
-    if tostring(f.saved.range):match("^s:%d+$") then Reports.range = f.saved.range end
-    for _, t in ipairs(GOLD_TABS) do if t[1] == f.saved.goldTab then Reports.goldTab = t[1] end end
-    bars.tabs = W.Bar(f, "tabs"):Place(TABS_TOP, 12, 12)
-    for _, key in ipairs(ORDER) do
-        local b = W.Tab(bars.tabs, TITLES[key], function()
-            -- The Odds tab, while the odds are in their own window: put them back here.
-            if key == "odds" and ns.Odds.PoppedOut() then ns.Odds.PutBack() return end
-            Reports.view = key
-            f.saved.view = key
-            list.offset = 0
-            oddsView.stack.offset = 0
-            Reports.Refresh()
-        end, HELP[key])
-        bars.tabs:Add(b, 90)
-        tabs[key] = b
+    if host then
+        f = W.Window(host.global, host.title, host.key, MIN_W, 480, MIN_W, MIN_H, "vertical")
+        f.layoutName = host.key
+        Reports.pops.TitleButton(f, host.tab)
+    else
+        f = W.Window("SalvagerReportsFrame", "Salvager Reports", "reports", MIN_W, 480, MIN_W, MIN_H, "vertical")
+        f.layoutName = "reports"
+        Reports.pops.TitleButton(f)
+        bars.tabs = W.Bar(f, "tabs"):Place(TABS_TOP, 12, 12)
+        for _, key in ipairs(ORDER) do
+            local b = W.Tab(bars.tabs, TITLES[key], on(function()
+                Reports.view = key
+                saved().view = key
+                list.offset = 0
+                oddsView.stack.offset = 0
+                Reports.Refresh()
+            end), HELP[key])
+            bars.tabs:Add(b, 90)
+            tabs[key] = b
+        end
     end
     -- The filter row: the search (UI.md Controls 6; not on the Gold statement), the period for every view, then the
     -- Gear view's own filters.
     filterRow = W.Bar(f, "filters")
     bars.filters = filterRow
-    if type(f.saved.search) == "table" then Reports.search = f.saved.search end
-    f.saved.search = Reports.search
     local SEARCH_HELP = "Shows the rows whose name has this text, in any case: the gear's name (Gear), the material's "
         .. "(Materials), the competitor's and the material's (Competition), what changed your gold (All gold changes). "
         .. "Each view keeps its own."
-    searchBox = W.Search(filterRow, SEARCH_W, function() return Reports.SearchText() end, function(text)
+    searchBox = W.Search(filterRow, SEARCH_W, on(function() return Reports.SearchText() end), on(function(text)
         local key = Reports.SearchKey()
         if not key then return end
         Reports.search[key] = text ~= "" and text or nil
         list.offset = 0
         Reports.Refresh()
-    end, SEARCH_HELP)
+    end), SEARCH_HELP)
     local searchLabel, searchArea = filterRow:AddFilter("Search", searchBox, SEARCH_W, SEARCH_HELP)
     searchParts = { searchLabel, searchArea, searchBox }
-    Reports.searchBox = searchBox   -- (the specs type in it)
+    if not host then Reports.searchBox = searchBox end   -- (the specs type in it)
     rangeDrop = W.Dropdown(filterRow, 140, Reports.PeriodOptions(), function(key) return key == Reports.range end,
-        function(key)
+        on(function(key)
             Reports.range = key
             Reports.Save()
             rangeDrop:Close()
             list.offset = 0
             Reports.Refresh()
-        end, "The period every report covers: this session (from login to logout; a /reload keeps it), a past "
+        end), "The period every report covers: this session (from login to logout; a /reload keeps it), a past "
             .. "session (its start and length), the last 24 hours, 7 or 30 days, or all time.", "Period",
         function(names)
             if #names > 0 then return names[1] end
@@ -992,24 +1051,16 @@ local function build()
                         return s and Reports.SessionName(s) or "All time"
         end, true)
     periodLabel = filterRow:AddFilter("Period", rangeDrop, 140, "The time the reports cover.")
-    local x0 = f.saved.filter
-    if type(x0) == "table" then
-        for _, k in ipairs({ "classes", "qualities", "bandsOff" }) do
-            if type(x0[k]) == "table" then Reports.filter[k] = x0[k] end
-        end
-        if x0.salvager then Reports.filter.salvager = x0.salvager end
-    end
-    f.saved.filter = Reports.filter
     local flt = Reports.filter
-    local function changed()
+    local changed = on(function()
         list.offset = 0
         Reports.Refresh()
-    end
+    end)
     -- A set where at least one stays ticked.
     local function setOf(tbl, invert, all)
         return function(key) if invert then return not tbl[key] end return tbl[key] and true or false end,
-            function(key, on)
-                if invert then tbl[key] = (not on) or nil else tbl[key] = on or nil end
+            function(key, ticked)
+                if invert then tbl[key] = (not ticked) or nil else tbl[key] = ticked or nil end
                 local any = false
                 for _, k in ipairs(all) do if (invert and not tbl[k]) or (not invert and tbl[k]) then any = true end end
                 if not any then
@@ -1055,16 +1106,15 @@ local function build()
                 end, "Disenchants with the Arcane Salvager's bonus, without it, or all.", "Salvager", nil, true)
     add("Salvager", salvDrop, "Disenchants with the Arcane Salvager's bonus, without it, or all.")
     -- The Competition view's filter after the period: one material, or all.
-    if f.saved.compMaterial then Reports.compMaterial = f.saved.compMaterial end
     local MAT_HELP = "One material's undercuts, or all."
     comp.drop = W.Dropdown(filterRow, 200, Reports.MaterialOptions(),
         function(key) return key == (Reports.compMaterial or "all") end,
-        function(key)
+        on(function(key)
             Reports.compMaterial = key ~= "all" and key or nil
             Reports.Save()
             comp.drop:Close()
             changed()
-        end, MAT_HELP, "Material",
+        end), MAT_HELP, "Material",
                 function(names) return names[1] or "All" end, true)
     -- (Its options follow the materials seen: filled again at each refresh.)
     local oldUpdate = comp.drop.Update
@@ -1082,37 +1132,37 @@ local function build()
     filterRow:Track(matLabel, "L")
     filterRow:Track(comp.drop, "L")
     -- The Gold view's subtabs, on the row under the tabs (subtabs only).
-    bars.gold = W.Bar(f, "subtabs"):Place(TABS_TOP + W.BAR_H.tabs + 4, 12, 12)
+    bars.gold = W.Bar(f, "subtabs"):Place(top0(), 12, 12)
     for _, t in ipairs(GOLD_TABS) do
-        local b = W.Subtab(bars.gold, t[2], function()
+        local b = W.Subtab(bars.gold, t[2], on(function()
             Reports.goldTab = t[1]
             Reports.Save()
             list.offset = 0
             Reports.Refresh()
-        end, t[3])
+        end), t[3])
         bars.gold:Add(b, t[1] == "changes" and 110 or 70)
         goldTabs[t[1]] = b
     end
     -- The Gear view's subtabs: Bands, then History.
-    bars.gear = W.Bar(f, "subtabs"):Place(TABS_TOP + W.BAR_H.tabs + 4, 12, 12)
+    bars.gear = W.Bar(f, "subtabs"):Place(top0(), 12, 12)
     for _, t in ipairs(GEAR_TABS) do
-        local b = W.Subtab(bars.gear, t[2], function()
+        local b = W.Subtab(bars.gear, t[2], on(function()
             Reports.gearTab = t[1]
             Reports.Save()
             list.offset = 0
             Reports.Refresh()
-        end, t[3])
+        end), t[3])
         bars.gear:Add(b, 70)
         gearTabs[t[1]] = b
     end
-    Reports.bars, Reports.tabs, Reports.gearTabs = bars, tabs, gearTabs   -- (the specs read them)
+    if not host then Reports.bars, Reports.tabs, Reports.gearTabs = bars, tabs, gearTabs end   -- (the specs read them)
     -- The Odds view (OddsWindow.lua): its filter row in the place of the others, its stack of cards.
     oddsView = ns.Odds.NewView(f, W.Bar(f, "filters"), ODDS_TWO_ROWS and W.Bar(f, "filters") or nil)
     oddsView:SetShown(false)
-    Reports.oddsView = oddsView
-    oddsView.stack.widthOf = function() return (tonumber((f:GetWidth())) or 0) - 24 end   -- (12 px each side)
+    local frame = f
+    oddsView.stack.widthOf = function() return (tonumber((frame:GetWidth())) or 0) - 24 end   -- (12 px each side)
     list = W.List(f, { rowHeight = 22 })
-    Reports.list = list
+    if not host then Reports.oddsView, Reports.list = oddsView, list end
     -- The Competition view's three tables (UI.md Tables 3: one inset per section), the last two with a title.
     comp.summary = W.List(f, { rowHeight = 22 })
     comp.namesTitle = W.Label(f, GOLD .. "Per competitor|r" .. GREY .. "  the most undercuts first; click one for its "
@@ -1122,24 +1172,24 @@ local function build()
         .. "competitors|r", "GameFontNormal")
     comp.mats = W.List(f, { rowHeight = 22 })
     -- The bar between the tables per competitor and per material (SDD 113).
-    comp.bar = W.SplitBar(f, comp.names, function() return comp.rest and comp.rest() or 0 end, function(part)
-        f.saved.compSplit = part
+    comp.bar = W.SplitBar(f, comp.names, on(function() return comp.rest and comp.rest() or 0 end), function(part)
+        saved().compSplit = part
         Reports.Refresh()
     end)
     comp.parts = { comp.summary, comp.namesTitle, comp.names, comp.matsTitle, comp.mats, comp.bar }
     -- The Competition view's two titles are content too: the window is at least as wide as they are.
-    f.extraNeed = function()
+    f.extraNeed = on(function()
         if Reports.view ~= "competition" then return 0 end
         local w = 0
         for _, t in ipairs({ comp.namesTitle, comp.matsTitle }) do w = math.max(w, tonumber((t:GetStringWidth())) or 0) end
         return math.ceil(w) + 2 + 24
-    end
-    Reports.comp = comp   -- (the specs read it)
+    end)
+    if not host then Reports.comp = comp end   -- (the specs read it)
     -- The Camp view's two tables: the statement of what the camp has, and the bands (UI.md Tables 3).
     camp.summary = W.List(f, { rowHeight = 22 })
     camp.bands = W.List(f, { rowHeight = 22 })
     camp.parts = { camp.summary, camp.bands }
-    Reports.camp = camp   -- (the specs read it)
+    if not host then Reports.camp = camp end   -- (the specs read it)
     for _, l in ipairs(camp.parts) do
         l.onColumnsChanged = function() Reports.Refresh() end
         l:Hide()
@@ -1148,34 +1198,52 @@ local function build()
         l.onColumnsChanged = function() Reports.Refresh() end
         l:Hide()
     end
-    f.onResize = Reports.Resized
+    f.onResize = on(Reports.Resized)
     f:HookScript("OnShow", Reports.Refresh)
 end
 
+local function ensure()
+    if not inst.main then inst.New({}, function() build(nil) end, true) end
+end
+
+-- Every tab pops out into a window of its own (SDD 138); the Odds' keeps the name and place it had.
+Reports.pops = W.PopOuts({ name = "Reports", key = "reports", keys = { odds = "odds" },
+    globals = { odds = "SalvagerOddsFrame" },
+    tabs = (function()
+        local t = {}
+        for _, key in ipairs(ORDER) do t[#t + 1] = { key, TITLES[key] } end
+        return t
+    end)(),
+    build = function(h) return inst.New({ tab = h.tab }, function() build(h) end).f end,
+    show = function(tab) Reports.ShowView(tab) end,
+    current = function() return inst.main and inst.With(inst.main, function() return Reports.view end) or nil end,
+    refresh = function() Reports.Refresh() end })
+
 function Reports.Toggle()
-    if not f then build() end
+    ensure()
     f.UserToggle()
 end
 
 function Reports.Show()
-    if not f then build() end
+    ensure()
     f.UserShow()
 end
 
---- Shows the window on a view ("odds": the Odds tab).
+--- Shows the window on a view ("odds": the Odds tab); a tab in its own window comes to the front there.
 function Reports.ShowView(key)
     if not TITLES[key] then return end
-    if not f then build() end
+    if Reports.pops.IsOut(key) then Reports.pops.frames[key]:Raise() return end
+    ensure()
     Reports.view = key
-    f.saved.view = key
+    saved().view = key
     if f:IsShown() then Reports.Refresh() else f.UserShow() end
 end
 
 --- Opens the window again if it was open the last time.
 function Reports.Restore()
-    local saved = ns.db.windows.reports
-    if not (saved and saved.open) then return end
-    if not f then build() end
+    local s = ns.db.windows.reports
+    if not (s and s.open) then return end
+    ensure()
     f:Show()
 end
 
