@@ -94,6 +94,9 @@ reply must say so.
    narrower) is too narrow, the column chooser (⋮) shows it unticked with the reason on hover, and its own tooltip
    names the ones left out (no note at the titles: it took room, the user 2026-11-28). Money of 1 gold or more shows gold and silver only in a cell, the copper on the row's hover; a value that
    rests on few results or sales is grey with "*", the column's help and the row's hover say what it means.
+   A material price has one mark before it, and its hover says what it means (SDD 134): "*" the last price seen
+   (the last scan found none), "~" from the other essence form or TSM's market value (ours was over 1.5 × it), grey
+   "TSM" TSM's value filling a missing or day-old price, its age cell grey "TSM, 3 h old".
    Three gates hold this, and the numbers are ratcheted (they may only get better, `spec/ratchet.json`, `make
    ratchet`): `spec/tight_spec.lua` (typical data, every window, view and size, in `make check`, the addon's own
    self-check silent too; `spec/textwidth_spec.lua`: the stand-in and the width authority against widths the client

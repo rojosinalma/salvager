@@ -126,6 +126,12 @@ your minimum profit.
   50 results; Options, "Starting chance of one extra dust or essence (%)", sets that start. It is included in the
   buy prices while the main window's **Arcane Salvager** box is ticked (`/salv salvager on|off`).
 - Material price: the average of the cheapest 20 units listed (your own listings left out).
+  When those 20 units reach listings over 1.5 × the cheapest, their median instead; when fewer than 20 units are
+  listed, never more than the median of the last 24 hours.
+- TradeSkillMaster (optional): when it is installed, its market value checks each material price; a price over
+  1.5 × TSM's is valued at TSM's and marked "~". A price that is missing or older than a day takes TSM's lowest value
+  (marked "TSM", with the age of TSM's data). TSM's values are those of your realm, or of the region or TSM's other
+  realm, whichever matches your last scans best, when TSM has none of yours.
 
 ## Cost tracking
 

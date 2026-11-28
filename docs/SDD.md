@@ -18,9 +18,9 @@ flipping is out of scope for now.
 3. **Material price and what a unit sells for** (rewritten 0.3.122, the user, 2026-11-26). The material's price
    (its value) = average unit price of the cheapest 20 units, own listings excluded; when the most expensive of those
    units costs more than 1.5 × the cheapest (a thin scan), their units-weighted median instead (`Prices.PriceOfLines`,
-   131a). When a scan finds none, the
+   134a). When a scan finds none, the
    last price stays in use (marked `*`) for one day at most (67). A missing essence price is filled from the other
-   form (3 lesser = 1 greater, marked `~`). With TSM installed, TSM's values check and fill it (131). The price itself stays the market's; what the forecast counts a unit at
+   form (3 lesser = 1 greater, marked `~`). With TSM installed, TSM's values check and fill it (134). The price itself stays the market's; what the forecast counts a unit at
    is price × the material's **sell price ratio** (`ns.SellRatio`, `Ledger.SellRatios`): what one unit of it
    really sold for (the sale price each, before the cut) against its price when that auction was posted. Per
    material, the median of its sales weighted by units × the sale's weight by age (118; until 0.4.0: the sales of
@@ -333,7 +333,7 @@ flipping is out of scope for now.
        level, `Items.Quality`), never from `GetItemInfo`, so a page sends no burst of item requests.
     - b. Thin markets: each scanned price gets a ceiling from the history of the last 24 h before the scan
        (`History.Ceiling`: 1.25 × median with 3+ points; the median itself when fewer units than the price's units
-       (`priceUnits`, 20) are listed; under 5 until 0.4.1, 131b).
+       (`priceUnits`, 20) are listed; under 5 until 0.4.1, 134b).
        `ns.PriceOf` never goes over it. One silly listing cannot raise a band's value.
     - c. A last price (scan found none) is used for one day at most; then the material counts as missing.
     - d. A hand-set buy limit is capped at the value (a falling market never buys at a loss).
@@ -1466,43 +1466,10 @@ flipping is out of scope for now.
        Market's Profit chart draws one segment per sale (5000 at the caps: 91-152 ms in the stand-in, most of it the
        stand-in's own anchor check, about 11 ms the addon's); not changed, as it is drawing code.
 
-131. **Price sanity: thin markets and TSM as a second source** (0.4.1, the agent's brief of 2026-11-28 on the user's
-    standing order, branch prices). Measured: the user's prices against TSM's AppHelper data of that day, most within
-    10-20 %; two far over: Large Glimmering Shard (scan 92.20s, valued 62.39s by the ceiling; TSM realm market 40.08s
-    Normal-Horde, 56.55s PvP-Horde) and Small Radiant Shard (8 units listed at 1g99s99c, valued 1g04s63c; TSM 75.76s /
-    87.24s). The saved scans keep no price lines, only price, lowest, units and lines used: both shards' 20 units came
-    from one line, so the cut inside a scan (a) changes neither; the ceiling (b) and TSM (c) do.
-    - a. A thin scan (3): the cheapest `priceUnits` units' average, unless the most expensive unit taken costs more
-       than `Prices.THIN_SPAN` (1.5) × the cheapest: then the units-weighted lower median of those units. The median,
-       not "the lines up to the cut": a cut at 1.5 × the cheapest would let one cheap unit (1 at 10s, 19 at 80s) set
-       the price; the median gives 80s there and 80s for 6 at 72s, 6 at 80s, 8 at 2g (average 1g22s). Logged as INFO
-       `scan` with the average it replaced (`kv.average`). Every dust and essence of the save: unchanged.
-    - b. The ceiling's thin market (67b): fewer units listed than `priceUnits` (was: under 5) caps the price at the
-       24 h median. Small Radiant Shard's last scan: 1g04s63c → 83.70s. Every other material of the save: unchanged.
-    - c. `Tsm.lua` (pure, the API passed in): TSM's values only through its public `TSM_API.GetCustomPriceValue(source,
-       "i:<id>")` with AuctionDB's sources `DBMinBuyout`, `DBRecent`, `DBMarket`, `DBRegionMarketAvg`; each call in
-       pcall, a missing value or an error counts as none, cached 5 min per item. No TSM_API (TSM not installed or not
-       loaded yet): nothing, prices as before. No dependency in the TOC. TSM's private namespace and the AppHelper's
-       `LoadData` tables are not read: they are TSM's own. So the realm is the one TSM uses for the player (its own
-       choice); no realm option. TSM_API gives no data age, so the "N h old" of the brief is not shown.
-    - d. Outlier guard: our price (after the ceiling) over `Tsm.GUARD` (1.5) × TSM's realm market value (`DBMarket`;
-       region `DBRegionMarketAvg` when the realm has none) takes that value. `ns.PriceInfo` src "guard", marked `~`
-       (`ns.PriceMark`), tooltip "TSM's market value N, yours M: the lower is used" (`ns.PriceNote`; the material
-       tooltip shows it); a WARN `scan` record at the scan. Large Glimmering Shard's last scan: 62.39s → 40.08s with
-       Normal-Horde's data, unchanged with PvP-Horde's (56.55s × 1.5 = 84.83s).
-    - e. Gap filler: no price of ours fresher than a day (own, then the other essence form) → TSM's pessimistic
-       value: the lowest of the realm's `DBMinBuyout`, `DBRecent`, `DBMarket`, else the region's market value
-       (src "tsm", marked "TSM" grey). As the lowest, a buy limit never rests on more than it. No TSM value: the old
-       price (older than a day) or the other form's, as before. Order: own fresh, pair fresh, TSM, own old, pair old
-       (until 0.4.1 an old own price came before a fresh pair).
-    - f. `settings.tsmPrices` (on): off = TSM is not asked. Its Options box and the marks in the tables
-       (`ns.PriceMark(ns.PriceInfo(id))` and its note on hover) are wired at the merge; the window files are not in
-       this branch. `spec/prices_spec.lua`.
-
 ## Files
 
 The TOC's order: pure modules first (no game API, the specs load them alone: `Util`, `Data`, `NoDisenchant`,
-`Model`, `Ledger`, `History`, `Tsm` TSM's prices through `TSM_API` (131), `Craft` the recipe in money (128), `Journal`, `Statement`, `Competition`), then `Core` (namespace, saved data, events,
+`Model`, `Ledger`, `History`, `Tsm` TSM's prices through `TSM_API` (134), `Craft` the recipe in money (128), `Journal`, `Statement`, `Competition`), then `Core` (namespace, saved data, events,
 the forecast glue, slash commands), `Log` (the activity log, 129), the game glue (`Queue` searches, `Items` item levels, `Prices`, `Scanner` the
 gear scan and buying, `Buy` buying from a price list (128), `Live` Play's Live scan (122), `Disenchant`, `Mail`, `Gold`
 the journal's glue, `Report` the chat report, `Backup`,
@@ -1514,7 +1481,7 @@ windows (`Post`, `MaterialsWindow`, `LimitsWindow`, `UI` the main window, `Ledge
 
 ## Data
 
-`SalvagerBackup` (account-wide): `list` of ledger copies (88). `SalvagerDB` (account-wide): `settings` (`timeZone`, 110, `highlightReturn`, 116h, `liveInterval`, 122, `disenchantAutoOpen`, 130, `tsmPrices`, 131), `prices`, `ledger` (`purchases`, `stock`, `pools`, `disenchants`, `sales`),
+`SalvagerBackup` (account-wide): `list` of ledger copies (88). `SalvagerDB` (account-wide): `settings` (`timeZone`, 110, `highlightReturn`, 116h, `liveInterval`, 122, `disenchantAutoOpen`, 130, `tsmPrices` and `tsmRealm`, 134), `prices`, `ledger` (`purchases`, `stock`, `pools`, `disenchants`, `sales`),
 `money` (gold journal), `sessions` (97), `competition` (109), `quality` and `ilvl` (learned item data), `auraSeen` and `auraSnapshots` (to learn the Salvager's aura spell ID; matched by name until then),
 `posted` and `listings` (29), `history` (57), `log` (records, 129; `logDay` up to 0.4.0), `logExport` (129), `windows` and `window` (places, sizes, views and
 filters; `windows.mini.open`, 127c), `groups` (103), `columns` (95), `sorts` (127f), `layout` (94), and one-time flags (`historySeeded`, `buyResendBlocked`, 65,
@@ -2006,3 +1973,58 @@ kind from all bands (118).
        (`kv.pieces`). `spec/disenchant_spec.lua`: 5 pieces from the mail one by one open it once; closed by hand
        it stays closed through more pieces and ledger events; a new batch after the last one opens it again; a
        /reload with pieces does not; the Options box off never opens it.
+
+134. **Price sanity: thin markets and TSM as a second source** (0.4.2, the agent's brief of 2026-11-28 on the user's
+    standing order, branch prices; open request 7). Measured: the user's prices against TSM's AppHelper data of that
+    day, most within 10-20 %; two far over Normal-Horde's: Large Glimmering Shard and Small Radiant Shard. The saved
+    scans keep no price lines, only price, lowest and units listed; the history of 2026-11-28 shows what happened:
+    Large Glimmering Shard's cheapest listing jumped from 54.00s to 98.33s (308 units, then 703 at 92.20s; valued at
+    the ceiling, 62.48s); Small Radiant Shard had 8 units listed in all, at 1g99s99c (valued 1g04s63c, 1.25 × the
+    24 h median). In both scans the 20 units came from one line, so the cut inside a scan (a) changes neither; the
+    ceiling (b) and TSM (c-e) do. TSM's data of that day (copper): Large Glimmering Shard market value 3998
+    Normal-Horde, 5659 PvP-Horde; Small Radiant Shard minimum buyout 7235 / 8699, market 7570 / 8712; Soul Dust market
+    425 / 460. The user's last scans (4900, 8699, 437) match PvP-Horde's minimum buyouts almost to the copper: his
+    realm is PvP-Horde.
+    - a. A thin scan (3): the cheapest `priceUnits` units' average, unless the most expensive unit taken costs more
+       than `Prices.THIN_SPAN` (1.5) × the cheapest: then the units-weighted lower median of those units
+       (`Prices.PriceOfLines`). The median, not "the lines up to a cut": a cut at 1.5 × the cheapest lets one cheap
+       unit (1 at 10s, 19 at 80s) set the price; the median gives 80s there, and 80s for 6 at 72.35s, 6 at 80s, 8 at
+       1g99s99c (average 1g22s). Logged as INFO `scan` with the average it replaced (`kv.average`). Dust (one line of
+       20 at 4.37s, or lines within 1.5 ×): unchanged.
+    - b. The ceiling's thin market (67b): fewer units listed than `priceUnits` (was: under 5) caps the price at the
+       24 h median. Small Radiant Shard's scan of 8 units: 1g04s63c → 83.70s. A scan of 20 units or more: unchanged
+       (1.25 × the median).
+    - c. `Tsm.lua` (pure, the API passed in): TSM's values only through its public `TSM_API.GetCustomPriceValue(source,
+       "i:<id>")` with AuctionDB's sources `DBMinBuyout`, `DBRecent`, `DBMarket` (TSM's realm), `DBAltMinBuyout`,
+       `DBAltRecent`, `DBAltMarket` (the "alt realm" set in TSM's own settings) and `DBRegionMarketAvg`; each call in
+       pcall, a missing value or an error counts as none; cached 5 min per item, 30 s when TSM had nothing (it may not
+       have loaded its data yet). No TSM_API (TSM not installed): nothing, prices as before; no dependency.
+       Facts read from TSM 4.15 (no code taken): on Forever TSM names its realm from the game rules (PvP rules →
+       "PvP", else "Normal", plus the faction: "PvP-Horde"), as `GetRealmName` gives nothing (75b); it loads that
+       realm's data, its alt realm's and the region's, and no other realm's.
+    - d. The realm (`settings.tsmRealm`): "auto" (default): TSM's realm, that is the player's, when TSM has values of
+       it; else of the alt realm and the region the one whose market values lie closest to the last scans (the
+       median of |ln(TSM ÷ ours)| over the materials scanned in the last day, `Tsm.Choose`, `Tsm.Gap`); worked out
+       again every 5 minutes, a change logged as INFO `scan` "TSM prices: your realm's values (...)". "realm", "alt",
+       "region": that one. The Options row (a one-choice dropdown "TSM prices from": Automatic, Your realm, TSM's
+       other realm, Region) is added with the Options rebuild.
+    - e. Outlier guard: our price (after the ceiling) over `Tsm.GUARD` (1.5) × TSM's market value of that kind (the
+       region's when it has none) takes that value. `ns.PriceInfo` src "guard", marked `~` (`ns.PriceMark`), its note
+       "TSM's market value N, yours M: the lower is used" (`ns.PriceNote`; the material tooltip shows it); a WARN
+       `scan` record at the scan. Large Glimmering Shard at the ceiling 62.48s: 39.98s with Normal-Horde's data,
+       unchanged with PvP-Horde's (1.5 × 56.59s = 84.89s).
+    - f. Gap filler: no price of ours fresher than a day (own, then the other essence form) → TSM's pessimistic
+       value: the lowest of that kind's minimum buyout, recent and market value, else the region's market value (src
+       "tsm", marked "TSM" in grey; the age cell `ns.PriceAgeText`: "TSM, 3 h old"). As the lowest of TSM's values,
+       a buy limit never rests on more than it. No TSM value: the old price (older than a day) or the other form's,
+       as before. Order: own fresh, pair fresh, TSM, own old, pair old (until 0.4.1 an old own price came before a
+       fresh pair).
+    - g. The age of TSM's data: TSM_API gives none. The TOC loads Salvager after TSM (`OptionalDeps:
+       TradeSkillMaster`) and so before its AppHelper, whose data file hands each data set to TSM's global
+       `TSM_APPHELPER_LOAD_DATA(tag, realm, text)`: `Tsm.Hook` wraps it once, notes the text's `downloadTime` (its
+       first 64 characters only) and passes every call on unchanged. Age = now − the newest
+       `AUCTIONDB_NON_COMMODITY_DATA` (realm, alt) or `AUCTIONDB_REGION_STAT` (region) download; not known → "TSM".
+    - h. `settings.tsmPrices` (on): off = TSM is not asked. Its Options box, and the marks in the tables
+       (`ns.PriceMark(ns.PriceInfo(id))` before the price, `ns.PriceAgeText` in the age cell, `ns.PriceNote` on the
+       row's hover), are wired at the merge: the window files are not in this branch. `spec/prices_spec.lua` (the
+       scans of 2026-11-28 as fixtures: game prices only).
