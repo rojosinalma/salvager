@@ -677,12 +677,9 @@ describe("Journey c: buy, the mail, disenchant, post, the sales; the books balan
         -- Each tick: the answer comes (0.3 s), the lock stays shut 0.7 s, AUCTION_HOUSE_THROTTLED_SYSTEM_READY,
         -- and Queue's pump sends the next look or search in that same event, so the lock is never open on a frame
         -- where a click can come (Scanner.BuyBusy is never nil).
-        if off1 then
-            pending("BUG-12: no Buy can be clicked during a Live round: " .. off1
-                .. (off2 and ("; BUG-04: nor during a full scan's gear checks: " .. off2) or ""))
-        elseif off2 then
-            pending("BUG-04: no Buy can be clicked while a full scan checks the gear: " .. off2)
-        end
+        -- (Fixed by the gate's click window and the round's search of Buy Top's gear after a look, SDD 137k.)
+        assert.is_nil(off1, "BUG-12: no Buy can be clicked during a Live round: " .. tostring(off1))
+        assert.is_nil(off2, "BUG-04: no Buy can be clicked while a full scan checks the gear: " .. tostring(off2))
     end)
 
     it("the mail arrives: Mail and Pending count it, the Disenchant panel shows what was picked up", function()
