@@ -139,7 +139,8 @@ function Panel.Update(pieces)
         local p = pieces[1]
         nextLabel:SetText(reason and (GREY .. short .. "|r")
             or ("Next: " .. (p.link or ns.GetItemInfo(p.itemID) or ("item " .. p.itemID))))
-        leftLabel:SetText(#pieces .. " left")
+        -- (None left: the reason at its left says so already, UI.md Words 2: once.)
+        leftLabel:SetText(#pieces > 0 and (#pieces .. " left") or "")
         -- (As wide as its text: the name left of it ends there, and the footer's need is measured from the texts.)
         leftLabel:SetWidth(math.ceil(tonumber((leftLabel:GetStringWidth())) or 40) + 2)
     end
@@ -166,7 +167,7 @@ local function buildButton(parent)
             Panel.Aim(not Panel.Reason(pieces) and pieces[1] or nil)
         end
         if self.piece then
-            ns.Log("INFO", "disenchant", "panel: casting on " .. ns.LogItem(self.piece.itemID, self.piece.link),
+            ns.Log("INFO", "disenchant", "Disenchanting " .. ns.LogItem(self.piece.itemID, self.piece.link) .. " from the panel.",
                 { item = self.piece.itemID, bag = self.piece.bag, slot = self.piece.slot })
         end
     end)
@@ -398,9 +399,14 @@ local function build()
     f:HookScript("OnShow", Panel.Refresh)
     -- Closed by the player (its X, Close, Escape, the mini panel) while a batch is in the bags: it stays closed until
     -- the batch is done (SDD 130). Not the fight's own hide.
+    -- Closed with the main window (it opened there, UI.md Layout 5) is not the player closing the panel: the next
+    -- batch may still open it by itself (UI.md Layout 11; it was taken as a close, a suspect of the scenario stream).
+    f:HookScript("OnShow", function() state.owner = rawget(f, "owner") end)   -- (after Widgets.Window set it)
     f:HookScript("OnHide", function()
         local auto = Panel.Auto()
-        if not state.fightHide and auto.had then auto.dismissed = true end
+        local main = _G.SalvagerFrame
+        local withMain = state.owner == "main" and main and not main:IsShown()
+        if not state.fightHide and not withMain and auto.had then auto.dismissed = true end
     end)
 end
 
@@ -463,7 +469,8 @@ function Panel.Check()
         if combat() then
             state.pendingOpen, state.pendingArrival = true, n
         else
-            ns.Log("INFO", "disenchant", string.format("panel opened: a batch arrived (%d pieces)", n), { pieces = n })
+            ns.Log("INFO", "disenchant", string.format("Disenchant panel opened: a batch of %d %s arrived.", n,
+                n == 1 and "piece" or "pieces"), { pieces = n })
             show("panel")
         end
     end
@@ -533,8 +540,8 @@ ns.On("PLAYER_REGEN_ENABLED", function()
     state.wasOpen, state.pendingOpen, state.pendingArrival = false, false, nil
     if reopen and f and not f:IsShown() then
         if arrival then
-            ns.Log("INFO", "disenchant", string.format("panel opened after the fight: a batch arrived during it (%d "
-                .. "pieces)", arrival), { pieces = arrival, combat = true })
+            ns.Log("INFO", "disenchant", string.format("Disenchant panel opened after the fight: a batch of %d "
+                .. "%s arrived during it.", arrival, arrival == 1 and "piece" or "pieces"), { pieces = arrival, combat = true })
         end
         show("panel")
     end

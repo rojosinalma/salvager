@@ -51,6 +51,8 @@ function Widgets.Chart(parent)
     times[1]:SetPoint("TOPLEFT", plot, "BOTTOMLEFT", 0, -3)
     times[2]:SetPoint("TOPRIGHT", plot, "BOTTOMRIGHT", 0, -3)
     local tickMarks, tickLabels = {}, {}
+    chart.tickMarks, chart.tickLabels = tickMarks, tickLabels   -- (the specs read them)
+    chart.tickMarks, chart.tickLabels = tickMarks, tickLabels   -- (the specs read them)
 
     -- Drawn things are made once and used again.
     local pools = { line = {}, dot = {}, bar = {} }
@@ -225,6 +227,9 @@ function Widgets.Chart(parent)
         for i = 1, 3 do scale[i]:SetText("") grid[i]:Hide() end
         times[1]:SetText("") times[2]:SetText("")
         view = nil
+        -- (Before the empty case: an empty chart kept the marks and labels of the chart before, BUG-09.)
+        for _, m in ipairs(tickMarks) do m:Hide() end
+        for _, l in ipairs(tickLabels) do l:Hide() end
         if not any then return end
         local format = data.format or ns.Money
         local bars = data.bars and #data.bars.points > 0 and data.bars or nil
@@ -348,5 +353,13 @@ function Widgets.Chart(parent)
     end
 
     chart:SetScript("OnSizeChanged", function() chart:Refresh() end)
+    -- The plot moves inside the chart (the scale's width, the legend's lines): the client may give its new size only
+    -- at its next layout pass, so it draws again then (a suspect of the scenario stream: drawn in the old width).
+    local lastW, lastH
+    plot:SetScript("OnSizeChanged", function(_, w, h)
+        if w == lastW and h == lastH then return end
+        lastW, lastH = w, h
+        chart:Refresh()
+    end)
     return chart
 end

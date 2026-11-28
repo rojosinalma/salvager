@@ -67,8 +67,15 @@ end
 local function percent(change)
     if not change then return GREY .. "-|r" end
     local pct = math.floor(change * 100 + 0.5)
-    if pct == 0 then return GREY .. "0%|r" end
+    if pct == 0 then return "|cffffffff0%|r" end   -- (known: no move. Grey is for what is not known, UI.md Tables 7)
     return (pct > 0 and GREEN .. "+" or RED) .. pct .. "%|r"
+end
+
+--- A profit with its sign: "+" and green, "-" and red, 0 plain (UI.md Tables 7).
+local function signed(c)
+    c = math.floor((c or 0) + 0.5)
+    if c == 0 then return "|cffffffff" .. ns.Money(0) .. "|r" end
+    return (c > 0 and (GREEN .. "+") or RED) .. ns.Money(c) .. "|r"
 end
 
 local function hasHistory(id) return #(ns.db.history[id] or {}) > 0 end
@@ -101,7 +108,8 @@ end
 ------------------------------------------------------------------ Materials
 
 local Material = { title = "Materials", columns = { { "Material", 150 }, { "Now", 70, "RIGHT" },
-    { "Change", 54, "RIGHT", help = { "Change", "How much the price moved over the time picked on the right." } } } }
+    { "Price change", 54, "RIGHT", key = "Change", help = { "Price change", "How much the price moved over the time "
+        .. "picked (Time)." } } } }
 
 function Material.Rows()
     local rows, from = {}, since()
@@ -160,7 +168,8 @@ end
 local Value = { title = "Bands", columns = { { "Band", 190 }, { "Avg value now", 76, "RIGHT", help = { "Avg value now",
     "What one disenchant of the band is worth on average over many pieces at today's prices, after the cut. One "
         .. "disenchant gives one of its outcomes (the Gear list's profit shows them)." } },
-    { "Change", 54, "RIGHT", help = { "Change", "How much the value of one disenchant moved over the time picked." } } } }
+    { "Value change", 54, "RIGHT", key = "Change", help = { "Value change", "How much the value of one disenchant "
+        .. "moved over the time picked (Time)." } } } }
 
 local function valueOptions()
     return ns.ValueOptions()
@@ -263,7 +272,7 @@ function Profit.Rows()
     for i = #order, 1, -1 do
         local d = days[order[i]]
         rows[#rows + 1] = { sort = { order[i], d.n, d.profit },
-            cells = { order[i], tostring(d.n), (d.profit >= 0 and GREEN or RED) .. ns.Money(d.profit) .. "|r" } }
+            cells = { order[i], tostring(d.n), signed(d.profit) } }
     end
     return rows
 end
@@ -283,7 +292,7 @@ function Profit.Chart()
         empty = "No sale with a known cost in this time.",
     }), "Profit of your sales", string.format(
         "%sSales|r %d    %sProfit|r %s    %s(units with no recorded cost are left out; deposits lost count)|r", GOLD, #list_,
-        GOLD, (total >= 0 and GREEN or RED) .. ns.Money(total) .. "|r", GREY)
+        GOLD, signed(total), GREY)
 end
 
 ------------------------------------------------------------------ By hour
@@ -336,7 +345,7 @@ local function sortOf(view, create)
     end
     -- (A click on a title saves the column's key, Widgets.SortClick: its index here.)
     if sort and sort.key ~= nil then
-        for i, col in ipairs(VIEWS[view].columns) do if col[1] == sort.key then sort.col = i end end
+        for i, col in ipairs(VIEWS[view].columns) do if W.ColumnKey(col) == sort.key then sort.col = i end end
     end
     return sort
 end
@@ -405,6 +414,22 @@ function draw()
     list:SetColumns(view.columns, "market." .. Market.view)
     list:SetSource(#rows, function(i) return rows[i] end)
     list:Refresh()
+    -- On opening and on a tab change the picked row (the one the chart shows) is scrolled into view, so the chart never
+    -- shows a row the player cannot see; a kept scroll that shows it stays (BUG-07). Not on a refresh: background work
+    -- never moves the list (UI.md Actions 4). One flag per instance (its list).
+    if rawget(list, "reveal") then
+        list.reveal = nil
+        local fit = math.max(1, math.floor(((tonumber((list:GetHeight())) or 0) - 24) / 22))
+        for i, row in ipairs(rows) do
+            if row.picked then
+                if i <= list.offset or i > list.offset + fit then
+                    list.offset = math.max(0, i - fit)
+                    list:Refresh()
+                end
+                break
+            end
+        end
+    end
     keep()
     -- The list is as wide as its columns need (all of them, the first in full), the chart at least CHART_MIN at its
     -- right; the window as wide as both, or its rows of controls, up to the screen (SDD 107, 120). The player may make
@@ -509,6 +534,7 @@ local function build(host)
             keep()
             Market.view = key
             saved().view = key
+            list.reveal = true
             Market.Refresh()
         end), help[key])
         tabBar:Add(b, key == "hour" and 110 or 90)
@@ -534,8 +560,8 @@ local function build(host)
         saved().range = key
         rangeDrop:Close()
         Market.Refresh()
-        end), "How far back the charts and the Change column go.", "Time", nil, true)
-    timeLabel = filters:AddFilter("Time", rangeDrop, 120, "How far back the charts and the Change column go.")
+        end), "How far back the charts and the change columns go.", "Time", nil, true)
+    timeLabel = filters:AddFilter("Time", rangeDrop, 120, "How far back the charts and the change columns go.")
     list = W.List(f, { rowHeight = 22 })
     if not host then Market.list = list end   -- (the specs scroll it)
     list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -(top + 30))
@@ -557,7 +583,10 @@ local function build(host)
     chart = W.Chart(f)
     chart:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 14)
     f.onResize = on(function() draw() end)
-    f:HookScript("OnShow", Market.Refresh)
+    f:HookScript("OnShow", on(function()
+        list.reveal = true
+        Market.Refresh()
+    end))
     f:HookScript("OnHide", on(keep))
 end
 

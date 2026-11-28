@@ -288,7 +288,7 @@ describe("The Disenchant panel opening by itself", function()
         assert.are.equal(1, opens())
         local rec
         for _, r in ipairs(ns.db.log) do if r.cat == "disenchant" then rec = r end end
-        assert.are.same({ "INFO", "panel opened: a batch arrived (1 pieces)", 1 }, { rec.lvl, rec.msg, rec.kv.pieces })
+        assert.are.same({ "INFO", "Disenchant panel opened: a batch of 1 piece arrived.", 1 }, { rec.lvl, rec.msg, rec.kv.pieces })
     end)
 
     it("closed by hand stays closed through more pieces and ledger events; the next batch opens it again", function()

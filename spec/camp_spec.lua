@@ -82,7 +82,7 @@ describe("The Reports' Camp tab", function()
         local text = {}
         for _, r in ipairs(summary) do text[#text + 1] = r.cells[1] .. "=" .. r.cells[2] end
         text = table.concat(text, "\n")
-        assert.is_truthy(text:find("Arcane Salvagers in your bags=|cffff40400|r", 1, true))
+        assert.is_truthy(text:find("Arcane Salvagers in your bags=|cffff80000|r", 1, true))
         assert.is_truthy(text:find("Gold at hand=", 1, true))
         assert.is_truthy(text:find("What limits the camp=|cffff8000Arcane Salvagers|r", 1, true))
     end)

@@ -58,8 +58,10 @@ end
 local function pct(part, whole)
     if not whole or whole == 0 then return GREY .. "-|r" end
     local p = math.floor(part / whole * 100 + 0.5)
-    return (p >= 0 and (GREEN .. "+") or RED) .. p .. "%|r"
+    if p == 0 then return "|cffffffff0%|r" end   -- (no gain, no loss: plain, UI.md Tables 7)
+    return (p > 0 and (GREEN .. "+") or RED) .. p .. "%|r"
 end
+Reports.Pct = pct   -- (the specs read it)
 local function note(text) return { cells = { GREY .. text .. "|r" }, span = true } end
 local function count(n) return (n < FEW and GREY or "") .. n .. (n < FEW and "|r" or "") end
 local function lostCol(c)   -- money lost: red with its "-" (UI.md Tables 7)
@@ -1181,6 +1183,8 @@ local function build(host)
     oddsView.stack.widthOf = function() return (tonumber((frame:GetWidth())) or 0) - 24 end   -- (12 px each side)
     list = W.List(f, { rowHeight = 22 })
     if not host then Reports.oddsView, Reports.list = oddsView, list end
+    -- A sort click or a column chosen: the window fits again (the sort arrow widens its title, BUG-06).
+    list.onColumnsChanged = function() Reports.Refresh() end
     -- The Competition view's three tables (UI.md Tables 3: one inset per section), the last two with a title.
     comp.summary = W.List(f, { rowHeight = 22 })
     comp.namesTitle = W.Label(f, GOLD .. "Per competitor|r" .. GREY .. "  the most undercuts first; click one for its "
