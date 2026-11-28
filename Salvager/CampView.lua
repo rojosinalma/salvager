@@ -20,7 +20,8 @@ View.COLUMNS = {
         { "Avg profit per bag slot", 90, "RIGHT", help = { "Avg profit per bag slot", "The average profit of one piece "
             .. "on offer, as the Gear list shows it (the average over many disenchants: one disenchant gives one of its "
             .. "outcomes). A piece of gear takes one bag slot: it does not stack.", "The bands are in this order, the "
-            .. "best first." } },
+            .. "best first.", "Next camp: the average over every piece on offer, of all bands (each band counts by its "
+            .. "pieces on offer), whatever the camp takes." } },
         { "Pieces to buy", 70, "RIGHT", help = { "Pieces to buy", "How many of them the camp can take: the best Avg "
             .. "profit first, of all bands, while there are bag slots, gold, time in the camp and listings." } },
         { "Gold to pay", 84, "RIGHT", help = { "Gold to pay", "The buyouts of those pieces." } },
@@ -142,8 +143,11 @@ function View.BandRows(plan)
     local t = plan.total
     rows[#rows + 1] = { bold = true, rule = "total", cells = { "Next camp", tostring(t.offered), signed(t.avg),
         tostring(t.take), money(t.gold), signed(t.profit) },
-        tip = { "Next camp", "Every band: the pieces on offer and their Avg profit per bag slot, then what the camp "
-            .. "can take, what it costs and its Avg profit (a sum of averages: an average too).",
+        tip = { "Next camp", string.format("Avg profit per bag slot: the average over all %d pieces on offer, of "
+            .. "every band (%s in all), not only the ones the camp takes.", t.offered, ns.Money(math.floor(
+                t.offeredProfit + 0.5))),
+            string.format("Pieces to buy, Gold to pay and Avg profit: the %d pieces the camp takes (Avg profit: a sum "
+                .. "of averages, an average too).", t.take),
             string.format("With the %d pieces bought already, the camp disenchants %d.", plan.pieces - t.take,
                 plan.pieces) } }
     return rows

@@ -113,3 +113,54 @@ describe("The Reports' Camp tab", function()
         for i = #deals, 1, -1 do deals[i] = nil end
     end)
 end)
+
+describe("The Camp tab's Next camp total (the picture of 2026-11-28)", function()
+    local env, ns
+    setup(function()
+        env = wow.install()
+        _G.SalvagerDB = nil
+        ns = wow.loadAddon()
+        wow.fire(ns, "ADDON_LOADED", "Salvager")
+    end)
+
+    local EPIC, UNCOMMON = 287400, 407   -- 28g 74s and 4s 07c of Avg profit a piece (the sim showed "28 74", "4 07")
+
+    local function offers()
+        local deals = ns.Scanner.deals
+        for i = #deals, 1, -1 do deals[i] = nil end
+        for _ = 1, 2 do deals[#deals + 1] = { quality = 4, classID = 4, ilvl = 65, buyout = 500000, profit = EPIC } end
+        for _ = 1, 4 do deals[#deals + 1] = { quality = 2, classID = 4, ilvl = 28, buyout = 1000, profit = UNCOMMON } end
+    end
+
+    it("is the average over every piece on offer, and says so, also when the camp takes none", function()
+        offers()
+        env.money, env.bags[279985] = 0, nil                                 -- no gold, no Salvager: takes none
+        local rows = ns.CampView.BandRows()
+        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(EPIC) .. "|r", rows[1].cells[3])
+        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(UNCOMMON) .. "|r", rows[2].cells[3])
+        local total = rows[3]
+        local avg = math.floor((2 * EPIC + 4 * UNCOMMON) / 6 + 0.5)          -- 9g 60s 71c: "9 61" in the sim
+        assert.are.equal(96071, avg)
+        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(avg) .. "|r", total.cells[3])
+        assert.are.same({ "0", ns.MoneyColumn(0), ns.MoneyColumn(0) }, { total.cells[4], total.cells[5], total.cells[6] })
+        assert.is_truthy(total.tip[2]:find("average over all 6 pieces on offer", 1, true))
+        assert.is_truthy(total.tip[3]:find("the 0 pieces the camp takes", 1, true))
+        assert.is_truthy(ns.CampView.COLUMNS.bands[3].help[4]:find("average over every piece on offer", 1, true))
+    end)
+
+    it("keeps that average with pieces bought, and sums the Avg profit of the pieces taken", function()
+        offers()
+        env.money, env.bags[279985] = 2000000, 1
+        env.bagFree = { [0] = 3 }
+        env.bagSize = { [0] = 16 }
+        local rows = ns.CampView.BandRows()
+        local total = rows[3]
+        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(96071) .. "|r", total.cells[3])
+        assert.are.equal("3", total.cells[4])                                -- 3 free slots: both Epic, one Uncommon
+        assert.are.same({ "2", "1" }, { rows[1].cells[4], rows[2].cells[4] })
+        assert.are.equal(ns.MoneyColumn(1001000), total.cells[5])
+        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(2 * EPIC + UNCOMMON) .. "|r", total.cells[6])
+        assert.is_truthy(total.tip[3]:find("the 3 pieces the camp takes", 1, true))
+        for i = #ns.Scanner.deals, 1, -1 do ns.Scanner.deals[i] = nil end
+    end)
+end)
