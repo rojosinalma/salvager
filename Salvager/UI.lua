@@ -1813,6 +1813,7 @@ function UI.RestoreWindows()
     ns.Reports.Restore()
     ns.Reports.pops.Restore()
     ns.LedgerWindow.pops.Restore()
+    ns.Market.pops.Restore()
     ns.LimitsWindow.Restore()
 end
 

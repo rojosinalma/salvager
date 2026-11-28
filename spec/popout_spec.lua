@@ -45,6 +45,16 @@ local function windows(ns)
             state = { tab = "sales", sub = "History", check = function() return ns.db.windows.ledger.salesTab == "history" end,
                 reset = function() ns.db.windows.ledger.salesTab = nil end },
         },
+        {
+            name = "Charts", frame = "SalvagerMarketFrame",
+            pops = function() return ns.Market.pops end,
+            show = function(tab) ns.Market.ShowView(tab) end,
+            view = function() return ns.Market.view end,
+            tabs = function() return ns.Market.tabs or {} end,
+            -- (No subtabs: the Time filter, picked in the pop-out, is the window's too.)
+            state = { tab = "material", drop = "7 days", check = function() return ns.Market.range == "7d" end,
+                reset = function() ns.Market.range = "24h" end },
+        },
     }
 end
 
@@ -120,14 +130,26 @@ describe("Every tab pops out into a window of its own (SDD 138)", function()
             ns.UI.Show()
             w.show(s.tab)
             P.PopOut(s.tab)
-            click(P.frames[s.tab], "subtab", s.sub)
+            local pop = P.frames[s.tab]
+            if s.sub then
+                click(pop, "subtab", s.sub)
+            else
+                -- A one-choice dropdown of the pop-out: its option row is clicked.
+                local opt = walk(pop, function(c)
+                    return rawget(c, "uiKind") == "option" and c.label and c.label:GetText() == s.drop
+                end)
+                assert.is_truthy(opt, w.name .. ": no option " .. s.drop)
+                opt:Click()
+            end
             assert.is_true(s.check(), w.name .. ": the state changed in the pop-out")
             P.PutBack(s.tab)
             assert.is_true(s.check(), w.name .. ": the same state in the window")
             local sel = walk(_G[w.frame], function(c)
-                return rawget(c, "uiKind") == "subtab" and c:IsVisible() and tostring(c.text) == s.sub
+                if s.sub then return rawget(c, "uiKind") == "subtab" and c:IsVisible() and tostring(c.text) == s.sub end
+                return rawget(c, "uiKind") == "dropdown" and c:IsVisible() and tostring(c.text) == s.drop
             end)
-            assert.is_true(sel and sel.selected, w.name .. ": its subtab selected in the window")
+            assert.is_truthy(sel, w.name .. ": the window shows it")
+            if s.sub then assert.is_true(sel.selected, w.name .. ": its subtab selected in the window") end
             s.reset()
         end
     end)
