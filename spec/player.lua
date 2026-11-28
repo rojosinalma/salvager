@@ -81,11 +81,16 @@ function World:boot(db)
     local old = self.env
     wipeGlobals()
     local backup = _G.SalvagerBackup
+    wow.keepSpaces = true   -- (a stand-in gap filled for these specs only: spec/wow.lua, at its end)
     local env = wow.install({ layout = true })
+    wow.keepSpaces = nil
     _G.SalvagerBackup = old and backup or nil
     if old then
-        for k, v in pairs(old) do if not NEW_ON_RELOAD[k] then env[k] = v end end
-        env.ah.sent, env.ah.bids, env.ah.posts, env.ah.cancels, env.ah.commodityBuys = {}, {}, {}, {}, {}
+        for k, v in pairs(old) do if not NEW_ON_RELOAD[k] and k ~= "ah" then env[k] = v end end
+        -- (The new client's C_AuctionHouse holds its own `ah`: the auction house's state goes into it.)
+        for k, v in pairs(old.ah) do
+            if not (k == "sent" or k == "bids" or k == "posts" or k == "cancels" or k == "commodityBuys") then env.ah[k] = v end
+        end
         env.ah.ready = true
         self.served, self.bidsSeen, self.postsSeen, self.cancelsSeen, self.buysSeen = 0, 0, 0, 0, 0
         self.queue = {}
@@ -309,7 +314,7 @@ end
 
 local function later(w, dt, fn) w.queue[#w.queue + 1] = { at = w.env.now + dt - 1e-6, fn = fn } end
 
-function World:matches(g, q)
+function World.matches(_, g, q)
     local quality = q.filters and q.filters[1] and q.filters[1] - 6
     local class = q.itemClassFilters and q.itemClassFilters[1] and q.itemClassFilters[1].classID
     if #g.auctions == 0 then return false end
@@ -583,6 +588,71 @@ function World:sell(n)
     return sold
 end
 
+--- The main window's Gear rows on screen with an enabled Buy: { row, ... }.
+function World:buyRows()
+    local out = {}
+    for _, row in ipairs(self.ns.UI.rows) do
+        if row:IsVisible() and row.buy:IsVisible() and row.buy:IsEnabled() and row.item and row.item.deal then
+            out[#out + 1] = row
+        end
+    end
+    return out
+end
+
+--- Scan once: Gear (the main window's button), until it ends. True when it ended.
+function World:scanOnce(limit)
+    local ns = self.ns
+    if not (rawget(_G, "SalvagerFrame") and _G.SalvagerFrame:IsShown()) then ns.UI.Show() end
+    local b = self:find("SalvagerFrame", "button", "Gear")
+    if not b then return false, "no Scan once: Gear button" end
+    if not b:IsEnabled() then return false, "Scan once: Gear is off: " .. tostring(rawget(b, "reason")) end
+    self:click(b)
+    if not self:settle(limit or 200) then return false, "the gear scan did not end: " .. tostring(ns.Scanner.state) end
+    return true
+end
+
+--- A few days of trading before the journeys start, played through the addon as the player would (Scan once, Buy,
+--- the mail, the Disenchant button, a post, a sale): the ledger holds purchases, disenchants, posts and sales of
+--- `days` days, some pieces still in the mail and some in the bags. The clock (time()) moves a day per day.
+function World:history(days)
+    local ns, env = self.ns, self.env
+    local checks = ns.db.settings.maxChecks
+    ns.db.settings.maxChecks = 12
+    for day = 1, days or 3 do
+        if day > 1 then env.clock = env.clock + 86400 end
+        self:scanOnce(120)
+        for _ = 1, 3 do
+            local row = self:buyRows()[1]
+            if row then self:click(row.buy) self:settle(10) end
+        end
+        self:deliver()
+        self:takeAllMail()
+        -- Disenchant all but one piece (one stays in the bags for the Disenchant panel).
+        local pieces = ns.DisenchantPanel.Pieces()
+        for _ = 1, #pieces - 1 do
+            ns.DisenchantPanel.Refresh()
+            local button = rawget(_G, "SalvagerDisenchantButton")
+            if button and button:IsEnabled() then self:click(button) end
+        end
+        -- Post one material of the stock, and sell what was posted the day before.
+        for id, st in pairs(ns.db.ledger.stock) do
+            if (st.qty or 0) > 0 and (env.bags[id] or 0) > 0 then
+                if ns.Post.Send(id, 1, math.max(1, self.market[id] or 500), 1) then self:run(0.5) break end
+            end
+        end
+        if day > 1 then self:sell(1) self:takeAllMail() end
+        self:settle(10)
+    end
+    ns.db.settings.maxChecks = checks
+    -- (One purchase whose mail has not come: Pending shows it.)
+    local row = self:buyRows()[1]
+    if row then self:click(row.buy) self:settle(10) end
+    for name, f in pairs(self:shown()) do
+        if name ~= "SalvagerFrame" and name ~= "SalvagerMiniFrame" then f:Hide() end
+    end
+    self:run(0.3)
+end
+
 ------------------------------------------------------------------ /reload
 
 --- /reload: the game logs out (PLAYER_LOGOUT), keeps SalvagerDB, starts the client and the addon again. The auction
@@ -601,7 +671,7 @@ P.WINDOWS = { "SalvagerFrame", "SalvagerMiniFrame", "SalvagerLedgerFrame", "Salv
     "SalvagerPostFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame" }
 
 --- The Salvager windows on screen, by global name.
-function World:shown()
+function World.shown(_)
     local out = {}
     for _, name in ipairs(P.WINDOWS) do
         local f = rawget(_G, name)
@@ -610,7 +680,7 @@ function World:shown()
     return out
 end
 
-function World:win(name) return rawget(_G, name) end
+function World.win(_, name) return rawget(_G, name) end
 
 --- Every visible region under `root` for which keep(region) holds, depth first.
 function World:walk(root, keep, out)
@@ -707,12 +777,12 @@ function World:clickWhenOn(x, limit)
 end
 
 --- A click on a column title (its help area): sorts by it.
-function World:clickTitle(area)
+function World.clickTitle(_, area)
     area.scripts.OnMouseUp(area, "LeftButton")
 end
 
 --- Typing `text` into an edit box, then Enter (the client: the text as the box takes it, then the focus leaves).
-function World:type(e, text)
+function World.type(_, e, text)
     text = tostring(text)
     if rawget(e, "numeric") then text = text:gsub("[^%d]", "") end
     local max = rawget(e, "maxLetters")
@@ -724,7 +794,7 @@ function World:type(e, text)
 end
 
 --- Escape: the client hides every shown frame of UISpecialFrames.
-function World:escape()
+function World.escape(_)
     for _, name in ipairs(_G.UISpecialFrames) do
         local f = rawget(_G, name)
         if type(f) == "table" and f:IsShown() then f:Hide() end
@@ -732,7 +802,7 @@ function World:escape()
 end
 
 --- The close button (X) of window `f`.
-function World:closeX(f)
+function World.closeX(_, f)
     local x = rawget(f, "CloseButton")
     if x then x:Click() else f:Hide() end
 end
@@ -740,7 +810,7 @@ end
 --- Finds a visible control: in window `win` (a global name or a frame), of uiKind `kind`, whose text or label starts
 --- with `text` (plain, any case). Returns the first.
 function World:find(win, kind, text)
-    local f = type(win) == "string" and rawget(_G, win) or win
+    local f = type(win) == "string" and rawget(_G, win) or (type(win) == "table" and win or nil)
     assert(f, "no window " .. tostring(win))
     local want = text and text:lower()
     local found = self:walk(f, function(x)
@@ -762,16 +832,149 @@ function World:gearList()
     return out
 end
 
------------------------------------------------------------------- invariants
+------------------------------------------------------------------ tables
 
 local function shortText(t) return tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "") end
+
+--- Every view of window `win` (a global name): no tabs, each tab, each tab's subtabs, clicked in turn; fn(label)
+--- runs on each.
+function World:eachView(win, fn)
+    local f = rawget(_G, win)
+    local function visible(kind) return self:walk(f, function(r) return rawget(r, "uiKind") == kind and r:IsVisible() end) end
+    local tabs = visible("tab")
+    if #tabs == 0 then fn("-") return end
+    for _, t in ipairs(tabs) do
+        if t:IsVisible() then
+            self:click(t)
+            local name = P.label(t)
+            -- (A tab with subtabs is its subtabs' views: the tab alone shows one of them.)
+            local subs = visible("subtab")
+            if #subs == 0 then fn(name) end
+            for _, st in ipairs(subs) do
+                self:click(st)
+                fn(name .. " / " .. P.label(st))
+            end
+        end
+    end
+end
+
+--- The tables on show in window `f`: { kind = "list" | "main", obj }. (Widgets.List, and the main window's own.)
+function World:tables(f)
+    local out = {}
+    self:walk(f, function(x)
+        if layoutcheck.isList(x) and x:IsVisible() and rawget(x, "getRow") and x.headers[1]:IsShown() then
+            out[#out + 1] = { kind = "list", obj = x }
+        end
+        return false
+    end)
+    local ui = self.ns.UI
+    if f == rawget(_G, "SalvagerFrame") and ui.list and ui.list:IsVisible() then out[#out + 1] = { kind = "main", obj = ui.list } end
+    return out
+end
+
+--- A table's rows in the order drawn (the main window's Gear auctions under their gear: indent 1).
+function World:rowsOf(t)
+    local out = {}
+    if t.kind == "main" then
+        for _, r in ipairs(self.ns.UI.Rows(self.ns.UI.view)) do
+            out[#out + 1] = setmetatable({ indent = r.child and 1 or 0, main = true }, { __index = r })
+        end
+        return out
+    end
+    local get, n = rawget(t.obj, "getRow"), rawget(t.obj, "count") or 0
+    for r = 1, math.min(n, 400) do out[#out + 1] = get(r) end
+    return out
+end
+
+--- The titles of a table that sort: { { area, col, title } }.
+function World:sortTitles(t)
+    local out = {}
+    if t.kind == "main" then
+        for _, c in ipairs(t.obj._children) do
+            local col = rawget(c, "sortCol")
+            if col and c:IsShown() then out[#out + 1] = { area = c, col = col, title = tostring(rawget(c, "title") or col) } end
+        end
+        table.sort(out, function(a, b) return a.col < b.col end)
+        return out
+    end
+    for i, area in ipairs(t.obj.helps) do
+        if area:IsShown() and t.obj.columns[i] and t.obj:Sortable(i) then
+            out[#out + 1] = { area = area, col = i, title = tostring(self.ns.Widgets.ColumnKey(t.obj.columns[i])) }
+        end
+    end
+    return out
+end
+
+--- The column a table is sorted by now and its direction (nil when none).
+function World:sortedBy(t)
+    if t.kind == "main" then return self.ns.UI.SortOf(self.ns.UI.view) end
+    return rawget(t.obj, "sortedBy"), rawget(t.obj, "sortDesc")
+end
+
+--- The sort arrows on show over a table's titles: { column index }.
+function World:arrows(t)
+    local heads = t.kind == "main" and self.ns.UI.headers or t.obj.headers
+    local out = {}
+    for i, h in ipairs(heads) do
+        local text = rawget(h, "text") or ""
+        if h:IsShown() and (text:find("Arrow-Down-Up", 1, true) or text:find("Arrow-Up-Up", 1, true)) then out[#out + 1] = i end
+    end
+    return out
+end
+
+--- What is wrong with the order of `rows` sorted by column i (desc: highest first), or nil: every run of rows of one
+--- level between fixed ones (headings, totals, notes) is in order, unknown values last both ways (UI.md Tables 10).
+function P.orderProblem(ns, rows, i, desc)
+    local vals, numeric = {}, false
+    for r, d in ipairs(rows) do
+        local v = type(d.sort) == "table" and d.sort[i] or nil
+        local kind
+        if v ~= nil then kind = type(v) == "number" and "number" or "text"
+        else v, kind = ns.Util.SortValue(d.cells and d.cells[i]) end
+        vals[r] = { v = v, kind = kind }
+        if kind == "number" then numeric = true end
+    end
+    for r = 1, #rows do
+        local x = vals[r]
+        if numeric and x.kind ~= "number" then x.v = nil end
+        if not numeric and x.v ~= nil then x.v = tostring(x.v) end
+    end
+    local prev = {}
+    for r, d in ipairs(rows) do
+        local ind = d.indent or 0
+        for k in pairs(prev) do if k > ind then prev[k] = nil end end
+        if not rawget(d, "main") and ns.Widgets.FixedRow(d) then
+            prev[ind] = nil
+        else
+            local p, v = prev[ind], vals[r].v
+            if p then
+                local bad = (p.v == nil and v ~= nil) or (p.v ~= nil and v ~= nil and ((desc and v > p.v) or (not desc and v < p.v)))
+                if bad then
+                    return string.format("row %d (%s) after row %d (%s), sorted %s", r, tostring(v), p.r, tostring(p.v),
+                        desc and "high to low" or "low to high")
+                end
+            end
+            prev[ind] = { v = v, r = r }
+        end
+    end
+end
+
+--- A table's order as text, to compare before and after (its first cells, at most `n`).
+function World:orderText(t, n)
+    local out = {}
+    for k, d in ipairs(self:rowsOf(t)) do
+        if k > (n or 60) then break end
+        out[#out + 1] = shortText(d.cells and d.cells[1]):sub(1, 30)
+    end
+    return table.concat(out, " | ")
+end
+
+------------------------------------------------------------------ invariants
+
 
 --- The record counts that may only grow (unless a logged bound or roll-up says why).
 function World:recordCounts()
     local L = self.ns.db.ledger
-    local function n(t) local c = 0 for _ in pairs(t or {}) do c = c + 1 end return c end
-    local purchases = 0
-    for _, list in pairs(L.purchases or {}) do purchases = purchases + #list end
     -- (A purchase record leaves when its piece is disenchanted: not counted. The auction house's purchases are.)
     return { disenchants = #(L.disenchants or {}), sales = #(L.sales or {}), bought = #(L.bought or {}) }
 end

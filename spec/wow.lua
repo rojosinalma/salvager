@@ -822,5 +822,40 @@ function M.tick(ns, seconds)
         end
     end
 end
+-- (Appended for the scenario specs, spec/player.lua sets M.keepSpaces; off for every other spec, so their numbers
+-- stay.) A wrapping text counts its lines with the runs of spaces between its words as the client draws them: the
+-- Charts' legend joins its names with five spaces; counted as one, it wrapped a line late and read as cut.
+local installBase = M.install
+function M.install(opts)
+    local env = installBase(opts)
+    if M.layout and M.keepSpaces then
+        local g = getmetatable(M.widget("FontString")).__index
+        local numLines = g.GetNumLines
+        g.GetNumLines = function(self)
+            local n = numLines(self)
+            local text = rawget(self, "text") or ""
+            if rawget(self, "wordWrap") == false or not text:find("%S  +%S") then return n end
+            local width = tonumber((self:GetWidth())) or 0
+            if width <= 1 then return n end
+            local _, size = self:GetFont()
+            local count = 0
+            for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+                local k, cur = 1, ""
+                for sp, word in line:gmatch("(%s*)(%S+)") do
+                    local try = cur == "" and word or (cur .. sp .. word)
+                    if cur ~= "" and M.textWidth(try, size) > width + 0.5 then k, cur = k + 1, word else cur = try end
+                end
+                count = count + k
+            end
+            return math.max(n, count)
+        end
+        g.GetStringHeight = function(self)
+            local n = g.GetNumLines(self)
+            local _, size = self:GetFont()
+            return n * size + math.max(0, n - 1) * (rawget(self, "spacing") or 2)
+        end
+    end
+    return env
+end
 
 return M

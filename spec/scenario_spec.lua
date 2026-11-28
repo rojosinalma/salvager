@@ -1,9 +1,10 @@
 -- Scripted player journeys (the user, 2026-11-28: "run scenarios and test for stupid bugs"): a realistic world (an
--- auction house with 200+ listings over the bands and qualities, a material market with history, a ledger, mail,
--- bags), played through real clicks on the stand-in (spec/player.lua): each journey checks what a player expects to
--- see next, and after every step the invariants (no Lua error, no layout self-check line, the books balanced, one sort
--- arrow per table, the main window as wide as its view). A bug found here and not fixed yet is `pending("BUG-nn")`
--- with its repro; the list is .agents/handoff/bugs-found.md (main tree).
+-- auction house with 200+ listings over the bands and qualities, a material market with history, a ledger of a few
+-- days of trading, mail, bags), played through real clicks on the stand-in (spec/player.lua): each journey checks what
+-- a player expects to see next, and after every step the invariants (no Lua error, no layout self-check line, the
+-- books balanced, one sort arrow per table, the main window as wide as its view). A bug found here and not fixed yet
+-- is `pending("BUG-nn: ...")` with its repro; the list is .agents/handoff/bugs-found.md (main tree). "KNOWN: ..." is
+-- a bug another stream works on already (the request layer: Scanner.lua, Live.lua, Queue.lua).
 local P = require("spec.player")
 
 local function fail(w, problems, where)
@@ -57,10 +58,12 @@ local function dropdown(w, title, labels)
     if d.list:IsShown() then w:click(d) end
 end
 
---- Play's list after its next rounds, against the list a fresh scan gives (Stop, Scan once: Gear): the same auctions.
+--- Play's list after enough rounds to look at every target again (a round looks at LOOKS_PER_ROUND of them), against
+--- the list a fresh scan gives (Stop, Scan once: Gear): the same auctions.
 local function playVsFresh(w, where)
     local ns = w.ns
-    assert.is_true(w:rounds(2, 400), where .. ": Play's rounds did not end")
+    local rounds = math.ceil(math.max(1, ns.Live.targets or 1) / ns.Live.LOOKS_PER_ROUND) + 1
+    assert.is_true(w:rounds(rounds, 400), where .. ": Play's rounds did not end")
     local played = w:gearList()
     -- (Stop, then the click that asks for new content: the list empties and fills again.)
     w:click(ns.UI.playButton)
@@ -87,18 +90,21 @@ local function diff(w, a, b)
     for _, x in ipairs(a) do if not inB[x] then onlyA[#onlyA + 1] = name(x) end end
     for _, x in ipairs(b) do if not inA[x] then onlyB[#onlyB + 1] = name(x) end end
     if #onlyA + #onlyB == 0 then return "" end
-    local function keys(list) local k, n = {}, 0 for _, x in ipairs(list) do local au = w.byAuction[x] if au and not k[au.gear.id] then k[au.gear.id] = true n = n + 1 end end return n end
-    local sum = w.ns.Scanner.summary
-    local head = string.format("[gear: %d vs %d; candidates of the last scan %s]", keys(a), keys(b), tostring(sum and sum.candidates))
-    local function cut(t) return table.concat(t, ", ", 1, math.min(#t, 6)) .. (#t > 6 and (" ... (" .. #t .. ")") or "") end
-    return head .. string.format(" %d vs %d; only in the first: %s; only in the second: %s", #a, #b, cut(onlyA), cut(onlyB))
+    local function cut(t) return table.concat(t, ", ", 1, math.min(#t, 4)) .. (#t > 4 and (" ... (" .. #t .. ")") or "") end
+    return string.format("%d vs %d auctions; only in the first: %s; only in the second: %s", #a, #b, cut(onlyA), cut(onlyB))
 end
 
-local function same(a, b)
-    if #a ~= #b then return false end
-    for i = 1, #a do if a[i] ~= b[i] then return false end end
-    return true
+--- Gear (not auctions) in a list of auction IDs.
+local function gearCount(w, list)
+    local k, n = {}, 0
+    for _, id in ipairs(list) do
+        local g = w.byAuction[id] and w.byAuction[id].gear
+        if g and not k[g.id] then k[g.id], n = true, n + 1 end
+    end
+    return n
 end
+
+------------------------------------------------------------------ a. the scan settings
 
 describe("Journey a: the scan settings, changed while Play runs, give what a fresh scan gives", function()
     local w, ns, boxes, base
@@ -125,19 +131,18 @@ describe("Journey a: the scan settings, changed while Play runs, give what a fre
         step(w, text, fn)
         local played, fresh = playVsFresh(w, text)
         if expectFewer then assert.is_true(#fresh < #base, text .. ": no deal left out (" .. #fresh .. ")") end
-        return fresh, diff(w, played, fresh)
+        return fresh, diff(w, played, fresh), played
     end
     -- Tighten, then loosen: back at the start's setting, the start's list (a hard rule); Play's list against a fresh
-    -- scan's after the tighter one (BUG-04 while it differs).
-    local function roundTrip(name, tighten, loosen, check)
-        local tight, d1 = change(tighten[1], tighten[2], true)
-        if check then check(tight) end
+    -- scan's after the tighter one.
+    local function roundTrip(name, tighten, loosen, bug)
+        local _, d1 = change(tighten[1], tighten[2], true)
         local back, d2 = change(loosen[1], loosen[2])
-        assert.are.equal("", diff(w, back, base), name .. ": back at the start's setting (first) against the start's list")
-        assert.are.equal("", d2, name .. ": Play's list back at the start's setting (first) against a fresh scan's")
+        assert.are.equal("", diff(w, back, base), name .. ": back at the start's setting, against the start's list")
+        assert.are.equal("", d2, name .. ": Play's list back at the start's setting, against a fresh scan's")
         if d1 ~= "" then
-            pending("BUG-04: " .. name .. ": Play keeps the rows a stricter setting leaves out (Play's list first): "
-                .. d1:sub(1, 240))
+            pending((bug or "BUG-01") .. ": " .. name .. ": Play keeps the rows a stricter setting leaves out (Play's "
+                .. "list first): " .. d1:sub(1, 240))
         end
     end
 
@@ -153,17 +158,24 @@ describe("Journey a: the scan settings, changed while Play runs, give what a fre
         roundTrip("max price", { "type max price 1g", function() money(w, boxes.capG, boxes.capS, boxes.capC, 10000) end },
             { "type max price 0", function() money(w, boxes.capG, boxes.capS, boxes.capC, 0) end })
     end)
-    it("bands off, then on: the deals come back", function()
-        roundTrip("bands", { "Bands: untick 26-30 and 31-35", function() dropdown(w, "Bands", { "26-30", "31-35" }) end },
-            { "Bands: tick 26-30 and 31-35", function() dropdown(w, "Bands", { "26-30", "31-35" }) end })
-    end)
     it("quality off, then on: the deals come back", function()
         roundTrip("quality", { "Quality: untick Rare", function() dropdown(w, "Quality", { "Rare" }) end },
             { "Quality: tick Rare", function() dropdown(w, "Quality", { "Rare" }) end })
     end)
+    -- Repro BUG-01: Play; Bands: untick 26-30 and 31-35 (or Gear: untick Weapons, or item level 20 to 40); wait for
+    -- Play's next rounds: the Gear list still holds the gear of the bands (the type, the levels) left out. A fresh scan
+    -- (Stop, Scan once: Gear) does not.
+    it("bands off, then on: the deals come back", function()
+        roundTrip("bands", { "Bands: untick 26-30 and 31-35", function() dropdown(w, "Bands", { "26-30", "31-35" }) end },
+            { "Bands: tick 26-30 and 31-35", function() dropdown(w, "Bands", { "26-30", "31-35" }) end })
+    end)
     it("gear type off, then on: the deals come back", function()
         roundTrip("gear type", { "Gear: untick Weapons", function() dropdown(w, "Gear", { "Weapons" }) end },
             { "Gear: tick Weapons", function() dropdown(w, "Gear", { "Weapons" }) end })
+    end)
+    it("item level range in, then out: the deals come back", function()
+        roundTrip("item level range", { "type item level 20 to 40", function() w:type(boxes.from, "20") w:type(boxes.to, "40") end },
+            { "type item level 0 to 0", function() w:type(boxes.from, "0") w:type(boxes.to, "0") end })
     end)
     it("the Arcane Salvager box on, then off: the deals are a fresh scan's each time", function()
         local box = w:find("SalvagerFrame", "check", "Arcane Salvager")
@@ -173,89 +185,70 @@ describe("Journey a: the scan settings, changed while Play runs, give what a fre
         assert.are_not.equal(on, box:GetChecked())
         local back, d2 = change("click Arcane Salvager again", function() w:click(box) end)
         assert.are.equal("", diff(w, back, base))
-        assert.are.equal("", d2)
-        if d1 ~= "" then pending("BUG-04: the Arcane Salvager box: " .. d1:sub(1, 240)) end
+        if d1 ~= "" or d2 ~= "" then
+            pending("BUG-01: the Arcane Salvager box: " .. (d1 ~= "" and d1 or d2):sub(1, 240))
+        end
     end)
+    -- Repro BUG-02: Show top 20; Play; wait three Live rounds: the Gear list holds more than 20 gear (each round adds
+    -- the best 20 of its own looks); Stop, Scan once: Gear: 20.
     it("Show top down, then up: the deals come back", function()
         roundTrip("Show top", { "type Show top 5", function() w:type(boxes.top, "5") end },
-            { "type Show top 100", function() w:type(boxes.top, "100") end },
-            function(few) assert.is_true(#few <= 5 * 3, "Show top 5: " .. #few .. " auctions") end)
+            { "type Show top 100", function() w:type(boxes.top, "100") end }, "BUG-02")
     end)
     it("Play's list holds at most Show top gear, as a fresh scan's does (its help: 'the Gear list holds at most this many')", function()
         step(w, "type Show top 20", function() w:type(boxes.top, "20") end)
         local played, fresh = playVsFresh(w, "Show top 20")
-        local function gear(list)
-            local k, n = {}, 0
-            for _, id in ipairs(list) do
-                local g = w.byAuction[id] and w.byAuction[id].gear
-                if g and not k[g.id] then k[g.id], n = true, n + 1 end
-            end
-            return n
-        end
         step(w, "type Show top 100", function() w:type(boxes.top, "100") end)
         w:rounds(1, 200)
-        assert.is_true(gear(fresh) <= 20)
-        if gear(played) > 20 then
-            -- Repro: Show top 60 (the default), 65 gear under its limit; Play: after two Live rounds the Gear list
-            -- holds 65 gear; Stop, Scan once: Gear: 60.
+        assert.is_true(gearCount(w, fresh) <= 20)
+        if gearCount(w, played) > 20 then
             pending(string.format("BUG-02: Play's Live list holds more gear than Show top (%d gear at Show top 20; a "
-                .. "fresh scan %d)", gear(played), gear(fresh)))
+                .. "fresh scan %d)", gearCount(w, played), gearCount(w, fresh)))
         end
     end)
-    it("item level range in, then out: the deals come back", function()
-        roundTrip("item level range", { "type item level 20 to 40", function() w:type(boxes.from, "20") w:type(boxes.to, "40") end },
-            { "type item level 0 to 0", function() w:type(boxes.from, "0") w:type(boxes.to, "0") end })
-    end)
+    -- Repro BUG-03: Play; while a Live round searches its gear, type min profit 5g; the round's searches still list
+    -- the auctions under the old limit (the limit is the one of the look): the Gear list shows deals of less than 5g
+    -- profit, and Buy Top buys them.
     it("a stricter setting during a Live round: the round's searches use it (no row over its new limit)", function()
-        -- Repro: Play; while a Live round is looking (its first look sent), type min profit 5g; wait two rounds.
         assert.is_true(w:settle(200))
         assert.is_true(w:rounds(1, 200))
         for _ = 1, 1500 do
-            if ns.Scanner.state == "looking" or ns.Scanner.state == "searching" then break end
+            if ns.Scanner.state == "searching" then break end
             w:run(0.1)
         end
-        assert.is_true(ns.Scanner.state == "looking" or ns.Scanner.state == "searching", ns.Scanner.state)
+        assert.are.equal("searching", ns.Scanner.state)
         step(w, "type min profit 5g during a Live round", function() money(w, boxes.profitG, boxes.profitS, boxes.profitC, 50000) end)
-        local played, fresh = playVsFresh(w, "min profit 5g during a round")
+        -- Right after the round: every row of the Gear list is a deal under the new setting.
+        for _ = 1, 400 do if ns.Scanner.state == "idle" then break end w:run(0.1) end
+        local under = 0
+        for _, d in ipairs(ns.Scanner.deals) do if d.profit < 50000 then under = under + 1 end end
         step(w, "type min profit 0", function() money(w, boxes.profitG, boxes.profitS, boxes.profitC, 0) end)
         w:settle(200)
-        local d = diff(w, played, fresh)
-        if d ~= "" then
-            pending("BUG-03: a setting changed during a Live round is not used by that round; its rows over the new "
-                .. "limit stay in the Gear list: " .. d:sub(1, 300))
+        if under > 0 then
+            pending(string.format("BUG-03: a setting changed during a Live round is not used by that round's searches: "
+                .. "%d rows of less than 5g profit in the Gear list right after it", under))
         end
     end)
+    -- KNOWN (the request layer's stream): a looser filter does not bring the deals back until the next scan.
     it("a looser setting brings the deals back without waiting for a scan (UI.md Actions 4)", function()
-        -- Play stopped: a tighter min profit takes the deals out at once; the looser one again must show them.
         w:click(ns.UI.playButton)
         w:settle(60)
+        assert(w:scanOnce())
         local before = w:gearList()
         step(w, "type min profit 5g (Play stopped)", function() money(w, boxes.profitG, boxes.profitS, boxes.profitC, 50000) end)
         local tight = w:gearList()
+        assert.is_true(#tight < #before, "min profit 5g left no deal out")
         step(w, "type min profit 0 (Play stopped)", function() money(w, boxes.profitG, boxes.profitS, boxes.profitC, 0) end)
         local after = w:gearList()
         w:click(ns.UI.playButton)
-        if #tight < #before and not same(before, after) then
-            pending(string.format("BUG-01: a looser filter does not bring the deals back until the next scan "
-                .. "(%d deals, %d at 5g min profit, %d back at 0)", #before, #tight, #after))
-            return
+        if diff(w, after, before) ~= "" then
+            pending(string.format("KNOWN: a looser filter does not bring the deals back until the next scan (%d deals, "
+                .. "%d at 5g min profit, %d back at 0)", #before, #tight, #after))
         end
-        assert.are.equal("", diff(w, after, before))
     end)
 end)
 
 ------------------------------------------------------------------ helpers for the other journeys
-
---- The main window's Gear rows on screen with an enabled Buy: { row, ... }.
-local function buyRows(w)
-    local out = {}
-    for _, row in ipairs(w.ns.UI.rows) do
-        if row:IsVisible() and row.buy:IsVisible() and row.buy:IsEnabled() and row.item and row.item.deal then
-            out[#out + 1] = row
-        end
-    end
-    return out
-end
 
 local function tab(w, win, text)
     local t = w:find(win, "tab", text)
@@ -273,26 +266,258 @@ end
 -- The purchases the auction house answered (Ledger: `bought`).
 local function purchases(w) return #(w.ns.db.ledger.bought or {}) end
 
-local function scanOnce(w)
-    w:click(w:find("SalvagerFrame", "button", "Gear"))
-    assert.is_true(w:settle(200), "the gear scan did not end")
-end
-
 --- Pieces of bought gear in the bags (what the Disenchant panel lists).
 local function pieces(w) return #w.ns.DisenchantPanel.Pieces() end
+
+-- The mini panel's buttons and the window each one opens.
+local PANEL = { { "Ledger", "SalvagerLedgerFrame" }, { "Materials", "SalvagerMaterialsFrame" },
+    { "Limits", "SalvagerLimitsFrame" }, { "Reports", "SalvagerReportsFrame" }, { "Charts", "SalvagerMarketFrame" },
+    { "Log", "SalvagerLogFrame" }, { "Options", "SalvagerOptionsFrame" }, { "Disenchant", "SalvagerDisenchantFrame" } }
+
+local function isShown(name) local f = rawget(_G, name) return f ~= nil and f:IsShown() end
+
+--- What happens around the player for a while: the bags, the ledger, the money, time.
+local function life(w)
+    w:bagsChanged()
+    w.ns.Fire("SALVAGER_LEDGER")
+    w:fire("PLAYER_MONEY")
+    w:fire("MAIL_INBOX_UPDATE")
+    w:run(2)
+end
+
+local function panelButton(w, label)
+    if not isShown("SalvagerMiniFrame") then w.ns.MiniPanel.Show() end
+    local b = w:find("SalvagerMiniFrame", "button", label)
+    assert(b, "no mini panel button " .. label)
+    return b
+end
+
+--- Opens window `x` ({ label, global name }) from the mini panel (the main window: "Salvager").
+local function open(w, x)
+    if not isShown(x[2]) then step(w, "mini panel: " .. x[1], function() w:click(panelButton(w, x[1])) end) end
+    assert.is_true(isShown(x[2]), x[1] .. " did not open")
+    return _G[x[2]]
+end
+
+local ALL = { { "Salvager", "SalvagerFrame" } }
+for _, x in ipairs(PANEL) do ALL[#ALL + 1] = x end
+
+--- Every window, tab and subtab, clicked through; the layout check on each view.
+local function everyView(w, where, keepOpen)
+    for _, x in ipairs(ALL) do
+        local win = open(w, x)
+        w:eachView(x[2], function(view)
+            -- (The self-check's text scan runs once a second per view: each view here gets its own.)
+            w:run(1.1)
+            fail(w, w:check({ layout = true }), x[1] .. ": " .. view .. " (" .. where .. ")")
+        end)
+        if not keepOpen and x[2] ~= "SalvagerFrame" and isShown(x[2]) then w:closeX(win) end
+    end
+end
+
+------------------------------------------------------------------ b. tables
+
+describe("Journey b: sort, click, open, close, tab away and back: what the player set stays", function()
+    local w, ns
+    setup(function()
+        w = P.world({ seed = 61 })
+        ns = w.ns
+        w:history(4)
+        assert(w:scanOnce())
+    end)
+
+    it("every table sorts by every column both ways: in order, one arrow, on that column", function()
+        local bad, sorted = {}, 0
+        for _, x in ipairs(ALL) do
+            open(w, x)
+            w:eachView(x[2], function(view)
+                for _, t in ipairs(w:tables(_G[x[2]])) do
+                    local rows = w:rowsOf(t)
+                    for _, title in ipairs(w:sortTitles(t)) do
+                        for pass = 1, 2 do
+                            step(w, string.format("%s %s: click the title %s (%d)", x[1], view, title.title, pass),
+                                function() w:clickTitle(title.area) end)
+                            local by, desc = w:sortedBy(t)
+                            local where = string.format("%s %s, table %s, column %s, click %d", x[1], view,
+                                tostring(t.kind == "main" and "main" or t.obj.columns[1][1]), title.title, pass)
+                            if by ~= title.col then
+                                bad[#bad + 1] = where .. ": sorted by column " .. tostring(by)
+                            else
+                                local p = P.orderProblem(ns, w:rowsOf(t), title.col, desc)
+                                if p then bad[#bad + 1] = where .. ": " .. p end
+                                local a = w:arrows(t)
+                                if #a ~= 1 or a[1] ~= title.col then
+                                    bad[#bad + 1] = where .. ": the arrows are on columns " .. table.concat(a, ",")
+                                end
+                                sorted = sorted + 1
+                            end
+                        end
+                    end
+                    -- (The rows did not change in the clicks: the same count.)
+                    if #w:rowsOf(t) ~= #rows then bad[#bad + 1] = x[1] .. " " .. view .. ": the rows changed in a sort click" end
+                end
+            end)
+        end
+        assert.is_true(sorted > 100, "columns sorted: " .. sorted)
+        assert.are.equal("", table.concat(bad, "\n"))
+    end)
+
+    it("a click on a row never re-sorts or reorders its table", function()
+        local bad, clicked = {}, 0
+        for _, x in ipairs(ALL) do
+            open(w, x)
+            w:eachView(x[2], function(view)
+                for _, t in ipairs(w:tables(_G[x[2]])) do
+                    local rowsOnShow = t.kind == "main" and ns.UI.rows or t.obj.rows
+                    for k = 1, 3 do
+                        local row = rowsOnShow[k]
+                        local data = row and row:IsVisible() and (rawget(row, "data") or rawget(row, "item"))
+                        if data and data.open == nil and not data.span then
+                            local before = w:orderText(t)
+                            local was = {}
+                            for name in pairs(w:shown()) do was[name] = true end
+                            step(w, string.format("%s %s: click row %d (%s)", x[1], view, k, P.label(row)), function() w:click(row) end)
+                            if w:orderText(t) ~= before then
+                                bad[#bad + 1] = string.format("%s %s: a click on row %d (%s) changed the order", x[1], view, k,
+                                    P.label(row))
+                            end
+                            clicked = clicked + 1
+                            -- (A row that opens a window: closed again, so the walk goes on where it was.)
+                            for name, f in pairs(w:shown()) do if not was[name] then f:Hide() end end
+                        end
+                    end
+                end
+            end)
+        end
+        assert.is_true(clicked > 20, "rows clicked: " .. clicked)
+        assert.are.equal("", table.concat(bad, "\n"))
+    end)
+
+    it("headings open and close with a click; the state stays over a tab change and a /reload", function()
+        local bad, toggled = {}, 0
+        local function headings(t)
+            local out = {}
+            for _, row in ipairs(t.kind == "main" and ns.UI.rows or t.obj.rows) do
+                local data = row:IsVisible() and (rawget(row, "data") or rawget(row, "item"))
+                if data and data.open ~= nil then out[#out + 1] = { row = row, label = P.label(row), open = data.open } end
+            end
+            return out
+        end
+        local seen = {}
+        for _, x in ipairs(ALL) do
+            open(w, x)
+            w:eachView(x[2], function(view)
+                for _, t in ipairs(w:tables(_G[x[2]])) do
+                    local h = headings(t)[1]
+                    if h then
+                        step(w, string.format("%s %s: click the heading %s", x[1], view, h.label), function() w:click(h.row) end)
+                        local now
+                        for _, g in ipairs(headings(t)) do if g.label == h.label then now = g end end
+                        if not now or now.open == h.open then
+                            bad[#bad + 1] = string.format("%s %s: the heading %s did not %s", x[1], view, h.label,
+                                h.open and "close" or "open")
+                        else
+                            toggled = toggled + 1
+                            seen[#seen + 1] = { win = x, view = view, label = h.label, open = now.open }
+                        end
+                    end
+                end
+            end)
+        end
+        assert.is_true(toggled >= 5, "headings toggled: " .. toggled)
+        -- After a /reload each heading is as the player left it.
+        step(w, "/reload", function() w:reload() end)
+        ns = w.ns
+        w:openAH(true)
+        for _, s in ipairs(seen) do
+            open(w, s.win)
+            w:eachView(s.win[2], function(view)
+                if view ~= s.view then return end
+                local found
+                for _, t in ipairs(w:tables(_G[s.win[2]])) do
+                    for _, g in ipairs(headings(t)) do if g.label == s.label then found = g end end
+                end
+                if found and found.open ~= s.open then
+                    bad[#bad + 1] = string.format("%s %s: the heading %s is %s after a /reload", s.win[1], view, s.label,
+                        found.open and "open" or "closed")
+                end
+            end)
+        end
+        assert.are.equal("", table.concat(bad, "\n"))
+    end)
+
+    -- Repro BUG-06: Reports (mini panel), Materials tab: click the title Got: its sort arrow takes 12 px from the gap
+    -- before it (the window keeps its width); click Competition, then Materials: now the window is 12 px wider.
+    -- Repro BUG-07: Charts, Materials tab: scroll down; click Bands, then Materials: the list is back at its top (the
+    -- main window's Materials tab and Arcane Salvager the same).
+    it("a tab away and back: the sort, the scroll, the order and the width stay", function()
+        local bad, compared, widths, scrolls = {}, 0, {}, {}
+        for _, x in ipairs(ALL) do
+            local win = open(w, x)
+            local tabs = w:walk(win, function(r) return rawget(r, "uiKind") == "tab" and r:IsVisible() end)
+            if #tabs >= 2 then
+                for k, t in ipairs(tabs) do
+                    local other = tabs[k % #tabs + 1]
+                    step(w, x[1] .. ": tab " .. P.label(t), function() w:click(t) end)
+                    -- Scroll each table down a step, sort it by its second sortable column.
+                    for _, tb in ipairs(w:tables(win)) do
+                        local titles = w:sortTitles(tb)
+                        if titles[2] then step(w, x[1] .. ": sort by " .. titles[2].title, function() w:clickTitle(titles[2].area) end) end
+                        local wheel = tb.obj.scripts.OnMouseWheel
+                        if wheel then step(w, x[1] .. ": scroll down", function() wheel(tb.obj, -1) end) end
+                    end
+                    w:run(0.3)
+                    local function state()
+                        local out, offsets = {}, {}
+                        for _, tb in ipairs(w:tables(win)) do
+                            local by, desc = w:sortedBy(tb)
+                            out[#out + 1] = string.format("sorted %s %s; %s", tostring(by), tostring(desc), w:orderText(tb, 12))
+                            offsets[#offsets + 1] = tostring(tb.kind == "main" and ns.UI.offset or rawget(tb.obj, "offset"))
+                        end
+                        return table.concat(out, "\n    "), win:GetWidth(), table.concat(offsets, ",")
+                    end
+                    local before, w0, o0 = state()
+                    step(w, x[1] .. ": tab " .. P.label(other), function() w:click(other) end)
+                    step(w, x[1] .. ": tab " .. P.label(t) .. " again", function() w:click(t) end)
+                    w:run(0.3)
+                    local after, w1, o1 = state()
+                    local where = string.format("%s: %s and back to %s", x[1], P.label(other), P.label(t))
+                    if after ~= before then
+                        bad[#bad + 1] = string.format("%s:\n  before %s\n  after  %s", where, before, after)
+                    end
+                    -- (A window with a chart, fitGrows, keeps a width it grew to until a view change: by design.)
+                    if math.abs(w1 - w0) >= 1 and not rawget(win, "fitGrows") then
+                        widths[#widths + 1] = string.format("%s: %.0f, then %.0f", where, w0, w1)
+                    end
+                    if o1 ~= o0 then scrolls[#scrolls + 1] = string.format("%s: offset %s, then %s", where, o0, o1) end
+                    compared = compared + 1
+                end
+            end
+        end
+        assert.is_true(compared >= 8, "tabs compared: " .. compared)
+        assert.are.equal("", table.concat(bad, "\n"))
+        local found = {}
+        if #widths > 0 then found[#found + 1] = "BUG-06: the window's width is not the same after a tab away and back "
+            .. "(a sort click did not fit it): " .. table.concat(widths, "; ") end
+        if #scrolls > 0 then found[#found + 1] = "BUG-07: a tab away and back loses the scroll: " .. table.concat(scrolls, "; ") end
+        if #found > 0 then pending(table.concat(found, " || ")) end
+    end)
+end)
+
+------------------------------------------------------------------ c. buying, the mail, disenchanting, selling
 
 describe("Journey c: buy, the mail, disenchant, post, the sales; the books balance at every step", function()
     local w, ns
     setup(function()
         w = P.world({ seed = 21 })
         ns = w.ns
-        step(w, "Scan once: Gear", function() scanOnce(w) end)
+        step(w, "Scan once: Gear", function() assert(w:scanOnce()) end)
         assert.is_true(#ns.Scanner.deals > 20, #ns.Scanner.deals .. " deals")
     end)
     teardown(function() if ns then ns.Scanner.Stop() end end)
 
     it("buys one row with its Buy button", function()
-        local rows = buyRows(w)
+        local rows = w:buyRows()
         assert.is_true(#rows > 0, "no row with Buy")
         local row = rows[1]
         local deal = row.item.deal
@@ -318,13 +543,12 @@ describe("Journey c: buy, the mail, disenchant, post, the sales; the books balan
         assert.is_true(sent >= 1, "Buy Top sent nothing")
         assert.are.equal(sent, purchases(w) - before, "a purchase sent was not booked")
         assert.is_true(sent <= on, "more purchases than enabled clicks")
-        -- Each click that was off said why.
         assert.is_true(ns.UI.buyTop:IsEnabled() or ns.UI.buyTop.reason ~= nil)
     end)
 
     it("a purchase that fails (sold): its row goes, a chat line says so, nothing is booked", function()
         w:settle(10)
-        local row = buyRows(w)[1]
+        local row = w:buyRows()[1]
         assert.is_table(row, "no row with Buy")
         local deal = row.item.deal
         w.failBids[deal.auctionID] = true
@@ -343,15 +567,14 @@ describe("Journey c: buy, the mail, disenchant, post, the sales; the books balan
         w.busy = true
         w.env.ah.ready = false
         w:run(0.3)
-        local row = buyRows(w)[1]
-        local off = nil
-        for _, r in ipairs(w.ns.UI.rows) do
+        local off
+        for _, r in ipairs(ns.UI.rows) do
             if r:IsVisible() and r.buy:IsVisible() and r.item and r.item.deal then off = r break end
         end
         assert.is_table(off)
+        assert.is_nil(w:buyRows()[1], "a Buy is on while busy")
         assert.is_false(off.buy:IsEnabled(), "Buy is on while the auction house is busy")
         assert.is_string(off.buy.reason)
-        assert.is_nil(row, "a Buy is on while busy")
         local bids = #w.env.ah.bids
         step(w, "click the off Buy", function() w:click(off.buy) end)
         assert.are.equal(bids, #w.env.ah.bids, "a purchase went out into the busy auction house")
@@ -364,36 +587,34 @@ describe("Journey c: buy, the mail, disenchant, post, the sales; the books balan
         assert.are.equal(before + 1, purchases(w))
     end)
 
-    -- The player clicks Buy Top the moment it is lit; a lit click that sends nothing is a lost click (BUG-05). Up to
-    -- three tries; returns the clicks lost.
+    -- The player clicks Buy Top the moment it is lit; a lit click that sends nothing is a lost click. Up to three
+    -- tries; returns the clicks lost and why it never lit.
     local function buyTopWhenLit(where)
         local lost = 0
         for _ = 1, 3 do
             local bids = #w.env.ah.bids
             local lit
-            step(w, "point at Buy Top and click it when lit, " .. where, function()
-                lit = w:clickWhenOn(ns.UI.buyTop, 5)
-            end)
+            step(w, "point at Buy Top and click it when lit, " .. where, function() lit = w:clickWhenOn(ns.UI.buyTop, 5) end)
             if not lit then return lost, "Buy Top did not light in 5 s (" .. tostring(rawget(ns.UI.buyTop, "reason")) .. ")" end
             if #w.env.ah.bids > bids then return lost end
             lost = lost + 1
             w:run(0.3)
         end
-        local lines = {}
-        for i = math.max(1, #ns.db.log - 12), #ns.db.log do lines[#lines + 1] = ns.db.log[i].lvl .. " " .. ns.db.log[i].msg:sub(1, 200) end
-        error(where .. ": three lit clicks on Buy Top, no purchase sent; the log:\n" .. table.concat(lines, "\n"))
+        return lost
     end
 
+    -- Repro BUG-04: Scan once: Gear; while it checks the gear (its searches back to back, Show top 60: about 40 s),
+    -- point at Buy Top: it stays "..." ("The auction house is answering a request of the scan"), each row's Buy is
+    -- off too, until the scan ends. The queue sends its next search on the ready event, before any click can come.
     it("buys during a Live round and during a full scan: the click goes out at once", function()
         local lost = 0
         step(w, "click Play", function() w:click(ns.UI.playButton) end)
-        -- (Play's click empties the list, its first round fills it: the next round's look is the case.)
         assert.is_true(w:rounds(1, 200))
         for _ = 1, 1500 do
             if ns.Scanner.state == "looking" and #ns.Scanner.deals > 0 then break end
             w:run(0.1)
         end
-        assert.is_true(ns.Scanner.state == "looking", ns.Scanner.state)
+        assert.are.equal("looking", ns.Scanner.state)
         local l1, off1 = buyTopWhenLit("during a Live round")
         lost = lost + l1
         w:run(1)
@@ -404,33 +625,23 @@ describe("Journey c: buy, the mail, disenchant, post, the sales; the books balan
             assert.is_true(w:clickWhenOn(b, 5), "Scan once: Gear stays off: " .. tostring(rawget(b, "reason")))
         end)
         for _ = 1, 200 do
-            if (ns.Scanner.state == "browsing" or ns.Scanner.state == "checking") and #ns.Scanner.deals > 0 then break end
+            if ns.Scanner.state == "checking" and #ns.Scanner.deals > 0 then break end
             w:run(0.1)
         end
-        if ns.Scanner.state == "idle" then
-            local lines = {}
-            for i = math.max(1, #ns.db.log - 15), #ns.db.log do lines[#lines + 1] = ns.db.log[i].lvl .. " " .. ns.db.log[i].msg:sub(1, 160) end
-            error("the scan ended before a deal showed: " .. #ns.Scanner.deals .. " deals; " .. table.concat(lines, "\n"))
-        end
+        assert.are.equal("checking", ns.Scanner.state)
         local l2, off2 = buyTopWhenLit("during a full scan")
         lost = lost + l2
         w:settle(200)
-        if off1 or off2 then
-            -- Repro: Scan once: Gear; while it checks the gear (its searches back to back), point at Buy Top: it
-            -- stays off ("answering a request of the scan"), a row's Buy too, until the scan ends (about 0.7 s a
-            -- piece, up to Show top pieces).
-            pending("BUG-06: no Buy can be clicked while a scan checks the gear: " .. tostring(off1 and ("Live: " .. off1)
-                or "") .. " " .. tostring(off2 and ("full scan: " .. off2) or ""))
-        end
-        -- (A lit click that sends nothing is a lost click, UI.md Actions 1.)
         assert.are.equal(0, lost, "lit Buy Top clicks that sent nothing")
+        assert.is_nil(off1, "during a Live round: " .. tostring(off1))
+        if off2 then pending("BUG-04: no Buy can be clicked while a full scan checks the gear: " .. off2) end
     end)
 
     it("the mail arrives: Mail and Pending count it, the Disenchant panel shows what was picked up", function()
         local bought = #w.mailQueue
         assert.is_true(bought >= 3, bought .. " purchases")
         step(w, "the mail arrives", function() w:deliver() end)
-        step(w, "open the Ledger (mini panel)", function() w:click(w:find("SalvagerMiniFrame", "button", "Ledger")) end)
+        step(w, "open the Ledger (mini panel)", function() w:click(panelButton(w, "Ledger")) end)
         step(w, "Ledger: Purchases tab", function() tab(w, "SalvagerLedgerFrame", "Purchases") end)
         step(w, "Ledger: Mail subtab", function() subtab(w, "SalvagerLedgerFrame", "Mail") end)
         local mailTab = w:find("SalvagerLedgerFrame", "subtab", "Mail")
@@ -450,8 +661,8 @@ describe("Journey c: buy, the mail, disenchant, post, the sales; the books balan
         local n = pieces(w)
         assert.is_true(n > 0)
         local des = #ns.db.ledger.disenchants
-        if not (_G.SalvagerDisenchantFrame and _G.SalvagerDisenchantFrame:IsShown()) then
-            step(w, "open the Disenchant panel (mini panel)", function() w:click(w:find("SalvagerMiniFrame", "button", "Disenchant")) end)
+        if not isShown("SalvagerDisenchantFrame") then
+            step(w, "open the Disenchant panel (mini panel)", function() w:click(panelButton(w, "Disenchant")) end)
         end
         local button = _G.SalvagerDisenchantButton
         for i = 1, n do
@@ -490,53 +701,32 @@ describe("Journey c: buy, the mail, disenchant, post, the sales; the books balan
         step(w, "main window: Gear tab", function() tab(w, "SalvagerFrame", "Gear") end)
     end)
 
-    it("a sale comes in: its mail, the money taken; the sale is in the ledger", function()
+    it("a sale comes in: its mail, the money taken; the sale is in the ledger and the statement", function()
         local sales = #ns.db.ledger.sales
         step(w, "an auction sells", function() assert.are.equal(1, w:sell(1)) end)
-        local money = w.env.money
+        local cash = w.env.money
         step(w, "take the sale's money", function() w:takeAllMail() end)
-        assert.is_true(w.env.money > money)
+        assert.is_true(w.env.money > cash)
         assert.are.equal(sales + 1, #ns.db.ledger.sales)
         step(w, "Ledger: Sales tab", function() tab(w, "SalvagerLedgerFrame", "Sales") end)
-        step(w, "Reports (mini panel)", function() w:click(w:find("SalvagerMiniFrame", "button", "Reports")) end)
+        step(w, "Reports (mini panel)", function() w:click(panelButton(w, "Reports")) end)
         step(w, "Reports: Gold tab", function() tab(w, "SalvagerReportsFrame", "Gold") end)
-        local problems = w:check({ layout = true })
-        fail(w, problems, "after the session")
+        fail(w, w:check({ layout = true }), "after the session")
     end)
 end)
 
--- The mini panel's buttons and the window each one opens.
-local PANEL = { { "Ledger", "SalvagerLedgerFrame" }, { "Materials", "SalvagerMaterialsFrame" },
-    { "Limits", "SalvagerLimitsFrame" }, { "Reports", "SalvagerReportsFrame" }, { "Charts", "SalvagerMarketFrame" },
-    { "Log", "SalvagerLogFrame" }, { "Options", "SalvagerOptionsFrame" }, { "Disenchant", "SalvagerDisenchantFrame" } }
-
-local function isShown(name) local f = rawget(_G, name) return f ~= nil and f:IsShown() end
-
---- What happens around the player for a while: the bags, the ledger, the money, time.
-local function life(w)
-    w:bagsChanged()
-    w.ns.Fire("SALVAGER_LEDGER")
-    w:fire("PLAYER_MONEY")
-    w:fire("MAIL_INBOX_UPDATE")
-    w:run(2)
-end
-
-local function panelButton(w, label)
-    if not isShown("SalvagerMiniFrame") then w.ns.MiniPanel.Show() end
-    local b = w:find("SalvagerMiniFrame", "button", label)
-    assert(b, "no mini panel button " .. label)
-    return b
-end
+------------------------------------------------------------------ d. windows
 
 describe("Journey d: every window opens and closes as the player says, and stays as he left it", function()
     local w, ns
     setup(function()
         w = P.world({ seed = 31 })
         ns = w.ns
-        step(w, "Scan once: Gear", function() scanOnce(w) end)
+        w:history(2)
         -- Bought gear in the bags (the Disenchant panel has pieces).
-        for i = 1, 3 do
-            local row = buyRows(w)[1]
+        w:scanOnce()
+        for _ = 1, 3 do
+            local row = w:buyRows()[1]
             if row then step(w, "click Buy", function() w:click(row.buy) end) w:settle(10) end
         end
         w:deliver()
@@ -547,25 +737,23 @@ describe("Journey d: every window opens and closes as the player says, and stays
     it("opens each from the mini panel; X, Escape and its button close it; it stays closed", function()
         for _, x in ipairs(PANEL) do
             local label, name = x[1], x[2]
-            local function open(how)
+            local function show(how)
                 if not isShown(name) then
                     step(w, "mini panel: " .. label .. " (" .. how .. ")", function() w:click(panelButton(w, label)) end)
                 end
                 assert.is_true(isShown(name), label .. " did not open (" .. how .. ")")
             end
-            open("first")
+            show("first")
             step(w, label .. ": X", function() w:closeX(_G[name]) end)
             assert.is_false(isShown(name), label .. ": X did not close it")
             life(w)
             assert.is_false(isShown(name), label .. ": opened again by itself after X")
-            open("after X")
+            show("after X")
             step(w, "Escape", function() w:escape() end)
-            if label ~= "Disenchant" or true then
-                assert.is_false(isShown(name), label .. ": Escape did not close it")
-            end
+            assert.is_false(isShown(name), label .. ": Escape did not close it")
             life(w)
             assert.is_false(isShown(name), label .. ": opened again by itself after Escape")
-            open("after Escape")
+            show("after Escape")
             step(w, "mini panel: " .. label .. " again", function() w:click(panelButton(w, label)) end)
             assert.is_false(isShown(name), label .. ": its button did not close it")
             life(w)
@@ -591,6 +779,17 @@ describe("Journey d: every window opens and closes as the player says, and stays
         step(w, "Ledger: X", function() w:closeX(_G.SalvagerLedgerFrame) end)
     end)
 
+    it("the main window's Minimize hides it alone: the mini panel stays", function()
+        if not isShown("SalvagerFrame") then ns.UI.Show() end
+        local min = w:find("SalvagerFrame", "minimize")
+        assert.is_table(min, "no Minimize button")
+        step(w, "main window: Minimize", function() w:click(min) end)
+        assert.is_false(isShown("SalvagerFrame"))
+        assert.is_true(isShown("SalvagerMiniFrame"))
+        step(w, "mini panel: Salvager", function() w:click(panelButton(w, "Salvager")) end)
+        assert.is_true(isShown("SalvagerFrame"))
+    end)
+
     it("the minimap button: a click opens and closes the main window, Shift + click the mini panel", function()
         local b = _G.SalvagerMinimapButton
         assert.is_table(b, "no minimap button")
@@ -606,6 +805,12 @@ describe("Journey d: every window opens and closes as the player says, and stays
         assert.are_not.equal(mini, isShown("SalvagerMiniFrame"))
         life(w)
         assert.are_not.equal(mini, isShown("SalvagerMiniFrame"), "the mini panel came back by itself")
+        step(w, "/reload", function() w:reload() end)
+        ns = w.ns
+        b = _G.SalvagerMinimapButton
+        assert.are_not.equal(mini, isShown("SalvagerMiniFrame"), "the mini panel's state did not survive a /reload")
+        w:openAH(true)
+        assert.are_not.equal(mini, isShown("SalvagerMiniFrame"), "the auction house changed the mini panel's state")
         w.env.shift = true
         step(w, "minimap button: Shift + click", function() w:click(b, "LeftButton") end)
         w.env.shift = false
@@ -614,35 +819,60 @@ describe("Journey d: every window opens and closes as the player says, and stays
 
     it("after a /reload what was open is open, what was closed stays closed, the popped-out list stays out", function()
         if not isShown("SalvagerFrame") then ns.UI.Show() end
-        step(w, "mini panel: Reports", function() if not isShown("SalvagerReportsFrame") then w:click(panelButton(w, "Reports")) end end)
-        step(w, "mini panel: Materials (pop out)", function() if not isShown("SalvagerMaterialsFrame") then w:click(panelButton(w, "Materials")) end end)
-        step(w, "mini panel: Disenchant", function() if not isShown("SalvagerDisenchantFrame") then w:click(panelButton(w, "Disenchant")) end end)
+        local function openIt(label, name) if not isShown(name) then w:click(panelButton(w, label)) end end
+        step(w, "mini panel: Reports", function() openIt("Reports", "SalvagerReportsFrame") end)
+        step(w, "mini panel: Materials (pop out)", function() openIt("Materials", "SalvagerMaterialsFrame") end)
+        step(w, "mini panel: Disenchant", function() openIt("Disenchant", "SalvagerDisenchantFrame") end)
         step(w, "Disenchant: X (pieces in the bags: dismissed)", function() w:closeX(_G.SalvagerDisenchantFrame) end)
-        step(w, "mini panel: Log", function() if not isShown("SalvagerLogFrame") then w:click(panelButton(w, "Log")) end end)
+        step(w, "mini panel: Log", function() openIt("Log", "SalvagerLogFrame") end)
         step(w, "Log: X", function() w:closeX(_G.SalvagerLogFrame) end)
-        local before = w:shown()
         local was = {}
-        for name in pairs(before) do was[#was + 1] = name end
+        for name in pairs(w:shown()) do was[#was + 1] = name end
         table.sort(was)
         step(w, "/reload", function() w:reload() end)
+        ns = w.ns
         step(w, "open the auction house", function() w:openAH(true) end)
         life(w)
         local now = {}
         for name in pairs(w:shown()) do now[#now + 1] = name end
         table.sort(now)
         assert.are.equal(table.concat(was, ", "), table.concat(now, ", "), "the windows on show before and after the /reload")
-        assert.is_true(w.ns.Materials.IsPoppedOut(), "the materials list is back in the main window")
+        assert.is_true(ns.Materials.IsPoppedOut(), "the materials list is back in the main window")
         assert.is_false(isShown("SalvagerDisenchantFrame"), "the dismissed Disenchant panel opened after the /reload")
+        -- More of the same batch comes: the dismissed panel stays closed (UI.md Layout 11).
+        step(w, "one more piece of the batch arrives", function()
+            local row = w:buyRows()[1]
+            if row then w:click(row.buy) w:settle(10) w:deliver() w:takeAllMail() end
+        end)
+        life(w)
+        assert.is_false(isShown("SalvagerDisenchantFrame"), "the dismissed Disenchant panel opened for the same batch")
+    end)
+
+    it("the auction house closes: the windows it showed go; it opens: they come back as they were", function()
+        if not isShown("SalvagerFrame") then ns.UI.Show() end
+        local was = {}
+        for name in pairs(w:shown()) do was[#was + 1] = name end
+        table.sort(was)
+        step(w, "close the auction house", function() w:closeAH() end)
+        step(w, "open the auction house", function() w:openAH(true) end)
+        life(w)
+        local now = {}
+        for name in pairs(w:shown()) do now[#now + 1] = name end
+        table.sort(now)
+        assert.are.equal(table.concat(was, ", "), table.concat(now, ", "))
     end)
 end)
+
+------------------------------------------------------------------ e. away from the auction house
 
 describe("Journey e: away from the auction house every window opens; what needs it is off, with the reason", function()
     local w, ns
     setup(function()
         w = P.world({ seed = 41 })
         ns = w.ns
-        step(w, "Scan once: Gear", function() scanOnce(w) end)
-        local row = buyRows(w)[1]
+        w:history(2)
+        step(w, "Scan once: Gear", function() w:scanOnce() end)
+        local row = w:buyRows()[1]
         step(w, "click Buy", function() w:click(row.buy) end)
         w:settle(10)
         step(w, "close the auction house", function() w:closeAH() end)
@@ -650,21 +880,7 @@ describe("Journey e: away from the auction house every window opens; what needs 
 
     it("opens every window, tab and subtab; no Lua error, nothing sent to the auction house", function()
         local sent = #w.env.ah.sent
-        step(w, "mini panel: Salvager", function() w:click(panelButton(w, "Salvager")) end)
-        local wins = { { "Salvager", "SalvagerFrame" } }
-        for _, x in ipairs(PANEL) do wins[#wins + 1] = x end
-        for _, x in ipairs(wins) do
-            if not isShown(x[2]) then step(w, "mini panel: " .. x[1], function() w:click(panelButton(w, x[1])) end) end
-            assert.is_true(isShown(x[2]), x[1] .. " did not open away from the auction house")
-            local win = _G[x[2]]
-            for _, t in ipairs(w:walk(win, function(r) return rawget(r, "uiKind") == "tab" and r:IsVisible() end)) do
-                step(w, x[1] .. ": tab " .. P.label(t), function() w:click(t) end)
-                for _, st in ipairs(w:walk(win, function(r) return rawget(r, "uiKind") == "subtab" and r:IsVisible() end)) do
-                    step(w, x[1] .. ": subtab " .. P.label(st), function() w:click(st) end)
-                end
-            end
-            fail(w, w:check({ layout = true }), x[1] .. " away from the auction house")
-        end
+        everyView(w, "away from the auction house")
         assert.are.equal(sent, #w.env.ah.sent, "a request went to the closed auction house")
     end)
 
@@ -675,27 +891,25 @@ describe("Journey e: away from the auction house every window opens; what needs 
         for _, b in ipairs(ns.UI.scanButtons) do need[#need + 1] = b end
         for _, row in ipairs(ns.UI.rows) do if row:IsVisible() and row.buy:IsVisible() then need[#need + 1] = row.buy end end
         local bad = {}
-        for _, b in ipairs(need) do
+        local function offWithReason(b, where)
             if b:IsVisible() and (b:IsEnabled() or not rawget(b, "reason")) then
-                bad[#bad + 1] = P.label(b) .. (b:IsEnabled() and " is on" or " is off with no reason")
+                bad[#bad + 1] = where .. P.label(b) .. (b:IsEnabled() and " is on" or " is off with no reason")
             end
         end
+        for _, b in ipairs(need) do offWithReason(b, "") end
         tab(w, "SalvagerFrame", "Materials")
         for _, row in ipairs(ns.UI.rows) do
-            if row:IsVisible() and row.buy:IsVisible() and (row.buy:IsEnabled() or not rawget(row.buy, "reason")) then
-                bad[#bad + 1] = "Materials: " .. P.label(row) .. "'s " .. P.label(row.buy)
-                    .. (row.buy:IsEnabled() and " is on" or " is off with no reason")
-            end
+            if row:IsVisible() and row.buy:IsVisible() then offWithReason(row.buy, "Materials: " .. P.label(row) .. "'s ") end
         end
+        tab(w, "SalvagerFrame", "Arcane Salvager")
+        local scan = w:find("SalvagerFrame", "button", "Scan")
+        if scan then offWithReason(scan, "Arcane Salvager: ") end
         tab(w, "SalvagerFrame", "Gear")
-        -- The Ledger's undercut buttons.
         if not isShown("SalvagerLedgerFrame") then w:click(panelButton(w, "Ledger")) end
         tab(w, "SalvagerLedgerFrame", "Sales")
         for _, label in ipairs({ "Check undercuts", "Cancel undercut" }) do
             local b = w:find("SalvagerLedgerFrame", "button", label)
-            if b and (b:IsEnabled() or not rawget(b, "reason")) then
-                bad[#bad + 1] = "Ledger: " .. label .. (b:IsEnabled() and " is on" or " is off with no reason")
-            end
+            if b then offWithReason(b, "Ledger: ") end
         end
         -- A click on each one does nothing and prints no error.
         local chat = #w.env.chat
@@ -705,6 +919,8 @@ describe("Journey e: away from the auction house every window opens; what needs 
     end)
 end)
 
+------------------------------------------------------------------ f. the first run
+
 describe("Journey f: a brand-new SalvagerDB, then the first scan, purchase, disenchant and sale", function()
     local w, ns
     setup(function()
@@ -712,27 +928,9 @@ describe("Journey f: a brand-new SalvagerDB, then the first scan, purchase, dise
         ns = w.ns
     end)
 
-    local function everyView(where)
-        local wins = { { "Salvager", "SalvagerFrame" } }
-        for _, x in ipairs(PANEL) do wins[#wins + 1] = x end
-        for _, x in ipairs(wins) do
-            if not isShown(x[2]) then step(w, "mini panel: " .. x[1], function() w:click(panelButton(w, x[1])) end) end
-            assert.is_true(isShown(x[2]), x[1] .. " did not open (" .. where .. ")")
-            local win = _G[x[2]]
-            for _, t in ipairs(w:walk(win, function(r) return rawget(r, "uiKind") == "tab" and r:IsVisible() end)) do
-                step(w, x[1] .. ": tab " .. P.label(t), function() w:click(t) end)
-                for _, st in ipairs(w:walk(win, function(r) return rawget(r, "uiKind") == "subtab" and r:IsVisible() end)) do
-                    step(w, x[1] .. ": subtab " .. P.label(st), function() w:click(st) end)
-                end
-            end
-            fail(w, w:check({ layout = true }), x[1] .. " (" .. where .. ")")
-            if x[2] ~= "SalvagerFrame" and isShown(x[2]) then w:closeX(win) end
-        end
-    end
-
     it("opens every window and view with nothing in it: no error, no cut text", function()
         assert.are.same({}, ns.db.prices)
-        everyView("a new SalvagerDB")
+        everyView(w, "a new SalvagerDB")
     end)
 
     it("the first material scan, the first gear scan, purchase, disenchant, post and sale", function()
@@ -742,9 +940,9 @@ describe("Journey f: a brand-new SalvagerDB, then the first scan, purchase, dise
         assert.is_true(w:settle(120), "the material scan did not end")
         assert.is_not_nil(next(ns.db.prices), "no material priced")
         w:makeHouse(120)
-        step(w, "Scan once: Gear", function() scanOnce(w) end)
+        step(w, "Scan once: Gear", function() assert(w:scanOnce()) end)
         assert.is_true(#ns.Scanner.deals > 0, "no deal after the first scan")
-        local row = buyRows(w)[1]
+        local row = w:buyRows()[1]
         step(w, "the first Buy", function() w:click(row.buy) end)
         w:settle(10)
         assert.are.equal(1, purchases(w))
@@ -762,6 +960,326 @@ describe("Journey f: a brand-new SalvagerDB, then the first scan, purchase, dise
         step(w, "it sells", function() assert.are.equal(1, w:sell(1)) end)
         w:takeAllMail()
         assert.are.equal(1, #ns.db.ledger.sales)
-        everyView("after the first sale")
+        everyView(w, "after the first sale")
+    end)
+end)
+
+------------------------------------------------------------------ g. extremes
+
+describe("Journey g: extremes: many records, the gold cap, tiny and huge prices, full bags, missing data", function()
+    it("500 purchases of one gear in a day: the Ledger, Mail, Pending and the Disenchant panel count them all", function()
+        local w = P.world({ seed = 71 })
+        local ns = w.ns
+        local g = w:addGear(2, ns.Data.CLASS_ARMOR, 25, 900, 1)
+        local id = g.id
+        local L = ns.db.ledger
+        -- (As the addon books each purchase the auction house answered, Scanner.lua: AUCTION_HOUSE_PURCHASE_COMPLETED;
+        -- the 500 mails then come.)
+        step(w, "500 purchases of one gear", function()
+            for i = 1, 500 do
+                ns.Ledger.AuctionPurchase(L, id, 900 + i, 1500, w.env.clock - i, w:link(id), { q = 2, cls = 4, ilvl = 25 })
+                w.mailQueue[#w.mailQueue + 1] = { sender = "Auction House", subject = "Auction won: " .. g.name,
+                    link = w:link(id), invoice = { "buyer", g.name, "Seller", 900 + i, 900 + i, 0, 0, 0, 0, 0, 1 } }
+            end
+            ns.Fire("SALVAGER_LEDGER")
+        end)
+        step(w, "the 500 mails arrive", function() w:deliver() end)
+        open(w, { "Ledger", "SalvagerLedgerFrame" })
+        tab(w, "SalvagerLedgerFrame", "Purchases")
+        subtab(w, "SalvagerLedgerFrame", "Mail")
+        assert.are.equal("Mail (500)", w:find("SalvagerLedgerFrame", "subtab", "Mail").text)
+        local pend = w:find("SalvagerLedgerFrame", "subtab", "Pending")
+        assert.is_truthy(tostring(pend.text):find("(500)", 1, true), "Pending: " .. tostring(pend.text))
+        -- The bags fill up: the mail stops at the last free slot.
+        step(w, "take the mail until the bags are full", function() w:takeAllMail() end)
+        local free = 0
+        for _, n in pairs(w.env.bagFree) do free = free + n end
+        assert.are.equal(0, free)
+        assert.is_true(#w.env.inbox > 0)
+        assert.are.equal(#w.env.inbox, tonumber(w:find("SalvagerLedgerFrame", "subtab", "Mail").text:match("%((%d+)%)")))
+        assert.are.equal(500 - #w.env.inbox, pieces(w))
+        everyView(w, "500 purchases")
+    end)
+
+    it("5000 log lines: the Log window opens, shows the last ones, and stays bounded", function()
+        local w = P.world({ seed = 72 })
+        local ns = w.ns
+        step(w, "5000 log lines", function()
+            for i = 1, 5000 do ns.Log("INFO", "scan", "checked item number " .. i, { n = i }) end
+        end)
+        local win = open(w, { "Log", "SalvagerLogFrame" })
+        w:run(1)
+        local t = w:tables(win)[1]
+        assert.is_table(t, "the Log window has no table")
+        local rows = w:rowsOf(t)
+        assert.is_true(#rows > 0)
+        local found = false
+        for _, d in ipairs(rows) do if tostring(d.cells[#d.cells] or ""):find("number 5000", 1, true) then found = true end end
+        assert.is_true(found or rawget(t.obj, "count") > 400, "the last line is not in the Log window")
+        assert.is_true(#ns.db.log <= 5000 + 50, "the log keeps " .. #ns.db.log .. " lines")
+        -- Repro BUG-05: 5000 log lines "checked item number 1" .. "checked item number 5000"; open the Log: the last
+        -- lines on show are cut by the client (137 px of text in a 134 px column, no "..."): the columns are as wide as
+        -- the widest of the first 400 rows only (Widgets.FitColumns), and the Log shows its last rows.
+        local problems, cut = w:check({ layout = true }), 0
+        for _, p in ipairs(problems) do if p:find("SalvagerLogFrame", 1, true) and p:find(" cut: ", 1, true) then cut = cut + 1 end end
+        if cut > 0 and cut == #problems then
+            pending("BUG-05: a table measures its columns on its first 400 rows only: " .. cut .. " Log lines on show are "
+                .. "cut: " .. problems[1])
+        end
+        fail(w, problems, "5000 log lines")
+    end)
+
+    it("the gold cap, prices of 1 copper and 9999g: no cut text, no error", function()
+        local w = P.world({ seed = 73 })
+        local ns = w.ns
+        local mats = ns.Data.MATERIALS
+        step(w, "the gold cap", function() w.env.money = 99999999999 w:fire("PLAYER_MONEY") end)
+        step(w, "a material at 1 copper, another at 9999g", function()
+            w.env.ah.commodities[mats[1].id] = { { unitPrice = 1, quantity = 500, numOwnerItems = 0 } }
+            w.env.ah.commodities[mats[2].id] = { { unitPrice = 99990000, quantity = 1, numOwnerItems = 0 } }
+        end)
+        step(w, "Scan once: Materials", function() w:click(w:find("SalvagerFrame", "button", "Materials")) end)
+        assert.is_true(w:settle(120))
+        assert.are.equal(1, ns.db.prices[mats[1].id].p)
+        assert.are.equal(99990000, ns.db.prices[mats[2].id].p)
+        w:history(1)
+        step(w, "Scan once: Gear", function() assert(w:scanOnce()) end)
+        everyView(w, "the gold cap, 1c and 9999g prices")
+    end)
+
+    it("0 free bag slots: Buy says so or still buys; the mail waits; nothing breaks", function()
+        local w = P.world({ seed = 74 })
+        w:history(1)
+        step(w, "the bags are full", function() w:fillBags() end)
+        step(w, "Scan once: Gear", function() assert(w:scanOnce()) end)
+        local row = w:buyRows()[1]
+        if row then
+            step(w, "click Buy with full bags", function() w:click(row.buy) end)
+            w:settle(10)
+        end
+        step(w, "the mail arrives", function() w:deliver() end)
+        local inbox = #w.env.inbox
+        step(w, "take the mail (the bags are full)", function() w:takeAllMail() end)
+        assert.are.equal(inbox, #w.env.inbox + 0, "mail taken into full bags")
+        everyView(w, "full bags")
+        step(w, "empty the bags", function() w:emptyJunk() end)
+        step(w, "take the mail", function() w:takeAllMail() end)
+        assert.are.equal(0, #w.env.inbox)
+    end)
+
+    it("a material with no price, gear with no item level, auctions with no buyout: no deal from them, no error", function()
+        local w = P.world({ seed = 75, noBuyoutEvery = 5 })
+        local ns = w.ns
+        local mats = ns.Data.MATERIALS
+        local gone = mats[#mats].id
+        step(w, "one material has no price", function()
+            ns.db.prices[gone] = nil
+            ns.Fire("SALVAGER_PRICES_DONE")
+        end)
+        local noLevel = w:addGear(3, ns.Data.CLASS_WEAPON, 40, 50, 1, { unknownLevel = true })
+        local noBuyout = w:addGear(2, ns.Data.CLASS_ARMOR, 30, 10, 2, { noBuyout = true })
+        step(w, "Scan once: Gear", function() assert(w:scanOnce()) end)
+        for _, d in ipairs(ns.Scanner.deals) do
+            assert.are_not.equal(noBuyout.id, d.itemID, "a deal from an auction with no buyout")
+            assert.is_true(d.buyout > 0)
+        end
+        assert.is_true(#ns.Scanner.deals > 0)
+        local _ = noLevel
+        everyView(w, "missing data")
+    end)
+end)
+
+------------------------------------------------------------------ h. options
+
+describe("Journey h: every option: its effect at once, kept over a /reload; Clear history and Restore backup", function()
+    local w, ns
+    setup(function()
+        w = P.world({ seed = 81 })
+        ns = w.ns
+        w:history(3)
+        assert(w:scanOnce())
+    end)
+
+    --- The Options window's controls: { kind = "edit" | "check" | "dropdown", region, label }.
+    local function controls()
+        local win = open(w, { "Options", "SalvagerOptionsFrame" })
+        local out = {}
+        w:walk(win, function(x)
+            if x.kind == "EditBox" and x:IsVisible() then out[#out + 1] = { kind = "edit", region = x }
+            elseif rawget(x, "uiKind") == "check" and x:IsVisible() then out[#out + 1] = { kind = "check", region = x }
+            elseif rawget(x, "uiKind") == "dropdown" and x:IsVisible() then out[#out + 1] = { kind = "dropdown", region = x } end
+            return false
+        end)
+        return out
+    end
+
+    local function copy(t)
+        if type(t) ~= "table" then return t end
+        local o = {}
+        for k, v in pairs(t) do o[k] = copy(v) end
+        return o
+    end
+    local function changes(a, b, path, out)
+        out = out or {}
+        for k, v in pairs(a) do
+            local p = (path and (path .. ".") or "") .. tostring(k)
+            if type(v) == "table" and type(b[k]) == "table" then changes(v, b[k], p, out)
+            elseif v ~= b[k] then out[#out + 1] = p end
+        end
+        for k, v in pairs(b) do
+            if a[k] == nil and v ~= nil then out[#out + 1] = (path and (path .. ".") or "") .. tostring(k) end
+        end
+        return out
+    end
+
+    it("each option box, check box and list changes a setting at once, and the setting survives a /reload", function()
+        local bad, changed = {}, {}
+        local list = controls()
+        assert.is_true(#list >= 12, "Options controls: " .. #list)
+        local start = copy(ns.db.settings)
+        for _, c in ipairs(list) do
+            c.text = c.kind == "edit" and c.region:GetText() or nil
+            c.checked = c.kind == "check" and c.region:GetChecked() or nil
+        end
+        for k = 1, #list do
+            local c = controls()[k]
+            if c then
+                local before = copy(ns.db.settings)
+                local label = P.label(c.region)
+                if c.kind == "edit" then
+                    local now = tonumber(c.region:GetText()) or 0
+                    step(w, "Options: type " .. (now + 7) .. " in box " .. k, function() w:type(c.region, now + 7) end)
+                elseif c.kind == "check" then
+                    step(w, "Options: click " .. label, function() w:click(c.region) end)
+                else
+                    step(w, "Options: open " .. label, function() w:click(c.region) end)
+                    local rows = {}
+                    for _, r in ipairs(rawget(c.region, "checks") or {}) do if r:IsVisible() then rows[#rows + 1] = r end end
+                    local pick = rows[#rows]
+                    if pick then step(w, "Options: " .. label .. ": click " .. P.label(pick), function() w:click(pick) end) end
+                    if c.region.list and c.region.list:IsShown() then w:click(c.region) end
+                end
+                local diffs = changes(before, ns.db.settings)
+                if #diffs == 0 then
+                    bad[#bad + 1] = string.format("%s %d (%s) changed no setting", c.kind, k, label)
+                else
+                    changed[#changed + 1] = { k = k, label = label, keys = diffs }
+                end
+            end
+        end
+        local kept = copy(ns.db.settings)
+        step(w, "/reload", function() w:reload() end)
+        ns = w.ns
+        w:openAH(true)
+        local lost = changes(kept, ns.db.settings)
+        for _, p in ipairs(lost) do bad[#bad + 1] = "after a /reload the setting " .. p .. " is not what it was" end
+        -- The boxes show the kept values.
+        local after = controls()
+        for k, c in ipairs(after) do
+            if c.kind == "edit" and list[k] and c.region:GetText() ~= list[k].region:GetText() then
+                bad[#bad + 1] = string.format("box %d shows %s after a /reload, %s before", k, c.region:GetText(),
+                    list[k].region:GetText())
+            end
+        end
+        assert.is_true(#changed >= 10, "options that changed a setting: " .. #changed)
+        -- Back: each control again (a box: its first value; a check box: one more click; a list: the same row, or the
+        -- row that gives the first setting back).
+        for k = 1, #after do
+            local c, was = controls()[k], list[k]
+            if c and was then
+                if c.kind == "edit" then
+                    w:type(c.region, was.text)
+                elseif c.kind == "check" then
+                    if c.region:GetChecked() ~= was.checked then w:click(c.region) end
+                else
+                    w:click(c.region)
+                    local rows = {}
+                    for _, r in ipairs(rawget(c.region, "checks") or {}) do if r:IsVisible() then rows[#rows + 1] = r end end
+                    if rows[#rows] then w:click(rows[#rows]) end
+                    if #changes(start, ns.db.settings) > 0 and rows[1] and c.region.list:IsShown() then w:click(rows[1]) end
+                    if c.region.list and c.region.list:IsShown() then w:click(c.region) end
+                    if #changes(start, ns.db.settings) > 0 and rows[1] then
+                        w:click(c.region)
+                        if c.region.list:IsShown() then w:click(rows[1]) end
+                        if c.region.list:IsShown() then w:click(c.region) end
+                    end
+                end
+            end
+        end
+        local left = changes(start, ns.db.settings)
+        assert.are.equal("", table.concat(left, ", "), "settings not back at their first values")
+        assert.are.equal("", table.concat(bad, "\n"))
+    end)
+
+    it("Highlight returns from (%): the Gear list's orange rows follow it at once", function()
+        local function orange()
+            local n = 0
+            for _, d in ipairs(ns.Scanner.deals) do if ns.UI.HighReturn(d) then n = n + 1 end end
+            return n
+        end
+        assert(w:scanOnce())
+        assert.is_true(#ns.Scanner.deals > 5, #ns.Scanner.deals .. " deals")
+        local box
+        for _, c in ipairs(controls()) do
+            if c.kind == "edit" and tostring(c.region:GetText()) == tostring(ns.db.settings.highlightReturn) then box = c.region end
+        end
+        assert.is_table(box)
+        step(w, "Options: Highlight returns from 1", function() w:type(box, "1") end)
+        local many = orange()
+        step(w, "Options: Highlight returns from 900", function() w:type(box, "900") end)
+        local few = orange()
+        assert.is_true(many > few, string.format("orange rows: %d at 1%%, %d at 900%%", many, few))
+    end)
+
+    it("the minimap button box hides and shows the button at once and after a /reload", function()
+        local function box()
+            for _, c in ipairs(controls()) do
+                if c.kind == "check" and P.label(c.region):find("minimap", 1, true) then return c.region end
+            end
+        end
+        local function shown() local b = rawget(_G, "SalvagerMinimapButton") return b ~= nil and b:IsShown() end
+        assert.is_table(box())
+        local was = shown()
+        step(w, "Options: click Show the minimap button", function() w:click(box()) end)
+        assert.are_not.equal(was, shown())
+        step(w, "/reload", function() w:reload() end)
+        ns = w.ns
+        assert.are_not.equal(was, shown(), "the minimap button's state after a /reload")
+        step(w, "Options: click Show the minimap button", function() w:click(box()) end)
+        assert.are.equal(was, shown())
+        w:openAH(true)
+    end)
+
+    it("Clear history, then Restore backup: the ledger is as it was; the books balance at each step", function()
+        local L0 = copy(ns.db.ledger)
+        local function count(L) local n = 0 for _, l in pairs(L.purchases) do n = n + #l end return #L.disenchants, #L.sales, n end
+        local d0, s0, p0 = count(L0)
+        assert.is_true(d0 > 0 and s0 > 0, "a ledger with disenchants and sales")
+        local clear = w:find("SalvagerOptionsFrame", "button", "Clear history")
+        if not clear then controls() clear = w:find("SalvagerOptionsFrame", "button", "Clear history") end
+        step(w, "Options: Clear history", function() w:click(clear) end)
+        assert.are.equal("SALVAGER_CLEAR_LEDGER", w.env.popup, "Clear history did not ask first")
+        w.allowShrink = true
+        step(w, "accept", function() _G.StaticPopupDialogs.SALVAGER_CLEAR_LEDGER.OnAccept() end)
+        local d1, s1, p1 = count(ns.db.ledger)
+        assert.are.equal(0, d1)
+        assert.is_true(s1 <= s0)
+        assert.are.equal(p0, p1, "purchases not disenchanted yet stay")
+        everyView(w, "after Clear history")
+        local restore = w:find("SalvagerOptionsFrame", "button", "Restore backup")
+        if not restore then controls() restore = w:find("SalvagerOptionsFrame", "button", "Restore backup") end
+        assert.is_true(restore:IsEnabled(), "Restore backup is off after a clear")
+        step(w, "Options: Restore backup", function() w:click(restore) end)
+        local name = w.env.popup
+        assert.is_string(name)
+        step(w, "accept", function() _G.StaticPopupDialogs[name].OnAccept() end)
+        local d2, s2, p2 = count(ns.db.ledger)
+        assert.are.same({ d0, s0, p0 }, { d2, s2, p2 })
+        step(w, "/reload", function() w:reload() end)
+        ns = w.ns
+        local d3, s3, p3 = count(ns.db.ledger)
+        assert.are.same({ d0, s0, p0 }, { d3, s3, p3 })
+        w:openAH(true)
+        everyView(w, "after Restore backup")
     end)
 end)
