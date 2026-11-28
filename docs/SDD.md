@@ -2393,9 +2393,7 @@ kind from all bands (118).
     - f. Popped = its window shows. Escape hides it without changing what is remembered (the tab is back in the
        window meanwhile) and `UI.RestoreWindows` brings it back with the others; the X and Put back forget it.
     - g. The main window's pop-outs (Gear, Arcane Salvager) have the window's footer (status, gold, bags, Play, Buy
-       Top); the pop-out's Buy Top has no global name: the "Salvager Buy" macro clicks the window's. Not done: the
-       hover prefetch (`dealUnderMouse`, UI.lua, the requests stream's code) looks at the window's own rows only, so
-       a Gear pop-out's row under the mouse is not searched ahead of its click.
+       Top); the pop-out's Buy Top has no global name: the "Salvager Buy" macro clicks the window's.
     - h. `/salv popout <main|ledger|reports|charts> <tab>` toggles one (the sim's views use it).
     - i. Specs: `spec/popout_spec.lua` (every tab pops out and back with its title, the dimmed tab and its click, the
        X, the state one object, several at once, the last tab, Restore; the Gear pop-out's settings, list, footer and
