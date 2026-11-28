@@ -4,31 +4,31 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 665
+      "width": 712
     },
     "auction/Buy/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 665
+      "width": 712
     },
     "auction/Sell/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 621
+      "width": 623
     },
     "auction/Sell/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 621
+      "width": 623
     },
     "breakdown/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 499
+      "width": 545
     },
     "breakdown/-/smallest": {
       "cut": 0,
@@ -196,13 +196,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 994
+      "width": 1195
     },
     "main/Materials/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 994
+      "width": 1195
     },
     "market/Bands/default": {
       "cut": 0,
@@ -256,13 +256,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 996
+      "width": 1197
     },
     "materials/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 996
+      "width": 1197
     },
     "odds/-/default": {
       "cut": 0,
@@ -416,11 +416,11 @@
     },
     " / Materials/default": {
       "cut": 0,
-      "width": 1077
+      "width": 1285
     },
     " / Materials/smallest": {
       "cut": 0,
-      "width": 1077
+      "width": 1285
     },
     "/default": {
       "cut": 0,
@@ -432,31 +432,31 @@
     },
     "Auction / Buy/default": {
       "cut": 0,
-      "width": 734
+      "width": 781
     },
     "Auction / Buy/smallest": {
       "cut": 0,
-      "width": 734
+      "width": 781
     },
     "Auction / Sell/default": {
       "cut": 0,
-      "width": 741
+      "width": 706
     },
     "Auction / Sell/smallest": {
       "cut": 0,
-      "width": 741
+      "width": 706
     },
     "Auction/default": {
       "cut": 0,
-      "width": 734
+      "width": 781
     },
     "Auction/smallest": {
       "cut": 0,
-      "width": 741
+      "width": 706
     },
     "Breakdown/default": {
       "cut": 0,
-      "width": 756
+      "width": 805
     },
     "Breakdown/smallest": {
       "cut": 0,
@@ -616,11 +616,11 @@
     },
     "Materials/default": {
       "cut": 0,
-      "width": 1079
+      "width": 1287
     },
     "Materials/smallest": {
       "cut": 0,
-      "width": 1079
+      "width": 1287
     },
     "Mini/default": {
       "cut": 0,
@@ -648,11 +648,11 @@
     },
     "Options / Data/default": {
       "cut": 0,
-      "width": 458
+      "width": 405
     },
     "Options / Data/smallest": {
       "cut": 0,
-      "width": 458
+      "width": 405
     },
     "Options / Disenchant/default": {
       "cut": 0,
@@ -680,7 +680,7 @@
     },
     "Options/default": {
       "cut": 0,
-      "width": 458
+      "width": 405
     },
     "Options/smallest": {
       "cut": 0,
@@ -788,31 +788,31 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 716
+      "width": 763
     },
     "auction/Buy/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 716
+      "width": 763
     },
     "auction/Sell/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 637
+      "width": 670
     },
     "auction/Sell/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 637
+      "width": 670
     },
     "breakdown/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 585
+      "width": 629
     },
     "breakdown/-/smallest": {
       "cut": 0,
@@ -992,13 +992,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1050
+      "width": 1251
     },
     "main/Materials/smallest": {
       "cut": 0,
       "gap": 18,
       "overlap": 0,
-      "width": 1050
+      "width": 1251
     },
     "market/Bands/default": {
       "cut": 0,
@@ -1052,13 +1052,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1052
+      "width": 1253
     },
     "materials/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1052
+      "width": 1253
     },
     "odds/-/default": {
       "cut": 0,
@@ -1250,12 +1250,13 @@
     "2026-11-28 looser (layout-empty:ledger/Accuracy/default:width, layout-empty:ledger/Accuracy/smallest:width, layout-empty:ledger/Sales/History/default:width, layout-empty:ledger/Sales/History/smallest:width, layout-empty:ledger/Sales/Open and sold/default:gap, layout-empty:ledger/Sales/Open and sold/default:width, layout-empty:ledger/Sales/Open and sold/smallest:gap, layout-empty:ledger/Sales/Open and sold/smallest:width, layout-empty:ledger/Sales/default:gap, layout-empty:ledger/Sales/default:width, layout-empty:reports/Gold/All gold changes/default:width, layout-empty:reports/Gold/All gold changes/smallest:width, layout-empty:reports/Gold/Statement/default:width, layout-empty:reports/Gold/Statement/smallest:width, layout-empty:reports/Gold/default:width, layout-empty:reports/Gold/smallest:width, layout-typical:ledger/Accuracy/default:width, layout-typical:ledger/Accuracy/smallest:width, layout-typical:ledger/Sales/History/default:width, layout-typical:ledger/Sales/History/smallest:width, layout-typical:ledger/Sales/Open and sold/default:width, layout-typical:ledger/Sales/Open and sold/smallest:width, layout-typical:ledger/Sales/default:width, layout-typical:reports/Gold/All gold changes/default:width, layout-typical:reports/Gold/All gold changes/smallest:width, layout-typical:reports/Gold/smallest:width): Sales titles each/total and Profit each, Accuracy SV/EV %, the Reports' sixth tab Camp (SDD 135)",
     "2026-11-28 looser (perf:ledger/Accuracy:value): Accuracy: the SV/EV % column and the pricing-fault section (SDD 135) cost about 4 ms: 27.7 and 28.7 ms against main's 23.5 and 25.0 ms, measured in turns in the same minutes under load",
     "2026-11-28 looser (layout-empty:breakdown/-/smallest:width, layout-extreme:Post/default, layout-extreme:Post/smallest, layout-typical:post/-/default, layout-typical:post/-/smallest): SDD 132: the Post window became the Auction window's Sell tab; the Breakdown's never-scanned note is never cut",
-    "2026-11-28 looser (layout-empty:main/Arcane Salvager/default:width, layout-empty:main/Arcane Salvager/smallest:width, layout-typical:main/Arcane Salvager/default:width, layout-typical:main/Arcane Salvager/smallest:width): SDD 132g: the AH button column on the Arcane Salvager tab"
+    "2026-11-28 looser (layout-empty:main/Arcane Salvager/default:width, layout-empty:main/Arcane Salvager/smallest:width, layout-typical:main/Arcane Salvager/default:width, layout-typical:main/Arcane Salvager/smallest:width): SDD 132g: the AH button column on the Arcane Salvager tab",
+    "2026-11-28 looser (layout-empty:auction/Buy/default:width, layout-empty:auction/Buy/smallest:width, layout-empty:auction/Sell/default:width, layout-empty:auction/Sell/smallest:width, layout-empty:breakdown/-/default:width, layout-empty:main/Materials/default:width, layout-empty:main/Materials/smallest:width, layout-empty:materials/-/default:width, layout-empty:materials/-/smallest:width, layout-typical:auction/Buy/default:width, layout-typical:auction/Buy/smallest:width, layout-typical:auction/Sell/default:width, layout-typical:auction/Sell/smallest:width, layout-typical:breakdown/-/default:width, layout-typical:main/Materials/default:width, layout-typical:main/Materials/smallest:width, layout-typical:materials/-/default:width, layout-typical:materials/-/smallest:width): 0.4.10: Auction window review fixes (Buy's Yours column, the Sell marks' price with its name, counts in price lines; SDD 132i); market depth columns (+201) and the Breakdown's Disenchants/Results split (+44; SDD 139)"
   ],
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 514
+      "specs": 570
     }
   }
 }
