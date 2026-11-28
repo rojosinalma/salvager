@@ -2010,6 +2010,51 @@ kind from all bands (118).
        (`SimDeals.lua`, `salvtab-<prices|none>-<known|unknown>`). `spec/salvagertab_spec.lua`: the tab order, the rows
        with and without prices, the statement's lines from Craft.Summary (known, not known, stock costs as Avg, a
        losing craft in red), Scan off away from the auction house and its four items.
+135. **Reports of 2026-11-28: Sales titles each or total, SV/EV %, gear bought under a pricing fault, the camp
+    planner** (stream F; open requests 9-12 of 2026-11-28).
+    - a. Sales tables (the Ledger's Open auctions, Sold, History): `Material | Status or Sold | Time or Collected |
+       Price each | Price total | You get (You got) | Cost | Profit total | Profit each`, each money title with its
+       help. Profit each = Profit total ÷ the units with a known cost ("not known" where none); empty for an auction
+       that expired or was cancelled (no unit sold). It is at the right of Profit total, the column it comes from.
+    - b. Accuracy, By band: `SV/EV %` after `AP/EP %` = (Sold value − Average value) ÷ Average value, in percent;
+       green above, red below, with its sign; grey with "*" under 20 disenchants or when more than half of the row's
+       materials are not sold yet; "-" with no Average value. Why: the profit is a small part of the value, so 3 %
+       less value reads as about 15 % less profit in AP/EP %; the two side by side tell a value error from a
+       profit error.
+    - c. Gear bought under a pricing fault (`Fault.lua`, pure; `Fault.Find(disenchants)`), a disenchant with a known
+       cost that is (1) marked `pricingFault` (a one-time repair may set it: none does yet), or (2) judged at the
+       purchase as other gear (`judged` q/cls/band not the record's own: the fault of 66, the test of
+       `Gold.Losses`), or (3) without `judged` (bought before it was kept, or a restored or mail purchase), its
+       Average value when bought nearer (as a ratio) to the median Average value when bought of another quality of
+       the same gear type and band than to its own band's, where the two medians are at least `Fault.APART` (1.5)
+       times apart, each from at least `Fault.PEERS` (2) records judged right. On a copy of the user's data
+       (2026-11-28 03:55): 871 disenchants, 712 with `judged`, none judged wrong; rule (3) finds exactly the two Red
+       Mageweave Headbands of 2026-11-26 02:22 UTC (Uncommon Armor 46-50, valued at 2g 23s 28c each, the Rare 46-50
+       median 2g 17s 53c, their own band's 84s 94c). No name or item is written in the code.
+    - d. The Accuracy view: they leave All bands and the bands (their own `keep` on `Ledger.Accuracy`), and come last
+       as a section "Bought under a pricing fault  N pieces" with its own totals (a heading that opens and closes,
+       `fault` in the view's closed headings), one row per piece under it, newest first, its hover says why (the
+       band it was valued as, or the two medians). All bands' hover says how many are left out. By material keeps
+       them: their materials were valued at the right prices. Rolled-up days (126) are not told apart: after 30 days
+       the pieces are in the archive's sums with the others.
+    - e. The camp planner, the Reports' sixth tab "Camp" (`Camp.lua` pure, `CampView.lua` the rows, `ReportsWindow`
+       the layout; no filter row: it is for now, not a period). `Camp.Plan`: room for gear to buy = the least of
+       the free bag slots less the pieces still in the mail, and the pieces a camp can disenchant
+       (`Camp.MINUTES` 15, 76, ÷ the pace) less the pieces bought in the bags and in the mail; the listings on offer
+       (`Scanner.deals`, not those being bought; their Avg profit as the scan computed it, with or without the
+       Salvager's bonus as the main window's box says, a statement line says which) are taken the best Avg profit
+       first (a tie: the cheaper), one slot each, skipping what the gold left does not pay; a piece of no profit is
+       never taken. What limits it: no Arcane Salvager in the bags, else bag slots or time (the one that filled),
+       else gold (pieces skipped for it), else the listings. `Camp.Pace`: the median gap of two disenchants with the
+       Salvager within 30 s, from 10 gaps; before that the first camp's 150 s for 36 (74). Materials need no slot
+       of their own: each disenchant frees its piece's slot first. Its tables: a statement (Salvagers in the bags,
+       free bag slots, pieces in the mail and in the bags, pieces a camp can disenchant, gold at hand, valued with
+       the bonus, what limits the camp) and the bands (`Band | On offer | Avg profit per bag slot | Pieces to buy |
+       Gold to pay | Avg profit`, by Avg profit per bag slot of the pieces on offer, the best first; the band named in
+       full, "Uncommon Armor 26-30", as the list is a buy order and not the grouping of 80; "Next camp" totals last).
+       An empty table says to run a gear scan.
+    - f. Specs: `spec/reports_spec.lua` (a-d), `spec/camp_spec.lua` (e); the tight, fit and sim gates click the new
+       tab and columns like every other.
 136. **The macros' icons: a file ID or the bare texture name, never a path** (the user, 2026-11-28: "You didn't
     give the macro an icon, so I can't assign it to any bars"). Cause: 0.4.1 called `CreateMacro` with a full path
     (`Interface\Icons\INV_Misc_Coin_01`), and the macros got no icon.

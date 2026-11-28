@@ -154,6 +154,11 @@ reply must say so.
     says how much higher or lower than the day's average, on how many prices; the titles' help names the clock.
 21. A picked row (the Charts' picked one, the Disenchant panel's next piece) has the band of a heading but is no
     heading (`picked`, not `group`): it sorts with the other rows, and a click on a row never changes their order.
+22. Money columns that can be one unit's or a row's say which in the title (the Ledger's Sales: "Price each", "Price
+    total", "Profit total", "Profit each"); "You get" and "Cost" are the row's, and their help says so. A comparison of
+    values sits next to the comparison of profits it explains (Accuracy: "AP/EP %", then "SV/EV %"). Records whose
+    forecast was no forecast (gear bought under a pricing fault) are a section of their own with its own totals, left
+    out of the totals above it; its heading's hover says why (Accuracy, SDD 135).
 
 ## Statements
 
