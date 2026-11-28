@@ -2343,6 +2343,21 @@ kind from all bands (118).
        and the next target's look follows within 7 s; a lock that stays shut: a look goes anyway after 1.2 s and the
        round never reaches 40 s; the empty target); `spec/buyscan_spec.lua` (the mouse over 20 rows in 2 s sends no
        search and holds no page).
+    - k. The player's click window (2026-11-28, BUG-12 and BUG-04: since 0.4.8 the gate sent the next scan message in
+       the very THROTTLED_SYSTEM_READY that opened the lock, so no Buy was ever on during a Live round or a full
+       scan's gear checks, up to ~40 s). While Buy Top's deal can be bought at once (`Scanner.BuyTopDeal`: the main
+       window's pick, within the gold, its search current), the scan's messages wait `CLICK_GAP` 0.5 s after the lock
+       opens (`Queue.ClickGap`); only the player's own (urgent, forBuy) go in it. Why 0.5 s: the lock reopens
+       0.69-0.74 s after a message, and a click on a button that just lit takes a person about 0.25 s: twice that.
+       A look makes every search stale (105a) and no search may go between a look and its pages, so a Live round
+       searches Buy Top's gear again (urgent) after each look and in its searches when it is stale (at most
+       `TOP_CHECKS` = looks + top refresh per round); until then Buy Top is off with the reason
+       (`Live.TopStale`, `Scanner.BuyBusy`), so a lit Buy Top always buys in one click. The window's time does not
+       count toward the round's 40 s net nor toward the rest after it (`Live.last.busy`). Measured on the lock model
+       (`spec/clickgap_spec.lua`, seed 21, 180 s of Play): with no deal to buy, 74.7 messages per minute of round
+       time before and after (no message waits); with deals shown 74.7 before, 47.5 after; Buy Top lit at most 1.6 s
+       after a look started and 0.1 s into the searches; every lit click sent PlaceBid. FFA's rule "no look while a
+       find waits" stays the one of g (between rounds).
 
 139. **Price marks and market depth in the Materials table; the picture review's cell faults** (stream M, open request
     14, 2026-11-28; the review of the sim pictures, `.agents/handoff/review-pictures.md` items 7, 8, 10, 15, 17, 18,
