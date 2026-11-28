@@ -13,11 +13,11 @@ local check = require("spec.layoutcheck")
 local ratchet = require("spec.ratchetout")
 
 local WINDOWS = { "SalvagerFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
-    "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLimitsFrame", "SalvagerPostFrame", "SalvagerGearFrame",
+    "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLimitsFrame", "SalvagerAuctionFrame", "SalvagerGearFrame",
     "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame" }
 local SHORT = { SalvagerFrame = "main", SalvagerLedgerFrame = "ledger", SalvagerOddsFrame = "odds",
     SalvagerMaterialsFrame = "materials", SalvagerMarketFrame = "market", SalvagerReportsFrame = "reports",
-    SalvagerLimitsFrame = "limits", SalvagerPostFrame = "post", SalvagerGearFrame = "gear",
+    SalvagerLimitsFrame = "limits", SalvagerAuctionFrame = "auction", SalvagerGearFrame = "gear",
     SalvagerBreakdownFrame = "breakdown", SalvagerStandFrame = "stand", SalvagerDisenchantFrame = "disenchant" }
 
 -- The shapes of a real ledger (2026-11-27): the gear bought most, its material prices (copper a unit), a few gold.
@@ -157,7 +157,7 @@ local function openers(ns)
         SalvagerMarketFrame = function() if not (_G.SalvagerMarketFrame or {}).shown then ns.Market.Toggle() end end,
         SalvagerReportsFrame = function() ns.Reports.Show() end,
         SalvagerLimitsFrame = function() ns.LimitsWindow.Show() end,
-        SalvagerPostFrame = function() ns.Post.Open(mat) answer() end,
+        SalvagerAuctionFrame = function() ns.Post.Open(mat) answer() end,
         SalvagerBreakdownFrame = function() ns.Breakdown.Open(mat) end,
         SalvagerDisenchantFrame = function() ns.DisenchantPanel.Show() end,
         SalvagerStandFrame = function()
@@ -721,6 +721,68 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         lookAt("open")
         assert.are.equal("", table.concat(found, "\n"))
     end)
+
+    it("keeps the Breakdown and Auction windows tight and uncut in their states: scanned, never scanned, AH closed, "
+        .. "buying (SDD 132)", function()
+        local W = ns.Widgets
+        local found = {}
+        local mat = ns.Data.MATERIALS[3].id
+        local function lookAt(label)
+            for _, win in ipairs({ _G.SalvagerBreakdownFrame, _G.SalvagerAuctionFrame }) do
+                local views = win == _G.SalvagerAuctionFrame and { "sell", "buy" } or { "-" }
+                for _, v in ipairs(views) do
+                    if v ~= "-" then ns.Auction.Select(v) end
+                    for _, size in ipairs({ "default", "smallest" }) do
+                        for k in pairs(W.cutChecked) do W.cutChecked[k] = nil end
+                        if size == "smallest" then smallest(win) else default(win) end
+                        local where = string.format("%s %s/%s %s", label, tostring(win:GetName()), v, size)
+                        local m = check.measure(win, ns)
+                        if m.slack > check.SLACK then
+                            found[#found + 1] = string.format("%s: %.0f px wider than its content", where, m.slack)
+                        end
+                        for _, t in ipairs(W.CutTexts(win)) do found[#found + 1] = where .. ": cut " .. t end
+                        local probs = {}
+                        check.problems(win, where, probs, size == "default", ns)
+                        for _, p in ipairs(probs) do found[#found + 1] = p end
+                    end
+                end
+            end
+        end
+        local function open()
+            ns.Breakdown.Open(mat)
+            ns.Auction.ShowTab(mat, "buy")
+        end
+        -- Never scanned.
+        local kept = ns.db.lastScan[mat]
+        ns.db.lastScan[mat] = nil
+        open()
+        lookAt("never scanned")
+        -- Scanned: 30 lines, long seller names, yours among them.
+        local lines = {}
+        for i = 1, 30 do
+            lines[i] = { p = 600 + i * 7, q = i * 3, mine = i % 5 == 0 and 4 or 0,
+                who = i % 3 == 0 and { "Thrallbankalt", "Grimbeardsson" } or { "" }, n = i % 3 == 0 and 3 or 1 }
+        end
+        ns.LastScan.Put(mat, lines, env.clock - 3 * 3600)
+        open()
+        lookAt("scanned")
+        -- A purchase on its way (Scan and Buy say why they wait).
+        local done = wow.buying(ns)
+        ns.Breakdown.Refresh()
+        ns.Auction.Refresh()
+        lookAt("buying")
+        done()
+        wow.tick(ns, 1.5)
+        -- The auction house closed.
+        wow.fire(ns, "AUCTION_HOUSE_CLOSED")
+        open()
+        lookAt("closed")
+        wow.fire(ns, "AUCTION_HOUSE_SHOW")
+        ns.db.lastScan[mat] = kept
+        _G.SalvagerAuctionFrame:Hide()
+        _G.SalvagerBreakdownFrame:Hide()
+        assert.are.equal("", table.concat(found, "\n"))
+    end)
 end)
 
 describe("Windows as tight as their titles with no data at all (SDD 120)", function()
@@ -730,9 +792,9 @@ describe("Windows as tight as their titles with no data at all (SDD 120)", funct
         wow.fire(ns, "ADDON_LOADED", "Salvager")
         wow.fire(ns, "AUCTION_HOUSE_SHOW")
         local found, numbers = {}, {}
-        -- (No Post with no data: nothing in the bags to post. Until 0.4.0 this passed on the Post window the typical
-        -- data's test had left open, a global of the stand-in.)
-        everyWindow(ns, found, numbers, { SalvagerStandFrame = true, SalvagerGearFrame = true, SalvagerPostFrame = true })
+        -- (The Salvager Auction window opens with nothing in the bags too: Sell with its Post off and the reason, Buy
+        -- with its "never scanned" note. Until 0.4.1 the Post window was skipped here: it needed something to post.)
+        everyWindow(ns, found, numbers, { SalvagerStandFrame = true, SalvagerGearFrame = true })
         ratchet.write("layout-empty", numbers)
         assert.are.equal("", table.concat(found, "\n"))
     end)
