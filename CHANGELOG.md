@@ -1,5 +1,27 @@
 # Changelog
 
+## Salvager 0.4.7
+
+Restart the game after this update (a /reload does not load the new files).
+
+### Salvager Auction window
+- The Post window is now the Sell tab of a new window, Salvager Auction. Its Buy tab buys the cheapest units of an
+  item in one click, from the price lines of the last scan: set the quantity (or click a price line), then "Buy
+  cheapest N" with the total cost. Buy is off, with the reason on hover, while the auction house is busy or another
+  purchase is on its way.
+- The window stays open when you leave the auction house; its buttons are off there, with the reason.
+- Materials rows and Arcane Salvager rows have an AH button. It opens the Auction window on Sell when you hold some,
+  else on Buy. It replaces the Post button. The Runed Golden Rod has none: it cannot be bought or sold.
+
+### Material window (Breakdown)
+- At its top, the last auction house scan of the material: seller, price each, units, and units up to that price,
+  with the age of the scan. "Scan <material>" in the footer reads it again at the auction house; "Auction" opens the
+  Auction window for it.
+
+### Books
+- Crafting an Arcane Salvager takes its Vision Dust and Lesser Nether Essence out of your stock at their cost. The
+  Reports books check shows it, and the materials you bought.
+
 ## Salvager 0.4.6
 
 A /reload is enough for this update.
