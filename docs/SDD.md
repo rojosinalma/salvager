@@ -1970,3 +1970,42 @@ kind from all bands (118).
        (`kv.pieces`). `spec/disenchant_spec.lua`: 5 pieces from the mail one by one open it once; closed by hand
        it stays closed through more pieces and ledger events; a new batch after the last one opens it again; a
        /reload with pieces does not; the Options box off never opens it.
+
+131. **Picked rows, Highest at / Lowest at, the Arcane Salvager tab** (0.4.2, the user's brief of 2026-11-28,
+    brief-salvager-tab.md points 1, 1a, 1b, 3, 4; the AH button and the market window come later).
+    - a. Picked rows are no headings. The Charts' picked row and the Disenchant panel's next piece were `group` rows
+       for their band, and `Widgets.SortRows` keeps a group row in place: the rows around it sorted in runs before and
+       after it, so a click on a row re-sorted the list (0.4.0's sort). Now `row.picked` draws the band only and sorts;
+       `group` stays a heading. A group row with `item = true` (a competitor, a material that opens to its events)
+       sorts with its rows under it (`Widgets.FixedRow`). `spec/picked_spec.lua`: every Charts view and column, both
+       ways, a click on each row leaves the order as it was, one picked row; the old code fails it.
+    - b. "Highest at" and "Lowest at" (SDD 128g) are columns 12 and 13 of the Materials tab and window
+       (`Materials.BestCell`): the window's hours, `Prices.BestTime` cached per item and mode until the prices, the
+       settings (the Times option) or the hour change; grey "few data" / "no clear time", sorted last both ways (the
+       sort value is the start hour); the row's hover says how much higher or lower than the day's average, on how
+       many prices and days, on which clock; the titles' help ends with the clock (`ns.TimesNote`, UI.md Data 3). The
+       Materials tables get 139 px wider (the ratchet's Materials widths, on purpose). `Widgets.List` makes 14 cells a
+       row (was 12), the main window 13. `spec/besttimecols_spec.lua`.
+    - c. The main window's third tab, "Arcane Salvager" (`SalvagerTab.lua`, view `salvager` of `UI.lua`): a table of
+       `Data.SALVAGER_ITEMS` in its order (Blueprint, Arcane Salvager, Vision Dust, Lesser Nether Essence, Runed Golden
+       Rod) with Item | Price now (`ns.PriceOf`: the cheapest-N average of a commodity, the cheapest buyout of the
+       Blueprint; "not scanned" / "none listed" in grey; the rod "a tool: not used up", no price, its hover says it
+       binds when picked up) | Age of the price | Highest at | Lowest at; every column sorts, the column chooser and
+       the titles' help as the other tabs. Under it a statement (a `Widgets.List`, `statement`) of one craft from
+       `Prices.Salvager()` (Craft.Summary, nothing computed again): You know the recipe; Craft one (each reagent at
+       your Avg cost or at the price now, which one in its label; the cost to craft one as its total); Price to buy
+       one crafted; Cheaper: craft or buy, by how much (green when crafting saves, red when buying is cheaper); Craft
+       and sell one (the sale price after the cut, less the cost: the profit per craft, the last total) and the profit
+       per stack of 20; without the recipe, the Blueprint's price and the crafts sold to pay it back ("never at these
+       prices" when a craft makes no profit). A cost from the stock's average cost labels it and what uses it "Avg".
+       The statement's title names the character and "at the prices now". The table is as tall as its rows, the
+       statement takes the rest of the height and scrolls when short. The window's width: the table's, the
+       statement's or the controls', the widest.
+    - d. Its Scan is at the right end of the tab's filter row (no filter there): `Prices.ScanSalvager()`, the four
+       items the auction house sells; off with the reason away from the auction house, and while a material scan runs
+       (it searches them too). `SPELLS_CHANGED` / `LEARNED_SPELL_IN_TAB` redraw "You know the recipe".
+    - e. Gates: the tab is in every tight / fit / sim view by its tab; `spec/tight_spec.lua` also draws it in four
+       states (prices or none, the recipe known or not) at both sizes; the sim's `check.sh` runs the same four states
+       (`SimDeals.lua`, `salvtab-<prices|none>-<known|unknown>`). `spec/salvagertab_spec.lua`: the tab order, the rows
+       with and without prices, the statement's lines from Craft.Summary (known, not known, stock costs as Avg, a
+       losing craft in red), Scan off away from the auction house and its four items.
