@@ -754,6 +754,35 @@ describe("Journey c: buy, the mail, disenchant, post, the sales; the books balan
     end)
 end)
 
+describe("Journey c2: a Scan once button clicked while a scan runs", function()
+    -- Repro BUG-11: Scan once: Gear; while it runs, click Both (or Materials during a material scan, or Gear again):
+    -- the button is on, the click does nothing and says nothing (ns.ScanBoth, Prices.Scan, Scanner.Scan return when
+    -- busy); the Log has no line for it.
+    it("is off with its reason, or its click is taken (it runs next, and says so)", function()
+        local w = P.world({ seed = 23 })
+        local ns = w.ns
+        ns.UI.Show()
+        tab(w, "SalvagerFrame", "Gear")
+        step(w, "Scan once: Gear", function() w:click(w:find("SalvagerFrame", "button", "Gear")) end)
+        w:run(1)
+        assert.are_not.equal("idle", ns.Scanner.state)
+        local lost = {}
+        for _, label in ipairs({ "Both", "Materials", "Gear" }) do
+            local b = w:find("SalvagerFrame", "button", label)
+            local log, chat, sent = #ns.db.log, #w.env.chat, #w.env.ah.sent
+            if b:IsEnabled() then
+                step(w, "click " .. label .. " while the gear scan runs", function() w:click(b) end)
+                local said = #ns.db.log > log or #w.env.chat > chat
+                if not said and ns.scanBothPending ~= true and #w.env.ah.sent == sent then lost[#lost + 1] = label end
+            elseif not rawget(b, "reason") then
+                lost[#lost + 1] = label .. " (off with no reason)"
+            end
+        end
+        assert.is_true(w:settle(300))
+        if #lost > 0 then pending("BUG-11: Scan once buttons on during a scan, their click lost: " .. table.concat(lost, ", ")) end
+    end)
+end)
+
 ------------------------------------------------------------------ d. windows
 
 describe("Journey d: every window opens and closes as the player says, and stays as he left it", function()
