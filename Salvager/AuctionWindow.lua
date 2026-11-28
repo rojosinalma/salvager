@@ -362,6 +362,11 @@ function Auction.BuildBuy(win, top)
             .. "|r")))
         d.lines[5]:SetText("Your gold: " .. ns.Money(GetMoney()))
         d.warn:SetText(c and GetMoney() < c.total and "Not enough gold for all of them." or "")
+        -- (A line that grows past LEFT_W wraps: as tall as its lines, so the ones under it move down, UI.md Tables 2.)
+        for _, l in ipairs({ d.lines[1], d.lines[2], d.lines[3], d.lines[4], d.lines[5], d.warn }) do
+            local h = (l:GetText() or "") == "" and 1 or math.ceil(tonumber((l:GetStringHeight())) or 12)
+            if math.abs((tonumber((l:GetHeight())) or 0) - h) >= 1 then l:SetHeight(h) end
+        end
         local e = ns.LastScan.Get(id)
         d.marketLines[1]:SetText(ns.LastScan.Heading(id))
         local lines = 0

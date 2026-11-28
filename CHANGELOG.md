@@ -1,5 +1,28 @@
 # Changelog
 
+## Salvager 0.4.11
+
+A /reload is enough for this update.
+
+### Buying
+- Buy Top and the Buy buttons come on again during scans, and one click buys. Since 0.4.8 they stayed off for a
+  whole Live round or gear check.
+- While the list holds a deal you can buy, the scan waits half a second each time the auction house is ready, so you
+  have time to click. With deals in the list, scans are a little slower; without, the pace is the same.
+- After each Live look, the Buy Top deal is searched again first, so it is current when you click.
+
+### Scanning
+- Play's Gear list no longer grows past Show top. The other rows are hidden, and a higher Show top shows them again.
+- A click on Scan once: Both or Gear while a scan runs is no longer lost: it starts when the scan ends, and the chat
+  says so.
+
+### Fixes
+- The Auction window's Buy tab: a long "Price now" line wraps instead of being cut.
+- The Ledger's Purchases view: the Show list opens inside the window.
+
+### Tests
+- New test runs play the addon like a player, and a random player clicks everything, before every release.
+
 ## Salvager 0.4.10
 
 Restart the game after this update (a /reload does not load the new file).

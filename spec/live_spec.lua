@@ -291,12 +291,18 @@ describe("The Live scan", function()
         end
         assert.are.equal("searching", ns.Scanner.state)
         local from, most = #env.ah.sent, 0
-        run(4, function() most = math.max(most, #ns.Queue.flying) end)
+        -- (While a deal can be bought, each waits the click window after the lock opens too, SDD 137k.)
+        local gap = ns.Queue.CLICK_GAP
+        run(4 + 4 * gap, function() most = math.max(most, #ns.Queue.flying) end)
         run(0.1)                                                     -- (the last one sent is served)
         assert.are.equal(1, most)                                    -- never two in flight
         local list = searches(from)
-        assert.are.equal(5, #list)                                   -- all five in 4 s: about one per opening of the lock
-        for i = 2, #list do assert.is_true(list[i].at - list[i - 1].at >= LOCK - 1e-6) end
+        assert.are.equal(5, #list)                                   -- all five: about one per opening of the lock
+        for i = 2, #list do
+            local dt = list[i].at - list[i - 1].at
+            assert.is_true(dt >= LOCK - 1e-6)
+            assert.is_true(dt <= LOCK + gap + 0.2 + 1e-6, "a search waited " .. dt .. " s")
+        end
         untilRound(1)
         assert.are.equal(5, #ns.Scanner.deals)
     end)
@@ -475,8 +481,18 @@ describe("The Live scan", function()
         assert.is_truthy(logged("1 gear to search first"))
         run(0.2)
         assert.are.equal("looking", ns.Scanner.state)
+        local logFrom = #ns.db.log
         untilRound(3)
-        local list = searches(from)
+        -- (Buy Top's gear, made stale by the look, goes before it: buying first, SDD 137k.)
+        local top = {}
+        for i = logFrom + 1, #ns.db.log do
+            local r = ns.db.log[i]
+            if r.msg:find("Buy Top's gear", 1, true) and r.kv and r.kv.key then top[r.kv.key] = true end
+        end
+        local list = {}
+        for _, x in ipairs(searches(from)) do
+            if not top[ns.KeyString(x.key)] then list[#list + 1] = x end
+        end
         assert.are.equal(a.id, list[1].key.itemID)                   -- searched first
         assert.are.equal(1, dealsOf(a.id))                           -- and shown
         for _, d in ipairs(ns.Scanner.deals) do
