@@ -1,5 +1,20 @@
 # Changelog
 
+## Salvager 0.4.9
+
+Restart the game after this update (a /reload does not load the new file).
+
+### Options
+- The Options are in tabs now: Scanning, Buying, Disenchant, Windows, Data. One setting per row, with a short grey
+  line under it that says what it does.
+- The line "Disenchant trading: ..." at the top of the Options is gone, also in the game's AddOns panel.
+- Sliders for the log lines kept and the days of full records kept, up to Unlimited, with the saved size now and at
+  your setting, and a warning when it gets large. Unmatched purchases still go after 30 days.
+- TSM settings on the Scanning tab: check and fill material prices with TSM, and which TSM prices to use. They are
+  off when TradeSkillMaster is not loaded.
+- "Restore backup" and "Clear history" are on rows of their own, apart from each other. A setting that is off says
+  why on hover.
+
 ## Salvager 0.4.8
 
 Restart the game after this update (a /reload does not load the new file).
