@@ -143,15 +143,16 @@ local GREY, GOLD = "|cff808080", "|cffffd100"
 
 --- The columns of a last-scan table: sortable by a click (UI.md Tables 10; a list sorted by its price at first).
 function LastScan.Columns()
+    -- (The seller first: the row's label, the column that takes the spare width, Tables 2.)
     return {
+        { "Seller", 100, help = { "Seller", "Who lists it, as the auction house names them: Unknown seller where it "
+            .. "gave no name. You = your own auctions." } },
         { "Price each", 90, "RIGHT", help = { "Price each", "One price line of the last scan: the game shows the "
             .. "auctions of one price as one line." } },
         { "Units", 60, "RIGHT", help = { "Units", "The other sellers' units at that price: the ones you can buy.",
             "\"+N yours\": your own units at that price too (you cannot buy them)." } },
         { "Units up to here", 100, "RIGHT", help = { "Units up to here", "The other sellers' units at this price or "
             .. "cheaper, at the last scan: what a purchase of that many costs at most this price each." } },
-        { "Seller", 100, help = { "Seller", "Who lists it, as the auction house names them: Unknown seller where it "
-            .. "gave no name. You = your own auctions." } },
     }
 end
 
@@ -183,9 +184,9 @@ function LastScan.Rows(itemID, scanHint)
     for _, l in ipairs(LastScan.Ladder(itemID)) do
         local seller = LastScan.SellerText(l)
         rows[#rows + 1] = {
-            cells = { ns.Money(l.p), (l.q > 0 and tostring(l.q) or "") .. (l.mine > 0 and
-                ((l.q > 0 and " " or "") .. GREY .. "+" .. l.mine .. " yours|r") or ""), tostring(l.upTo), seller },
-            sort = { l.p, l.q, l.upTo, (seller:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) },
+            cells = { seller, ns.Money(l.p), (l.q > 0 and tostring(l.q) or "") .. (l.mine > 0 and
+                ((l.q > 0 and " " or "") .. GREY .. "+" .. l.mine .. " yours|r") or ""), tostring(l.upTo) },
+            sort = { (seller:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), l.p, l.q, l.upTo },
         }
     end
     if #rows == 0 then

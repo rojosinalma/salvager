@@ -70,7 +70,14 @@ local function build()
     }
     for _, t in ipairs(TABS) do
         local key = t[1]
-        local b = W.Tab(tabBar, t[2], function() Auction.Select(key) end, t[3])
+        local b = W.Tab(tabBar, t[2], function()
+            Auction.Select(key)
+            -- Sell at the auction house with some in the bags: its price is searched now, as the Post button does.
+            local id = Auction.itemID
+            if key == "sell" and id and ns.Queue.open and Auction.CanSell(id) and ns.Post.BagCount(id) > 0 then
+                ns.Post.Open(id)
+            end
+        end, t[3])
         tabBar:Add(b, 72)
         tabs[key] = b
     end
@@ -311,7 +318,7 @@ function Auction.BuildBuy(win, top)
         for _, row in ipairs(rows) do
             if row.sort and x.commodity then
                 row.onClick = function()
-                    d.qty:SetText(tostring(row.sort[3]))
+                    d.qty:SetText(tostring(row.sort[4]))
                     p.refresh()
                 end
             end

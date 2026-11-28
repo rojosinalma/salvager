@@ -397,7 +397,7 @@ local function recalc()
         if row.pick then
             row.onClick = function()
                 d.price:Set(row.pick)
-                d.confirm = nil
+                d.confirm = false
                 recalc()
             end
         end
@@ -409,7 +409,9 @@ local function recalc()
     d.toEven:SetEnabled(s.breakEven ~= nil)
     d.toLowest:SetEnabled(s.lowest ~= nil)
     local blocked = Post.Blocked()
-    if not blocked then
+    if not ns.Auction.CanSell(id) then
+        blocked = "Post lists items sold by the unit (materials, the Arcane Salvager): this one is sold as single auctions."
+    elseif not blocked then
         if bags < 1 then blocked = "None in your bags."
         elseif qty < 1 or qty > bags then blocked = string.format("Type a quantity from 1 to %d (in your bags).", bags)
         elseif price < 1 then blocked = "Type a price." end
@@ -441,7 +443,7 @@ function Post.BuildPanel(w, top)
     d.qty:SetJustifyH("RIGHT")
     d.qty:SetTextInsets(2, 4, 0, 0)
     d.qty:SetPoint("LEFT", qLabel, "LEFT", 80, 0)
-    d.qty:SetScript("OnTextChanged", function(_, user) if user then d.confirm = nil recalc() end end)
+    d.qty:SetScript("OnTextChanged", function(_, user) if user then d.confirm = false recalc() end end)
     d.qty:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     d.bags = W.Label(d, "", "GameFontHighlightSmall")
     d.bags:SetPoint("LEFT", d.qty, "RIGHT", 10, 0)
@@ -450,7 +452,7 @@ function Post.BuildPanel(w, top)
     pLabel:SetPoint("TOPLEFT", qLabel, "BOTTOMLEFT", 0, -16)
     d.price = W.Money(d, function() recalc() end)
     d.price:SetPoint("LEFT", pLabel, "LEFT", 74, 0)
-    d.price.onTyping = function() d.confirm = nil recalc() end
+    d.price.onTyping = function() d.confirm = false recalc() end
 
     local dLabel = W.Label(d, "Duration")
     dLabel:SetPoint("TOPLEFT", pLabel, "BOTTOMLEFT", 0, -16)
@@ -461,7 +463,7 @@ function Post.BuildPanel(w, top)
         function(v)
             ns.db.settings.postDuration = v
             d.duration:Close()
-            d.confirm = nil
+            d.confirm = false
             recalc()
         end, "How long the auction lasts: a longer one costs a larger deposit.", "Duration", nil, true)
     d.duration:SetPoint("LEFT", dLabel, "LEFT", 76, 0)
@@ -528,12 +530,12 @@ function Post.BuildPanel(w, top)
     d.footer = footer
     d.toLowest = W.Button(footer, "Undercut lowest", 120, function()
         local s = Post.Suggest(d.itemID)
-        if s.lowest then d.price:Set(math.max(1, s.lowest - 1)) d.confirm = nil recalc() end
+        if s.lowest then d.price:Set(math.max(1, s.lowest - 1)) d.confirm = false recalc() end
     end, "Sets the price to 1 copper under the cheapest listing: yours sells first.")
     footer:Add(d.toLowest, 120)
     d.toEven = W.Button(footer, "Break-even", 100, function()
         local s = Post.Suggest(d.itemID)
-        if s.breakEven then d.price:Set(s.breakEven) d.confirm = nil recalc() end
+        if s.breakEven then d.price:Set(s.breakEven) d.confirm = false recalc() end
     end, "Sets the price to your break-even: no loss, but everything cheaper sells before yours.")
     footer:Add(d.toEven, 100, 6)
 
@@ -566,7 +568,9 @@ function Post.BuildPanel(w, top)
     -- (A post not answered yet is no longer followed once the window is gone: AuctionWindow.lua.)
     d:Hide()
     footer:Hide()
-    return { frame = d, footer = footer, list = d.list, extraNeed = extraNeed, refresh = recalc }
+    -- (The window shows another item: the tab takes it, with the last price, until its search comes.)
+    local function setItem(itemID) if d.itemID ~= itemID then Post.Prepare(itemID, true) end end
+    return { frame = d, footer = footer, list = d.list, extraNeed = extraNeed, refresh = recalc, setItem = setItem }
 end
 
 -- The Post button follows a purchase on its way, and a post that got no answer.
@@ -580,16 +584,21 @@ ns.OnTick(function()
     end
 end)
 
-local function show(itemID, stale)
+--- Fills the Sell tab for an item: the suggested price, the bags' count (`stale`: the price was not searched now).
+function Post.Prepare(itemID, stale)
     ns.Auction.Frame()
     local s = Post.Suggest(itemID)
-    d.itemID, d.stale, d.confirm = itemID, stale, nil
+    d.itemID, d.stale, d.confirm = itemID, stale and true or false, false
     d.market, d.otherMarket = Post.Market(itemID), nil
     d.icon:SetTexture(W.IconOf(itemID))
     d.name:SetText(ns.MaterialName(itemID))
     d.qty:SetText(tostring(Post.BagCount(itemID)))
     d.price:Set(s.price)
     d.duration:Update()
+end
+
+local function show(itemID, stale)
+    Post.Prepare(itemID, stale)
     ns.Auction.ShowTab(itemID, "sell")
     recalc()
 end
@@ -597,8 +606,8 @@ end
 --- The Post button of a material: gets its price now, then opens the Sell tab. Away from the auction house, or with
 --- none in the bags, the tab opens at once with the last price, its Post button off with the reason.
 function Post.Open(itemID)
-    if not ns.Auction.CanSell(itemID) then return end
-    if not ns.Queue.open or Post.BagCount(itemID) < 1 then show(itemID, true) return end
+    if not ns.Auction.Is(itemID) then return end
+    if not (ns.Auction.CanSell(itemID) and ns.Queue.open and Post.BagCount(itemID) > 0) then show(itemID, true) return end
     if Post.loading[itemID] then return end
     Post.loading[itemID] = true
     ns.Log("DEBUG", "post", "getting the price of " .. ns.MaterialName(itemID), { item = itemID })

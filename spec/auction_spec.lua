@@ -49,27 +49,27 @@ describe("The Breakdown window's last scan (SDD 132)", function()
         assert.are.equal("Scan Soul Dust", scan.button:GetText())
         local rows = cellsOf(scan.list)
         assert.are.equal(2, #rows)
-        assert.are.equal(ns.Money(480), rows[1][1])
-        assert.are.equal("20", rows[1][2])
+        assert.are.equal("Unknown seller", rows[1][1])
+        assert.are.equal(ns.Money(480), rows[1][2])
         assert.are.equal("20", rows[1][3])
-        assert.are.equal("Unknown seller", rows[1][4])
-        assert.is_truthy(rows[2][2]:find("5", 1, true) and rows[2][2]:find("+3 yours", 1, true))
-        assert.are.equal("25", rows[2][3])
-        assert.is_truthy(rows[2][4]:find("Thrallbank", 1, true) and rows[2][4]:find("You", 1, true))
+        assert.are.equal("20", rows[1][4])
+        assert.is_truthy(rows[2][1]:find("Thrallbank", 1, true) and rows[2][1]:find("You", 1, true))
+        assert.is_truthy(rows[2][3]:find("5", 1, true) and rows[2][3]:find("+3 yours", 1, true))
+        assert.are.equal("25", rows[2][4])
         assert.is_truthy(scan.title:GetText():find("last scan now", 1, true))
         assert.are.equal(480, ns.db.prices[DUST].lo)          -- the material's price follows the answer
         -- Its age in the heading, live.
         env.clock = env.clock + 600
         wow.tick(ns, 0.2)
         assert.is_truthy(scan.title:GetText():find("last scan 10 min ago", 1, true))
-        -- Sortable by a click on a title (UI.md Tables 10): the dearest first.
-        assert.is_true(scan.list:Sortable(1))
-        scan.list:SortBy(1)
+        -- Sortable by a click on a title (UI.md Tables 10): Price each, the dearest first, then the cheapest.
+        assert.is_true(scan.list:Sortable(2))
+        scan.list:SortBy(2)
         scan.list:Refresh()
-        local first = cellsOf(scan.list)[1][1]
-        scan.list:SortBy(1)
+        assert.are.equal(ns.Money(520), cellsOf(scan.list)[1][2])
+        scan.list:SortBy(2)
         scan.list:Refresh()
-        assert.are_not.equal(first, cellsOf(scan.list)[1][1])
+        assert.are.equal(ns.Money(480), cellsOf(scan.list)[1][2])
         ns.db.sorts = nil
     end)
 
@@ -142,6 +142,25 @@ describe("The Salvager Auction window (SDD 132)", function()
         ns.Auction.Open(VD)
         assert.are.equal("buy", ns.Auction.tab)
         env.bags[VD] = 6
+    end)
+
+    it("fills the Sell tab when its tab is clicked after Buy; the Blueprint cannot be posted, with the reason", function()
+        ns.Auction.Open(VD, "buy")
+        local tab
+        for _, c in ipairs(_G.SalvagerAuctionFrame._children) do
+            for _, b in ipairs(c._children or {}) do if rawget(b, "uiKind") == "tab" and b.text == "Sell" then tab = b end end
+        end
+        assert.is_table(tab)
+        tab:Click()
+        answer(2)
+        assert.are.equal("sell", ns.Auction.tab)
+        assert.are.equal("Vision Dust", sell.name:GetText())
+        assert.are.equal("6", sell.qty:GetText())
+        ns.Auction.Open(BLUEPRINT, "sell")
+        assert.are.equal("sell", ns.Auction.tab)
+        assert.is_false(sell.post:IsEnabled())
+        assert.is_truthy(rawget(sell.post, "reason"):find("single auctions", 1, true))
+        ns.Auction.Open(VD, "buy")
     end)
 
     it("shows the last scan's price lines and what the cheapest N cost; one click buys them, into stock", function()

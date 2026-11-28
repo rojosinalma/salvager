@@ -67,6 +67,13 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    makes a deleted one again.
 6. **Materials** shows price, stock, average cost and break-even. **Post** sells what is in your bags at
    1 copper under the lowest listing; a warning sign shows when that is below your break-even.
+   **Post** opens the **Salvager Auction** window on its **Sell** tab; its **Buy** tab buys the cheapest units of
+   the item at the price lines of the last scan: type how many, one click on "Buy cheapest N" buys them (it says why
+   when it cannot: the auction house is busy, another purchase is on its way). What you buy goes into your stock at
+   what it cost. A click on a material opens its **Breakdown**: at its top the last auction house scan of it (each
+   price line, its sellers, yours marked, how old the scan is); **Scan <material>** searches it again, **Auction**
+   opens the Salvager Auction window for it. Crafting an Arcane Salvager takes its Vision Dust and Lesser Nether
+   Essence out of your stock at their cost; the Reports' books check shows it.
    **Pop out** moves the materials list to a window of its own; close it to put the list back.
    **Limits** shows the buy limit per item level band for armor and weapons.
       A click on a column's title sorts the table by it (again: the other way round).

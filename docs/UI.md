@@ -146,6 +146,11 @@ reply must say so.
     per line. Its smallest width (560) is its filter row's. A message is one short sentence in the player's words:
     names, never IDs (the IDs are in its data).
 
+19. A last-scan table (the Breakdown window's top, the Auction window's Buy tab, SDD 132): Seller | Price each | Units
+    | Units up to here, cheapest first and sortable; the age of the scan in the heading ("Auction house  last scan 3
+    min ago", live); your units at a price as "+N yours" and "You" among its sellers. Never scanned: "No scan of
+    <material> yet: click Scan <material> at the auction house."
+
 ## Statements
 
 1. The heading says what it is, for which character and for which time.
@@ -215,6 +220,10 @@ reply must say so.
     disenchant window opens seemingly random after I close it"). Closed by the player, it stays closed until that
     event is over (the Disenchant panel: until the batch is done, SDD 130); a /reload never opens it; an Options box
     turns the opening off; opened by hand it always opens. Each opening by itself is one Log line with its reason.
+
+12. The Salvager Auction window (SDD 132): one item, tabs Sell (the Post form) and Buy, opened by one function,
+    `ns.Auction.Open(itemID, "sell" | "buy")` (no tab: Sell when you hold some, else Buy). It stays open away from the
+    auction house; Post, Buy and the searches are off there, with the reason.
 
 ## Data
 
