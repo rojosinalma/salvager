@@ -74,9 +74,8 @@ flipping is out of scope for now.
    lost on expired or cancelled auctions are tracked (70d) and counted in the forecast (96).
 8. **Opening stock** is entered by hand (`/salv stock`).
 9. **Buying** needs one click per auction (`PlaceBid` needs a hardware event). Nothing buys on its own.
-10. **Search pacing:** one search at a time, gated by `IsThrottledMessageSystemReady`; an item the client
-    already holds results for is refreshed, never searched again (a second search never answers). Since 0.4.1 the
-    Live scan's searches overlap: up to 3 in flight, each on its own clock (122d).
+10. **Search pacing:** (Replaced 2026-11-28 by 137, Requests.) Kept fact: an item the client already holds results
+    for is refreshed, never searched again (a second search never answers).
 11. **Gear scan:** one browse pass per quality and gear type (so both are known without asking the game),
     every page read. The auction house does **not** return browse results in price order on Forever
     (measured 2026-11-25: stops triggered at random pages), so there is no early stop by price. Each row is
@@ -307,18 +306,12 @@ flipping is out of scope for now.
     and Sold (sales whose money is not collected yet, with a countdown). "History" lists the sales whose mail
     was taken. The game keeps a sold auction in its own list until the money is mailed; the addon shows it
     as a sale, not as an auction.
-65. **A Buy click always buys** (the user's rule: a deal is lost if it waits). Nothing ever asks the player to
-    wait or click again. With the auction house free the purchase is sent in the click. With it busy
-    (`IsThrottledMessageSystemReady` false) a purchase sent now is lost with no answer and no event (measured
-    2026-11-26, 03:17: five such clicks, "no answer in 10s"), so it is sent on the next
-    `AUCTION_HOUSE_THROTTLED_SYSTEM_READY`, ahead of the whole queue, one purchase per "ready" (only while the game
-    allows a purchase without a click; with `buyResendBlocked`, the click waits and its Buy says "Buy now", 105). To
-    keep the line free, the scan holds while a purchase is on its way or a click waits (105; the hold for the mouse
-    position, 0.3.134–0.3.141, is gone: 105b). A purchase the auction house reports as dropped is sent again by the addon when the
-    auction house is ready (`AUCTION_HOUSE_THROTTLED_SYSTEM_READY`), ahead of every search and page, up to 3
-    times. `PlaceBid` is documented as restricted, so the game may refuse a purchase that is not from a click:
-    on `ADDON_ACTION_BLOCKED`/`FORBIDDEN` for Salvager, `SalvagerDB.buyResendBlocked` is set, resends stop for
-    good, and a dropped purchase frees its row instead. Not yet measured in the game.
+65. **A Buy click always buys** (the user's rule: a deal is lost if it waits). (The sending part replaced 2026-11-28
+    by 137d, Requests: every purchase goes out in its click through the gate, only with the lock open.) Kept facts:
+    a purchase sent while the auction house is busy (`IsThrottledMessageSystemReady` false) is lost with no answer and
+    no event (measured 2026-11-26 03:17: five such clicks, "no answer in 10s"); `PlaceBid` is restricted: on
+    `ADDON_ACTION_BLOCKED`/`FORBIDDEN` for Salvager `SalvagerDB.buyResendBlocked` is set and nothing is sent again
+    without a click.
 66. **An item's own quality decides its value, not the browse it came in.** Measured 2026-11-26 03:15: the
     uncommon browse stalled, the rare pass started, and late uncommon pages were judged as rare (an uncommon
     headband valued at one Large Radiant Shard, 2g 23s instead of 72s). `judge` drops an item whose known
@@ -865,7 +858,9 @@ flipping is out of scope for now.
     `FIT_DEBUG=1` lists the columns left out. 0.3.136 (107): at the default size no table leaves a column out (on a
     1920 wide screen); at the smallest size one may, and then its note must show.
 
-105. **Purchases during a scan** (0.3.134, the user, after nine lost clicks on 2026-11-26 23:29–23:30). Measured in
+105. **Purchases during a scan** (0.3.134, the user, after nine lost clicks on 2026-11-26 23:29–23:30). (Its
+    sending and holding rules are part of 137, Requests, since 2026-11-28; the measured facts and the rules a, c–h,
+    j–n stay as written; b and i are replaced by 137h.) Measured in
     the log of that day: 1 purchase of 147 went through when clicked after a gear scan had sent its browse and
     before the item was searched again; the clicks of 23:29:14–23:30:06 (during the Rare Weapons browse, and after
     it before Azure Silk Hood was searched again) got no answer, and every click after the hood's search at
@@ -1575,7 +1570,8 @@ kind from all bands (118).
     `reasons`. `spec/ratchet_spec.lua` proves it: a column made 40 px wider fails the check, the baseline does not move
     to it without ALLOW_WORSE. The sim gate keeps its own baseline beside the tool (`ratchet.json` there, local).
 
-122. **The Live scan: Play keeps scanning and a Buy click goes through at once** (0.4.1, the user, 2026-11-28: "scans
+122. **The Live scan: Play keeps scanning and a Buy click goes through at once** (0.4.1; its requests, b, d's "3 in
+    flight" and e's holds are part of 137, Requests, since 2026-11-28; the user, 2026-11-28: "scans
     run continuously AND a Buy click goes through at once, as with ForeverForge Auction"). Before: a round of Play read
     every page of up to 6 browses (Uncommon Armor alone about 20 800 listings, 42–48 pages, 33–45 s), then up to 60 item
     searches (about 50 s); the auction house was busy almost all the time (251 of 576 Buy clicks found it busy), every
@@ -2226,6 +2222,17 @@ kind from all bands (118).
        event without a filter change (a window opened) only re-sorts the rows.
     - d. `spec/live_spec.lua`: 0 → 20 → 15 % shows the 16.5 % deal again with no request; the stale case searched
        first in a round that starts at once; a hidden deal never bought by any button.
+    - d0. One sender (phase 3): `Queue.lua` is the only file that names a C_AuctionHouse send function
+       (`spec/requests_spec.lua` scans the source for the client's 26 of them, AuctionHouseDocumentation.lua). What the
+       player clicks goes through the gate's own functions, sent in the click (the game needs its hardware event, so
+       none is ever held for a later tick), and only with the lock open, else refused with one reason (`Queue.BUSY`;
+       the buttons follow the lock, UI.md Actions 2): `Queue.PlaceBid` (Gear Buy, Buy Top, Gear Details, the Auction
+       window's Buy), `Queue.StartCommoditiesPurchase`, `Queue.ConfirmCommoditiesPurchase` (in its price event),
+       `Queue.CancelCommoditiesPurchase`, `Queue.PostCommodity` (and its confirmation), `Queue.CancelAuction`
+       (`Queue.OnCancelAuction` hooks every cancel). Each is counted, and until its answer (PURCHASE_COMPLETED,
+       COMMODITY_PRICE_UPDATED/UNAVAILABLE, COMMODITY_PURCHASE_SUCCEEDED/FAILED, AUCTION_CREATED, SHOW_ERROR) or its
+       clock (3 s; a commodity price 2 s) the scan's messages wait. Only the old automatic resend of a purchase (65,
+       when the game allows it) is sent whatever the lock says.
     - e. The gate (`Queue.lua`): every scan message goes through it: item and commodity searches, your auctions, the
        browses (the Live looks, the full scan's passes) and their next pages. One message in flight (`MAX_IN_FLIGHT`
        1; only the search a Buy click waits for may go past one in flight). The next one goes when the one before is
