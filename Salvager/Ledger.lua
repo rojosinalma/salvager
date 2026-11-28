@@ -323,6 +323,9 @@ local function withdraw(state, matID, count)
     return cost, tracked
 end
 
+--- Takes `count` units of a material out of stock as withdraw does (a craft's reagents, Crafted.lua, SDD 132).
+function Ledger.Take(state, matID, count) return withdraw(state, matID, count) end
+
 --- Puts what a disenchant with a known cost gave into its band's pool: its cost, its units and their value
 --- (`vals`, after the cut). The band's unsold units are shared again with it.
 local function pool(state, key, cost, got, vals)
@@ -753,15 +756,17 @@ end
 --- (`bought`, SDD 128), plus `other` (the cost of known units that came or went outside the records: opening stock, a
 --- cleared history, units gone with no record), is the cost of every booked sale plus the cost of the stock, to the
 --- copper. `off` = what is not explained (0 when they hold).
---- @return table { paid, bought, other, sold (booked sale cost), stock, off }
+--- `crafted`: the reagents' cost of the Arcane Salvagers crafted (Crafted.lua, SDD 132), out of stock.
+--- @return table { paid, bought, other, sold (booked sale cost), stock, crafted, off }
 function Ledger.Books(state)
     local sold, stock = 0, 0
     for _, x in ipairs(state.sales) do sold = sold + (x.cost or 0) end
     for _, b in ipairs(state.archive and state.archive.s or {}) do sold = sold + (b.cost or 0) end
     for _, x in pairs(state.stock) do stock = stock + (x.cost or 0) end
     local paid, bought, other = Ledger.Paid(state), Ledger.MaterialsBought(state), state.other or 0
-    return { paid = paid, bought = bought, other = other, sold = sold, stock = stock,
-        off = paid + bought + other - sold - stock }
+    local crafted = state.crafted or 0
+    return { paid = paid, bought = bought, other = other, sold = sold, stock = stock, crafted = crafted,
+        off = paid + bought + other - sold - stock - crafted }
 end
 
 --- Opens the books' `other` once on a ledger from before it was kept: what the books hold beyond what was paid
@@ -1937,6 +1942,16 @@ Ledger.DAY_DAYS = 60        -- rolled-up records kept per day (and per item) thi
 Ledger.PERIOD_DAYS = 30
 Ledger.PERIOD_KEEP = 365    -- periods older than this merge into one bucket per band (their weight by age is < 0.03 %)
 
+--- The bounds of the full records for the Options' "Days kept in full" (`days`, SDD 133; nil: FULL_DAYS; 0:
+--- unlimited): the days, and the most records of one kind, MAX_FULL for 30 days and as many more per day for a longer
+--- setting (so the count does not roll up early what the days keep at the same pace). Unlimited: false, false (never
+--- rolled up). @return number|false days, number|false most records
+function Ledger.FullBounds(days)
+    if days == nil then days = Ledger.FULL_DAYS end
+    if days <= 0 then return false, false end
+    return days, math.max(Ledger.MAX_FULL, math.ceil(Ledger.MAX_FULL * days / Ledger.FULL_DAYS))
+end
+
 local function dayOf(t) return math.floor((t or 0) / 86400) end
 
 -- Rounded for the rolled-up samples: a sell price ratio to 0.001 (0.01 per period), a time to sell to the second
@@ -2035,7 +2050,8 @@ local function file(list, index, k, b, merge)
     end
 end
 
---- Rolls up what is older than FULL_DAYS (SDD 126), once at load and every hour: disenchants into one bucket per day,
+--- Rolls up what is older than FULL_DAYS (SDD 126; `opts.fullDays` and `opts.maxFull`, the Options', SDD 133), once at
+--- load and every hour: disenchants into one bucket per day,
 --- band, Salvager or not and item (`archive.d`), settled sales into one per day, material and kind (`archive.s`), with
 --- every total the Reports, the Accuracy, the Odds, the Breakdown and the statement read, and what the learning reads
 --- (results per quantity, sell price ratios, times to sell, deposits lost) with their weight by age kept as `e`
@@ -2050,13 +2066,17 @@ function Ledger.Archive(state, now, opts)
     local A = state.archive or Ledger.NewArchive()
     state.archive = A
     local rep = { disenchants = 0, sales = 0, posts = 0, merged = 0 }
-    local C = now - Ledger.FULL_DAYS * 86400
+    -- (opts.fullDays, opts.maxFull: the Options' bounds, Ledger.FullBounds; false = none; nil = the defaults.)
+    local days, most = opts.fullDays, opts.maxFull
+    if days == nil then days = Ledger.FULL_DAYS end
+    if most == nil then most = Ledger.MAX_FULL end
+    local C = days and (now - days * 86400) or 0
     for _, list in ipairs({ state.disenchants, state.sales, posted }) do
-        if #list > Ledger.MAX_FULL then
+        if most and #list > most then
             local ts = {}
             for i, r in ipairs(list) do ts[i] = r.t or 0 end
             table.sort(ts)
-            if ts[#ts - Ledger.MAX_FULL + 1] > C then C, rep.early = ts[#ts - Ledger.MAX_FULL + 1], true end
+            if ts[#ts - most + 1] > C then C, rep.early = ts[#ts - most + 1], true end
         end
     end
     C = math.max(C, A.upTo or 0)

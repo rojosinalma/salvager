@@ -111,6 +111,19 @@ local function newMethods()
         end,
         GetDrawLayer = function(self) return rawget(self, "layer") end,
         GetScale = function() return 1 end,
+        -- A slider, as the client's: the value stays in its range, and a change fires OnValueChanged.
+        SetMinMaxValues = function(self, lo, hi) self.range = { lo, hi } end,
+        GetMinMaxValues = function(self) local r = rawget(self, "range") or { 0, 0 } return r[1], r[2] end,
+        SetValue = function(self, v)
+            local r = rawget(self, "range")
+            if r then v = math.max(r[1], math.min(r[2], v)) end
+            if v == rawget(self, "value") then return end
+            self.value = v
+            if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, v, false) end
+        end,
+        GetValue = function(self) return rawget(self, "value") or 0 end,
+        -- A button's art while disabled (the Options' check boxes keep their box, SDD 133).
+        SetDisabledTexture = function(self, t) self.disabledTexture = t end,
         -- What an edit box takes from the keyboard (spec/player.lua types into it as the client would).
         SetNumeric = function(self, on) rawset(self, "numeric", on and true or false) end,
         IsNumeric = function(self) return rawget(self, "numeric") or false end,

@@ -1058,7 +1058,7 @@ describe("Salvager scan safety", function()
         ns.Scanner.Scan()
         ns.Queue.Add({ commodity = 11083, onResult = function() end, onFail = function() end })
         wow.tick(ns, 1)
-        assert.is_nil(ns.Queue.current)
+        assert.are.equal("browse", ns.Queue.current.kind)   -- (the browse waits for its page; the search for both)
         ns.Scanner.Stop()
         env.ah.fullBrowse = true
     end)
@@ -1282,10 +1282,13 @@ describe("Salvager scan safety", function()
         ns.Scanner.Stop()
         env.ah.fullBrowse = false
         ns.Scanner.Scan()
+        wow.tick(ns, 1.5)                                          -- (the quiet after an earlier click is over)
+        assert.are.equal("browse", env.ah.sent[#env.ah.sent].kind)
         local deal = { auctionID = 991, buyout = 100, itemID = 2000, value = 200, profit = 100 }
         ns.Scanner.Buy(deal)
         local sent = #env.ah.sent
         wow.fire(ns, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")       -- a page came: the next one is not asked for yet
+        wow.tick(ns, 0.5)
         assert.are.equal(sent, #env.ah.sent)
         wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", 991)
         wow.tick(ns, 1.5)                                          -- the purchase is done, and the quiet second is over
@@ -1770,23 +1773,25 @@ describe("Salvager posting", function()
         ns.UI.Refresh()
         assert.are.equal("deals", ns.UI.view)              -- the main window gave up the list
         assert.is_true(ns.Scanner.auto)
-        -- The window's row for the dust has a Post button.
+        -- The window's row for the dust has an AH button (the Auction window on Sell: some in the bags, SDD 132).
         local posted
         for _, fr in ipairs(env.frames) do
             local data = rawget(fr, "data")
             if data and data.itemID == DUST and data.action then posted = data.action end
         end
         assert.is_table(posted)
-        assert.are.equal("Post", posted.text)
+        assert.are.equal("AH", posted.text)
         assert.is_true(posted.enabled)
-        -- A material you have none of still has its button, switched off.
+        assert.is_truthy(posted.tip:find("on Sell", 1, true))
+        -- A material you have none of: its AH button opens the Auction window on Buy.
         local none
         for _, fr in ipairs(env.frames) do
             local data = rawget(fr, "data")
             if data and data.itemID == 11137 and data.action then none = data.action end
         end
         assert.is_table(none)
-        assert.is_false(none.enabled)
+        assert.is_true(none.enabled)
+        assert.is_truthy(none.tip:find("on Buy", 1, true))
         _G.SalvagerMaterialsFrame:Hide()                   -- closed with its X
         _G.SalvagerMaterialsFrame.scripts.OnHide()
         assert.is_false(ns.Materials.IsPoppedOut())
@@ -2597,8 +2602,8 @@ describe("Salvager column chooser", function()
         assert.is_table(mats)
         assert.is_true(mats.chooser:IsShown())
         mats.chooser:Click()
-        assert.is_truthy(check(mats.chooser, "Post"))               -- the buttons' column, greyed
-        assert.is_false(check(mats.chooser, "Post"):IsEnabled())
+        assert.is_truthy(check(mats.chooser, "AH"))                 -- the buttons' column, greyed
+        assert.is_false(check(mats.chooser, "AH"):IsEnabled())
         mats.chooser:Click()
         ns.Materials.PutBack()
         -- The Ledger's tables, each view.
