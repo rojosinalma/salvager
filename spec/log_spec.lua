@@ -107,10 +107,10 @@ describe("The log", function()
     end)
 
     it("is bounded, and says what its bound dropped", function()
-        local max = Book.MAX
-        Book.MAX = 20
+        local max = ns.db.settings.logLines
+        ns.db.settings.logLines = 20                                -- (Options, Data, Log lines kept)
         for i = 1, 30 do ns.Log("DEBUG", "search", "line " .. i) end
-        Book.MAX = max
+        ns.db.settings.logLines = max
         assert.is_true(#ns.db.log <= 21)
         assert.are.equal("line 30", ns.db.log[#ns.db.log].msg)
         local dropLine

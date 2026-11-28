@@ -26,8 +26,8 @@ reply must say so.
    filter row; the content; the footer (totals, status, the window's actions). A view's summary line is with its
    content, under the tabs, never above them.
 2. Each kind of control has one look, from one widget, and no other kind uses it: tab (`Widgets.Tab`), subtab
-   (`Widgets.Subtab`), dropdown with its arrow (`Widgets.Dropdown`), check box (`Widgets.Check`), action button (the
-   red button, `Widgets.Button`). A tab or a dropdown is never a red button. Rows are made with `Widgets.Bar`.
+   (`Widgets.Subtab`), dropdown with its arrow (`Widgets.Dropdown`), check box (`Widgets.Check`), slider (`Widgets.Slider`,
+   the Options' numbers), action button (the red button, `Widgets.Button`). A tab or a dropdown is never a red button. Rows are made with `Widgets.Bar`.
    Choices (the user, 2026-11-28): a check box is only (a) a row of a dropdown of many choices (Gear, Quality, Bands,
    the Options' Disenchant filter) or (b) a lone on/off setting outside a dropdown ("Only materials with my data",
    "Cautious", "Arcane Salvager", the Options' check boxes). Picking one of several values is a one-choice dropdown
@@ -63,6 +63,12 @@ reply must say so.
     tab, subtab or dropdown with the red button's art).
 15. Start and stop of one thing is one toggle button: the play arrow while it is off, the stop square while it runs;
     its tooltip says what the click does (the main window's scans, the Ledger's repeated undercut check).
+16. Settings (the Options, the user 2026-11-28, SDD 131): in tabs by subject, a heading per group; one row per
+    setting: its name at the left (one column of names per tab), its control in the next column (a check box there
+    without a text of its own, as in the game's settings), and one grey line under it that says what it does; the
+    rest is its help on hover (Words 4). A number is a slider (`Widgets.Slider`: its value in words next to it; the
+    right end "Unlimited" or "Never" where none is a choice, the left end "Off"), or a one-choice dropdown; a number
+    box only for an exact value (item levels, required levels, copper). No line about what the addon is.
 
 ## Tables
 
@@ -107,7 +113,7 @@ reply must say so.
 5. A marker that belongs to a row (your price, your break-even) is on that row, not on a line
    next to it.
 6. An empty table says why it is empty and what fills it, in full: the note spans the row, never cut.
-7. Money has coin icons, right-aligned. An unusually high average return (Options, "Highlight returns from (%)",
+7. Money has coin icons, right-aligned. An unusually high average return (Options, Buying, "Highlight returns from",
    default 50) tints the Gear row orange with "!" after its buyout and its reason on hover (orange: a warning, as
    everywhere). Every signed number (gold, a profit, a forecast, a gap from a forecast,
    a percent change) is green when it is good (a gain, more than planned) and red when it is bad, with its + or -

@@ -75,8 +75,8 @@ local function newPage(panel, top)
     end
     --- A row: `name`, the `control` (`width` wide) and the grey `hint` lines under it (texts, or font strings the
     --- caller fills: `{ fs }`). `help`: the hover help of the name. `after`: a text right of the control (a slider's
-    --- value), `afterW` wide.
-    function page.Row(_, name, control, width, hints, help, after, afterW)
+    --- value).
+    function page.Row(_, name, control, width, hints, help, after)
         local l = W.Label(page, name, LABEL_FONT)
         l:SetJustifyH("LEFT")
         if help then W.HelpArea(page, l, name, help) end
@@ -85,9 +85,11 @@ local function newPage(panel, top)
             local fs = type(h) == "table" and h[1] or W.Label(page, h, HINT_FONT)
             fs:SetJustifyH("LEFT")
             fs:SetWordWrap(false)
+            -- (An optional line, a warning, takes room only while it has a text.)
+            if type(h) == "table" and h.optional then fs.optional = true end
             lines[#lines + 1] = fs
         end
-        local row = { label = l, control = control, width = width, hints = lines, after = after, afterW = afterW or 0 }
+        local row = { label = l, control = control, width = width, hints = lines, after = after }
         page.items[#page.items + 1] = row
         return row
     end
@@ -114,9 +116,13 @@ local function newPage(panel, top)
                 it.control:SetPoint("LEFT", page, "TOPLEFT", page.column, mid)
                 y = y - ROW_H
                 for _, h in ipairs(it.hints) do
-                    h:ClearAllPoints()
-                    h:SetPoint("TOPLEFT", page, "TOPLEFT", ROW_X, y)
-                    y = y - HINT_H
+                    local on = not (rawget(h, "optional") and (h:GetText() or "") == "")
+                    h:SetShown(on)
+                    if on then
+                        h:ClearAllPoints()
+                        h:SetPoint("TOPLEFT", page, "TOPLEFT", ROW_X, y)
+                        y = y - HINT_H
+                    end
                 end
                 y = y - ROW_GAP
             end
@@ -124,7 +130,18 @@ local function newPage(panel, top)
         end
         page.height = -y
         page:SetHeight(page.height)
+        page.shownLines = page.LinesOn()
         page.Measure()
+    end
+    --- Which optional lines have a text now ("110"): a change places the rows again.
+    function page.LinesOn()
+        local on = {}
+        for _, it in ipairs(page.items) do
+            for _, h in ipairs(it.hints or {}) do
+                if rawget(h, "optional") then on[#on + 1] = (h:GetText() or "") == "" and "0" or "1" end
+            end
+        end
+        return table.concat(on)
     end
     --- The width the widest row needs now (its texts measured as they read now).
     function page.Measure()
@@ -133,9 +150,12 @@ local function newPage(panel, top)
             if it.heading then
                 need = math.max(need, 4 + tw(it.heading:GetText(), "GameFontNormal"))
             else
+                -- (The control as wide as the client made it: the game's dropdown fits its own text.)
                 local w = it.width
-                if type(w) == "function" then w = w() end
-                need = math.max(need, page.column + w + (it.after and (10 + it.afterW) or 0))
+                if type(w) == "function" then w = w() else w = tonumber((it.control:GetWidth())) or w end
+                -- (A slider's value as it reads now: the window follows it while it moves.)
+                local after = it.after and (10 + tw(it.after:GetText() or "", LABEL_FONT)) or 0
+                need = math.max(need, page.column + w + after)
                 for _, h in ipairs(it.hints) do need = math.max(need, ROW_X + tw(h:GetText() or "", HINT_FONT)) end
             end
         end
@@ -194,7 +214,7 @@ local TABS = {
 }
 Options.TABS = TABS
 
-local function scanningTab(page, s)
+local function scanningTab(page, s, refit)
     page:Heading("Gear scan")
     local levels, lw = rangeBoxes(page,
         function() return s.minLevel end, function(n) s.minLevel = math.max(0, math.floor(n)) changed("minLevel", n) end,
@@ -206,60 +226,60 @@ local function scanningTab(page, s)
     page.levels = levels
     local function seconds(v) return v .. " s" end
     local live = W.Slider(page, SLIDER_W, steps(3, 30, 1), function() return s.liveInterval end,
-        function(v) s.liveInterval = math.max(3, v) changed("liveInterval", s.liveInterval) end, seconds, nil,
+        function(v) s.liveInterval = math.max(3, v) changed("liveInterval", s.liveInterval) end, seconds, refit,
         "Play's Live scan: how long it waits after a round before the next one. The auction house is free for your Buy "
             .. "clicks while it waits.", "Rest between Live rounds")
     page:Row("Rest between Live rounds", live, SLIDER_W, { "Play waits this long; your Buy clicks go through meanwhile." },
         "Play's Live scan rests between its rounds. A longer rest leaves the auction house free longer, a shorter one "
-            .. "sees new auctions sooner.", live.valueText, live.valueWidth)
+            .. "sees new auctions sooner.", live.valueText)
     local full = W.Slider(page, SLIDER_W, steps(5, 120, 5), function() return s.autoInterval end,
-        function(v) s.autoInterval = math.max(5, v) changed("autoInterval", s.autoInterval) end, seconds, nil,
+        function(v) s.autoInterval = math.max(5, v) changed("autoInterval", s.autoInterval) end, seconds, refit,
         "When the auction house does not sort the listings by price, Play reads every page instead: this often.",
         "Full round every")
     page:Row("Full round every", full, SLIDER_W, { "When the auction house does not sort by price, Play reads every page." },
         "Play falls back to full rounds where the Live scan cannot work: each reads every page of the gear.",
-        full.valueText, full.valueWidth)
+        full.valueText)
 
     page:Heading("Material prices")
     local rescan = W.Slider(page, SLIDER_W, RESCAN_STEPS, function() return s.priceRescan end,
         function(v) s.priceRescan = v changed("priceRescan", v) end,
-        function(v) return v == 0 and "Never" or (v .. " min") end, nil,
+        function(v) return v == 0 and "Never" or (v .. " min") end, refit,
         "While Play runs, the material prices are scanned again before a gear scan when they are older than this. "
             .. "A material scan takes about 20 seconds. 10 minutes suits prices that move a few percent per hour.",
         "Scan prices again after")
     page:Row("Scan prices again after", rescan, SLIDER_W, { "While Play runs, before a gear scan. A scan takes about 20 s." },
-        "Never: Play does not scan the material prices by itself; Scan once does.", rescan.valueText, rescan.valueWidth)
+        "Never: Play does not scan the material prices by itself; Scan once does.", rescan.valueText)
     local units = W.Slider(page, SLIDER_W, UNIT_STEPS, function() return s.priceUnits end,
         function(v) s.priceUnits = math.max(1, v) changed("priceUnits", s.priceUnits) end,
-        function(v) return v == 1 and "1 unit" or (v .. " units") end, nil,
+        function(v) return v == 1 and "1 unit" or (v .. " units") end, refit,
         "A material's price is the average of this many of the cheapest units listed (your own listings left out). "
             .. "More units = a price that one cheap listing moves less.", "Price from the cheapest")
     page:Row("Price from the cheapest", units, SLIDER_W, { "A material's price: the average of these cheapest units." },
-        "More units = a price that one cheap listing moves less.", units.valueText, units.valueWidth)
+        "More units = a price that one cheap listing moves less.", units.valueText)
     page.sliders = { live = live, full = full, rescan = rescan, units = units }
     for _, sl in pairs(page.sliders) do page.controls[#page.controls + 1] = { refresh = sl.Update } end
 end
 
-local function buyingTab(page, s)
+local function buyingTab(page, s, refit)
     page:Heading("Arcane Salvager")
     local chance = W.Slider(page, SLIDER_W, steps(0, 100, 5), function() return math.floor(s.salvagerChance * 100 + 0.5) end,
         function(v) s.salvagerChance = v / 100 changed("salvagerChance", s.salvagerChance) end,
-        function(v) return v .. "%" end, nil,
+        function(v) return v .. "%" end, refit,
         "Where your results with the Salvager are few, the forecast starts from this chance (community data: 50%). "
             .. "Your own results take over as they grow. " .. ns.LEARNING_LINES[1] .. " " .. ns.LEARNING_LINES[2],
         "Starting chance")
     page:Row("Starting chance", chance, SLIDER_W, { "Of one extra dust or essence, while your own results are few." },
         "The Salvager's extra unit: where your results with it are few, the forecast starts from this chance.",
-        chance.valueText, chance.valueWidth)
+        chance.valueText)
     page:Heading("Gear list")
     local high = W.Slider(page, SLIDER_W, HIGHLIGHT_STEPS, function() return s.highlightReturn end,
         function(v) s.highlightReturn = v changed("highlightReturn", v) end,
-        function(v) return v == 0 and "Off" or (v .. "%") end, nil,
+        function(v) return v == 0 and "Off" or (v .. "%") end, refit,
         "The Gear list marks a deal whose average return is this or more (orange, with \"!\" after its buyout): "
             .. "check it before you buy. Off: no mark.", "Highlight returns from")
     page:Row("Highlight returns from", high, SLIDER_W, { "Such a deal is orange with \"!\" after its buyout: check it first." },
         "An unusually high average return is often a mistake in the data: a price that is old, or an item level read "
-            .. "wrong.", high.valueText, high.valueWidth)
+            .. "wrong.", high.valueText)
     page.sliders = { chance = chance, high = high }
     for _, sl in pairs(page.sliders) do page.controls[#page.controls + 1] = { refresh = sl.Update } end
     page:Heading("Macros")
@@ -443,8 +463,8 @@ local function dataTab(page, s, refit)
         end,
         "The Log window's records: past this many the oldest go first, at the next line. Unlimited: none go; the "
             .. "saved data grows by the log's lines each day.", "Log lines kept")
-    page:Row("Log lines kept", logSlider, SLIDER_W, { "The oldest lines go first.", { logSize }, { logWarn } },
-        "The log is what the addon did (the Log window, /salv log export).", logSlider.valueText, logSlider.valueWidth)
+    page:Row("Log lines kept", logSlider, SLIDER_W, { "The oldest lines go first.", { logSize }, { logWarn, optional = true } },
+        "The log is what the addon did (the Log window, /salv log export).", logSlider.valueText)
     local daySize, dayWarn = W.Label(page, "", HINT_FONT), W.Label(page, "", HINT_FONT)
     local function days(v) return v == 0 and "Unlimited" or (v .. " days") end
     local daySlider = W.Slider(page, SLIDER_W, Options.DAY_STEPS, function() return s.fullDays end,
@@ -465,8 +485,8 @@ local function dataTab(page, s, refit)
             .. "Unlimited: nothing is rolled up. Purchases still waiting for their mail, or never disenchanted, go after "
             .. "30 days whatever this says.", "Days kept in full")
     page:Row("Days kept in full", daySlider, SLIDER_W,
-        { "Older records are rolled up per day: the totals stay.", { daySize }, { dayWarn } },
-        "The full records: your disenchants, sales and posts, one by one.", daySlider.valueText, daySlider.valueWidth)
+        { "Older records are rolled up per day: the totals stay.", { daySize }, { dayWarn, optional = true } },
+        "The full records: your disenchants, sales and posts, one by one.", daySlider.valueText)
     page.logSlider, page.daySlider = logSlider, daySlider
 
     page:Heading("Saved data")
@@ -525,14 +545,26 @@ local function populate(panel, standalone)
     local bar = W.Bar(panel, "tabs"):Place(tabsTop, INSET, INSET)
     panel.tabBar = bar
     local pageTop = tabsTop + 30 + 10
+    local fitting = false
     local function fit()
         local page = panel.pages[panel.tab]
-        if not (standalone and page and page.need) then return end
-        page.Measure()
-        local width = math.max(W.ControlsWidth(panel), page.need + 2 * INSET)
-        panel.FitWidth(math.ceil(width))
+        if fitting or not (page and page.need) then return end
+        if page.LinesOn() ~= page.shownLines then page.Layout() else page.Measure() end
+        local width = math.ceil(math.max(W.ControlsWidth(panel), page.need + 2 * INSET))
+        if not standalone then
+            -- (The game's canvas has its own size: what the widest tab needs is its smallest width.)
+            local most = width
+            for _, p in pairs(panel.pages) do most = math.max(most, (p.need or 0) + 2 * INSET) end
+            panel.minWidth = math.ceil(most)
+            return
+        end
+        fitting = true
+        panel.FitWidth(width)
         panel:SetHeight(pageTop + page.height + 30)   -- (and the version line under it)
+        fitting = false
     end
+    -- (A size set from outside, a reset: the window takes the tab's size again.)
+    if standalone then panel.onResize = fit end
     local function pick(key)
         panel.tab = key
         if standalone then saved.tab = key end
