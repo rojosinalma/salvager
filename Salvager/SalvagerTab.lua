@@ -9,7 +9,7 @@ local Data, W = ns.Data, ns.Widgets
 local Tab = {}
 ns.SalvagerTab = Tab
 
-local GREY, GOLD, GREEN, RED, ORANGE = "|cff808080", "|cffffd100", "|cff40ff40", "|cffff4040", "|cffff8040"
+local GREY, GOLD, GREEN, RED = "|cff808080", "|cffffd100", "|cff40ff40", "|cffff4040"
 local SUB = 14   -- the statement's lines under a heading
 local function grey(t) return GREY .. t .. "|r" end
 
@@ -23,9 +23,12 @@ Tab.HELP = {
     [2] = { "Price now", "The price of one now. Arcane Salvager, Vision Dust and Lesser Nether Essence are sold as "
         .. "commodities: the average of the cheapest units (20 by default, Options), without your own listings, as in "
         .. "the Materials tab. The Blueprint is sold as single auctions: the cheapest buyout.\n\n* = none listed now: "
-        .. "the last price seen. ~ = worked out from the other essence form.\n\nRuned Golden Rod binds when picked "
+        .. "the last price seen.\n\n~ = worked out from the other essence form, or TSM's market value: yours was over "
+        .. "1.5 times it.\n\nGrey TSM = TSM's lowest value, as your price is missing or older than a day.\n\n"
+        .. "Runed Golden Rod binds when picked "
         .. "up: it is never on the auction house, and a craft does not use it up." },
     [3] = { "Age of the price", "How long ago this price was scanned. Orange = older than twice your rescan setting.\n\n"
+        .. "Grey \"TSM, 3 h old\": the price is TSM's, downloaded that long ago.\n\n"
         .. "Scan (above the table) searches these items again." },
     [4] = ns.Materials.HELP[12],
     [5] = ns.Materials.HELP[13],
@@ -39,28 +42,24 @@ function Tab.Rows()
         local row = { itemID = x.id, notes = {}, ah = true }   -- (ah: its AH button, the Auction window, SDD 132)
         local name = ns.MaterialName(x.id)
         if x.auction == false then
-            row.cells = { name, grey(Tab.TOOL_NOTE), grey("-"), grey("-"), grey("-") }
+            row.cells = ns.Materials.OwnColours({ name, grey(Tab.TOOL_NOTE), grey("-"), grey("-"), grey("-") })
             row.sort = { nil, false, false, false, false }
             row.notes[1] = string.format("%s binds when picked up: it is never on the auction house. The recipe needs it "
                 .. "in your bags as a tool; a craft does not use it up.", name)
         else
             local e = ns.db.prices[x.id]
-            local price = ns.PriceOf(x.id)
+            local info = ns.PriceInfo(x.id)
+            local price = info and info.p
             local age = e and e.t and (time() - e.t)
-            local priceText = price and ns.Money(price) or grey(e and "none listed" or "not scanned")
-            -- (As the Materials' price: * the last price seen, ~ worked out from the other essence form.)
-            local derived = price and not (e and e.p)
-            if derived then priceText = ((e and e.last) and "*" or "~") .. priceText end
-            local ageText = ns.Materials.Ago(age)
-            if age and age > maxAge then ageText = ORANGE .. ageText .. "|r" end
+            -- (As the Materials' cells, SDD 139: the one mark of ns.PriceMark, each cell its own colour code.)
+            local priceText = ns.Materials.PriceCell(info, e and "none listed" or "not scanned")
+            local ageText = ns.Materials.AgeCell(info, age, maxAge)
             local highText, highAt, highNote = ns.Materials.BestCell(x.id, "high")
             local lowText, lowAt, lowNote = ns.Materials.BestCell(x.id, "low")
-            row.cells = { name, priceText, ageText, highText, lowText }
-            row.sort = { nil, price or false, age or false, highAt or false, lowAt or false }
-            if derived then
-                row.notes[#row.notes + 1] = (e and e.last) and "* none listed now: the last price seen."
-                    or "~ worked out from the other essence form (3 lesser = 1 greater)."
-            end
+            row.cells = ns.Materials.OwnColours({ name, priceText, ageText, highText, lowText })
+            row.sort = { nil, price or false, (info and info.src == "tsm") and (info.age or false) or (age or false),
+                highAt or false, lowAt or false }
+            row.notes[#row.notes + 1] = ns.PriceNote(info)
             row.notes[#row.notes + 1] = highNote
             row.notes[#row.notes + 1] = lowNote
         end
@@ -91,6 +90,16 @@ local function totalLine(label, amount, tip, final)
     return { cells = { label, amount }, tip = tip, rule = final and "final" or "total", bold = true }
 end
 local NOT_SCANNED = grey("not scanned")
+
+-- What a price's mark says, in words, for a statement line that uses it (one mark rule, UI.md Tables 2, SDD 139a: the
+-- table marks the price, the statement's label says it; an amount column has no marks).
+local MARK_WORDS = { last = "the last price seen", pair = "from the other essence form", guard = "TSM's market value",
+    tsm = "TSM's value" }
+function Tab.MarkWords(id)
+    local info = ns.PriceInfo(id)
+    local w = info and MARK_WORDS[info.src]
+    return w and (" (" .. w .. ")") or ""
+end
 local SOURCE = { stock = "at your Avg cost", price = "at the price now" }
 
 --- The statement's title (UI.md Statements 1: what, for whom, for which time): the first column's title.
@@ -116,14 +125,16 @@ function Tab.StatementRows(s)
         .. "used up." })
     for _, p in ipairs(cost.parts) do
         local name = ns.MaterialName(p.id)
-        rows[#rows + 1] = line(string.format("%d %s, %s", p.qty, name, SOURCE[p.source] or "no price yet"),
+        rows[#rows + 1] = line(string.format("%d %s, %s%s", p.qty, name, SOURCE[p.source] or "no price yet",
+            p.source == "price" and Tab.MarkWords(p.id) or ""),
             p.each and flow(-p.each * p.qty) or NOT_SCANNED, { name, p.each and string.format("%d at %s each: %s.",
                 p.qty, ns.Money(math.floor(p.each + 0.5)), p.source == "stock" and "your stock's average cost (what one "
                 .. "cost you, over many)" or "the price now") or "No price yet: scan it (Scan, above)." })
     end
     rows[#rows + 1] = totalLine(costLabel, cost.total and flow(-cost.total) or NOT_SCANNED, { costLabel,
         "The reagents above together." .. (avg and " An average: it rests on your stock's average cost." or "") })
-    rows[#rows + 1] = top("Price to buy one crafted", s.buy and flow(-s.buy) or NOT_SCANNED, { "Price to buy one crafted",
+    rows[#rows + 1] = top("Price to buy one crafted" .. Tab.MarkWords(Data.SALVAGER_ITEM),
+        s.buy and flow(-s.buy) or NOT_SCANNED, { "Price to buy one crafted",
         "The Arcane Salvager's price now on the auction house (the table above)." })
     local cheaper = "Cheaper: craft or buy"
     if s.cheaper == "craft" then cheaper = "Cheaper: craft, it saves"
@@ -135,7 +146,8 @@ function Tab.StatementRows(s)
     rows[#rows + 1] = heading("Craft and sell one", { "Craft and sell one", "What one crafted Arcane Salvager brings "
         .. "when you sell it at the price now, after the auction house cut, less what crafting it costs. No deposit "
         .. "counted." })
-    rows[#rows + 1] = line("Sale price, after the " .. cut .. " cut", s.sale and flow(s.sale) or NOT_SCANNED,
+    rows[#rows + 1] = line("Sale price, after the " .. cut .. " cut" .. Tab.MarkWords(Data.SALVAGER_ITEM),
+        s.sale and flow(s.sale) or NOT_SCANNED,
         { "Sale price", "The Arcane Salvager's price now, less the " .. cut .. " auction house cut." })
     rows[#rows + 1] = line(costLabel, cost.total and flow(-cost.total) or NOT_SCANNED, { costLabel, "From above." })
     rows[#rows + 1] = totalLine(A .. (avg and "profit" or "Profit") .. " per craft", s.profit and real(s.profit)
@@ -146,7 +158,8 @@ function Tab.StatementRows(s)
     if not s.known then
         rows[#rows + 1] = heading("Blueprint: Arcane Salvager", { "Blueprint: Arcane Salvager", "You do not know the "
             .. "recipe: the Blueprint teaches it." })
-        rows[#rows + 1] = line("Price now", s.blueprint and flow(-s.blueprint) or NOT_SCANNED, { "Blueprint",
+        rows[#rows + 1] = line("Price now" .. Tab.MarkWords(Data.SALVAGER_BLUEPRINT),
+            s.blueprint and flow(-s.blueprint) or NOT_SCANNED, { "Blueprint",
             "Its cheapest buyout on the auction house now." })
         local back = s.payback and tostring(s.payback)
             or grey((s.blueprint and s.profit) and "never at these prices" or "not known")

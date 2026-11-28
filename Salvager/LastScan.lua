@@ -145,8 +145,22 @@ local GREY, GOLD, WHITE = "|cff808080", "|cffffd100", "|cffffffff"
 local function white(t) return WHITE .. t .. "|r" end
 
 --- The columns of a last-scan table: sortable by a click (UI.md Tables 10; a list sorted by its price at first).
-function LastScan.Columns()
+--- `opts.yours`: your units at a price in a column of their own, "Yours" (the Buy tab, UI.md Tables 1); else they
+--- show as "+N yours" after the Units (the Breakdown window).
+function LastScan.Columns(opts)
     -- (The seller first: the row's label, the column that takes the spare width, Tables 2.)
+    if opts and opts.yours then
+        return {
+            { "Seller", 100, help = { "Seller", "Who lists it, as the auction house names them: Unknown seller where "
+                .. "it gave no name. You = your own auctions." } },
+            { "Price each", 90, "RIGHT", help = { "Price each", "One price line of the last scan: the game shows the "
+                .. "auctions of one price as one line." } },
+            { "Yours", 50, "RIGHT", help = { "Yours", "Your own units at that price: you cannot buy them." } },
+            { "Units", 60, "RIGHT", help = { "Units", "The other sellers' units at that price: the ones you can buy." } },
+            { "Units up to here", 100, "RIGHT", help = { "Units up to here", "The other sellers' units at this price "
+                .. "or cheaper, at the last scan: what a purchase of that many costs at most this price each." } },
+        }
+    end
     return {
         { "Seller", 100, help = { "Seller", "Who lists it, as the auction house names them: Unknown seller where it "
             .. "gave no name. You = your own auctions." } },
@@ -180,7 +194,8 @@ function LastScan.SellerText(line)
 end
 
 --- The rows of the table, cheapest first; an empty store says why it is empty and what fills it (UI.md Tables 6).
-function LastScan.Rows(itemID, scanHint)
+function LastScan.Rows(itemID, scanHint, opts)
+    local yours = opts and opts.yours
     local rows = {}
     local e = LastScan.Get(itemID)
     local name = ns.MaterialName(itemID)
@@ -190,11 +205,20 @@ function LastScan.Rows(itemID, scanHint)
     end
     for _, l in ipairs(LastScan.Ladder(itemID)) do
         local seller = LastScan.SellerText(l)
-        rows[#rows + 1] = {
-            cells = { seller, white(ns.Money(l.p)), white(tostring(l.q)) .. (l.mine > 0 and
-                (GREY .. " +" .. l.mine .. " yours|r") or ""), white(tostring(l.upTo)) },
-            sort = { (seller:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), l.p, l.q, l.upTo },
-        }
+        local plainSeller = (seller:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+        if yours then
+            rows[#rows + 1] = { upTo = l.upTo,
+                cells = { seller, white(ns.Money(l.p)), l.mine > 0 and white(tostring(l.mine)) or "",
+                    white(tostring(l.q)), white(tostring(l.upTo)) },
+                sort = { plainSeller, l.p, l.mine, l.q, l.upTo },
+            }
+        else
+            rows[#rows + 1] = { upTo = l.upTo,
+                cells = { seller, white(ns.Money(l.p)), white(tostring(l.q)) .. (l.mine > 0 and
+                    (GREY .. " +" .. l.mine .. " yours|r") or ""), white(tostring(l.upTo)) },
+                sort = { plainSeller, l.p, l.q, l.upTo },
+            }
+        end
     end
     if #rows == 0 then
         rows[1] = { cells = { GREY .. string.format("Nobody listed %s at the last scan.", name) .. "|r" }, span = true }

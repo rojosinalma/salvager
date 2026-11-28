@@ -74,9 +74,8 @@ flipping is out of scope for now.
    lost on expired or cancelled auctions are tracked (70d) and counted in the forecast (96).
 8. **Opening stock** is entered by hand (`/salv stock`).
 9. **Buying** needs one click per auction (`PlaceBid` needs a hardware event). Nothing buys on its own.
-10. **Search pacing:** one search at a time, gated by `IsThrottledMessageSystemReady`; an item the client
-    already holds results for is refreshed, never searched again (a second search never answers). Since 0.4.1 the
-    Live scan's searches overlap: up to 3 in flight, each on its own clock (122d).
+10. **Search pacing:** (Replaced 2026-11-28 by 137, Requests.) Kept fact: an item the client already holds results
+    for is refreshed, never searched again (a second search never answers).
 11. **Gear scan:** one browse pass per quality and gear type (so both are known without asking the game),
     every page read. The auction house does **not** return browse results in price order on Forever
     (measured 2026-11-25: stops triggered at random pages), so there is no early stop by price. Each row is
@@ -307,18 +306,12 @@ flipping is out of scope for now.
     and Sold (sales whose money is not collected yet, with a countdown). "History" lists the sales whose mail
     was taken. The game keeps a sold auction in its own list until the money is mailed; the addon shows it
     as a sale, not as an auction.
-65. **A Buy click always buys** (the user's rule: a deal is lost if it waits). Nothing ever asks the player to
-    wait or click again. With the auction house free the purchase is sent in the click. With it busy
-    (`IsThrottledMessageSystemReady` false) a purchase sent now is lost with no answer and no event (measured
-    2026-11-26, 03:17: five such clicks, "no answer in 10s"), so it is sent on the next
-    `AUCTION_HOUSE_THROTTLED_SYSTEM_READY`, ahead of the whole queue, one purchase per "ready" (only while the game
-    allows a purchase without a click; with `buyResendBlocked`, the click waits and its Buy says "Buy now", 105). To
-    keep the line free, the scan holds while a purchase is on its way or a click waits (105; the hold for the mouse
-    position, 0.3.134–0.3.141, is gone: 105b). A purchase the auction house reports as dropped is sent again by the addon when the
-    auction house is ready (`AUCTION_HOUSE_THROTTLED_SYSTEM_READY`), ahead of every search and page, up to 3
-    times. `PlaceBid` is documented as restricted, so the game may refuse a purchase that is not from a click:
-    on `ADDON_ACTION_BLOCKED`/`FORBIDDEN` for Salvager, `SalvagerDB.buyResendBlocked` is set, resends stop for
-    good, and a dropped purchase frees its row instead. Not yet measured in the game.
+65. **A Buy click always buys** (the user's rule: a deal is lost if it waits). (The sending part replaced 2026-11-28
+    by 137d, Requests: every purchase goes out in its click through the gate, only with the lock open.) Kept facts:
+    a purchase sent while the auction house is busy (`IsThrottledMessageSystemReady` false) is lost with no answer and
+    no event (measured 2026-11-26 03:17: five such clicks, "no answer in 10s"); `PlaceBid` is restricted: on
+    `ADDON_ACTION_BLOCKED`/`FORBIDDEN` for Salvager `SalvagerDB.buyResendBlocked` is set and nothing is sent again
+    without a click.
 66. **An item's own quality decides its value, not the browse it came in.** Measured 2026-11-26 03:15: the
     uncommon browse stalled, the rare pass started, and late uncommon pages were judged as rare (an uncommon
     headband valued at one Large Radiant Shard, 2g 23s instead of 72s). `judge` drops an item whose known
@@ -865,7 +858,9 @@ flipping is out of scope for now.
     `FIT_DEBUG=1` lists the columns left out. 0.3.136 (107): at the default size no table leaves a column out (on a
     1920 wide screen); at the smallest size one may, and then its note must show.
 
-105. **Purchases during a scan** (0.3.134, the user, after nine lost clicks on 2026-11-26 23:29–23:30). Measured in
+105. **Purchases during a scan** (0.3.134, the user, after nine lost clicks on 2026-11-26 23:29–23:30). (Its
+    sending and holding rules are part of 137, Requests, since 2026-11-28; the measured facts and the rules a, c–h,
+    j–n stay as written; b and i are replaced by 137h.) Measured in
     the log of that day: 1 purchase of 147 went through when clicked after a gear scan had sent its browse and
     before the item was searched again; the clicks of 23:29:14–23:30:06 (during the Rare Weapons browse, and after
     it before Azure Silk Hood was searched again) got no answer, and every click after the hood's search at
@@ -1475,7 +1470,7 @@ flipping is out of scope for now.
 ## Files
 
 The TOC's order: pure modules first (no game API, the specs load them alone: `Util`, `Data`, `NoDisenchant`,
-`Model`, `Ledger`, `History`, `Tsm` TSM's prices through `TSM_API` (134), `Craft` the recipe in money (128), `Journal`, `Statement`, `Competition`), then `Core` (namespace, saved data, events,
+`Model`, `Ledger`, `History`, `Tsm` TSM's prices through `TSM_API` (134), `Craft` the recipe in money (128), `Journal`, `Statement`, `Competition`, `Depth` market depth (139)), then `Core` (namespace, saved data, events,
 the forecast glue, slash commands), `Log` (the activity log, 129), the game glue (`Queue` searches, `Items` item levels, `Prices`, `Scanner` the
 gear scan and buying, `Buy` buying from a price list (128), `Live` Play's Live scan (122), `Disenchant`, `Mail`, `Gold`
 the journal's glue, `Report` the chat report, `Backup`,
@@ -1575,7 +1570,8 @@ kind from all bands (118).
     `reasons`. `spec/ratchet_spec.lua` proves it: a column made 40 px wider fails the check, the baseline does not move
     to it without ALLOW_WORSE. The sim gate keeps its own baseline beside the tool (`ratchet.json` there, local).
 
-122. **The Live scan: Play keeps scanning and a Buy click goes through at once** (0.4.1, the user, 2026-11-28: "scans
+122. **The Live scan: Play keeps scanning and a Buy click goes through at once** (0.4.1; its requests, b, d's "3 in
+    flight" and e's holds are part of 137, Requests, since 2026-11-28; the user, 2026-11-28: "scans
     run continuously AND a Buy click goes through at once, as with ForeverForge Auction"). Before: a round of Play read
     every page of up to 6 browses (Uncommon Armor alone about 20 800 listings, 42–48 pages, 33–45 s), then up to 60 item
     searches (about 50 s); the auction house was busy almost all the time (251 of 576 Buy clicks found it busy), every
@@ -2069,6 +2065,16 @@ kind from all bands (118).
     - h. Every cell of a last-scan table has its own colour code: the client's reused font string drew a plain cell in
        the colour of the text it had before (the grey empty note), so the first row read grey. Unknown seller grey,
        names and numbers white, You gold. `spec/scancolour_spec.lua` (the note first, then lines, and back).
+    - i. After the picture review (0.4.8): the Sell tab's listings and its "Lowest listing" line come from one search
+       (`Post.ShownMarket`): the client's when it holds one ("now"); else the last scan's lines or the stored price,
+       whichever is newer, "at the last scan, <age>"; with neither, "Not searched: open the auction house." (never
+       "Nobody else lists it" without a search). Undercut lowest takes that lowest. The Your price and Your break-even
+       lines carry their price under Price each and their name after it. The counts read "N units in M price lines"
+       (Sell and Buy), one count a line. Undercut lowest and Break-even are off with the reason when there is nothing to
+       set. Buy: "Avg price each of these N" (the last scan's units it would buy) and "Price now (avg of the cheapest
+       20, scanned <age>)"; yours in a column "Yours"; the ceiling and books paragraph behind its "?"
+       (`Auction.BuyHelp`). The window is as tall as its tab's form or table needs (3 to 14 rows, then it scrolls;
+       `Auction.FitHeight`). `spec/auctionfix_spec.lua`.
 133. **The Options in tabs, sliders, the log's and the archive's bounds set there** (0.4.x, the user, 2026-11-28,
     brief-options.md, branch options). Was: one long panel under a line "Disenchant trading: what gear to buy, and what
     your materials cost you." (gone, in the window and in the game's panel), number boxes for every number, the
@@ -2285,6 +2291,17 @@ kind from all bands (118).
        event without a filter change (a window opened) only re-sorts the rows.
     - d. `spec/live_spec.lua`: 0 → 20 → 15 % shows the 16.5 % deal again with no request; the stale case searched
        first in a round that starts at once; a hidden deal never bought by any button.
+    - d0. One sender (phase 3): `Queue.lua` is the only file that names a C_AuctionHouse send function
+       (`spec/requests_spec.lua` scans the source for the client's 26 of them, AuctionHouseDocumentation.lua). What the
+       player clicks goes through the gate's own functions, sent in the click (the game needs its hardware event, so
+       none is ever held for a later tick), and only with the lock open, else refused with one reason (`Queue.BUSY`;
+       the buttons follow the lock, UI.md Actions 2): `Queue.PlaceBid` (Gear Buy, Buy Top, Gear Details, the Auction
+       window's Buy), `Queue.StartCommoditiesPurchase`, `Queue.ConfirmCommoditiesPurchase` (in its price event),
+       `Queue.CancelCommoditiesPurchase`, `Queue.PostCommodity` (and its confirmation), `Queue.CancelAuction`
+       (`Queue.OnCancelAuction` hooks every cancel). Each is counted, and until its answer (PURCHASE_COMPLETED,
+       COMMODITY_PRICE_UPDATED/UNAVAILABLE, COMMODITY_PURCHASE_SUCCEEDED/FAILED, AUCTION_CREATED, SHOW_ERROR) or its
+       clock (3 s; a commodity price 2 s) the scan's messages wait. Only the old automatic resend of a purchase (65,
+       when the game allows it) is sent whatever the lock says.
     - e. The gate (`Queue.lua`): every scan message goes through it: item and commodity searches, your auctions, the
        browses (the Live looks, the full scan's passes) and their next pages. One message in flight (`MAX_IN_FLIGHT`
        1; only the search a Buy click waits for may go past one in flight). The next one goes when the one before is
@@ -2327,6 +2344,61 @@ kind from all bands (118).
        round never reaches 40 s; the empty target); `spec/buyscan_spec.lua` (the mouse over 20 rows in 2 s sends no
        search and holds no page).
 
+139. **Price marks and market depth in the Materials table; the picture review's cell faults** (stream M, open request
+    14, 2026-11-28; the review of the sim pictures, `.agents/handoff/review-pictures.md` items 7, 8, 10, 15, 17, 18,
+    20, 21, 40).
+    - a. Price marks (the hooks of 134h): the Materials tab and window and the Arcane Salvager tab show the one mark of
+       `ns.PriceMark(ns.PriceInfo(id))` before the price (`Materials.PriceCell`): "*" the last price seen, "~" the
+       other essence form or the TSM guard, grey "TSM" a TSM gap fill (the price white after it); the age cell
+       `Materials.AgeCell`: grey `ns.PriceAgeText` ("TSM, 3 h old", "TSM") for a TSM fill, else the scan's age, white,
+       orange past `ns.PriceOldAfter`, grey "-" when not known; the row's hover adds `ns.PriceNote`. The price sorts
+       by its copper, the TSM age by TSM's. Until 0.4.6 the cell guessed "*" or "~" from the saved entry and knew
+       nothing of TSM. The Arcane Salvager tab's statement says the mark in a line's label ("1 Lesser Nether Essence,
+       at the price now (from the other essence form)", `SalvagerTab.MarkWords`); its amounts carry no mark.
+       `spec/pricemark_spec.lua` (TSM's AppHelper values of 2026-11-28 as stand-ins: each mark, none without TSM or
+       with it turned off, each cell's colour after another table's red text).
+    - b. Market depth (`Depth.lua`, pure): from the last scan of each material (132a), the other sellers' units at
+       most 5 % and 10 % over the cheapest of their price lines (whole copper: a line counts when price × 100 ≤
+       cheapest × (100 + step)); your own units never count. Grey with "*" when the scan is older than a day
+       (`Depth.OLD`) or has fewer than 3 price lines of others (`Depth.FEW_LINES`); "N+" when the scan kept only its
+       cheapest lines (`partial`) and the dearest kept line is still within the step; "0*" when nobody else listed
+       it; "-" with no scan. Shown (1) as the Materials tab's and window's last two columns before AH, "Units within
+       5%" and "Units within 10%" (Words 3: the brief's "Units to -5 %" named a price move, the column holds a count
+       of units within a band over the cheapest), sortable by the count (no scan last), help on the titles, the row's
+       hover "Units within 5% / 10%: 920 / 1288 units listed by others at most 5% / 10% over the cheapest (4s 37c),
+       at the last scan, 3 min ago (9 price lines)."; appended after Lowest at so the saved sorts and the other
+       columns' indices stay; (2) as a line under the Breakdown window's last-scan table ("Units within 5% 920
+       Within 10% 1288   of the cheapest 4s 37c", "* over a day old" or "* 2 price lines"; the heading above says
+       the scan's age), 20 px between the table and the next title, under the split bar's handle; the window's
+       smallest height 430 (was 410: each of the three tables keeps TABLE_MIN). The Materials window refreshes on
+       `SALVAGER_LASTSCAN`. `Widgets.List` makes 16 cells a row (was 14), the main window 15 (was 13).
+       `spec/depth_spec.lua` (price lines shaped as the scans of 2026-11-28: Soul Dust from 4.37s, Small Radiant
+       Shard 6 + 6 + 8, Large Glimmering Shard 308 in one line), `spec/depthui_spec.lua`; the sim state `depth`
+       (every material scanned: deep, thin, a day old, cut) in the main window, the Materials and Breakdown windows.
+    - c. The review's cell faults: every cell of the Materials rows and the Arcane Salvager rows has its own colour
+       code (`Materials.OwnColours`: "-" grey, a text without one white): the client's reused font string drew a 10
+       minute age and an unknown "-" in the orange of the stale age it drew before (review 18). Profit is "+" green,
+       "-" red, 0 white (Tables 7; review 10). Sold is white like Listed (gold is the titles' colour; review 20). A
+       price under the break-even is white: a price is no signed number and the Profit says the loss in red with its
+       "-" (review 21). "Scan owned" and "Scan materials" are off with the reason (`Materials.ScanReason`: the auction
+       house closed, a material scan running, no material in the bags for Scan owned), as the Arcane Salvager tab's
+       Scan (Actions 3; until 0.4.6 a click printed "open the auction house first"; review 15). The Breakdown's
+       tables hold one value per cell (Tables 1, Words 3; review 17): "Disenchants" (all of the source's) and
+       "Results" (those that gave this material) where one cell said "2 of 2", and "Gear profit" / "Band profit"
+       where "Source profit" said "-1 33 (2)"; the count of disenchants with a recorded purchase moved to the row's
+       hover; signed amounts there carry "+" too. `spec/materialcells_spec.lua` (each fails on the code before).
+    - d. Not faults: review 7 (the Breakdown at its smallest width cuts its first cells: only a first cell may be cut,
+       Tables 2; the gate counts column gaps at the default size only; the sim draws a cut without the "..." the
+       client adds); review 8 (Break-even > Profit 20 px, now 23 with the "+", at the main window's Materials tab at its
+       smallest height: the widest Profit, "+54 26", is in a row not on show there; rows not on show count as
+       measured, Tables 2, and the sim's gate reads only the main window's rows on show; at the default size, all
+       rows on show, no gap is off).
+    - e. BUG-08 (the scenario stream): the AH button of the Materials tab and window was off with "..." while its
+       price search ran, with no reason; `Materials.AhState` gives both its state and reason ("Its price is being
+       searched: ..."), and UI.lua's Materials tab uses it too. `spec/offreason_spec.lua`: every button on show in
+       the Materials tab and window, the Arcane Salvager tab and the Breakdown window that is off has a reason, with
+       the auction house open and closed, no price, a material scan running, a price search and the Breakdown's scan
+       on their way.
 140. **TSM's gear prices as a hint for the Live scan's order of work** (the coordinator's brief of 2026-11-28, open
     request 13, branch tsmgear; after 134). `TsmGear.lua` (pure: TSM's API passed in, read through `Tsm.lua`; the state
     is the caller's, `TsmGear.New()`). A TSM price is a hint for the order, never a reason to skip gear or a target:

@@ -117,19 +117,22 @@ end
 ---              under, underListings (units and listings under your break-even) }
 function Post.MarketRows(market, price, breakEven)
     local rows, c = {}, { ahead = 0, aheadListings = 0, under = 0, underListings = 0 }
-    local GREY, GOLD, RED = "|cff808080", "|cffffd100", "|cffff6060"
+    -- (Every cell its own colour code: a reused font string keeps no colour of the text it drew before, SDD 132h.)
+    local GREY, GOLD, RED, WHITE = "|cff808080", "|cffffd100", "|cffff6060", "|cffffffff"
     local total, didPrice, didEven = 0, false, false
     local function evenMark(nextPrice)
         if breakEven and not didEven and (not nextPrice or nextPrice >= breakEven) then
             didEven = true
+            -- (The price under Price each, its name after it, as a listing at that price carries it: UI.md Tables 5.)
             rows[#rows + 1] = { group = true, pick = breakEven,
-                cells = { GOLD .. "Your break-even|r", ns.Money(breakEven), "" } }
+                cells = { WHITE .. ns.Money(breakEven) .. "|r" .. GOLD .. "  Your break-even|r", "", "" } }
         end
     end
     local function priceMark(nextPrice)
         if price > 0 and not didPrice and (not nextPrice or nextPrice > price) then
             didPrice = true
-            rows[#rows + 1] = { group = true, cells = { GOLD .. "Your price|r", ns.Money(price), "" } }
+            rows[#rows + 1] = { group = true,
+                cells = { WHITE .. ns.Money(price) .. "|r" .. GOLD .. "  Your price|r", "", "" } }
         end
     end
     -- The two lines go in before the first listing that is dearer, the lower of the two first.
@@ -153,16 +156,16 @@ function Post.MarketRows(market, price, breakEven)
         local under = breakEven ~= nil and r.price < breakEven
         if ahead then c.ahead, c.aheadListings = c.ahead + r.qty, c.aheadListings + 1 end
         if under then c.under, c.underListings = c.under + r.qty, c.underListings + 1 end
-        local color = under and RED or (ahead and "" or GREY)
+        local color = under and RED or (ahead and WHITE or GREY)
         -- (pick = the price a click on the line sets: exactly the line's price.)
         rows[#rows + 1] = { pick = r.price, group = tag ~= "", cells = {
-            color .. ns.Money(r.price) .. (color ~= "" and "|r" or "") .. tag,
-            color .. r.qty .. (color ~= "" and "|r" or "") .. (r.mine > 0 and (GREY .. " +" .. r.mine .. " yours|r") or ""),
-            color .. total .. (color ~= "" and "|r" or "") } }
+            color .. ns.Money(r.price) .. "|r" .. tag,
+            color .. r.qty .. "|r" .. (r.mine > 0 and (GREY .. " +" .. r.mine .. " yours|r") or ""),
+            color .. total .. "|r" } }
     end
     marks(nil)
     if #market.rows == 0 then
-        rows[#rows + 1] = { cells = { GREY .. "Nobody else lists it.|r", "", "" }, span = true }
+        rows[#rows + 1] = { cells = { GREY .. (market.note or "Nobody else lists it.") .. "|r", "", "" }, span = true }
     end
     return rows, c
 end
@@ -285,10 +288,12 @@ function Post.Send(itemID, quantity, unitPrice, duration, confirmed)
     if quantity < 1 or unitPrice < 1 then return false, "quantity and price must be at least 1" end
     local loc = Post.FindLocation(itemID)
     if not loc then return false, "none in your bags" end
-    local fn = confirmed and AH.ConfirmPostCommodity or AH.PostCommodity
     ns.NoteRequest("post")
-    local ok, needsConfirm = pcall(fn, loc, duration, quantity, unitPrice)
+    local ok, sent, needsConfirm = pcall(ns.Queue.PostCommodity, ns.MaterialName(itemID), confirmed, loc, duration,
+        quantity, unitPrice)
+    if ok and not sent then return false, needsConfirm end   -- (the auction house is busy: nothing sent)
     if not ok then
+        needsConfirm = sent
         ns.Log("ERROR", "post", string.format("Lua error posting %s: %s", ns.MaterialName(itemID),
             tostring(needsConfirm)), { item = itemID, qty = quantity, each = unitPrice })
         return false, tostring(needsConfirm)
@@ -356,6 +361,27 @@ local function quantityOf()
     return math.floor(tonumber(d.qty:GetText()) or 0)
 end
 
+--- The listings the Sell tab shows: the client's search when it holds one; else, not searched now (`stale`), the last
+--- scan's lines (LastScan) with their age (`scanAge`); else none, with the note that says why (`note`). UI.md Data 1.
+function Post.ShownMarket(itemID, live, stale)
+    live = live or { rows = {}, units = 0, listings = 0 }
+    if live.listings > 0 or not stale then return live end
+    local e = ns.LastScan.Get(itemID)
+    if not e then
+        return { rows = {}, units = 0, listings = 0,
+            note = "Not searched: open the auction house." }
+    end
+    local out = { rows = {}, units = 0, listings = 0, scanAge = ns.LastScan.Age(itemID) or 0, partial = e.partial }
+    for _, l in ipairs(e.lines) do
+        if (l.q or 0) > 0 then
+            out.rows[#out.rows + 1] = { price = l.p, qty = l.q, mine = l.mine or 0 }
+            out.units, out.listings = out.units + l.q, out.listings + 1
+        end
+    end
+    if out.listings == 0 then out.note = "Nobody else listed it at the last scan." end
+    return out
+end
+
 --- Fills the lines under the inputs from what is typed now.
 local function recalc()
     if not d or not d.itemID or not Post.Showing() then return end
@@ -366,8 +392,17 @@ local function recalc()
     d.bags:SetText("of " .. bags .. " in your bags")
     local skipped = 0
     for _, r in ipairs(s.skipped or {}) do skipped = skipped + r.qty end
-    d.lines[1]:SetText("Lowest listing now: " .. (s.lowest and ns.Money(s.lowest) or "none listed")
-        .. (d.stale and "  |cffff8040(price not refreshed)|r" or "")
+    -- Now, or the last price known with its age (not searched now: the auction house is closed, nothing to post).
+    -- (The listings on show and this line come from one search: the stored price, or the last scan when it is newer.)
+    local market = Post.ShownMarket(id, d.market, d.stale)
+    local age, lowest = ns.Prices.Age(id), s.lowest
+    if market.scanAge and (not age or market.scanAge < age) then
+        age, lowest = market.scanAge, market.rows[1] and market.rows[1].price or nil
+    end
+    d.lowest = lowest or false
+    local lowLabel = d.stale and ("Lowest listing at the last scan" .. (age and (", " .. ns.LastScan.AgoText(age))
+        or "") .. ": ") or "Lowest listing now: "
+    d.lines[1]:SetText(lowLabel .. (lowest and ns.Money(lowest) or (d.stale and "none known" or "none listed"))
         .. (skipped > 0 and string.format("  |cff808080(%d cheaper left out: too few)|r", skipped) or ""))
     d.lines[2]:SetText("Your break-even: " .. (s.breakEven and ns.Money(s.breakEven) or "|cff808080cost not known|r"))
     d.lines[3]:SetText(string.format("You get after the %d%% cut: ", math.floor(ns.Cut() * 100 + 0.5)) .. ns.Money(o.net))
@@ -385,13 +420,22 @@ local function recalc()
         d.warn:SetText("")
     end
     -- The other sellers: how much is listed, how much of it sells before you, how much is under your cost.
-    local market = d.market or { rows = {}, units = 0, listings = 0 }
     local rows, c = Post.MarketRows(market, price, s.breakEven)
-    d.marketLines[1]:SetText(string.format("|cffffd100Others list|r %d units in %d listings%s", market.units,
-        market.listings, market.partial and " |cff808080(the first results only)|r" or ""))
-    d.marketLines[2]:SetText(string.format("|cffffd100Ahead of your price|r %d units in %d%s", c.ahead, c.aheadListings,
-        s.breakEven and string.format("    |cffffd100Under your break-even|r %d units in %d", c.under, c.underListings)
-            or ""))
+    local function lines(n) return n == 1 and "1 price line" or (n .. " price lines") end
+    if market.scanAge then
+        d.marketLines[1]:SetText(string.format("|cffffd100Others listed|r %d units in %s %s", market.units,
+            lines(market.listings), "|cff808080at the last scan, " .. ns.LastScan.AgoText(market.scanAge) .. "|r"))
+    elseif market.note and not market.scanAge then
+        d.marketLines[1]:SetText("|cffffd100Others list|r |cff808080not known: not searched|r")
+    else
+        d.marketLines[1]:SetText(string.format("|cffffd100Others list|r %d units in %s%s", market.units,
+            lines(market.listings), market.partial and " |cff808080(the first results only)|r" or ""))
+    end
+    -- (One count a line: three short lines, not one long one, UI.md Tables 2.)
+    d.marketLines[2]:SetText(string.format("|cffffd100Ahead of your price:|r %d units in %s", c.ahead,
+        lines(c.aheadListings)))
+    d.marketLines[3]:SetText(s.breakEven and string.format("|cffffd100Under your break-even:|r %d units in %s",
+        c.under, lines(c.underListings)) or "")
     -- A click on a line sets the price to exactly that line's price (Undercut lowest is a button).
     for _, row in ipairs(rows) do
         if row.pick then
@@ -406,8 +450,15 @@ local function recalc()
     d.list:Refresh()
     -- The form at the left (its prose wraps in LEFT_W), the listings' table at the right as wide as its columns (SDD 120).
     W.FitTables(win, { d.list }, "sell")
-    d.toEven:SetEnabled(s.breakEven ~= nil)
-    d.toLowest:SetEnabled(s.lowest ~= nil)
+    -- As tall as the form or the listings need (UI.md Tables 2: no spare room).
+    local last = (d.warn:GetText() or "") ~= "" and d.warn or ((d.convert:GetText() or "") ~= "" and d.convert
+        or d.lines[5])
+    ns.Auction.FitHeight(d, last, #rows, 86)
+    local evenWhy = s.breakEven == nil and "Your cost of it is not known: there is no break-even to set." or nil
+    local lowWhy = not lowest and "No other seller's listing is known: there is nothing to undercut." or nil
+    d.toEven.reason, d.toLowest.reason = evenWhy, lowWhy
+    d.toEven:SetEnabled(evenWhy == nil)
+    d.toLowest:SetEnabled(lowWhy == nil)
     local blocked = Post.Blocked()
     if not ns.Auction.CanSell(id) then
         blocked = "Post lists items sold by the unit (materials, the Arcane Salvager): this one is sold as single auctions."
@@ -429,7 +480,7 @@ function Post.BuildPanel(w, top)
     d = CreateFrame("Frame", "SalvagerPostFrame", w)
     d:SetPoint("TOPLEFT", w, "TOPLEFT", 0, -top)
     d:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 0, 0)
-    d.itemID, d.stale, d.confirm = false, false, false   -- (nothing shown yet)
+    d.itemID, d.stale, d.confirm, d.lowest = false, false, false, false   -- (nothing shown yet)
 
     d.icon = d:CreateTexture(nil, "ARTWORK")
     d.icon:SetSize(28, 28)
@@ -488,7 +539,7 @@ function Post.BuildPanel(w, top)
     d.convert:SetWidth(350)
     d.convert:SetJustifyH("LEFT")
     d.warn = W.Label(d, "", "GameFontHighlightSmall")
-    d.warn:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 16, 44)
+    d.warn:SetPoint("TOPLEFT", d.convert, "BOTTOMLEFT", 0, -8)   -- (part of the form: the window fits its height)
     d.warn:SetTextColor(1, 0.3, 0.3)
     d.warn:SetWidth(350)
     d.warn:SetJustifyH("LEFT")
@@ -496,7 +547,7 @@ function Post.BuildPanel(w, top)
     -- On the right: the other sellers' listings, cheapest first, with your price and your break-even
     -- in their place among them.
     d.marketLines = {}
-    for i = 1, 2 do
+    for i = 1, 3 do
         local l = W.Label(d, "", "GameFontHighlightSmall")
         l:SetPoint("TOPLEFT", d, "TOPLEFT", 384, -16 - i * 16)
         l:SetPoint("RIGHT", d, "RIGHT", -14, 0)
@@ -515,7 +566,7 @@ function Post.BuildPanel(w, top)
         { "Units up to here", 96, "CENTER", help = { "Units up to here", "How many units are listed at this price or "
             .. "cheaper. The number on the last line above \"Your price\" is what must sell before yours does." } },
     }, "post.market")
-    d.list:SetPoint("TOPLEFT", d, "TOPLEFT", 382, -70)
+    d.list:SetPoint("TOPLEFT", d, "TOPLEFT", 382, -86)
     d.list.margin = 382 + 14   -- (the form at its left: 350 px of prose that wraps, a layout constant)
     local extraNeed = function()
         local most = 0
@@ -529,8 +580,8 @@ function Post.BuildPanel(w, top)
     local footer = W.Bar(w, "footer"):PlaceBottom(8, 14, 14)
     d.footer = footer
     d.toLowest = W.Button(footer, "Undercut lowest", 120, function()
-        local s = Post.Suggest(d.itemID)
-        if s.lowest then d.price:Set(math.max(1, s.lowest - 1)) d.confirm = false recalc() end
+        -- (The lowest listing the Sell tab shows: its line and its table, Post.ShownMarket.)
+        if d.lowest then d.price:Set(math.max(1, d.lowest - 1)) d.confirm = false recalc() end
     end, "Sets the price to 1 copper under the cheapest listing: yours sells first.")
     footer:Add(d.toLowest, 120)
     d.toEven = W.Button(footer, "Break-even", 100, function()
@@ -538,6 +589,8 @@ function Post.BuildPanel(w, top)
         if s.breakEven then d.price:Set(s.breakEven) d.confirm = false recalc() end
     end, "Sets the price to your break-even: no loss, but everything cheaper sells before yours.")
     footer:Add(d.toEven, 100, 6)
+    W.ReasonTip(d.toLowest)
+    W.ReasonTip(d.toEven)
 
     d.post = W.Button(footer, "Post", 100, function()
         local result, why = Post.Send(d.itemID, quantityOf(), d.price:Get(), ns.db.settings.postDuration, d.confirm)

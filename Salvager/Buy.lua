@@ -165,21 +165,31 @@ function Buy.Click(itemID, qty)
             state = "bid", sentAt = GetTime() }
         ns.Gold.Expect("auction", -plan.total, name(itemID), 30)
         ns.NoteRequest("buy")
-        AH.PlaceBid(plan.auctionID, plan.total)
+        local sent, busy = ns.Queue.PlaceBid(name(itemID), plan.auctionID, plan.total)
+        if not sent then
+            pending = nil
+            changed()
+            return false, busy
+        end
         changed()
         return true
     end
     pending = { kind = "commodity", itemID = itemID, qty = plan.qty, expected = plan.total,
         ceiling = Buy.Ceiling(plan.total), state = "quote", sentAt = GetTime() }
     ns.NoteRequest("buycommodity")
-    AH.StartCommoditiesPurchase(itemID, plan.qty)
+    local sent, busy = ns.Queue.StartCommoditiesPurchase(name(itemID), itemID, plan.qty)
+    if not sent then
+        pending = nil
+        changed()
+        return false, busy
+    end
     changed()
     return true
 end
 
 local function cancel(why, print_)
     local p = pending
-    pcall(AH.CancelCommoditiesPurchase)
+    ns.Queue.CancelCommoditiesPurchase(name(p.itemID))
     ns.Log("WARN", "buy", string.format("purchase of %dx %s cancelled: %s", p.qty, name(p.itemID), why),
         { item = p.itemID, qty = p.qty, expected = p.expected, ceiling = p.ceiling })
     ns.Print("purchase of %dx %s cancelled: %s", p.qty, name(p.itemID), print_ or why)
@@ -201,7 +211,7 @@ ns.On("COMMODITY_PRICE_UPDATED", function(unit, total)
     p.state, p.paid, p.unit, p.confirmedAt = "confirm", total, unit, GetTime()
     ns.Gold.Expect("auction", -total, name(p.itemID), 30)
     ns.NoteRequest("buycommodity")
-    AH.ConfirmCommoditiesPurchase(p.itemID, p.qty)
+    ns.Queue.ConfirmCommoditiesPurchase(name(p.itemID), p.itemID, p.qty)
     ns.Log("INFO", "buy", string.format("purchase of %dx %s: price %s (%s each) in %.1fs, confirmed", p.qty,
         name(p.itemID), ns.Money(total), ns.Money(unit or 0), waited), { item = p.itemID, qty = p.qty, total = total,
         each = unit, expected = p.expected, ceiling = p.ceiling, seconds = math.floor(waited * 10 + 0.5) / 10 })
@@ -266,7 +276,7 @@ ns.On("AUCTION_HOUSE_SHOW_ERROR", function()
         ns.Log("ERROR", "buy", string.format("purchase of %dx %s: the auction house reported an error", p.qty,
             name(p.itemID)), { item = p.itemID, qty = p.qty })
         ns.Print("could not buy %dx %s", p.qty, name(p.itemID))
-        if p.state == "quote" then pcall(AH.CancelCommoditiesPurchase) end
+        if p.state == "quote" then ns.Queue.CancelCommoditiesPurchase(name(p.itemID)) end
         finish("failed")
     end
 end)
@@ -301,7 +311,9 @@ ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(key)
 end)
 
 ns.On("AUCTION_HOUSE_CLOSED", function()
-    if pending and pending.kind == "commodity" and pending.state == "quote" then pcall(AH.CancelCommoditiesPurchase) end
+    if pending and pending.kind == "commodity" and pending.state == "quote" then
+        ns.Queue.CancelCommoditiesPurchase(name(pending.itemID))
+    end
     pending, late = nil, nil
     wipe(searched)
     wipe(searching)

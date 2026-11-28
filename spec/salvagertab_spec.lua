@@ -66,7 +66,7 @@ describe("The Arcane Salvager tab", function()
         -- Worked out from the other essence form: "~", as the Materials' price, said on the hover.
         ns.db.prices[D.ESS.gnether] = { p = 9000, t = env.clock }
         local lne = ns.UI.Rows("salvager")[4]
-        assert.is_truthy(tostring(lne.cells[2]):find("^~"), tostring(lne.cells[2]))
+        assert.is_truthy(plain(lne.cells[2]):find("^~"), tostring(lne.cells[2]))
         assert.is_truthy(table.concat(lne.notes, " "):find("other essence form", 1, true))
         ns.db.prices[D.ESS.gnether] = nil
     end)
@@ -80,8 +80,8 @@ describe("The Arcane Salvager tab", function()
         ns.Fire("SALVAGER_PRICES_DONE")
         open()
         local rows = ns.UI.Rows("salvager")
-        assert.are.equal(ns.Money(50000), rows[1].cells[2])
-        assert.are.equal("2m", rows[3].cells[3])
+        assert.are.equal(plain(ns.Money(50000)), plain(rows[1].cells[2]))
+        assert.are.equal("2m", plain(rows[3].cells[3]))
         assert.are.equal(9000, rows[2].sort[2])
         local s = ns.Prices.Salvager()
         assert.are.equal(5000, s.cost.total)                       -- 2 x 10s + 30s
