@@ -35,15 +35,17 @@ Materials.HELP = {
     [11] = { "Time to sell", "How long your posts of it took to sell: from the post to the sale, the median of your "
         .. "sales, recent ones weighing more (posts made with Salvager). Grey with * = few sales (weighing under 5): it "
         .. "leans on all your materials together. Return per day in the Gear tab's tooltips uses it." },
-    [12] = { "Highest at", "The 3 hours of the day when its price is highest: the time to sell.\n\nFrom its prices of the "
-        .. "last 14 days, each against its own day's average, so a price that rose over the days does not count.\n\n"
-        .. "Grey \"few data\": fewer than 3 days, or fewer than 12 hours of the day, with a price. Grey \"no clear "
-        .. "time\": no 3 hours stand out by 3% or more.\n\nThe times follow the Times option (local or server time); "
-        .. "hover the row for how much higher, and on how many prices." },
-    [13] = { "Lowest at", "The 3 hours of the day when its price is lowest: the time to buy.\n\nFrom its prices of the "
-        .. "last 14 days, each against its own day's average.\n\nGrey \"few data\": fewer than 3 days, or fewer than "
-        .. "12 hours of the day, with a price. Grey \"no clear time\": no 3 hours stand out by 3% or more.\n\nThe times "
-        .. "follow the Times option (local or server time); hover the row for how much lower, and on how many prices." },
+    -- (Which clock, read when the help shows: the Times option, UI.md Data 3.)
+    [12] = { "Highest at", function() return "The 3 hours of the day when its price is highest: the time to sell.\n\n"
+        .. "From its prices of the last 14 days, each against its own day's average, so a price that rose over the days "
+        .. "does not count.\n\nGrey \"few data\": fewer than 3 days, or fewer than 12 hours of the day, with a price. "
+        .. "Grey \"no clear time\": no 3 hours stand out by 3% or more.\n\nHover the row for how much higher than the "
+        .. "day's average, and on how many prices.\n\n" .. ns.TimesNote() end },
+    [13] = { "Lowest at", function() return "The 3 hours of the day when its price is lowest: the time to buy.\n\n"
+        .. "From its prices of the last 14 days, each against its own day's average.\n\nGrey \"few data\": fewer "
+        .. "than 3 days, or fewer than 12 hours of the day, with a price. Grey \"no clear time\": no 3 hours stand out "
+        .. "by 3% or more.\n\nHover the row for how much lower than the day's average, and on how many prices.\n\n"
+        .. ns.TimesNote() end },
 }
 
 -- (Age grows while it shows: its column is as wide as "00m" with the widest digit, so it does not change width.)
