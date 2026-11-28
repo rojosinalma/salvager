@@ -210,6 +210,14 @@ function Auction.BuildBuy(win, top)
     d.qty:SetPoint("LEFT", qLabel, "LEFT", 80, 0)
     d.qty:SetScript("OnTextChanged", function(_, user) if user then p.refresh() end end)
     d.qty:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    d.qty:SetScript("OnEnter", function(self)
+        if not self.reason then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Quantity", 1, 1, 1)
+        GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true)
+        GameTooltip:Show()
+    end)
+    d.qty:SetScript("OnLeave", function() GameTooltip:Hide() end)
     d.listed = W.Label(d, "", "GameFontHighlightSmall")
     d.listed:SetPoint("LEFT", d.qty, "RIGHT", 10, 0)
 
@@ -314,6 +322,9 @@ function Auction.BuildBuy(win, top)
         local commodity = ns.Prices.IsCommodity(itemID)
         d.qty:SetText(tostring(commodity and (ns.db.settings.priceUnits or 20) or 1))
         d.qty:SetEnabled(commodity)
+        -- (Off with the reason, UI.md Actions 3: one auction is one purchase.)
+        d.qty.reason = not commodity and (ns.MaterialName(itemID) .. " is sold as single auctions: Buy takes the "
+            .. "cheapest one, one at a time.") or false
     end
 
     function p.refresh()
