@@ -145,6 +145,11 @@ reply must say so.
     the other three leave; its hover shows the level, category and time, the whole message and its data, one field
     per line. Its smallest width (560) is its filter row's. A message is one short sentence in the player's words:
     names, never IDs (the IDs are in its data).
+19. Money columns that can be one unit's or a row's say which in the title (the Ledger's Sales: "Price each", "Price
+    total", "Profit total", "Profit each"); "You get" and "Cost" are the row's, and their help says so. A comparison of
+    values sits next to the comparison of profits it explains (Accuracy: "AP/EP %", then "SV/EV %"). Records whose
+    forecast was no forecast (gear bought under a pricing fault) are a section of their own with its own totals, left
+    out of the totals above it; its heading's hover says why (Accuracy, SDD 135).
 
 ## Statements
 
