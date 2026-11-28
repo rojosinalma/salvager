@@ -17,6 +17,7 @@ Craft.lua
 Journal.lua
 Statement.lua
 Competition.lua
+Fault.lua
 Core.lua
 Log.lua
 Queue.lua

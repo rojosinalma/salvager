@@ -386,7 +386,7 @@ describe("Salvager in a simulated client", function()
         -- Accuracy: AP/EP %, its filters and its headings that close.
         ns.db.windows.ledger = nil
         local acc = ns.LedgerWindow.AccuracyBandRows()
-        assert.are.equal(11, #acc[1].cells)                         -- with AP/EP %
+        assert.are.equal(12, #acc[1].cells)                         -- with AP/EP % and SV/EV %
         -- AP/EP % in percent of the expected profit (its size: it can be a loss); "-" where none.
         local realAccuracy = ns.Ledger.Accuracy
         local function vsExpected(cost, promised, sold)
@@ -447,7 +447,7 @@ describe("Salvager in a simulated client", function()
         for i, h in ipairs(byBand.headers) do if h:IsShown() then titles[#titles + 1] = h:GetText() end
             if h:IsShown() and h:GetText() == "AP/EP %" then at = i end end
         assert.are.same({ "Band", "Disenchanted", "Paid", "Average value (EV)", "Disenchant value (DV)", "DV/EV %", "Sold value (SV)",
-            "SV/DV %", "Average profit (EP)", "Actual profit (AP)", "AP/EP %" }, titles)
+            "SV/DV %", "Average profit (EP)", "Actual profit (AP)", "AP/EP %", "SV/EV %" }, titles)
         -- The help of a comparison names both values in full.
         assert.is_truthy(byBand.columns[8].help[2]:find("Sold value (SV) and Disenchant value (DV)", 1, true))
         assert.is_number(at)                                  -- the title is drawn, inside the resize bounds
@@ -2615,14 +2615,15 @@ describe("Salvager column chooser", function()
         load(nil)
         local byBand, byMat = openAccuracy()
         assert.are.same({ "Band", "Disenchanted", "Paid", "Average value (EV)", "Disenchant value (DV)", "DV/EV %",
-            "Sold value (SV)", "SV/DV %", "Average profit (EP)", "Actual profit (AP)", "AP/EP %" }, shownTitles(byBand))
+            "Sold value (SV)", "SV/DV %", "Average profit (EP)", "Actual profit (AP)", "AP/EP %", "SV/EV %" },
+            shownTitles(byBand))
         local wide = byBand.neededWidth
         assert.is_number(wide)
         local chooser = byBand.chooser
         chooser:Click()
         local n = 0
         for _, c in ipairs(chooser.checks) do if c:IsShown() then n = n + 1 end end
-        assert.are.equal(11, n)                                     -- one row per column
+        assert.are.equal(12, n)                                     -- one row per column
         -- The first column cannot be hidden.
         local first = check(chooser, "Band")
         assert.are.same({ true, false }, { first:GetChecked(), first:IsEnabled() })
@@ -2656,7 +2657,7 @@ describe("Salvager column chooser", function()
         byBand = openAccuracy()
         assert.is_nil(hasTitle(byBand, "SV/DV %"))
         assert.are.equal(1, hasTitle(byBand, "Band"))
-        assert.are.equal(10, #shownTitles(byBand))
+        assert.are.equal(11, #shownTitles(byBand))
         local listed
         wow.fire(ns, "PLAYER_LOGOUT")
         for _, info in pairs(_G.SalvagerDB.layout.windows.ledger.lists) do
@@ -2667,7 +2668,7 @@ describe("Salvager column chooser", function()
         -- Show all brings every column back.
         byBand.chooser:Click()
         byBand.chooser.showAll:Click()
-        assert.are.equal(11, #shownTitles(byBand))
+        assert.are.equal(12, #shownTitles(byBand))
         assert.is_nil(_G.SalvagerDB.columns.accBands)
         assert.is_true(byBand.chooser.menu:IsShown())
         for _, m in ipairs(env.chat) do assert.is_nil(m:find("error", 1, true), m) end
