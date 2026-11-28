@@ -174,3 +174,36 @@ describe("The Disenchant panel's footer (finding 34)", function()
         assert.are.equal("", P.leftLabel:GetText())
     end)
 end)
+
+describe("Bugs of the scenario stream in Reports and Chart (BUG-06, BUG-09)", function()
+    local ns
+    setup(function() ns = select(2, load()) end)
+
+    it("fits the Reports window again after a sort click in its main table (BUG-06)", function()
+        ns.Reports.Show()
+        ns.Reports.ShowView("materials")
+        local real, calls = ns.Reports.Refresh, 0
+        ns.Reports.Refresh = function(...) calls = calls + 1 return real(...) end
+        ns.Reports.list:SortBy(2)
+        ns.Reports.Refresh = real
+        assert.is_true(calls > 0)
+    end)
+
+    it("hides the time marks and labels of the chart before when a chart is empty (BUG-09)", function()
+        local chart = ns.Widgets.Chart(_G.UIParent)
+        chart:SetPoint("TOPLEFT", _G.UIParent, "TOPLEFT", 0, 0)
+        chart:SetSize(500, 300)
+        local ticks = {}
+        for h = 0, 23 do ticks[#ticks + 1] = { h, h % 3 == 0 and string.format("%02d:00", h) or nil } end
+        chart:SetData({ from = 0, to = 23, xTicks = ticks, xFormat = function(h) return h .. "" end,
+            lines = { { points = { { 0, 100 }, { 12, 200 }, { 23, 150 } }, color = { 1, 1, 1 }, label = "Price" } } })
+        chart:Refresh()
+        local shown = 0
+        for _, l in ipairs(chart.tickLabels) do if l:IsShown() then shown = shown + 1 end end
+        assert.is_true(shown > 0)
+        chart:SetData({ empty = "Nothing matches zzz" })
+        chart:Refresh()
+        for _, l in ipairs(chart.tickLabels) do assert.is_false(l:IsShown(), tostring(l:GetText())) end
+        for _, m in ipairs(chart.tickMarks) do assert.is_false(m:IsShown()) end
+    end)
+end)

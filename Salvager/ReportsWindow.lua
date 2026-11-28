@@ -1114,6 +1114,8 @@ local function build()
     Reports.oddsView = oddsView
     oddsView.stack.widthOf = function() return (tonumber((f:GetWidth())) or 0) - 24 end   -- (12 px each side)
     list = W.List(f, { rowHeight = 22 })
+    -- A sort click or a column chosen: the window fits again (the sort arrow widens its title, BUG-06).
+    list.onColumnsChanged = function() Reports.Refresh() end
     Reports.list = list
     -- The Competition view's three tables (UI.md Tables 3: one inset per section), the last two with a title.
     comp.summary = W.List(f, { rowHeight = 22 })

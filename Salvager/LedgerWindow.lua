@@ -304,7 +304,9 @@ end
 --- A profit or a sum of gold: the same, "" when there is none (UI.md Tables 7: "+" and green, "-" and red, 0 plain).
 local function signed(c)
     if not c then return "" end
-    return gap(c)
+    -- (Built in one go, not through gap/toned: the Sales history draws thousands of them; 2x slower that way.)
+    c = math.floor(c + 0.5)
+    return (c > 0 and GREEN or c < 0 and RED or WHITE) .. (c > 0 and "+" or "") .. ns.Money(c) .. "|r"
 end
 
 
