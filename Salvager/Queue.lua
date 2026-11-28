@@ -2,8 +2,8 @@
 -- The server takes about one search every 0.7 s (IsThrottledMessageSystemReady).
 -- A second SendSearchQuery for an item the client already holds results for
 -- never answers, so those are refreshed instead.
--- One search at a time, sent the moment the lock opens after the answer to the one before. (The Live scan's searches
--- may overlap up to MAX_IN_FLIGHT; that is 1 since 2026-11-28, SDD 137: this client drops overlapping searches.)
+-- One search at a time, except the Live scan's (`overlap`, SDD 122): when the lock opens, the next of them goes out
+-- even if an earlier one has no answer yet, up to MAX_IN_FLIGHT, each on its own clock.
 local _, ns = ...
 
 local AH = C_AuctionHouse
@@ -17,13 +17,7 @@ local REPLY_TIMEOUT = 3
 local MAX_TRIES = 2         -- times a search is sent again after no answer
 local STUCK_WAIT = 1.5      -- seconds of "not ready" before sending anyway
 local CACHE_GAP = 0.1       -- an answer this soon after a refresh is the client's cache
--- Live searches out at once (SDD 122, 137). Was 3; the log of 2026-11-28 19:04-21:01 (about 800 gear searches): 12
--- dropped searches and 17 answers without their event, each one up to 3 s of a stuck search. The lock reopens about
--- 0.7 s after a request and an answer comes in about 0.25 s, so one at a time costs next to nothing.
-local MAX_IN_FLIGHT = 1
--- Seconds after which a search whose results the client holds is taken as answered, its event or not (the event did
--- not come for 17 of about 800 searches on 2026-11-28; it was waited for 3 s).
-local RESULTS_SEEN = 1
+local MAX_IN_FLIGHT = 3     -- Live searches out at once (SDD 122); every other search goes alone
 local OVERLAP_RESENDS = 2   -- times a dropped Live search is sent again (SDD 122)
 Queue.MAX_IN_FLIGHT = MAX_IN_FLIGHT
 
@@ -238,10 +232,8 @@ end
 
 --- May the next search go out while others are in flight? Only one that may overlap (a Live search, or the one a
 --- Buy click waits for), when every one in flight is a Live search, fewer than MAX_IN_FLIGHT, and the lock is open.
---- The one a Buy click waits for goes past one Live search in flight (buying first, UI.md Actions 2).
 local function mayOverlap(task)
-    local most = MAX_IN_FLIGHT + (task.forBuy and 1 or 0)
-    if not (task.overlap or task.forBuy) or #Queue.flying >= most then return false end
+    if not (task.overlap or task.forBuy) or #Queue.flying >= MAX_IN_FLIGHT then return false end
     for _, t in ipairs(Queue.flying) do if not t.overlap then return false end end
     return not AH.IsThrottledMessageSystemReady or AH.IsThrottledMessageSystemReady()
 end
@@ -251,12 +243,7 @@ local function pump()
     -- Each search in flight on its own clock.
     for i = #Queue.flying, 1, -1 do
         local t = Queue.flying[i]
-        local age = t and GetTime() - t.sentAt
-        if t and age >= REPLY_TIMEOUT then
-            expire(t)
-        elseif t and not t.refreshed and age >= RESULTS_SEEN and hasResults(t) then
-            expire(t)   -- (answered: the results are there, the event did not come)
-        end
+        if t and GetTime() - t.sentAt >= REPLY_TIMEOUT then expire(t) end
     end
     if Queue.paused and not (Queue.items[1] and Queue.items[1].urgent) then return end
     if #Queue.items == 0 then return end

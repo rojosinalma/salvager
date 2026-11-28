@@ -74,7 +74,7 @@ flipping is out of scope for now.
 9. **Buying** needs one click per auction (`PlaceBid` needs a hardware event). Nothing buys on its own.
 10. **Search pacing:** one search at a time, gated by `IsThrottledMessageSystemReady`; an item the client
     already holds results for is refreshed, never searched again (a second search never answers). Since 0.4.1 the
-    Live scan's searches overlapped up to 3 in flight (122d); since 137 one at a time again.
+    Live scan's searches overlap: up to 3 in flight, each on its own clock (122d).
 11. **Gear scan:** one browse pass per quality and gear type (so both are known without asking the game),
     every page read. The auction house does **not** return browse results in price order on Forever
     (measured 2026-11-25: stops triggered at random pages), so there is no early stop by price. Each row is
@@ -1500,8 +1500,6 @@ filters; `windows.mini.open`, 127c), `groups` (103), `columns` (95), `sorts` (12
    logged when it differs), and whether the recipe's tool is the Runed Golden Rod (128a).
 5. Whether required levels 8 under the item level reach the gear of each band (122a). (The browse sorted by Price
    then Name comes back in price order: measured 2026-11-28, 122c.)
-6. Why a Live look sometimes gets no page at all (137b): an empty browse that sends no event, or one the throttle
-   lost. The "no page for the look" line logs what the client holds then (results, full, the lock).
 
 Answered: essences get the Salvager bonus, about half the dust's (74a, 0.3.125), and the shape is learned per material
 kind from all bands (118).
@@ -1589,8 +1587,7 @@ kind from all bands (118).
     - b. A look: `SendBrowseQuery` with that quality and gear type, sorts {Price asc, Name asc}; page 1, and the next
        page only while the page's last row is at or under the target's buy limit and the page was in price order, at
        most 3 pages (`LOOK_PAGES`). A look with no page in 3 s is sent again (twice at most), a dropped one too, then
-       given up for the round (since 137: once, and never over 7 s on one look). Another addon's browse ends the
-       round's looks.
+       given up for the round. Another addon's browse ends the round's looks.
     - c. The guard (in code): each page's price-order breaks are counted (`judge`); more than 3 or 1 % of its rows
        (`SORT_MIN_BREAKS`, `SORT_TOLERANCE`) logs "live: browse not price-sorted (<target>: N breaks in N rows, N
        allowed): Play runs full rounds for the rest of this session", says it in the chat, and starts the full round at
@@ -1603,9 +1600,9 @@ kind from all bands (118).
        than 60 s (`SEEN_MAX_AGE`); the others' rows stay. A look that shows a listed key dearer drops its rows under that
        price (they are sold). The best first, at most the item checks setting. Emptying the Gear list and any settings
        change forget `seen` (since 137: a settings change resets only the keys it concerns). The searches do not wait
-       for each other: when the lock opens the next one goes, up to 3 in flight (`Queue.MAX_IN_FLIGHT`; 1 since 137), each on its own 3 s clock; a late answer is used; on a drop only the newest is
-       sent again, at most twice, and not when a browse went out after it. Other searches still go one at a time. A
-       reply without the suffix for a suffixed key is not taken: the log of 2026-11-28 has no "answered without its
+       for each other: when the lock opens the next one goes, up to 3 in flight (`Queue.MAX_IN_FLIGHT`), each on its
+       own 3 s clock; a late answer is used; on a drop only the newest is sent again, at most twice, and not when a
+       browse went out after it. Other searches still go one at a time. A reply without the suffix for a suffixed key is not taken: the log of 2026-11-28 has no "answered without its
        event" line.
     - e. Idle for buying: a round is its looks (4 a round, `LOOKS_PER_ROUND`, round-robin over the targets), the
        changed keys' searches and the top-3 refresh; then it rests `liveInterval` seconds (default 8, Options), and at
@@ -2039,19 +2036,19 @@ kind from all bands (118).
        macros repaired at load (and only once), a path and a question-mark name repaired by "Create the macros
        again", the player's edited macro untouched, the fight case.
 
-137. **The filter hides deals, it never deletes them; a look without a page ends; one search at a time** (the user,
-    2026-11-28: "I was searching with 0% return and I got some results at 16 and 17, now I switched it to 15% and I get
-    0 results, explain"). His log of 20:20–21:01: min return 0 % filled the Gear list (633 deals); 20 % at 20:56:58
-    deleted all 633 ("left out, they are over their buy limit now"), the 16–17 % ones too; 15 % at 21:01:10 brought
-    nothing back: the deleted auctions were gone, `seen` was wiped but a key is searched only when a look reaches
-    it, and from 20:58:55 every Live round sat on one look that got no page ("1 looks of 16 targets, 0 pages, 40.1s
-    (took over 40s, ended)", rounds 258 and 259; the auction house free 0 % of those 196 s: the lock stayed shut).
+137. **The filter hides deals, it never deletes them** (the user, 2026-11-28: "I was searching with 0% return and I
+    got some results at 16 and 17, now I switched it to 15% and I get 0 results, explain"). His log of 20:20–21:01:
+    min return 0 % filled the Gear list (633 deals); 20 % at 20:56:58 deleted all 633 ("left out, they are over their
+    buy limit now"), the 16–17 % ones too; 15 % at 21:01:10 brought nothing back: the deleted auctions were gone,
+    `seen` was wiped but a key is searched only when a look reaches it, and from 20:58:55 every Live round sat on one
+    look that got no page ("1 looks of 16 targets, 0 pages, 40.1s (took over 40s, ended)", rounds 258 and 259; the
+    auction house free 0 % of those 196 s). (The requests themselves: the next part of this item.)
     - a. Hidden, not deleted (`Scanner.Refilter`, on `SALVAGER_SETTINGS`: min profit, min return, max price, bands,
        qualities, gear type, the Arcane Salvager box, limit overrides, the item-level filter). `Scanner.deals` holds
        only the deals the filter shows now (every reader, the Gear list, Gear Details, Buy Top, takes that list, so
        the windows did not change); the others move to `Scanner.hidden` with their numbers (`d.hidden`), kept 15 min
        from their search (`HIDDEN_KEEP`). A looser filter shows a hidden deal again at once when its search is current
-       (no browse since, 105a); a stale one is searched first (b), then shown. A search answered after a settings
+       (no browse since, 105a); a stale one is searched first (c), then shown. A search answered after a settings
        change sorts its new rows the same way. A row being bought is never hidden. A search of a key, a sold row,
        emptying the list and closing the auction house drop its hidden rows as they drop the shown ones.
     - b. Never bought: `Scanner.Buy` sends nothing for a hidden deal (one INFO line), `Scanner.Cheapest` and
@@ -2063,21 +2060,5 @@ kind from all bands (118).
        deals now let through; the next round searches them before the changed ones (best first, within the item
        checks setting), and starts at once (no rest; one running ends first, then the next starts at once). The same
        event without a filter change (a window opened) only re-sorts the rows.
-    - d. A look without a page (`Live.lua`): sent again once after 3 s (`LOOK_RESENDS` 1); after its resend, or 7 s
-       on the look (`LOOK_MAX`; time held for buying or paused not counted), it counts as no listings, one INFO line
-       "live: no page for the look at <target> in 7.0s (sent once): taken as no listings, the round goes on; the
-       client holds N browse results, full true, auction house busy", and the round goes on to the next target. When
-       the lock stays shut 5 s (`LOCK_STUCK`) with nothing of ours in flight and nobody buying, a look goes anyway
-       (the queue's searches do so after 1.5 s). A target with 3 empty looks in a row (`EMPTY_RUN`) is looked at
-       every 4th of its turns (`EMPTY_EVERY`), never dropped; a look with listings resets it.
-    - e. One search at a time (`Queue.MAX_IN_FLIGHT` 1, was 3). Measured in the same log, 19:04–21:01: about 800 gear
-       searches (558 changed keys and 177 top-deal refreshes in Live rounds, the rest for Buy and after purchases),
-       12 "dropped the search" (3 of them Live searches), 17 "answered without its event" (each a search held 3 s).
-       The lock reopens about 0.7 s after a request and an answer comes in about 0.25 s, so one at a time loses next
-       to nothing. The search a Buy click waits for may still go past one Live search in flight (buying first). A
-       search whose results the client holds 1 s after it went out (`RESULTS_SEEN`) is taken as answered, its event
-       or not (was 3 s).
-    - f. `spec/live_spec.lua`: 0 → 20 → 15 % shows the 16.5 % deal again with no request; the stale case searched
-       first in a round that starts at once; a hidden deal never bought; a look without a page ends within its resend
-       and the round goes on; the shut lock; the empty target looked at less often; one search in flight; an answer
-       without its event taken after 1 s.
+    - d. `spec/live_spec.lua`: 0 → 20 → 15 % shows the 16.5 % deal again with no request; the stale case searched
+       first in a round that starts at once; a hidden deal never bought by any button.

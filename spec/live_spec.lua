@@ -7,8 +7,6 @@ describe("The Live scan", function()
     local env, ns
     local PAGE, LOCK, ANSWER = 20, 0.7, 0.2
     local house, queue, served, bidsSeen, lockUntil, cursor, sorted, silent
-    -- `muted(query)` true: that browse gets no page at all; `muteShuts`: and the lock stays shut until the next request.
-    local muted, muteShuts
 
     local function link(r) return string.format("|cnIQ%d:|Hitem:%d::::::::30:::::|h[%s]|h|r", r.quality, r.id, r.name) end
     local function key(r) return { itemID = r.id, itemLevel = r.ilvl, itemSuffix = 0 } end
@@ -71,9 +69,7 @@ describe("The Live scan", function()
             local s = env.ah.sent[i]
             s.at = env.now
             env.ah.ready, lockUntil = false, env.now + LOCK
-            if s.kind == "browse" and muted and muted(s.query) then
-                if muteShuts then lockUntil = math.huge end
-            elseif s.kind == "browse" then
+            if s.kind == "browse" then
                 local q = s.query
                 later(ANSWER, function()
                     cursor = { list = results(q), pos = 0, shown = {} }
@@ -152,7 +148,6 @@ describe("The Live scan", function()
     local function fresh(bands, classes)
         env = wow.install()
         house, queue, served, bidsSeen, lockUntil, cursor, sorted, silent = {}, {}, 0, 0, 0, nil, true, {}
-        muted, muteShuts = nil, nil
         ns = wow.loadAddon()
         for _, m in ipairs(ns.Data.MATERIALS) do env.items[m.id] = { name = m.name, quality = 1, ilvl = 1, classID = 7 } end
         wow.fire(ns, "ADDON_LOADED", "Salvager")
@@ -264,53 +259,31 @@ describe("The Live scan", function()
         assert.are.equal(0, ns.Live.rounds)
     end)
 
-    it("sends its searches one at a time, each the moment the lock opens after the answer before (SDD 137)", function()
+    it("keeps up to 3 searches in flight, each on its own clock, and uses an answer that comes late", function()
         fresh({ 30 })
         local L = limit(30)
-        for i = 1, 5 do add(500000 + i, 28, math.floor(L / 2) + i) end
+        for i = 1, 5 do
+            add(500000 + i, 28, math.floor(L / 2) + i)
+            silent[500000 + i] = true                                -- no answer for now
+        end
         ns.Scanner.Play()
         for _ = 1, 100 do
             if ns.Scanner.state == "searching" then break end
             run(0.1)
         end
         assert.are.equal("searching", ns.Scanner.state)
-        local from, most = #env.ah.sent, 0
-        run(4, function() most = math.max(most, #ns.Queue.flying) end)
-        run(0.1)                                                     -- (the last one sent is served)
-        assert.are.equal(1, most)                                    -- never two in flight
-        local list = searches(from)
-        assert.are.equal(5, #list)                                   -- all five in 4 s: about one per opening of the lock
-        for i = 2, #list do assert.is_true(list[i].at - list[i - 1].at >= LOCK - 1e-6) end
+        local from = #env.ah.sent
+        run(2.4)
+        assert.are.equal(3, #searches(from))                         -- sent as the lock opened, no answer waited for
+        assert.are.equal(3, #ns.Queue.flying)
+        assert.are.equal(0, #ns.Scanner.deals)
+        run(1)                                                       -- the first one's clock ran out
+        local first = searches(from)[1].key
+        silent = {}
+        answerSearch(first)                                          -- its answer comes now, late
+        assert.are.equal(1, dealsOf(first.itemID))                   -- used
         untilRound(1)
         assert.are.equal(5, #ns.Scanner.deals)
-    end)
-
-    it("takes a search as answered when its results are there without its event, after 1 s, and uses a late one", function()
-        fresh({ 30 })
-        local L = limit(30)
-        for i = 1, 3 do
-            add(500000 + i, 28, math.floor(L / 2) + i)
-            silent[500000 + i] = true                                -- no answer event for now
-        end
-        ns.Scanner.Play()
-        for _ = 1, 100 do
-            if #searches(0) >= 1 then break end
-            run(0.1)
-        end
-        local first = searches(0)[1].key
-        local r = byID(first.itemID)
-        env.ah.itemResults[r.id] = { { auctionID = r.id * 10 + 1, buyoutAmount = r.price, itemLink = link(r) } }
-        env.ah.hasResults[r.id] = true                               -- the results came, the event did not
-        run(1.1)
-        assert.are.equal(1, dealsOf(first.itemID))                   -- used after 1 s, not 3
-        assert.is_truthy(logged("was answered without its event, using the results"))
-        run(3.5)                                                     -- the second one's clock ran out: sent again
-        local second = searches(0)[2].key
-        silent = {}
-        answerSearch(second)                                         -- its answer comes now, late
-        assert.are.equal(1, dealsOf(second.itemID))                  -- used
-        untilRound(1)
-        assert.are.equal(3, #ns.Scanner.deals)
     end)
 
     it("leaves the auction house free at least 60 % of a simulated minute with typical data", function()
@@ -406,7 +379,6 @@ describe("The Live scan", function()
         assert.are.equal(1, #sentSince(0, "more"))                   -- page 2 too, though page 1 was over the limit
         assert.are.equal(0, ns.Live.rounds)
     end)
-
     -- The user's report of 2026-11-28 (SDD 137): min return 0 %, then 20 % (the 16-17 % deals went), then 15 %: they
     -- did not come back.
     local function returnPrice(L0, pct) return math.floor(L0 / (1 + pct / 100)) end
@@ -490,76 +462,5 @@ describe("The Live scan", function()
         setReturn(15)
         ns.Scanner.Buy(d)                                            -- shown again: Buy buys
         assert.are.equal(bids + 1, #env.ah.bids)
-    end)
-
-    it("ends a look that gets no page within its resends, as no listings, and goes on to the next target", function()
-        fresh({ 30 }, "both")
-        local L = limit(30, 2)
-        add(500001, 28, math.floor(L / 2), 1, 2)                     -- a weapon
-        muted = function(q) return q.itemClassFilters[1].classID == 4 end   -- the armor look: no page
-        ns.Scanner.Play()
-        untilRound(1)
-        local line = roundLine(1)
-        assert.is_truthy(line:find("2 looks of 2 targets", 1, true), line)
-        local secs = tonumber(line:match(", (%d+%.%d)s"))
-        assert.is_true(secs < 9, line)
-        local armor = 0
-        for _, x in ipairs(sentSince(0, "browse")) do
-            if x.query.itemClassFilters[1].classID == 4 then armor = armor + 1 end
-        end
-        assert.are.equal(2, armor)                                   -- sent, then once again
-        local said = logged("taken as no listings")
-        assert.is_truthy(said and said:find("live: no page for the look at Uncommon Armor in ", 1, true), said)
-        assert.is_truthy(said:find("(sent 2 times): taken as no listings, the round goes on; the client holds", 1, true),
-            said)
-        assert.are.equal(1, dealsOf(500001))
-        assert.are.equal(1, ns.Live.empty["Uncommon Armor"])
-    end)
-
-    it("sends the next look when the lock stays shut after a look without a page: never over 7 s on one look", function()
-        fresh({ 30 }, "both")
-        local L = limit(30, 2)
-        add(500001, 28, math.floor(L / 2), 1, 2)
-        muted = function(q) return q.itemClassFilters[1].classID == 4 end
-        muteShuts = true
-        ns.Scanner.Play()
-        local t0 = env.now
-        untilRound(1)
-        local weapons
-        for _, x in ipairs(sentSince(0, "browse")) do
-            if x.query.itemClassFilters[1].classID == 2 then weapons = weapons or x.at end
-        end
-        assert.is_truthy(weapons)
-        assert.is_true(weapons - t0 <= 8.5, tostring(weapons - t0))  -- the look's 7 s; the lock shut 5 s by then
-        assert.is_true(env.now - t0 < 15)
-        local said = logged("taken as no listings")
-        -- (Its resend waited for the lock: the look ended first, as no listings; the next look went with the lock shut.)
-        assert.is_truthy(said and said:find("(sent once): taken as no listings", 1, true), said)
-        assert.is_truthy(said:find("auction house busy", 1, true), said)
-        local secs = tonumber(said:match("in (%d+%.%d)s"))
-        assert.is_true(secs <= 7.1, said)
-        assert.are.equal(1, dealsOf(500001))
-    end)
-
-    it("looks less often at a target whose looks found nothing three times in a row, never dropped", function()
-        fresh({ 30 }, "both")
-        local L = limit(30, 2)
-        add(500001, 28, math.floor(L / 2), 1, 2)
-        ns.db.settings.liveInterval = 1
-        muted = function(q) return q.itemClassFilters[1].classID == 4 end
-        ns.Scanner.Play()
-        local function armorSends()
-            local n = 0
-            for _, x in ipairs(sentSince(0, "browse")) do
-                if x.query.itemClassFilters[1].classID == 4 then n = n + 1 end
-            end
-            return n
-        end
-        untilRound(3)
-        assert.are.equal(6, armorSends())                            -- one look a round, each sent twice
-        assert.are.equal(3, ns.Live.empty["Uncommon Armor"])
-        untilRound(11)
-        local looks = (armorSends() - 6) / 2
-        assert.is_true(looks >= 1 and looks <= 4, tostring(looks))  -- in 8 rounds: a few looks, not 8
     end)
 end)

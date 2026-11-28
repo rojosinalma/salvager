@@ -9,24 +9,14 @@ local AH = C_AuctionHouse
 local Scanner = ns.Scanner
 
 -- `seen`: per key, what its last search was made after (the look's price and quantity, the buy limit it used, its band);
--- `first`: the keys a settings change made worth a search, searched first in the next round (SDD 137);
--- `empty`: per target, its looks in a row with no listings; `skips`: its turns skipped since its last look.
-local Live = { seen = {}, first = {}, empty = {}, skips = {}, rounds = 0, targets = 0, unsorted = false, split = {},
-    cursor = 0 }
+-- `first`: the keys a settings change made worth a search, searched first in the next round (SDD 137).
+local Live = { seen = {}, first = {}, rounds = 0, targets = 0, unsorted = false, split = {}, cursor = 0 }
 ns.Live = Live
 
 local LOOKS_PER_ROUND = 4     -- looks a round sends (round-robin over the targets): about 0.7 s of the lock each
 local LOOK_PAGES = 3          -- most pages one look reads
 local LOOK_WAIT = 3           -- seconds a look waits for its page; then it is sent again once, then given up
-local LOOK_RESENDS = 1        -- times a look is sent again (no page, or dropped)
--- Seconds one look may take, not counting the time it is held for buying or paused: then it ends (no page: taken as
--- no listings) and the round goes on. Measured 2026-11-28: a look with no page held its round 37 s, to the 40 s guard.
-local LOOK_MAX = 7
--- Seconds the lock may stay shut, with nothing of ours on its way and nobody buying, before a look goes anyway (the
--- queue's searches do the same after 1.5 s). Measured 2026-11-28 20:58-21:01: the lock was shut for minutes.
-local LOCK_STUCK = 5
-local EMPTY_RUN = 3           -- looks in a row with no listings after which a target is looked at less often
-local EMPTY_EVERY = 4         -- such a target: looked at every this many of its turns (never dropped)
+local LOOK_RESENDS = 2        -- times a look is sent again (no page, or dropped)
 local LOOK_AFTER_PREFETCH = 3 -- seconds no look goes out after a search for the deal under the mouse (fact 7, SDD 122)
 local REQ_BELOW = 8           -- a band's look asks for required levels from its lowest item level minus this
 local REQ_TOP = 60            -- the highest required level: a band reaching it asks for no upper level
@@ -197,20 +187,11 @@ Live.BuildTargets = buildTargets
 --- May a look (or its next page) go out now? Never while buying (a click a moment ago: 3 s; a purchase on its way;
 --- a click that waits), never on top of a search (it would make it stale), never right after a search for the deal
 --- under the mouse, and only when the lock is open.
-local shutSince, askedOpenAt   -- (the lock: shut since, and when canSend last asked)
 local function canSend()
-    local now = GetTime()
-    if not askedOpenAt or now - askedOpenAt > 0.5 then shutSince = nil end   -- (not asked for a while: count anew)
-    askedOpenAt = now
     if not ns.Queue.open or Scanner.paused or Scanner.Buying() then return false end
     if #ns.Queue.flying > 0 then return false end
-    if Scanner.prefetchAt and now - Scanner.prefetchAt < LOOK_AFTER_PREFETCH then return false end
-    if Scanner.Ready() then
-        shutSince = nil
-        return true
-    end
-    shutSince = shutSince or now
-    return now - shutSince >= LOCK_STUCK
+    if Scanner.prefetchAt and GetTime() - Scanner.prefetchAt < LOOK_AFTER_PREFETCH then return false end
+    return Scanner.Ready()
 end
 
 -- The share of time the auction house was free for a click (ready, nothing of ours on its way), since the last round.
@@ -230,9 +211,6 @@ local function sendLook(look)
     if t.maxLevel then query.maxLevel = t.maxLevel end
     look.askedAt = GetTime()
     look.query = query
-    look.sends = (look.sends or 0) + 1
-    if not Scanner.Ready() then look.stuck = true end   -- (sent with the lock shut too long: for the log)
-    shutSince = nil
     local ok, err = Scanner.SendBrowse(query)
     if not ok then
         ns.Log("ERROR", "scan", string.format("live: the look at %s failed: %s", t.name, tostring(err)),
@@ -241,30 +219,8 @@ local function sendLook(look)
     end
 end
 
---- The look ends. A look with no listings counts toward its target's run of empty looks (EMPTY_RUN).
 local function endLook()
-    local look = round.look
-    if look then
-        local name = look.target.name
-        Live.empty[name] = look.got == 0 and (Live.empty[name] or 0) + 1 or nil
-    end
     round.look = nil
-end
-
---- A look whose page never came, after its resends or LOOK_MAX: taken as no listings, said once with what the client
---- holds (to tell an empty browse from a lost one), and the round goes on.
-local function noPage(look)
-    local t = look.target
-    local held = AH.GetBrowseResults and AH.GetBrowseResults() or {}
-    local full = AH.HasFullBrowseResults and AH.HasFullBrowseResults() or false
-    local ready = Scanner.Ready()
-    local sends = look.sends or 0
-    ns.Log("INFO", "scan", string.format("live: no page for the look at %s in %.1fs (sent %s%s): taken as no "
-        .. "listings, the round goes on; the client holds %d browse results, full %s, auction house %s", t.name,
-        look.spent, sends == 1 and "once" or (sends .. " times"), look.stuck and ", the lock shut" or "", #held,
-        tostring(full), ready and "ready" or "busy"), { target = t.key, name = t.name, seconds = math.floor(look.spent * 10 + 0.5) / 10,
-        sent = look.sends, held = #held, full = full, ready = ready, stuck = look.stuck or nil })
-    endLook()
 end
 
 --- The search phase: the gear under its limit that changed since its last search (new, cheaper, more of it, or its
@@ -350,7 +306,7 @@ local function nextLook()
     local t = round.slice[round.index]
     if not t then return startSearches() end
     local pass = t.pass
-    round.look = { target = t, got = 0, pages = 0, resends = 0, spent = 0,
+    round.look = { target = t, got = 0, pages = 0, resends = 0,
         pass = { quality = t.quality, classID = t.classID, bands = pass.bands, top = pass.top, name = t.name, breaks = 0 } }
     round.looks = round.looks + 1
     sendLook(round.look)
@@ -370,20 +326,10 @@ function Live.Round(clear)
         Scanner.ScheduleNext()
         return
     end
-    -- Round-robin; a target whose last EMPTY_RUN looks had no listings takes every EMPTY_EVERY-th of its turns.
-    local slice, inSlice = {}, {}
-    for _ = 1, #targets * EMPTY_EVERY do
-        if #slice >= LOOKS_PER_ROUND then break end
+    local slice = {}
+    for _ = 1, math.min(LOOKS_PER_ROUND, #targets) do
         Live.cursor = Live.cursor % #targets + 1
-        local t = targets[Live.cursor]
-        if inSlice[t.name] then break end   -- (round the list once: no target twice in a round)
-        if (Live.empty[t.name] or 0) >= EMPTY_RUN and (Live.skips[t.name] or 0) < EMPTY_EVERY - 1 then
-            Live.skips[t.name] = (Live.skips[t.name] or 0) + 1
-        else
-            Live.skips[t.name] = nil
-            inSlice[t.name] = true
-            slice[#slice + 1] = t
-        end
+        slice[#slice + 1] = targets[Live.cursor]
     end
     Scanner.NoteFilter()
     -- The gear in the list (and hidden by the filter), so a look that shows it dearer drops its rows that are sold.
@@ -560,8 +506,8 @@ end
 --- given up, the safety net.
 local function step()
     local now = GetTime()
-    local dt = clockAt and now - clockAt or 0
     if Scanner.auto then
+        local dt = clockAt and now - clockAt or 0
         clock.total = clock.total + dt
         local look = round and round.look
         local waitingPage = look and not look.wantMore and not look.resend
@@ -581,15 +527,6 @@ local function step()
         if canSend() then nextLook() end
         return
     end
-    -- (Held for buying: not counted. Buying comes first; its answer may be slow.)
-    local held = Scanner.Buying()
-    if not held then look.spent = look.spent + dt end
-    if look.spent >= LOOK_MAX then
-        if look.pages == 0 then return noPage(look) end
-        ns.Log("DEBUG", "scan", string.format("live: the look at %s ended after %d pages in %.1fs (the next page did not "
-            .. "come)", look.target.name, look.pages, look.spent), { target = look.target.key, pages = look.pages })
-        return endLook()
-    end
     if look.wantMore or look.resend then
         if not canSend() then return end
         if look.resend then
@@ -605,16 +542,16 @@ local function step()
         return
     end
     if now - look.askedAt >= LOOK_WAIT then
-        if held then look.askedAt = now return end   -- (a purchase goes first; its answer may be slow)
+        if Scanner.Buying() then look.askedAt = now return end   -- (a purchase goes first; its answer may be slow)
         if look.resends < LOOK_RESENDS then
             look.resends = look.resends + 1
             look.resend = true
-            ns.Log("DEBUG", "scan", string.format("live: no page for the look at %s in %ds, sending it again (%d of %d)",
+            ns.Log("WARN", "scan", string.format("live: no page for the look at %s in %ds, sending it again (%d of %d)",
                 look.target.name, LOOK_WAIT, look.resends, LOOK_RESENDS), { target = look.target.key,
                 seconds = LOOK_WAIT, resend = look.resends })
-        elseif look.pages == 0 then
-            noPage(look)
         else
+            ns.Log("WARN", "scan", string.format("live: no page for the look at %s, given up for this round",
+                look.target.name), { target = look.target.key })
             endLook()
         end
     end
