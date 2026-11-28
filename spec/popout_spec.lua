@@ -28,6 +28,17 @@ end
 local function windows(ns)
     return {
         {
+            name = "", frame = "SalvagerFrame",
+            pops = function() return ns.UI.pops end,
+            show = function(tab) ns.UI.ShowView(tab) end,
+            view = function() return ns.UI.view end,
+            tabs = function() return ns.UI.tabs end,
+            -- (A setting of the Materials tab, ticked in its pop-out: the window's box shows it.)
+            state = { tab = "materials", box = "Only materials with my data",
+                check = function() return ns.db.settings.materialsDataOnly == true end,
+                reset = function() ns.db.settings.materialsDataOnly = false end },
+        },
+        {
             name = "Reports", frame = "SalvagerReportsFrame",
             pops = function() return ns.Reports.pops end,
             show = function(tab) ns.Reports.ShowView(tab) end,
@@ -83,7 +94,8 @@ describe("Every tab pops out into a window of its own (SDD 138)", function()
                 assert.is_true(P.IsOut(key), where .. " is out")
                 local pop = P.frames[key]
                 assert.is_true(pop:IsShown(), where)
-                assert.are.equal("Salvager " .. w.name .. " – " .. P.Title(key), pop.titleText:GetText())
+                local want = "Salvager " .. (w.name ~= "" and (w.name .. " ") or "") .. "– " .. P.Title(key)
+                assert.are.equal(want, pop.titleText:GetText())
                 assert.is_true(ns.db.windows[P.Host(key).key].open, where .. ": remembered open")
                 -- The pop-out has no row of tabs; the window's tab dims and the window shows another one.
                 assert.are.equal(0, #shownOf(pop, "tab"), where .. ": tabs in the pop-out")
@@ -133,6 +145,13 @@ describe("Every tab pops out into a window of its own (SDD 138)", function()
             local pop = P.frames[s.tab]
             if s.sub then
                 click(pop, "subtab", s.sub)
+            elseif s.box then
+                local c = walk(pop, function(x)
+                    return rawget(x, "uiKind") == "check" and x.label and x.label:GetText() == s.box and x:IsVisible()
+                end)
+                assert.is_truthy(c, w.name .. ": no check box " .. s.box)
+                c:SetChecked(true)   -- (the client ticks it before OnClick)
+                c:Click()
             else
                 -- A one-choice dropdown of the pop-out: its option row is clicked.
                 local opt = walk(pop, function(c)
@@ -146,6 +165,10 @@ describe("Every tab pops out into a window of its own (SDD 138)", function()
             assert.is_true(s.check(), w.name .. ": the same state in the window")
             local sel = walk(_G[w.frame], function(c)
                 if s.sub then return rawget(c, "uiKind") == "subtab" and c:IsVisible() and tostring(c.text) == s.sub end
+                if s.box then
+                    return rawget(c, "uiKind") == "check" and c.label and c.label:GetText() == s.box and c:IsVisible()
+                        and c:GetChecked()
+                end
                 return rawget(c, "uiKind") == "dropdown" and c:IsVisible() and tostring(c.text) == s.drop
             end)
             assert.is_truthy(sel, w.name .. ": the window shows it")
@@ -177,5 +200,27 @@ describe("Every tab pops out into a window of its own (SDD 138)", function()
             for i = 1, #keys - 1 do P.PutBack(keys[i], true) end
             for i = 1, #keys - 1 do assert.is_false(ns.db.windows[P.Host(keys[i]).key].open) end
         end
+    end)
+
+    it("pops the main window's Gear out with its settings, list and footer; the macro's Buy Top stays the window's", function()
+        local P = ns.UI.pops
+        ns.UI.Show()
+        ns.UI.ShowView("deals")
+        P.buttons.main:Click()
+        local pop = P.frames.deals
+        assert.is_true(pop:IsShown())
+        assert.are.equal("SalvagerGearPopOut", pop:GetName())
+        assert.is_truthy(walk(pop, function(c) return rawget(c, "uiKind") == "settings" and c:IsVisible() end))
+        local top = walk(pop, function(c) return c.text == "Buy Top" end)
+        assert.is_truthy(top, "the pop-out's Buy Top")
+        assert.are_not.equal(_G.SalvagerBuyTopButton, top)
+        assert.are.equal(_G.SalvagerFrame, _G.SalvagerBuyTopButton:GetParent():GetParent())
+        assert.are.equal("materials", ns.UI.view)
+        -- Refreshes draw both; the window's own widgets stay its own between them.
+        ns.UI.Refresh()
+        assert.are.equal(_G.SalvagerFrame, ns.UI.Frame())
+        assert.are.equal(_G.SalvagerBuyTopButton, ns.UI.buyTop)
+        P.PutBack("deals")
+        assert.are.equal("deals", ns.UI.view)
     end)
 end)

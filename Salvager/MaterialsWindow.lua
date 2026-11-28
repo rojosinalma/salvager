@@ -1,6 +1,6 @@
 -- Salvager: the materials list, and its own window.
--- The list lives in the main window's Materials tab. "Pop out" moves it to a window of its
--- own (move it, resize it); closing that window puts it back in the tab. Scans do not care
+-- The list lives in the main window's Materials tab. Its pop-out (the main window's, Widgets.PopOuts, SDD 138) moves it
+-- to this window ("Salvager – Materials"); its X or its Put back button puts it back in the tab. Scans do not care
 -- where the list is shown: they keep running.
 local _, ns = ...
 
@@ -231,7 +231,7 @@ local lastRefresh, queued = 0, false
 
 --- Is the list in its own window now?
 function Materials.IsPoppedOut()
-    return f ~= nil and f:IsShown()
+    return f ~= nil and f:IsShown() and true or false
 end
 
 function Materials.Refresh()
@@ -278,9 +278,11 @@ local function requestRefresh()
     end)
 end
 
-local function build()
-    f = W.Window("SalvagerMaterialsFrame", "Salvager Materials", "materials", WIDTH, 520, WIDTH, 120, true)
+-- `host`: the main window's pop-out of its Materials tab (Widgets.PopOuts): its name, title and saved key.
+local function build(host)
+    f = W.Window(host.global, host.title, host.key, WIDTH, 520, WIDTH, 120, true)
     f.layoutName = "materials"
+    ns.UI.pops.TitleButton(f, host.tab)
     -- No tabs: the filter row is right under the title bar (the filter at the left, the help at its right end);
     -- the footer has the status at the left and the scans at the right (UI.md Controls 1).
     local filters = W.Bar(f, "filters"):Place(28, 12, 12)
@@ -322,36 +324,21 @@ local function build()
     f.onResize = function() if f:IsShown() then Materials.Refresh() end end
     list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -TOP)
     list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, BOTTOM)
-    f:HookScript("OnShow", function()
-        Materials.Refresh()
-        ns.Fire("SALVAGER_SETTINGS")   -- the main window gives up its Materials tab
-    end)
-    -- Closed: the list is back in the main window's Materials tab.
-    f:HookScript("OnHide", function() ns.Fire("SALVAGER_SETTINGS") end)
+    -- (Shown or closed, the main window gives up its Materials tab or takes it back: Widgets.PopOuts.)
+    f:HookScript("OnShow", Materials.Refresh)
 end
 
---- Moves the list to its own window.
-function Materials.PopOut()
-    if not f then build() end
-    f.UserShow()
-    ns.Log("INFO", "ui", "materials list popped out")
+--- The window of the Materials tab's pop-out (Widgets.PopOuts builds it once).
+function Materials.Build(host)
+    if not f then build(host) end
+    return f
 end
 
---- Puts the list back in the main window's tab.
-function Materials.PutBack()
-    if f and f:IsShown() then
-        f.UserHide()
-        ns.Log("INFO", "ui", "materials list put back")
-    end
-end
+--- Moves the list to its own window (the main window's pop-out of its Materials tab).
+function Materials.PopOut() ns.UI.pops.PopOut("materials") end
 
---- Pops the list out again if it was out the last time (the auction house opened).
-function Materials.Restore()
-    local saved = ns.db.windows.materials
-    if not (saved and saved.open) then return end
-    if not f then build() end
-    f:Show()
-end
+--- Closes its window: the list is back in the main window's tab.
+function Materials.PutBack() ns.UI.pops.PutBack("materials", true) end
 
 for _, e in ipairs({ "SALVAGER_PRICES", "SALVAGER_PRICES_DONE", "SALVAGER_LEDGER", "SALVAGER_SETTINGS", "SALVAGER_SCAN",
     "SALVAGER_LISTINGS",

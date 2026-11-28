@@ -217,7 +217,7 @@ end
 
 -- The recipe learned (the Blueprint used): "You know the recipe" changes.
 for _, e in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB" }) do
-    ns.On(e, function() if ns.UI and ns.UI.view == "salvager" and ns.UI.RequestRefresh then ns.UI.RequestRefresh() end end)
+    ns.On(e, function() if ns.UI and ns.UI.Shows and ns.UI.Shows("salvager") then ns.UI.RequestRefresh() end end)
 end
 
 return Tab

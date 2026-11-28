@@ -1227,10 +1227,10 @@ function Widgets.Instances(save, load)
     function I.With(t, fn, ...)
         local before = cur
         bind(t)
-        local ok, a = run(fn, ...)
+        local r = { run(fn, ...) }
         rest(before)
-        if not ok then error(a, 0) end
-        return a
+        if not r[1] then error(r[2], 0) end
+        return unpack(r, 2, table.maxn(r))
     end
     --- A callback of instance t (a click, a resize): it runs with t's widgets.
     function I.On(t, fn) return function(...) return I.With(t, fn, ...) end end
