@@ -13,6 +13,7 @@ NoDisenchant.lua
 Model.lua
 Ledger.lua
 History.lua
+Tsm.lua
 Craft.lua
 Journal.lua
 Statement.lua

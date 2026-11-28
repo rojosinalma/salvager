@@ -28,6 +28,7 @@ local DEFAULTS = {
         salvagerChance = 0.5,      -- the prior of the Salvager shape: one extra dust or essence half of the time (SDD 118)
         cut = 0.05,                -- auction house cut on sales
         priceUnits = 20,           -- material price = average of the cheapest N units
+        tsmPrices = true,          -- TSM's values check and fill the material prices when TSM is installed (SDD 131)
         priceMaxAge = 6 * 3600,    -- seconds before a material price counts as old (when priceRescan is 0)
         priceRescan = 10,          -- minutes: Play scans the material prices again when they are older (0 = never)
         qualities = { [2] = true, [3] = false, [4] = false },
@@ -332,20 +333,95 @@ end
 ------------------------------------------------------------------ prices and value
 
 -- The last price seen stays in use when a scan finds no listings, for a day at most. A price is never
--- higher than its ceiling (History.Ceiling, worked out when it was scanned).
+-- higher than its ceiling (History.Ceiling, worked out when it was scanned). TSM's values (Tsm.lua, SDD 131), when
+-- TSM is installed: our price over 1.5 × TSM's market value takes that value; a price missing or older than a day
+-- takes TSM's pessimistic value.
 local LAST_PRICE_MAX_AGE = 24 * 3600
-local function rawPrice(id)
-    local e = ns.db and ns.db.prices[id]
-    if not e then return nil end
-    local p = e.p
-    if not p and e.last and e.lastT and time() - e.lastT <= LAST_PRICE_MAX_AGE then p = e.last end
-    if p and e.cap and p > e.cap then p = e.cap end
-    return p
+local FRESH_AGE = 24 * 3600
+
+local function tsmValues(id)
+    if not (ns.db and ns.db.settings.tsmPrices ~= false) then return nil end
+    return ns.Tsm.Values(rawget(_G, "TSM_API"), id, time())
 end
 
---- Material price each (copper), filled from the other essence form when missing.
+-- Our own price: p, how ("scan" | "last"), its time, the price before the ceiling and the TSM guard.
+local function ownPrice(id)
+    local e = ns.db and ns.db.prices[id]
+    if not e then return nil end
+    local p, how, t = e.p, "scan", e.t
+    if not p and e.last and e.lastT and time() - e.lastT <= LAST_PRICE_MAX_AGE then p, how, t = e.last, "last", e.lastT end
+    if not p then return nil end
+    local raw = p
+    if e.cap and p > e.cap then p = e.cap end
+    return p, how, t, raw
+end
+
+--- Where a material's price comes from (SDD 3, 67b, 131): { p, src, ours, tsm, tsmKind, t, pair } or nil.
+--- src: "scan" (a scan's), "last" (the last one seen, `*`), "pair" (the other essence form, `~`), "guard" (TSM's
+--- market value: ours was over 1.5 × it; `ours` = ours), "tsm" (TSM's pessimistic value filling a gap). `tsm` = TSM's
+--- reference value, `tsmKind` "realm" | "region". `pair` = the other form's info for "pair".
+local function priceInfo(id, staleToo)
+    local p, how, t, raw = ownPrice(id)
+    if p and (staleToo or (t and time() - t <= FRESH_AGE)) then
+        local v = tsmValues(id)
+        local price, guarded, ref, kind = ns.Tsm.Guard(p, v)
+        return { p = price, src = guarded and "guard" or how, ours = p, raw = raw, tsm = ref, tsmKind = kind, t = t }
+    end
+    return nil
+end
+
+function ns.PriceInfo(id)
+    local info = priceInfo(id)
+    if info then return info end
+    local pair = Data.ESSENCE_PAIR[id]
+    local other = pair and priceInfo(pair.other)
+    if other then return { p = math.floor(other.p * pair.factor + 0.5), src = "pair", pair = other, t = other.t } end
+    local v = tsmValues(id)
+    local fill = ns.Tsm.Fill(v)
+    if fill then
+        local ref, kind = ns.Tsm.Reference(v)
+        local _, _, t = ownPrice(id)
+        return { p = fill, src = "tsm", tsm = ref, tsmKind = kind, t = t }
+    end
+    info = priceInfo(id, true)
+    if info then return info end
+    other = pair and priceInfo(pair.other, true)
+    if other then return { p = math.floor(other.p * pair.factor + 0.5), src = "pair", pair = other, t = other.t } end
+    return nil
+end
+
+--- Material price each (copper): ns.PriceInfo's.
 function ns.PriceOf(id)
-    return (Model.PairPrice(id, rawPrice))
+    local info = ns.PriceInfo(id)
+    return info and info.p
+end
+
+--- The mark a table puts before a price (UI.md Data 2): "*" the last one seen, "~" the other essence form or TSM's
+--- market value (ours was far over it), "TSM" TSM's value filling a gap (grey). nil for a scan's own price.
+function ns.PriceMark(info)
+    if not info then return nil end
+    if info.src == "last" then return "*" end
+    if info.src == "pair" or info.src == "guard" then return "~" end
+    if info.src == "tsm" then return "TSM" end
+    return nil
+end
+
+--- What a price mark means, for its tooltip; nil for a scan's own price.
+function ns.PriceNote(info)
+    if not info then return nil end
+    local function realm(kind) return kind == "region" and "region " or "" end
+    if info.src == "guard" then
+        return string.format("TSM's %smarket value %s, yours %s: the lower is used", realm(info.tsmKind),
+            ns.Money(info.tsm), ns.Money(info.ours))
+    elseif info.src == "tsm" then
+        return string.format("TSM's value (the lowest of its minimum buyout, recent and market value): your price is "
+            .. "missing or older than a day")
+    elseif info.src == "last" then
+        return "The last price seen: the last scan found none listed"
+    elseif info.src == "pair" then
+        return "From the other essence form (3 lesser = 1 greater)"
+    end
+    return nil
 end
 
 function ns.PriceEntry(id) return ns.db.prices[id] end

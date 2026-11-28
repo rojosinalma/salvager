@@ -1092,7 +1092,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 428
+      "specs": 440
     }
   }
 }

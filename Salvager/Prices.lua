@@ -8,11 +8,31 @@ local Data = ns.Data
 local Prices = { scanning = false, done = 0, total = 0 }
 ns.Prices = Prices
 
---- Average price of the cheapest `units` units in the client's current results.
---- @return table|nil { p, units, listings }
+-- A thin scan (SDD 3): the cheapest units spread wide, so their average reaches expensive listings.
+Prices.THIN_SPAN = 1.5   -- the most expensive unit taken over this × the cheapest: the median, not the average
+
+--- The price of the cheapest units taken from price lines { { each, qty }, ... } (cheapest first): their average;
+--- when the most expensive unit taken costs more than THIN_SPAN × the cheapest, the units-weighted median (the lower
+--- one) instead, so neither a few expensive units nor one cheap unit moves it. Pure.
+--- @return number|nil price, boolean thin
+function Prices.PriceOfLines(lines)
+    local sum, got = 0, 0
+    for _, l in ipairs(lines) do sum, got = sum + l[1] * l[2], got + l[2] end
+    if got == 0 then return nil, false end
+    local lo, hi = lines[1][1], lines[#lines][1]
+    if hi <= Prices.THIN_SPAN * lo then return math.floor(sum / got + 0.5), false end
+    local half, seen = math.ceil(got / 2), 0
+    for _, l in ipairs(lines) do
+        seen = seen + l[2]
+        if seen >= half then return l[1], true end
+    end
+end
+
+--- Price of the cheapest `units` units in the client's current results (Prices.PriceOfLines).
+--- @return table|nil { p, units, listings, lo, thin, avg }   avg = their plain average (for the log)
 function Prices.ReadCommodity(itemID, units)
     local n = AH.GetNumCommoditySearchResults(itemID) or 0
-    local need, sum, got, listings, lo = units, 0, 0, 0, nil
+    local need, sum, got, listings, lo, lines = units, 0, 0, 0, nil, {}
     for i = 1, n do
         local r = AH.GetCommoditySearchResultInfo(itemID, i)
         if r and r.unitPrice and r.unitPrice > 0 then
@@ -24,12 +44,15 @@ function Prices.ReadCommodity(itemID, units)
                 got = got + take
                 need = need - take
                 listings = listings + 1
+                lines[#lines + 1] = { r.unitPrice, take }
                 if need <= 0 then break end
             end
         end
     end
     if got == 0 then return nil end
-    return { p = math.floor(sum / got + 0.5), units = got, listings = listings, lo = lo }
+    local p, thin = Prices.PriceOfLines(lines)
+    return { p = p, units = got, listings = listings, lo = lo, thin = thin or nil,
+        avg = thin and math.floor(sum / got + 0.5) or nil }
 end
 
 --- Is an item sold as a commodity (one price list per item) or as single auctions? The game's answer when it has one
@@ -86,7 +109,12 @@ local function store(itemID)
         { item = itemID, price = e and e.p, units = e and e.units, lowest = e and e.lo, results = results,
             commodity = commodity })
     -- The ceiling comes from the history before this scan, so a spike now does not raise it.
-    local cap = e and ns.History.Ceiling(ns.db.history, itemID, time(), e.units)
+    local cap = e and ns.History.Ceiling(ns.db.history, itemID, time(), e.units, ns.db.settings.priceUnits)
+    if e and e.thin then
+        ns.Log("INFO", "scan", string.format("price %s: the cheapest %d units span %s to more than %.1f×: the median %s, "
+            .. "not their average %s", ns.MaterialName(itemID), e.units, ns.Money(e.lo), Prices.THIN_SPAN, ns.Money(e.p),
+            ns.Money(e.avg)), { item = itemID, price = e.p, average = e.avg, lowest = e.lo, units = e.units })
+    end
     if e and cap and e.p > cap then
         ns.Log("WARN", "scan", string.format("price %s: %s over %d units is far over its recent prices: valued at %s at "
             .. "most", ns.MaterialName(itemID), ns.Money(e.p), e.units, ns.Money(cap)), { item = itemID, price = e.p,
@@ -114,6 +142,12 @@ local function store(itemID)
     if e then
         e.t, e.cap = time(), cap
         ns.db.prices[itemID] = e
+        local info = ns.PriceInfo(itemID)
+        if info and info.src == "guard" then
+            ns.Log("WARN", "scan", string.format("price %s: %s is over %.1f× TSM's %s market value %s: %s used",
+                ns.MaterialName(itemID), ns.Money(info.ours), ns.Tsm.GUARD, info.tsmKind, ns.Money(info.tsm),
+                ns.Money(info.p)), { item = itemID, price = info.ours, tsm = info.tsm })
+        end
     else
         local old = ns.db.prices[itemID]
         ns.db.prices[itemID] = { p = nil, units = 0, listings = 0, t = time(),
