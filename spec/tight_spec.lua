@@ -11,6 +11,7 @@
 local wow = require("spec.wow")
 local check = require("spec.layoutcheck")
 local ratchet = require("spec.ratchetout")
+local popouts = require("spec.popouts")
 
 local WINDOWS = { "SalvagerFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
     "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLimitsFrame", "SalvagerAuctionFrame", "SalvagerGearFrame",
@@ -19,6 +20,8 @@ local SHORT = { SalvagerFrame = "main", SalvagerLedgerFrame = "ledger", Salvager
     SalvagerMaterialsFrame = "materials", SalvagerMarketFrame = "market", SalvagerReportsFrame = "reports",
     SalvagerLimitsFrame = "limits", SalvagerAuctionFrame = "auction", SalvagerGearFrame = "gear",
     SalvagerBreakdownFrame = "breakdown", SalvagerStandFrame = "stand", SalvagerDisenchantFrame = "disenchant" }
+-- Every tab's pop-out (SDD 138): a window of its own, with its subtabs.
+popouts.Add(nil, WINDOWS, SHORT)
 
 -- The shapes of a real ledger (2026-11-27): the gear bought most, its material prices (copper a unit), a few gold.
 local NAMES = { "Azure Silk Hood", "Hillman's Shoulders", "Hillman's Leather Gloves", "Hillman's Cloak",
@@ -149,7 +152,7 @@ local function openers(ns)
             if c and c.itemKey then wow.fire(ns, "ITEM_SEARCH_RESULTS_UPDATED", c.itemKey) end
         end
     end
-    return {
+    local out = {
         SalvagerFrame = function() ns.UI.Show() end,
         SalvagerLedgerFrame = function() ns.LedgerWindow.Show() end,
         SalvagerOddsFrame = function() ns.Odds.PopOut() end,
@@ -172,6 +175,8 @@ local function openers(ns)
             ns.GearWindow.Open(ns.Scanner.deals[1])
         end,
     }
+    popouts.Add(function() return ns end, nil, nil, out)
+    return out
 end
 
 -- The smallest size (the player drags the corner to it) and the default one (the view's own width).
@@ -191,7 +196,15 @@ end
 -- Every view of a window: no tabs, its tabs, each tab's subtabs. fn(label) runs on each.
 local function eachView(win, fn)
     local tabs = tabsOf(win, "tab")
-    if #tabs == 0 then fn("-") return end
+    if #tabs == 0 then
+        fn("-")
+        -- (A pop-out of a tab, SDD 138: no tabs, its subtabs.)
+        for _, sub in ipairs(tabsOf(win, "subtab")) do
+            sub:Click()
+            fn("-/" .. tostring((tostring(sub.text):gsub(" %(%d+%)$", ""))))
+        end
+        return
+    end
     for _, tab in ipairs(tabs) do
         tab:Click()
         fn(tostring(tab.text))
@@ -250,6 +263,7 @@ local function everyWindow(ns, found, numbers, skip)
                     eachView(win, function(view) look(ns, win, SHORT[global], view, size, found, numbers) end)
                 end
                 if global == "SalvagerOddsFrame" then ns.Odds.PutBack() end
+                popouts.Close(ns, global)
             end
         end
     end
@@ -355,6 +369,7 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
                     end)
                 end
                 if global == "SalvagerOddsFrame" then ns.Odds.PutBack() end
+                popouts.Close(ns, global)
             end
         end
         assert.are.equal("", table.concat(found, "\n"))
@@ -502,6 +517,7 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
                     end
                 end)
                 if global == "SalvagerOddsFrame" then ns.Odds.PutBack() end
+                popouts.Close(ns, global)
             end
         end
         ns.db.sorts = nil
@@ -546,7 +562,10 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         ns.UI.view = "deals"
         ns.UI.Refresh()
         local area
-        for _, fr in ipairs(env.frames) do if rawget(fr, "sortCol") == 4 and fr:IsShown() then area = fr end end
+        -- (The window's own title, not a pop-out's: SDD 138.)
+        for _, fr in ipairs(env.frames) do
+            if rawget(fr, "sortCol") == 4 and fr:IsShown() and fr:GetParent() == ns.UI.list then area = fr end
+        end
         assert.is_table(area)
         area.scripts.OnMouseUp(area)
         local rows = ns.UI.Rows("deals")
@@ -627,6 +646,7 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
                 local win = _G[global]
                 eachView(win, function(view) try(win, SHORT[global] .. "/" .. view) end)
                 if global == "SalvagerOddsFrame" then ns.Odds.PutBack() end
+                popouts.Close(ns, global)
             end
         end
         ns.Options.Open()

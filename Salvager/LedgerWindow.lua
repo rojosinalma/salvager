@@ -1472,7 +1472,10 @@ local function build(host)
     listB:SetPoint("TOPLEFT", listA, "BOTTOMLEFT", 0, -24)
     listB:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, FOOT)
     -- A column shown or hidden with a table's chooser: the window fits its tables again.
-    for _, l in ipairs({ list, listA, listB }) do l.onColumnsChanged = function() Window.Refresh() end end
+    for _, l in ipairs({ list, listA, listB }) do
+        l.onColumnsChanged = function() Window.Refresh() end
+        l:SetSource(0, function() return nil end)   -- (empty until its view shows: a pop-out of another tab never fills it)
+    end
     -- The bar between the two tables: drag it up or down to make one table taller and the other shorter.
     local bar = W.SplitBar(f, listA, on(salesRoom), function(part)
         if part then Window.SetSalesSplit(part) else saved().salesSplit = nil Window.Refresh() end

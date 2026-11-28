@@ -8,6 +8,9 @@ local WINDOWS = { "SalvagerFrame", "SalvagerMiniFrame", "SalvagerLedgerFrame", "
     "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLogFrame", "SalvagerLimitsFrame", "SalvagerOptionsFrame",
     "SalvagerAuctionFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame" }
 local layoutcheck = require("spec.layoutcheck")
+-- Every tab's pop-out (SDD 138): a window of its own, with its subtabs.
+local popouts = require("spec.popouts")
+popouts.Add(nil, WINDOWS)
 local EPS = 0.5
 local ns_   -- (the addon, for the debug lines)
 local rect = layoutcheck.rect
@@ -230,6 +233,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
                 ns.GearWindow.Open(ns.Scanner.deals[1])
             end,
         }
+        popouts.Add(function() return ns end, nil, nil, open)
     end)
 
     -- The smallest size, as the player drags the corner to it (the window keeps that width until a view change),
@@ -278,6 +282,13 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         -- (Twice at the default size: each view comes back at its own width.)
         for pass = 1, (atDefault and tabbed) and 2 or 1 do
             if pass == 1 then view(win, where, atDefault) end
+            -- (A pop-out of a tab, SDD 138: no tabs, its subtabs.)
+            if not tabbed then
+                for _, sub in ipairs(tabsOf(win, "subtab")) do
+                    sub:Click()
+                    view(win, where .. " / " .. tostring(sub.text), atDefault)
+                end
+            end
             for _, tab in ipairs(tabsOf(win, "tab")) do
                 tab:Click()
                 view(win, where .. " / " .. tostring(tab.text), atDefault)
@@ -299,6 +310,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
             each(win, global .. " at " .. math.floor(win:GetWidth()) .. "x" .. math.floor(win:GetHeight()), false)
             default(win)
             each(win, global .. " at " .. math.floor(win:GetWidth()) .. "x" .. math.floor(win:GetHeight()), true)
+            popouts.Close(ns, global)
         end
         require("spec.ratchetout").write("layout-extreme", extreme)
         assert.are.equal("", table.concat(found, "\n"))
@@ -768,7 +780,15 @@ describe("Every window fits its texts with no data at all (an empty table says w
                             look(" / " .. tostring(tab.text) .. " / " .. tostring(sub.text))
                         end
                     end
+                    -- (A pop-out of a tab, SDD 138: no tabs, its subtabs.)
+                    if #tabsOf(win, "tab") == 0 then
+                        for _, sub in ipairs(tabsOf(win, "subtab")) do
+                            sub:Click()
+                            look(" / " .. tostring(sub.text))
+                        end
+                    end
                 end
+                popouts.Close(ns, global)
             end
         end
         assert.are.equal("", table.concat(found, "\n"))

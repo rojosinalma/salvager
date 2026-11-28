@@ -792,6 +792,7 @@ function draw()
     end
     materialsOnly:SetChecked(ns.db.settings.materialsDataOnly)
     local view = VIEWS[UI.view]
+    UI.list.tableParts.view = UI.view   -- (the checks outside read which view the table shows)
     ROWS = fitRows()
     -- (Texts the width is measured from, before the fit.)
     levelHint:SetText((ns.db.settings.ilvlMin > 0 or ns.db.settings.ilvlMax > 0) and "" or "0 = any")
@@ -1655,7 +1656,7 @@ local function build(host)
     actionHeader:SetPoint("TOPRIGHT", list, "TOPRIGHT", -4, 0)
     UI.actionHeader, UI.rows = actionHeader, rows   -- (the fit spec measures them)
     -- (The checks outside the addon read the table from its frame: the sim gate, the layout dump.)
-    list.tableParts = { headers = headers, rows = rows, action = actionHeader }
+    list.tableParts = { headers = headers, rows = rows, action = actionHeader, view = UI.view }
     for i = 1, MAX_COLS do
         local h = list:CreateFontString(nil, "OVERLAY", W.TITLE_FONT)
         h.measureFont = W.TITLE_FONT
