@@ -36,6 +36,15 @@ local function windows(ns)
             state = { tab = "gold", sub = "All gold changes", check = function() return ns.Reports.goldTab == "changes" end,
                 reset = function() ns.Reports.goldTab = "statement" end },
         },
+        {
+            name = "Ledger", frame = "SalvagerLedgerFrame",
+            pops = function() return ns.LedgerWindow.pops end,
+            show = function(tab) ns.LedgerWindow.ShowView(tab) end,
+            view = function() return ns.LedgerWindow.view end,
+            tabs = function() return ns.LedgerWindow.tabs end,
+            state = { tab = "sales", sub = "History", check = function() return ns.db.windows.ledger.salesTab == "history" end,
+                reset = function() ns.db.windows.ledger.salesTab = nil end },
+        },
     }
 end
 
