@@ -18,6 +18,7 @@ Journal.lua
 Statement.lua
 Competition.lua
 Fault.lua
+Camp.lua
 Core.lua
 Log.lua
 Queue.lua
@@ -48,6 +49,7 @@ GearWindow.lua
 MarketWindow.lua
 OddsWindow.lua
 ReportsWindow.lua
+CampView.lua
 DisenchantWindow.lua
 LogView.lua
 LogWindow.lua
