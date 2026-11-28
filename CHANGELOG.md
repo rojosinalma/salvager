@@ -1,5 +1,26 @@
 # Changelog
 
+## Salvager 0.4.8
+
+Restart the game after this update (a /reload does not load the new file).
+
+### Scanning and buying
+- Every scan request now goes through one gate, the way TradeSkillMaster and ForeverForge Auction do it: one request
+  at a time, sent only when the auction house is ready. A request with no answer is asked again; a late answer is
+  used.
+- No more warnings such as "no first page ... sending the browse again" for a request that was asked again. A look
+  the auction house never answers is "no listings, skipped this round" in the log.
+- While the deals of the last round wait in the Gear list, the Live scan sends no new looks, for 30 seconds or until
+  you bought them. The status line says it: "Live: 12 deals waiting, next look in 24 s". This depends only on the
+  deals waiting, never on where your mouse is.
+- No search goes out any more when the mouse is over a row or Buy Top (that flooded the auction house). One click
+  buys a deal whose search is current; a deal with an older search is searched first, then bought.
+- A Live round never sits for 40 seconds: a look with no answer ends in under 7 seconds and the round goes on.
+- With TradeSkillMaster installed, the Live scan searches gear that TSM values far over its buy limit after the
+  other gear, and never leaves it out.
+- Purchases, posts and the material scans move to the same gate in a later version.
+- Your first Play session's log will be read to confirm that no request is dropped.
+
 ## Salvager 0.4.7
 
 Restart the game after this update (a /reload does not load the new files).
