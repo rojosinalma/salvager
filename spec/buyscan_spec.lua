@@ -116,29 +116,32 @@ describe("Buying during a scan", function()
         ns.Scanner.Stop()
     end)
 
-    it("searches a stale deal again as soon as the mouse is on Buy Top, so the click buys at once", function()
-        local deal = scanOnce()
+    it("sends no search for the deals under the mouse, and never delays a browse page for it (SDD 137)", function()
+        scanMany(20)
         env.ah.fullBrowse = false
         ns.Scanner.Scan()
-        wow.fire(ns, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")           -- a browse after the deal's search: stale
-        assert.is_true(deal.epoch < ns.Scanner.browseEpoch)
+        wow.fire(ns, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")           -- a browse after the deals' searches: stale
         ns.UI.Refresh()
-        ns.UI.buyTop.mouseOver = true                                  -- the mouse comes to Buy Top
-        wow.tick(ns, 0.2)
-        assert.is_truthy(logged("the mouse is on its Buy and a browse came after its search"))
-        local task = ns.Queue.current
-        assert.is_table(task)                                          -- its search goes first, past the hold
-        assert.are.equal(BOOTS, task.itemKey.itemID)
-        wow.fire(ns, "ITEM_SEARCH_RESULTS_UPDATED", KEY)
-        ns.UI.Refresh()
-        local fresh = ns.Scanner.deals[1]
-        assert.is_true(fresh.epoch >= ns.Scanner.browseEpoch)          -- current again
-        local bids = #env.ah.bids
-        click(ns.UI.buyTop)                                            -- one click: it buys
-        assert.are.equal(bids + 1, #env.ah.bids)
-        assert.are.equal(10, env.ah.bids[#env.ah.bids].id)
+        local searches = count("search") + count("refreshI")
+        local pages = count("more")
+        -- The mouse over 20 rows (and Buy Top) in 2 s.
+        local rows = {}
+        for _, row in ipairs(ns.UI.rows) do if row:IsShown() then rows[#rows + 1] = row end end
+        for i = 1, 20 do
+            local row = rows[(i - 1) % #rows + 1]
+            row.mouseOver, row.buy.mouseOver = true, i % 2 == 0
+            wow.tick(ns, 0.1)
+            row.mouseOver, row.buy.mouseOver = nil, nil
+        end
+        ns.UI.buyTop.mouseOver = true
+        wow.tick(ns, 0.1)
         ns.UI.buyTop.mouseOver = nil
-        wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", 10)
+        assert.are.equal(searches, count("search") + count("refreshI"))   -- no search at all
+        assert.is_nil(logged("the mouse is on its Buy"))
+        assert.are.equal(pages, count("more"))                         -- the next page: already asked for, once
+        wow.fire(ns, "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", {})
+        wow.tick(ns, 0.1)
+        assert.are.equal(pages + 1, count("more"))                     -- and the one after it at once
         ns.Scanner.Stop()
     end)
 

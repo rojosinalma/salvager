@@ -16,8 +16,8 @@ local Scanner = { state = "idle", deals = {}, hidden = {}, checked = 0, toCheck 
 ns.Scanner = Scanner
 
 local MAX_PAGES = 80       -- pages of 500 per pass
-local BROWSE_STALL = 4     -- seconds without a browse page before asking again
-local STALL_RETRIES = 2    -- times a page is asked for again before the pass is given up
+local BROWSE_STALL = 4     -- seconds a browse page gets for its answer (the request gate's clock, SDD 137)
+local STALL_RETRIES = 2    -- times a page is asked for again before the pass is skipped
 local HIDDEN_KEEP = 900     -- seconds a deal the filter hides is kept (from its search): a bound (SDD 137)
 local QUALITY_FILTER = {
     [2] = Enum.AuctionHouseFilter.UncommonQuality, [3] = Enum.AuctionHouseFilter.RareQuality,
@@ -26,7 +26,6 @@ local QUALITY_FILTER = {
 local CLASS_NAME = { [Data.CLASS_WEAPON] = "Weapons", [Data.CLASS_ARMOR] = "Armor" }
 
 local scan                 -- the scan in progress: { seq, passes, index, pass, candidates, seen, sum }
-local lastBrowseAt = 0
 local ourSend = false
 local pendingBuys = {}     -- [auctionID] = deal, purchases on their way
 local dropped = {}         -- [auctionID] = deal: purchases given up as dropped (an answer may still come)
@@ -429,6 +428,13 @@ local function queueChecks()
             ns.Money(b.margin)), { item = b.itemID, ilvl = b.ilvl, price = b.price, limit = b.limit, value = b.value,
             margin = b.margin })
     end
+    local skipped = {}
+    for _, pass in ipairs(sum.passes or {}) do if pass.skipped then skipped[#skipped + 1] = pass.name end end
+    if #skipped > 0 then
+        ns.Log("INFO", "scan", string.format("gear scan: the auction house did not answer the browse of %s (asked "
+            .. "again): skipped this round, the rows of that gear stay as they are", table.concat(skipped, ", ")),
+            { passes = #skipped })
+    end
     if sum.wrongQuality > 0 then
         ns.Log("DEBUG", "scan", string.format("gear scan: %d gear listings left out, they came in the browse of another "
             .. "quality or gear type", sum.wrongQuality), { listings = sum.wrongQuality })
@@ -495,89 +501,28 @@ local function finishPass(why)
     nextPass()
 end
 
---- The next step of the pass: another page, or the next pass.
+--- The next step of the pass: another page (through the request gate: it waits for buying, a pause and the lock), or
+--- the next pass.
 function advance()
-    if Scanner.paused then scan.held = true return end
-    -- Buying first: while a purchase is on its way, the next page waits (as the searches do).
-    if Scanner.Buying() then
-        local seq = scan.seq
-        lastBrowseAt = GetTime()
-        C_Timer.After(0.3, function()
-            if scan and scan.seq == seq and Scanner.state == "browsing" then advance() end
-        end)
-        return
-    end
     local pass = scan.pass
     if AH.HasFullBrowseResults() then
         pass.full = true
         return finishPass()
     end
     if pass.pages >= MAX_PAGES then return finishPass("page limit reached") end
-    AH.RequestMoreBrowseResults()
+    local seq = scan.seq
+    scan.task = { kind = "more", name = pass.name, timeout = BROWSE_STALL, retries = STALL_RETRIES,
+        onFail = function()
+            if not (scan and scan.seq == seq and scan.pass == pass) then return end
+            finishPass(string.format("the auction house did not answer after page %d (asked again): the pages so far "
+                .. "are used", pass.pages))
+        end }
     scan.askedAt = GetTime()
+    ns.Queue.Add(scan.task)
     ns.Fire("SALVAGER_SCAN")
 end
 
--- The auction house threw a request away just after we asked for a page: ask again at once.
-ns.On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
-    if not scan or Scanner.state ~= "browsing" or Scanner.paused or not scan.pass then return end
-    local pass = scan.pass
-    if not scan.askedAt or GetTime() - scan.askedAt > 2 or (pass.resends or 0) >= 3 then return end
-    pass.resends = (pass.resends or 0) + 1
-    ns.Log("WARN", "scan", string.format("browse %s: the auction house dropped the request for page %d (busy with "
-        .. "another request), asking again", pass.name, pass.pages + 1), { pass = pass.name, page = pass.pages + 1 })
-    C_Timer.After(0.8, function()
-        if scan and scan.pass == pass and Scanner.state == "browsing" and not Scanner.paused then
-            lastBrowseAt = GetTime()
-            if Scanner.Buying() then return advance() end   -- a purchase goes first; the page is asked for after it
-            scan.askedAt = GetTime()
-            AH.RequestMoreBrowseResults()
-        end
-    end)
-end)
-
--- A browse page that never comes: move on with the pages that did.
-local function watchBrowse(seq)
-    C_Timer.After(BROWSE_STALL, function()
-        if not scan or Scanner.state ~= "browsing" or scan.seq ~= seq then return end
-        -- (Buying first: no page is asked for again while the player aims at Buy or buys, SDD 105.)
-        if Scanner.Buying() then lastBrowseAt = GetTime() end
-        if Scanner.paused or GetTime() - lastBrowseAt < BROWSE_STALL then watchBrowse(seq) return end
-        lastBrowseAt = GetTime()
-        watchBrowse(seq)
-        local pass = scan.pass
-        if pass and pass.pages > 0 and (pass.retries or 0) < STALL_RETRIES then
-            pass.retries = (pass.retries or 0) + 1
-            ns.Log("WARN", "scan", string.format("browse %s: no page for %ds after page %d, asking again (%d of %d)",
-                pass.name, BROWSE_STALL, pass.pages, pass.retries, STALL_RETRIES), { pass = pass.name,
-                page = pass.pages, retry = pass.retries, seconds = BROWSE_STALL })
-            AH.RequestMoreBrowseResults()
-        elseif pass and pass.pages == 0 and (pass.retries or 0) < STALL_RETRIES and pass.query then
-            -- Not even the first page came: send the browse again.
-            pass.retries = (pass.retries or 0) + 1
-            ns.Log("WARN", "scan", string.format("browse %s: no first page for %ds, sending the browse again (%d of %d)",
-                pass.name, BROWSE_STALL, pass.retries, STALL_RETRIES), { pass = pass.name, retry = pass.retries,
-                seconds = BROWSE_STALL })
-            ourSend = true
-            pcall(AH.SendBrowseQuery, pass.query)
-            ourSend = false
-        else
-            finishPass(string.format("no page for %ds, given up", BROWSE_STALL))
-        end
-    end)
-end
-
 function nextPass()
-    -- Buying first: a new pass (its SendBrowseQuery) waits while the player aims at Buy or buys (SDD 105). A browse
-    -- also makes the item searches the Gear list came from stale, so it never starts under the pointer.
-    if Scanner.Buying() then
-        local seq = scan.seq
-        lastBrowseAt = GetTime()
-        C_Timer.After(0.3, function()
-            if scan and scan.seq == seq and Scanner.state == "browsing" then nextPass() end
-        end)
-        return
-    end
     scan.index = scan.index + 1
     local pass = scan.passes[scan.index]
     if not pass then return queueChecks() end
@@ -598,18 +543,17 @@ function nextPass()
     if s.minLevel > 0 then query.minLevel = s.minLevel end
     if s.maxLevel > 0 then query.maxLevel = s.maxLevel end
     pass.query = query
-    lastBrowseAt = GetTime()
-    ourSend = true
-    local ok, err = pcall(AH.SendBrowseQuery, query)
-    ourSend = false
-    if not ok then
-        ns.Print("browse failed: %s", tostring(err))
-        ns.Log("ERROR", "scan", "the browse failed: " .. tostring(err))
-        scan = nil
-        setState("idle")
-        scheduleNext()
-        return
-    end
+    -- Through the request gate (SDD 137): it waits for buying and the lock; a browse with no answer is asked again,
+    -- then the pass is skipped this round (no listings read; the rows of its gear stay as they are).
+    local seq = scan.seq
+    scan.task = { kind = "browse", query = query, name = pass.name, timeout = BROWSE_STALL, retries = STALL_RETRIES,
+        onFail = function()
+            if not (scan and scan.seq == seq and scan.pass == pass) then return end
+            pass.skipped = true
+            finishPass("the auction house did not answer (asked again): no listings read, skipped this round")
+        end }
+    scan.askedAt = GetTime()
+    ns.Queue.Add(scan.task)
     ns.Fire("SALVAGER_SCAN")
 end
 
@@ -651,13 +595,14 @@ function Scanner.Scan(clear)
         { passes = #names, minLevel = s.minLevel, maxLevel = s.maxLevel, minProfit = s.minProfit,
             minReturn = s.minReturn, maxPrice = s.maxPrice })
     setState("browsing")
-    watchBrowse(scan.seq)
     nextPass()
 end
 
 --- One page of browse results. `added` = the new rows (later pages); nil = read the list (first page).
 local function onPage(added)
     if not scan or Scanner.state ~= "browsing" or not scan.pass then return end
+    -- (Only once its browse or page went out through the gate: a page before that is not this one's.)
+    if scan.task and not scan.task.sentAt then return end
     local pass, sum = scan.pass, scan.sum
     local list, from = added, 1
     if not list then
@@ -666,7 +611,6 @@ local function onPage(added)
         -- The same list again (the game repeats this event when item data arrives): nothing new.
         if #list < from and pass.pages > 0 then return end
     end
-    lastBrowseAt = GetTime()
     for i = from, #list do
         local ok, err = pcall(judge, list[i], pass, sum, scan)
         if not ok then
@@ -705,6 +649,7 @@ if hooksecurefunc then
         if not ourSend and ns.Live then ns.Live.ForeignBrowse() end
         if not ourSend and scan and Scanner.state == "browsing" then
             ns.Log("WARN", "scan", "gear scan dropped: another addon or window started a browse")
+            if scan.task then ns.Queue.Cancel(scan.task) end
             scan = nil
             setState("idle")
             scheduleNext()
@@ -719,11 +664,8 @@ function Scanner.Play()
     Scanner.auto, Scanner.paused = true, false
     ns.Queue.SetPaused(false)
     ns.Log("INFO", "scan", wasPaused and "auto scan resumed" or "auto scan started")
-    if scan and scan.held then
-        scan.held = false
-        lastBrowseAt = GetTime()
-        advance()
-    elseif Scanner.state == "idle" and not ns.Prices.scanning then
+    ns.Queue.Pump()   -- (what waited for the pause goes now)
+    if Scanner.state == "idle" and not ns.Prices.scanning then
         startCycle(not wasPaused)   -- a fresh Play click starts with an empty list; resuming does not
     end
     ns.Fire("SALVAGER_SCAN")
@@ -853,21 +795,6 @@ end
 --- to the auction house: a request sent now would be dropped, would make it drop the purchase, or (a browse) would
 --- make the purchase's search stale.
 function Scanner.Buying() return Scanner.HoldReason() ~= nil end
-
---- The mouse is on this deal's Buy (its row, Buy Top, Gear Details): if a browse came after its search (a click
---- would get no answer, SDD 105), search its gear again now, ahead of every hold, so the click that comes is on a
---- current search and buys at once. Once per gear and browse.
-local prefetched = {}   -- [keyString] = browseEpoch searched at
-function Scanner.Prefetch(d)
-    if not d or d.hidden or d.pending or d.wait or d.buyNow or not d.task or not ns.Queue.open then return end
-    if d.epoch == nil or d.epoch >= Scanner.browseEpoch then return end
-    if prefetched[d.keyString] == Scanner.browseEpoch then return end
-    prefetched[d.keyString] = Scanner.browseEpoch
-    Scanner.prefetchAt = GetTime()   -- (the Live scan sends no look right after it: the click comes, SDD 122)
-    ns.Log("INFO", "buy", string.format("searching %s again: the mouse is on its Buy and a browse came after its search",
-        ns.LogItem(d.itemID, d.link)), { item = d.itemID, auction = d.auctionID })
-    Scanner.Recheck(d, true)
-end
 
 --- What talks to the auction house now, for the log line of a Buy click.
 local function inFlight()
@@ -1097,7 +1024,6 @@ function Scanner.Recheck(deal, forBuy, live)
         classID = t.classID }
     local done = live and live.onDone or function() end
     checkItem(c, t.itemKey, function(task)
-        if forBuy then Scanner.prefetchAt = GetTime() end
         readAuctions(task)
         ns.Fire("SALVAGER_DEALS")
         done(task)
