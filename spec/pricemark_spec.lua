@@ -102,11 +102,12 @@ describe("Materials price marks (SDD 139a)", function()
         assert.are.equal("-", plain(rowOf(SRS).cells[2]))
     end)
 
-    it("draws a red price below the break-even, its mark red too", function()
+    it("draws a price below the break-even white: the Profit says the loss (SDD 139c)", function()
         ns.db.ledger.stock[LGS] = { qty = 4, cost = 4 * 9000, unknown = 0 }
         local be = ns.Ledger.BreakEven(ns.db.ledger, LGS, ns.Cut())
         assert.is_true(be and be > 6239)
-        assert.are.equal(RED, colourOf(rowOf(LGS).cells[2]))
+        assert.are.equal(WHITE, colourOf(rowOf(LGS).cells[2]))
+        assert.are.equal(RED, colourOf(rowOf(LGS).cells[9]))
         ns.db.ledger.stock[LGS] = nil
     end)
 

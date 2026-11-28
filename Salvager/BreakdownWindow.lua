@@ -9,27 +9,33 @@ local Ledger, Data, W = ns.Ledger, ns.Data, ns.Widgets
 local Breakdown = {}
 ns.Breakdown = Breakdown
 
-local GREY, GOLD, GREEN, RED = "|cff808080", "|cffffd100", "|cff40ff40", "|cffff4040"
+local GREY, GOLD, GREEN, RED, WHITE = "|cff808080", "|cffffd100", "|cff40ff40", "|cffff4040", "|cffffffff"
 local MIN_W = 720   -- the width it opens with, before its content is measured (Widgets.FitTables sets it)
 
 local function help(title, text) return { title, text } end
 local SHARED = {
-    { "Disenchants", 70, "CENTER", help = help("Disenchants", "How many of its disenchants gave this material, out of all "
-        .. "its disenchants. 20 of 21 = one of them gave something else.") },
+    -- (One value per cell, UI.md Tables 1: until 0.4.6 "20 of 21" in one cell and the source profit with its count.)
+    { "Disenchants", 70, "CENTER", help = help("Disenchants", "How many disenchants of this source you made, whatever "
+        .. "they gave.") },
+    { "Results", 56, "CENTER", help = help("Results", "How many of those disenchants had this material in their result. "
+        .. "Fewer than Disenchants: the others gave something else.") },
     { "Units", 50, "CENTER", help = help("Units", "How many of this material came from it.") },
     { "Cost each", 84, "RIGHT", help = help("Cost each", "What one unit cost you from this source: the part of the "
         .. "purchase prices that went to this material, divided by the units. Only disenchants with a recorded purchase count.") },
     { "Price each", 84, "RIGHT", help = help("Price each", "What one unit brings if you sell it at the price of your last "
         .. "material scan, after the 5% cut.") },
-    { "Profit each", 84, "RIGHT", help = help("Profit each", "Price each minus Cost each. Red = each unit from this source "
-        .. "costs you more than it sells for now.") },
-    { "Source profit", 120, "RIGHT", help = help("Source profit", "The source with everything it gave, not only this material: "
-        .. "the value of all its materials at the time of each disenchant, after the cut, minus what you paid. "
-        .. "Red = this gear or band has not paid so far. In brackets: how many disenchants it rests on.") },
+    { "Profit each", 84, "RIGHT", help = help("Profit each", "Price each minus Cost each.\n\n+ green: each unit from "
+        .. "this source sells for more than it cost you. - red: it costs you more than it sells for now.") },
 }
 local function columns(first)
     local cols = { { first, 190 } }
     for _, c in ipairs(SHARED) do cols[#cols + 1] = c end
+    -- The source's profit with everything it gave: "Gear profit" / "Band profit" (UI.md Words 3: what it holds).
+    local title = first .. " profit"
+    cols[#cols + 1] = { title, 90, "RIGHT", help = help(title, "This " .. first:lower() .. " with everything it gave, "
+        .. "not only this material: the value of all its materials at the time of each disenchant, after the cut, "
+        .. "minus what you paid.\n\n+ green: it paid. - red: it has not paid so far.\n\nOnly disenchants with a "
+        .. "recorded purchase count: hover the row for how many.") }
     return cols
 end
 
@@ -41,8 +47,10 @@ Breakdown.scanning = {}   -- [matID] = true: its Scan is on its way
 local function signed(c)
     if not c then return GREY .. "not known|r" end
     c = math.floor(c + 0.5)
-    return (c >= 0 and GREEN or RED) .. ns.Money(c) .. "|r"
+    if c > 0 then return GREEN .. "+" .. ns.Money(c) .. "|r" end
+    return (c < 0 and RED or WHITE) .. ns.Money(c) .. "|r"
 end
+local function white(t) return WHITE .. t .. "|r" end
 
 --- Is this something the Breakdown window can show? (A disenchanting material.)
 function Breakdown.Is(itemID)
@@ -71,11 +79,13 @@ function Breakdown.Rows(sources, matID, label)
         local text, itemID, link = label(s)
         rows[#rows + 1] = {
             itemID = itemID, link = link,
-            cells = { text, s.gave .. " of " .. s.all, tostring(s.units),
-                x.costEach and ns.Money(x.costEach) or (GREY .. "not known|r"),
-                nowEach and ns.Money(nowEach) or (GREY .. "no price|r"),
+            cells = { text, white(tostring(s.all)), white(tostring(s.gave)), white(tostring(s.units)),
+                x.costEach and white(ns.Money(x.costEach)) or (GREY .. "not known|r"),
+                nowEach and white(ns.Money(nowEach)) or (GREY .. "no price|r"),
                 signed(x.perUnit),
-                s.known > 0 and (signed(s.got - s.paid) .. GREY .. " (" .. s.known .. ")|r") or (GREY .. "not known|r") },
+                s.known > 0 and signed(s.got - s.paid) or (GREY .. "not known|r") },
+            notes = { string.format("Its profit rests on %d %s with a recorded purchase.", s.known,
+                s.known == 1 and "disenchant" or "disenchants") },
         }
     end
     if #rows == 0 then rows[1] = { cells = { GREY .. "No disenchant gave this material yet.|r" }, span = true } end

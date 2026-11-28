@@ -12,7 +12,7 @@ ns.Materials = Materials
 -- Shown when the mouse is over a column title, in the tab and in the window.
 Materials.HELP = {
     [2] = { "Price", "The price of one, as the average of the cheapest units on the auction house (20 by default), "
-        .. "without your own listings.\n\nRed = below your break-even.\n\n* = none listed now, the last price seen.\n\n"
+        .. "without your own listings.\n\n* = none listed now, the last price seen.\n\n"
         .. "~ = worked out from the other essence form, or TSM's market value: yours was over 1.5 times it.\n\n"
         .. "Grey TSM = TSM's lowest value, as your price is missing or older than a day.\n\n"
         .. "Hover the row for what its mark means." },
@@ -29,7 +29,8 @@ Materials.HELP = {
     [8] = { "Break-even", "The lowest price each at which a sale does not lose money: average cost with the 5% "
         .. "auction house cut added." },
     [9] = { "Profit", "What one unit brings if you sell it at the price now: the price after the 5% cut, minus its "
-        .. "average cost. Red = a sale at this price loses money." },
+        .. "average cost.\n\n+ green: a sale at this price gains. - red: it loses money (the price is below your "
+        .. "break-even)." },
     [10] = { "Sell price ratio", "What one unit really sold for (before the cut) against the price when you posted it: "
         .. "the median of your sales, recent ones weighing more (a sale counts 0.5^(its age in days / 30)). Deal values "
         .. "and buy limits use the price times this ratio. Grey with * = few sales (weighing under 5): it leans on all "
@@ -73,7 +74,7 @@ Materials.Ago = ago   -- (the Arcane Salvager tab's Age of the price)
 
 -- "Highest at" / "Lowest at" (SDD 128g, 131): Prices.BestTime per item and mode, kept until the prices, the settings
 -- or the hour change (a refresh draws every row: 26 items x 2 modes over 14 days of points each).
-local GREY, WHITE, RED, ORANGE = "|cff808080", "|cffffffff", "|cffff4040", "|cffff8040"
+local GREY, WHITE, RED, ORANGE, GREEN = "|cff808080", "|cffffffff", "|cffff4040", "|cffff8040", "|cff40ff40"
 local bestCache, bestHour = {}, nil
 local function bestTime(id, mode)
     local hour = math.floor(time() / 3600)
@@ -111,15 +112,15 @@ function Materials.BestCell(id, mode)
         string.format("%s %s: %s (%s).", title, ns.History.WindowText(r), how, rests)
 end
 
---- The price cell of a material (UI.md Tables 2, 7, SDD 134): the one mark of ns.PriceMark before the price ("*", "~"
---- in the price's colour, "TSM" grey), red below the break-even, else white; "-" without a price. Every part has its
---- own colour code: a reused font string never keeps the colour of what it drew before.
-function Materials.PriceCell(info, breakEven)
-    if not (info and info.p) then return GREY .. "-|r" end
+--- The price cell of an item (UI.md Tables 2, 7, SDD 134, 139): the one mark of ns.PriceMark before the price ("*",
+--- "~" white, "TSM" grey), the price white (a price is no signed number: below the break-even the Profit says it, red
+--- with its "-"); `none` (default "-") without a price. Every part has its own colour code: a reused font string never
+--- keeps the colour of what it drew before.
+function Materials.PriceCell(info, none)
+    if not (info and info.p) then return GREY .. (none or "-") .. "|r" end
     local mark = ns.PriceMark(info)
-    local colour = (breakEven and info.p < breakEven) and RED or WHITE
-    if mark == "TSM" then return GREY .. "TSM|r " .. colour .. ns.Money(info.p) .. "|r" end
-    return colour .. (mark or "") .. ns.Money(info.p) .. "|r"
+    if mark == "TSM" then return GREY .. "TSM|r " .. WHITE .. ns.Money(info.p) .. "|r" end
+    return WHITE .. (mark or "") .. ns.Money(info.p) .. "|r"
 end
 
 --- The age cell: grey "TSM, 3 h old" for a price TSM filled (ns.PriceAgeText), else the scan's age, orange when older
@@ -129,6 +130,23 @@ function Materials.AgeCell(info, age, maxAge)
     if tsm then return GREY .. tsm .. "|r" end
     if not age then return GREY .. "-|r" end
     return ((maxAge and age > maxAge) and ORANGE or WHITE) .. ago(age) .. "|r"
+end
+
+--- Gives every cell its own colour code (a reused font string keeps the colour of the text it drew before, in another
+--- row or on another tab): "-" grey (not known), a text without a code of its own white.
+function Materials.OwnColours(cells)
+    for i, c in ipairs(cells) do
+        if c == "-" then cells[i] = GREY .. "-|r"
+        elseif type(c) == "string" and not c:find("^|c") then cells[i] = WHITE .. c .. "|r" end
+    end
+    return cells
+end
+
+--- A signed amount (the Profit): green with "+" when it gains, red with "-" when it loses, white 0 (UI.md Tables 7).
+function Materials.ProfitCell(c)
+    if c > 0 then return GREEN .. "+" .. ns.Money(c) .. "|r" end
+    if c < 0 then return RED .. ns.Money(c) .. "|r" end
+    return WHITE .. ns.Money(0) .. "|r"
 end
 
 --- One row per material: { cells, itemID, ah (its AH button: the Auction window, SDD 132), canPost (some in the
@@ -166,7 +184,7 @@ function Materials.Rows()
         local suggest = bags > 0 and ns.Post.Suggest(m.id) or nil
         local be = Ledger.BreakEven(ns.db.ledger, m.id, ns.Cut())
         -- One mark before the price (ns.PriceMark, SDD 134): "*", "~", or grey "TSM"; each part with its own colour.
-        local priceText, ageText = Materials.PriceCell(info, be), Materials.AgeCell(info, age, maxAge)
+        local priceText, ageText = Materials.PriceCell(info), Materials.AgeCell(info, age, maxAge)
         local gain = (price and avg) and (math.floor(price * (1 - ns.Cut()) + 0.5) - math.floor(avg + 0.5)) or 0
         local ratio = ns.SellRatioText(m.id)
         local mine = bags > 0 or listed[m.id] or waiting[m.id] or (s and s.qty > 0) or seen[m.id]
@@ -177,14 +195,14 @@ function Materials.Rows()
         local priceNote = ns.PriceNote(info)
         if priceNote then table.insert(notes, 1, priceNote) end
         if not only or mine then out[#out + 1] = {
-            cells = { ns.MaterialName(m.id), priceText, ageText, bags > 0 and tostring(bags) or "-",
+            cells = Materials.OwnColours({ ns.MaterialName(m.id), priceText, ageText, bags > 0 and tostring(bags) or "-",
                 listed[m.id] and tostring(listed[m.id]) or "-",
-                waiting[m.id] and ("|cffffd100" .. waiting[m.id] .. "|r") or "-",
+                waiting[m.id] and (WHITE .. waiting[m.id] .. "|r") or "-",
                 avg and (ns.Money(avg) .. (unknown > 0 and " |cff808080+" .. unknown .. "?|r" or ""))
                     or (unknown > 0 and "|cff808080unknown|r" or "-"),
                 be and ns.Money(be) or "-",
-                (price and avg) and ((gain >= 0 and "|cff40ff40" or "|cffff4040") .. ns.Money(gain) .. "|r") or "-",
-                ratio, ns.TimeToSellText(m.id), highText, lowText },
+                (price and avg) and Materials.ProfitCell(gain) or "-",
+                ratio, ns.TimeToSellText(m.id), highText, lowText }),
             -- (The price sorts by its copper whatever its mark; a TSM age by TSM's; the two time columns by the
             -- window's start hour; "few data" and "no clear time" last.)
             sort = { [2] = price or false, [3] = (info and info.src == "tsm") and (info.age or false) or (age or false),
@@ -200,11 +218,46 @@ function Materials.Rows()
     return out
 end
 
+-- The scan buttons of the tab and the window (UI.md Actions 3: off with the reason when a click cannot scan).
+local scanButtons, noneOwned = {}, nil
+
+--- Why a scan button cannot scan now, or nil. `owned`: Scan owned (it needs materials in the bags).
+function Materials.ScanReason(owned)
+    if not ns.Queue.open then return W.AH_CLOSED end
+    if ns.Prices.scanning then return "A material scan runs now." end
+    if owned then
+        if noneOwned == nil then noneOwned = #ns.Prices.Owned() == 0 end
+        if noneOwned then return "No disenchanting material in your bags." end
+    end
+    return nil
+end
+
+--- Sets each scan button's state and the reason in its tooltip.
+function Materials.UpdateScans()
+    for b, owned in pairs(scanButtons) do
+        local reason = Materials.ScanReason(owned)
+        if reason ~= b.reason or b:IsEnabled() ~= (reason == nil) then
+            b.reason = reason
+            b:SetEnabled(reason == nil)
+        end
+    end
+end
+
+local function scanButton(b, owned)
+    W.ReasonTip(b)
+    scanButtons[b] = owned
+    Materials.UpdateScans()
+    return b
+end
+
 --- The "Scan owned" button (the tab and the window each have one).
 function Materials.ScanOwnedButton(parent)
-    return W.Button(parent, "Scan owned", 96, function() ns.Prices.Scan(ns.Prices.Owned()) end,
-        "Searches only the materials in your bags: a quick way to get fresh prices for what you can post.")
+    return scanButton(W.Button(parent, "Scan owned", 96, function() ns.Prices.Scan(ns.Prices.Owned()) end,
+        "Searches only the materials in your bags: a quick way to get fresh prices for what you can post."), true)
 end
+
+ns.OnTick(Materials.UpdateScans)
+ns.On("BAG_UPDATE_DELAYED", function() noneOwned = nil Materials.UpdateScans() end)
 
 --- The "Only materials with my data" check box (the tab and the window each have one).
 function Materials.DataOnlyCheck(parent)
@@ -223,7 +276,6 @@ function Materials.HelpLines()
     return {
         string.format("Price: the average of the cheapest %d units on the auction house, without your own.",
             ns.db.settings.priceUnits),
-        "A red price is below your break-even.",
         "* before a price: none is listed now, so it is the last price seen.",
         "~ before a price: worked out from the other essence form (3 lesser = 1 greater), or TSM's market value "
             .. "(yours was over 1.5 times it).",
@@ -311,8 +363,8 @@ local function build()
     filters:AddCheck(dataOnly)
     filters:AddRight(W.HelpButton(filters, "Materials", Materials.HelpLines), 22)
     local footer = W.Bar(f, "footer"):PlaceBottom(8, 12, 12)
-    local scan = W.Button(footer, "Scan materials", 115, function() ns.Prices.Scan() end,
-        "Searches each disenchanting material once (about 20 seconds) and stores its price.")
+    local scan = scanButton(W.Button(footer, "Scan materials", 115, function() ns.Prices.Scan() end,
+        "Searches each disenchanting material once (about 20 seconds) and stores its price."), false)
     footer:AddRight(scan, 115)
     footer:AddRight(Materials.ScanOwnedButton(footer), 96)
     status = W.Label(footer, "", "GameFontHighlightSmall")

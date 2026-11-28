@@ -2814,7 +2814,7 @@ describe("The cost of disenchanted gear in a simulated client", function()
         local found
         for _, r in ipairs(ns.Materials.Rows()) do if r.itemID == DUST then found = r end end
         assert.is_table(found)
-        assert.are.equal(ns.Money(even), found.cells[8])
+        assert.are.equal(ns.Money(even), (found.cells[8]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))   -- (own colour, SDD 139c)
         for _, m in ipairs(env.chat) do assert.is_nil(m:find("error", 1, true), m) end
     end)
 end)
@@ -2878,11 +2878,11 @@ describe("The forecast learns from your own sales in a simulated client", functi
         -- The Materials list and the tooltip show it.
         local row
         for _, m in ipairs(ns.Materials.Rows()) do if m.itemID == DUST then row = m end end
-        assert.are.equal("80.0%", row.cells[10])
+        assert.are.equal("80.0%", (row.cells[10]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
         -- Time to sell: each sale knows its post (postedAt); sold as soon as posted here.
         assert.is_number(ns.db.ledger.sales[1].postedAt)
         assert.are.same({ 5, false }, { ns.TimeToSell(DUST).n, ns.TimeToSell(DUST).few })
-        assert.are.equal("< 1 min", row.cells[11])
+        assert.are.equal("< 1 min", (row.cells[11]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
         assert.are.equal("3 h 05 min", ns.DurationText(3 * 3600 + 5 * 60))
         assert.are.equal("2 d 4 h", ns.DurationText(52 * 3600))
         -- Return per day: minutes to sell count as a day, so it is the Return.
