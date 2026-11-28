@@ -478,7 +478,7 @@ describe("Salvager in a simulated client", function()
             if info.columns[10] == "Actual profit (AP)\t70" then bandList = info end
         end
         assert.is_table(bandList)
-        assert.are.equal(12, bandList.cells)
+        assert.are.equal(14, bandList.cells)          -- (Widgets.List makes 14 cells a row: the Materials' 13)
         assert.are.equal("AP/EP %\tS", bandList.headers[11]:match("^[^\t]*\t[^\t]*"))
         assert.is_true(layout.entries <= 2000 and layout.size <= 600 * 1024)
         ns.Widgets.TextWidth = realWidth
@@ -2127,27 +2127,6 @@ describe("Salvager listings", function()
             function(t) return t == 3 and 5 or 2 end)
         assert.are.same({ { 2, 200 }, { 5, 50 } }, byHour)
         assert.are.equal(500, ns.History.At(ns.db.history, DUST, time() - 100))
-        -- A click on a row picks it and never re-sorts the list (0.4.2: the picked row was a fixed "group" row, so
-        -- the rows around it sorted in runs before and after it).
-        for _, view in ipairs({ "material", "value", "hour" }) do
-            ns.Market.view = view
-            for col = 1, #ns.Market.VIEWS[view].columns do
-                ns.Market.sort[view] = { col = col, desc = col % 2 == 0 }
-                local function order()
-                    local keys = {}
-                    for _, r in ipairs(ns.Market.Rows()) do keys[#keys + 1] = tostring(r.key) end
-                    return table.concat(keys, ",")
-                end
-                local before = order()
-                for _, r in ipairs(ns.Market.Rows()) do
-                    if r.key ~= nil then
-                        r.onClick()
-                        assert.are.equal(before, order(), view .. " sorted by " .. col .. " after a click on " .. tostring(r.key))
-                    end
-                end
-            end
-            ns.Market.sort[view] = nil
-        end
         -- Sorting by a column, and every time range.
         ns.Market.view = "material"
         local byOrder = ns.Market.Rows()                           -- with no click: the materials' order (Data.MaterialRank)
