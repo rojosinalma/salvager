@@ -648,11 +648,11 @@
     },
     "Options / Data/default": {
       "cut": 0,
-      "width": 458
+      "width": 405
     },
     "Options / Data/smallest": {
       "cut": 0,
-      "width": 458
+      "width": 405
     },
     "Options / Disenchant/default": {
       "cut": 0,
@@ -680,7 +680,7 @@
     },
     "Options/default": {
       "cut": 0,
-      "width": 458
+      "width": 405
     },
     "Options/smallest": {
       "cut": 0,
@@ -1255,7 +1255,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 514
+      "specs": 536
     }
   }
 }
