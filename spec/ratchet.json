@@ -1,5 +1,29 @@
 {
   "layout-empty": {
+    "auction/Buy/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 665
+    },
+    "auction/Buy/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 665
+    },
+    "auction/Sell/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 621
+    },
+    "auction/Sell/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 621
+    },
     "breakdown/-/default": {
       "cut": 0,
       "gap": 17,
@@ -10,7 +34,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 246
+      "width": 422
     },
     "disenchant/-/default": {
       "cut": 0,
@@ -406,6 +430,30 @@
       "cut": 0,
       "width": 1088
     },
+    "Auction / Buy/default": {
+      "cut": 0,
+      "width": 734
+    },
+    "Auction / Buy/smallest": {
+      "cut": 0,
+      "width": 734
+    },
+    "Auction / Sell/default": {
+      "cut": 0,
+      "width": 741
+    },
+    "Auction / Sell/smallest": {
+      "cut": 0,
+      "width": 741
+    },
+    "Auction/default": {
+      "cut": 0,
+      "width": 734
+    },
+    "Auction/smallest": {
+      "cut": 0,
+      "width": 741
+    },
     "Breakdown/default": {
       "cut": 0,
       "width": 756
@@ -598,14 +646,6 @@
       "cut": 0,
       "width": 560
     },
-    "Post/default": {
-      "cut": 0,
-      "width": 741
-    },
-    "Post/smallest": {
-      "cut": 0,
-      "width": 741
-    },
     "Reports / Camp/default": {
       "cut": 0,
       "width": 615
@@ -704,6 +744,30 @@
     }
   },
   "layout-typical": {
+    "auction/Buy/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 716
+    },
+    "auction/Buy/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 716
+    },
+    "auction/Sell/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 637
+    },
+    "auction/Sell/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 637
+    },
     "breakdown/-/default": {
       "cut": 0,
       "gap": 17,
@@ -968,18 +1032,6 @@
       "overlap": 0,
       "width": 530
     },
-    "post/-/default": {
-      "cut": 0,
-      "gap": 17,
-      "overlap": 0,
-      "width": 637
-    },
-    "post/-/smallest": {
-      "cut": 0,
-      "gap": 17,
-      "overlap": 0,
-      "width": 637
-    },
     "reports/Camp/default": {
       "cut": 0,
       "gap": 17,
@@ -1156,12 +1208,13 @@
     "2026-11-28 looser (layout-empty:ledger/Purchases/Current batch/default, layout-empty:ledger/Purchases/Current batch/smallest, layout-empty:ledger/Purchases/Not picked up/default, layout-empty:ledger/Purchases/Not picked up/smallest, layout-empty:market/Disenchant value/default, layout-empty:market/Disenchant value/smallest, layout-empty:market/Essences/default, layout-empty:market/Essences/smallest, layout-empty:post/-/default, layout-empty:post/-/smallest, layout-extreme:Ledger / Purchases / Current batch (1188)/default, layout-extreme:Ledger / Purchases / Current batch (1188)/smallest, layout-extreme:Ledger / Purchases / Not picked up (12)/default, layout-extreme:Ledger / Purchases / Not picked up (12)/smallest, layout-extreme:Market / Disenchant value/default, layout-extreme:Market / Disenchant value/smallest, layout-extreme:Market / Essences/default, layout-extreme:Market / Essences/smallest, layout-typical:ledger/Purchases/Current batch/default, layout-typical:ledger/Purchases/Current batch/smallest, layout-typical:ledger/Purchases/Not picked up/default, layout-typical:ledger/Purchases/Not picked up/smallest, layout-typical:market/Disenchant value/default, layout-typical:market/Disenchant value/smallest, layout-typical:market/Essences/default, layout-typical:market/Essences/smallest, perf:ledger/Purchases/Current batch, perf:ledger/Purchases/Not picked up, perf:market/Disenchant value, perf:market/Essences): Renamed or gone on the user's request (2026-11-28): Purchases' Mail and Pending, Charts' Bands, the Essences tab removed; the empty Post is not opened (it passed only on a window an earlier test left open)",
     "2026-11-28 looser (layout-empty:main/Materials/default:width, layout-empty:main/Materials/smallest:width, layout-empty:materials/-/default:width, layout-empty:materials/-/smallest:width, layout-typical:main/Materials/default:width, layout-typical:main/Materials/smallest:width, layout-typical:materials/-/default:width, layout-typical:materials/-/smallest:width): Highest at / Lowest at: two new Materials columns (SDD 131b)",
     "2026-11-28 looser (layout-empty:ledger/Accuracy/default:width, layout-empty:ledger/Accuracy/smallest:width, layout-empty:ledger/Sales/History/default:width, layout-empty:ledger/Sales/History/smallest:width, layout-empty:ledger/Sales/Open and sold/default:gap, layout-empty:ledger/Sales/Open and sold/default:width, layout-empty:ledger/Sales/Open and sold/smallest:gap, layout-empty:ledger/Sales/Open and sold/smallest:width, layout-empty:ledger/Sales/default:gap, layout-empty:ledger/Sales/default:width, layout-empty:reports/Gold/All gold changes/default:width, layout-empty:reports/Gold/All gold changes/smallest:width, layout-empty:reports/Gold/Statement/default:width, layout-empty:reports/Gold/Statement/smallest:width, layout-empty:reports/Gold/default:width, layout-empty:reports/Gold/smallest:width, layout-typical:ledger/Accuracy/default:width, layout-typical:ledger/Accuracy/smallest:width, layout-typical:ledger/Sales/History/default:width, layout-typical:ledger/Sales/History/smallest:width, layout-typical:ledger/Sales/Open and sold/default:width, layout-typical:ledger/Sales/Open and sold/smallest:width, layout-typical:ledger/Sales/default:width, layout-typical:reports/Gold/All gold changes/default:width, layout-typical:reports/Gold/All gold changes/smallest:width, layout-typical:reports/Gold/smallest:width): Sales titles each/total and Profit each, Accuracy SV/EV %, the Reports' sixth tab Camp (SDD 135)",
-    "2026-11-28 looser (perf:ledger/Accuracy:value): Accuracy: the SV/EV % column and the pricing-fault section (SDD 135) cost about 4 ms: 27.7 and 28.7 ms against main's 23.5 and 25.0 ms, measured in turns in the same minutes under load"
+    "2026-11-28 looser (perf:ledger/Accuracy:value): Accuracy: the SV/EV % column and the pricing-fault section (SDD 135) cost about 4 ms: 27.7 and 28.7 ms against main's 23.5 and 25.0 ms, measured in turns in the same minutes under load",
+    "2026-11-28 looser (layout-empty:breakdown/-/smallest:width, layout-extreme:Post/default, layout-extreme:Post/smallest, layout-typical:post/-/default, layout-typical:post/-/smallest): SDD 132: the Post window became the Auction window's Sell tab; the Breakdown's never-scanned note is never cut"
   ],
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 461
+      "specs": 480
     }
   }
 }
