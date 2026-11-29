@@ -178,7 +178,7 @@ local function checkGone()
     if #marked == 0 then return end
     for _, s in ipairs(marked) do
         ns.Log("INFO", "mail", string.format("the money of %dx %s (sold %s) is not in the mail any more: marked collected",
-            s.count or 0, ns.MaterialName(s.id) or tostring(s.id), ns.Date("%Y-%m-%d %H:%M", s.t or 0)),
+            s.count or 0, ns.MaterialName(s.id) or tostring(s.id), ns.Util.FormatDateTime(s.t or 0)),
             { item = s.id, count = s.count, net = s.net, t = s.t, due = s.due })
     end
     ns.Print("%d %s money was collected without the addon seeing it: marked collected (Ledger, Sales).", #marked,

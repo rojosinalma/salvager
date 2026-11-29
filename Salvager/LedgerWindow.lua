@@ -981,8 +981,8 @@ function Window.SoldRows(history)
             addSale(total, s)
             local keys
             if byDate then
-                local t = s.t or 0
-                keys = { "y" .. ns.Date("%Y", t), "m" .. ns.Date("%Y-%m", t), "d" .. ns.Date("%Y-%m-%d", t) }
+                local day = ns.Util.FormatDate(s.t or 0)
+                keys = { "y" .. day:sub(1, 4), "m" .. day:sub(1, 7), "d" .. day }
             else
                 keys = { "i" .. tostring(s.id) }
             end
@@ -1019,13 +1019,13 @@ function Window.SoldRows(history)
         tip = { "Total", history and "Every sale whose money you collected, and the deposits of the auctions that "
             .. "expired or were cancelled." or "Every sale whose money is on its way or in your mail, and the ones you "
             .. "collected in the last 12 hours." } }
-    local LABEL = { "%Y", "%Y-%m", "%Y-%m-%d" }
+    local LABEL = { 4, 7, 10 } -- the year, the month, the day of "YYYY-MM-DD"
     -- History by date: the years and months open, the days closed (the totals of each day); the Sold table: all open.
     -- By item: History's materials closed, the Sold table's open.
     local function emit(g, indent)
         local label, sold
         if byDate then
-            label = GOLD .. ns.Date(LABEL[g.level], g.sum.last) .. "|r"
+            label = GOLD .. ns.Util.FormatDate(g.sum.last):sub(1, LABEL[g.level]) .. "|r"
             sold = ""
         else
             label = GOLD .. (ns.MaterialName(g.id) or tostring(g.id)) .. "|r"
