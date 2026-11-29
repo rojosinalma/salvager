@@ -2652,3 +2652,18 @@ kind from all bands (118).
        box's text had no height of its own: the client keeps such a box one line high and calls the rest cut; it gets
        the height of its lines (`Widgets.HelpButton`). `spec/settledwidth_spec.lua` (a stand-in that lags as the client
        does: each case fails on the old code).
+    - h. 2026-11-29 (0.4.16, the user: "when I first open materials or arcane salvager tab only one row shows"): the
+       main window read the rows that fit from its list's GetHeight(), which the client gives as 0 before it first
+       places the list (and the old anchors' height for a frame after a tab change); nothing drew it again until a
+       scroll. `Widgets.SettledHeight` follows the top and bottom anchors up to the window, as `Widgets.SettledWidth`
+       does; the main window's `fitRows` and `Widgets.List` read it. `spec/onerow_spec.lua`.
+    - i. 2026-11-29 (0.4.16, the user: "remove the red explanation text from the buy button when an auction is being
+       processed"): while a purchase or a request is on its way (it ends by itself), a Buy is off and its tooltip has
+       no red line: Buy Top keeps the gear the next click buys, a Gear row's Buy and Gear Details' Buy show no tooltip,
+       the Auction window's Buy cheapest N its help only. The reason stays with the button (`b.reason`, the gates'
+       "off with a reason"; `b.quiet` marks it); a reason that does not end by itself (no gold, the auction house
+       closed) stays red. `spec/busytip_spec.lua`.
+    - j. 2026-11-29 (0.4.16, the user): the Disenchant panel's piece rows show the item (icon, link) again, their bag
+       place on the row's hover ("In your bags: Backpack, slot 2", `row.hover`); a name of one piece is a plain row
+       among the headings, no heading to open; the Disenchant button has no tooltip while it casts and only its
+       reason while off. `spec/disenchantpieces_spec.lua`.
