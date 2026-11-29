@@ -92,6 +92,20 @@ describe("A Buy on its way says nothing in red (the user, 2026-11-29)", function
         local b = ns.UI.buyTop
         assert.is_false(b:IsEnabled())                            -- off: a click now would be lost
         assert.is_truthy(rawget(b, "reason"))                     -- (the reason stays with it)
+        assert.are.equal("...", b:GetText())                       -- (until the answer of the last purchase)
+        -- A click meanwhile (the real client, 06:34: five of them): nothing sent, an INFO line, never a WARN.
+        local bids = #env.ah.bids
+        ns.db.buyResendBlocked = true
+        ns.Scanner.Buy(ns.Scanner.deals[#ns.Scanner.deals], true)
+        assert.are.equal(bids, #env.ah.bids)
+        local said
+        for _, rec in ipairs(ns.LogBook.Records()) do
+            if tostring(rec.msg):find("still answering", 1, true) then said = rec end
+        end
+        assert.is_table(said, "the log line of the click")
+        assert.are.equal("INFO", said.lvl)
+        assert.is_truthy(said.msg:find("Buy Top clicked while the auction house was still answering (the last "
+            .. "purchase): nothing sent", 1, true), said.msg)
         local t = hover(b)
         assert.are.equal("", red(t))
         assert.is_true(t.shown)

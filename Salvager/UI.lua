@@ -565,7 +565,8 @@ function UI.BuyLook(b, d, label)
     -- (Each why here is a purchase or a request on its way, which ends by itself: the button is off, and its tooltip
     -- says nothing in red, the user 2026-11-29.)
     b.reason, b.quiet = why, why ~= nil or nil
-    b:SetText((why and not busy) and "..." or label)
+    -- ("..." while the last purchase is answered; the name stays for a scan's request, a fraction of a second.)
+    b:SetText((why and (not busy or ns.Scanner.PurchaseOut())) and "..." or label)
     b:UnlockHighlight()
 end
 
@@ -660,7 +661,8 @@ local function updateBuyTop()
     if busy then
         buyTop:SetEnabled(false)
         buyTop.reason = busy
-        buyTop:SetText("Buy Top")
+        -- ("..." until the last purchase is answered, the user 2026-11-29; a scan's request keeps the name.)
+        buyTop:SetText(ns.Scanner.PurchaseOut() and "..." or "Buy Top")
         buyTop:UnlockHighlight()
     end
     -- Above the button: the gear the next click buys, as wide as its name. Nothing when the button is off: the

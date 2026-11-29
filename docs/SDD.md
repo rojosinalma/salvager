@@ -2662,8 +2662,14 @@ kind from all bands (118).
        no red line: Buy Top keeps the gear the next click buys, a Gear row's Buy and Gear Details' Buy show no tooltip,
        the Auction window's Buy cheapest N its help only. The reason stays with the button (`b.reason`, the gates'
        "off with a reason"; `b.quiet` marks it); a reason that does not end by itself (no gold, the auction house
-       closed) stays red. `spec/busytip_spec.lua`.
+       closed) stays red. Buy Top and a row's Buy say "..." until the last purchase is answered (a scan's request keeps
+       the name, a fraction of a second); a click meanwhile sends nothing and logs INFO "Buy Top clicked while the
+       auction house was still answering (the last purchase): nothing sent ..." (was WARN; the real client logged it
+       five times at 06:34, each next click bought). `spec/busytip_spec.lua`.
     - j. 2026-11-29 (0.4.16, the user): the Disenchant panel's piece rows show the item (icon, link) again, their bag
        place on the row's hover ("In your bags: Backpack, slot 2", `row.hover`); a name of one piece is a plain row
        among the headings, no heading to open; the Disenchant button has no tooltip while it casts and only its
        reason while off. `spec/disenchantpieces_spec.lua`.
+    - k. 2026-11-29 (0.4.16, the client's self-check at 06:29: "auction/sell cut text: Better: combine 3 into 1
+       Greater Nether "): the Sell tab's form lines and its convert hint get the height of their wrapped lines (as
+       the Buy tab's form); the client kept the hint one line high and cut it. `spec/converthint_spec.lua`.
