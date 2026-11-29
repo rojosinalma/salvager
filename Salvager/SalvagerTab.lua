@@ -1,7 +1,8 @@
 -- Salvager: the main window's Arcane Salvager tab (SDD 131c). A table of the recipe's items (the Blueprint, the
 -- Arcane Salvager, its two reagents; not the tool, which binds when picked up)
--- with their price now, its age and the best times, and under it a
--- statement of one craft in money (Craft.Summary through Prices.Salvager: nothing is computed here again). Its Scan
+-- with their price now, its age and the best times, and under it the
+-- statement of one craft in money, in two insets, Craft Cost and Craft Profit (Craft.Summary through Prices.Salvager:
+-- nothing is computed here again). Its Scan
 -- searches these items only (Prices.ScanSalvager). UI.lua draws the table like its other tabs and places the statement.
 local _, ns = ...
 
@@ -68,10 +69,11 @@ end
 
 ------------------------------------------------------------------ the statement
 
--- (A statement, UI.md Statements: labels at the left, amounts flush right; + comes in, - goes out.)
-Tab.STATEMENT_COLUMNS = { { "What", 260, key = "What" }, { "Amount", 90, "RIGHT", help = { "Amount", "Gold, silver and copper; + "
-    .. "comes in, - goes out, at the prices now. Green and red: a gain or a loss, a saving or an extra cost." } },
-    statement = true }
+-- (A statement, UI.md Statements: labels at the left, amounts flush right; + comes in, - goes out.) Two insets, Craft
+-- Cost and Craft Profit (the user, 2026-11-29): each has its total in its title band, next to its name, and opens and
+-- closes with a click on that band (Tables 15, remembered in ns.GroupState("salvager.statement")).
+local AMOUNT_HELP = { "Amount", "Gold, silver and copper; + comes in, - goes out, at the prices now. Green and red: a "
+    .. "gain or a loss, a saving or an extra cost." }
 
 local function flow(c)
     c = math.floor((c or 0) + 0.5)
@@ -84,9 +86,6 @@ end
 local function line(label, amount, tip) return { cells = { label, amount }, tip = tip, indent = SUB } end
 local function heading(label, tip) return { cells = { GOLD .. label .. "|r", "" }, tip = tip, group = true } end
 local function top(label, amount, tip) return { cells = { label, amount }, tip = tip } end
-local function totalLine(label, amount, tip, final)
-    return { cells = { label, amount }, tip = tip, rule = final and "final" or "total", bold = true }
-end
 local NOT_SCANNED = grey("not scanned")
 
 -- What a price's mark says, in words, for a statement line that uses it (one mark rule, UI.md Tables 2, SDD 139a: the
@@ -100,27 +99,31 @@ function Tab.MarkWords(id)
 end
 local SOURCE = { stock = "at your Avg cost", price = "at the price now" }
 
---- The statement's title (UI.md Statements 1: what, for whom, for which time): the first column's title.
+--- What the statement is, for whom and for which time (UI.md Statements 1): the first line of each title's help.
 function Tab.StatementTitle()
     local char = ns.Gold and ns.Gold.Char(true)
     return "One Arcane Salvager, at the prices now" .. (char and (", for " .. char) or "")
 end
 
---- The statement's rows from a Craft.Summary (`s`, default Prices.Salvager()).
-function Tab.StatementRows(s)
+--- The open and closed state of the two insets (saved; both start open).
+function Tab.Closed() return ns.GroupState("salvager.statement") end
+
+--- The two insets from a Craft.Summary (`s`, default Prices.Salvager()): { cost = part, profit = part }, each part =
+--- { key, title, amount, help, rows, open }: its name and total for the title band, the rows under it (none while
+--- it is closed: `all` keeps them, for the specs and the "?").
+function Tab.Statement(s)
     s = s or ns.Prices.Salvager()
-    local rows, cost, recipe = {}, s.cost, Data.SALVAGER_RECIPE
+    local cost, recipe = s.cost, Data.SALVAGER_RECIPE
+    local closed = Tab.Closed()
     -- (A cost from the stock's average cost is an average, and so is all that uses it: UI.md Words 2.)
     local avg = cost.source == "stock" or cost.source == "mixed"
     local A = avg and "Avg " or ""
-    local costLabel = A .. (avg and "cost" or "Cost") .. " to craft one"
+    local costName = A .. "Craft Cost"
     local cut = math.floor(ns.Cut() * 100 + 0.5) .. "%"
-    rows[#rows + 1] = top("You know the recipe", s.known and "Yes" or "No", { "You know the recipe",
-        string.format("Whether this character knows the Arcane Salvager recipe (Enchanting %d, a %s tool in the bags). "
-            .. "The Blueprint teaches it.", recipe.skill, ns.MaterialName(recipe.tool)) })
-    rows[#rows + 1] = heading("Craft one", { "Craft one", "The reagents one craft uses. Each at your stock's average "
-        .. "cost when you hold as many as the craft needs with a known cost, else at its price now. The tool is not "
-        .. "used up." })
+    local who = Tab.StatementTitle() .. "."
+    local costAmount = cost.total and flow(-cost.total) or NOT_SCANNED
+
+    local rows = {}
     for _, p in ipairs(cost.parts) do
         local name = ns.MaterialName(p.id)
         rows[#rows + 1] = line(string.format("%d %s, %s%s", p.qty, name, SOURCE[p.source] or "no price yet",
@@ -129,8 +132,6 @@ function Tab.StatementRows(s)
                 p.qty, ns.Money(math.floor(p.each + 0.5)), p.source == "stock" and "your stock's average cost (what one "
                 .. "cost you, over many)" or "the price now") or "No price yet: scan it (Scan, above)." })
     end
-    rows[#rows + 1] = totalLine(costLabel, cost.total and flow(-cost.total) or NOT_SCANNED, { costLabel,
-        "The reagents above together." .. (avg and " An average: it rests on your stock's average cost." or "") })
     rows[#rows + 1] = top("Price to buy one crafted" .. Tab.MarkWords(Data.SALVAGER_ITEM),
         s.buy and flow(-s.buy) or NOT_SCANNED, { "Price to buy one crafted",
         "The Arcane Salvager's price now on the auction house (the table above)." })
@@ -139,20 +140,28 @@ function Tab.StatementRows(s)
     elseif s.cheaper == "buy" then cheaper = "Cheaper: buy, crafting costs more by"
     elseif s.cheaper == "same" then cheaper = "Craft or buy: the same" end
     rows[#rows + 1] = top(cheaper, s.cheaper and real(s.buy - cost.total) or grey("not known"), { "Craft or buy",
-        "The price to buy one crafted minus the cost to craft one. + green: crafting costs less. - red: buying costs "
+        "The price to buy one crafted minus the " .. costName .. ". + green: crafting costs less. - red: buying costs "
             .. "less." })
-    rows[#rows + 1] = heading("Craft and sell one", { "Craft and sell one", "What one crafted Arcane Salvager brings "
-        .. "when you sell it at the price now, after the auction house cut, less what crafting it costs. No deposit "
-        .. "counted." })
+    rows[#rows + 1] = top("You know the recipe", s.known and "Yes" or "No", { "You know the recipe",
+        string.format("Whether this character knows the Arcane Salvager recipe (Enchanting %d, a %s tool in the bags). "
+            .. "The Blueprint teaches it.", recipe.skill, ns.MaterialName(recipe.tool)) })
+    local costPart = { key = "cost", title = costName, amount = costAmount, value = cost.total and -cost.total,
+        all = rows, help = { costName, who,
+        "The reagents one craft uses, together. Each at your stock's average cost when you hold as many as the craft "
+            .. "needs with a known cost, else at its price now. The tool is not used up."
+            .. (avg and " An average: it rests on your stock's average cost." or ""),
+        "A click on the title opens and closes the table." } }
+
+    local profitName = A .. "Craft Profit"
+    rows = {}
     rows[#rows + 1] = line("Sale price, after the " .. cut .. " cut" .. Tab.MarkWords(Data.SALVAGER_ITEM),
         s.sale and flow(s.sale) or NOT_SCANNED,
         { "Sale price", "The Arcane Salvager's price now, less the " .. cut .. " auction house cut." })
-    rows[#rows + 1] = line(costLabel, cost.total and flow(-cost.total) or NOT_SCANNED, { costLabel, "From above." })
-    rows[#rows + 1] = totalLine(A .. (avg and "profit" or "Profit") .. " per craft", s.profit and real(s.profit)
-        or grey("not known"), { "Profit per craft", "The sale price after the cut, less the cost to craft one." }, true)
+    rows[#rows + 1] = line(costName, costAmount, { costName, "From " .. costName .. ", above." })
+    -- (In the cells' font, the same size as the profit per craft in the title: the user, 2026-11-29.)
     rows[#rows + 1] = top(string.format("%s%s per stack of %d", A, avg and "profit" or "Profit", s.stack),
         s.profitStack and real(s.profitStack) or grey("not known"), { "Profit per stack",
-            string.format("%d crafts and sales: %d times the profit per craft.", s.stack, s.stack) })
+            string.format("%d crafts and sales: %d times the %s.", s.stack, s.stack, profitName) })
     if not s.known then
         rows[#rows + 1] = heading("Blueprint: Arcane Salvager", { "Blueprint: Arcane Salvager", "You do not know the "
             .. "recipe: the Blueprint teaches it." })
@@ -162,9 +171,31 @@ function Tab.StatementRows(s)
         local back = s.payback and tostring(s.payback)
             or grey((s.blueprint and s.profit) and "never at these prices" or "not known")
         rows[#rows + 1] = line("Crafts sold to pay it back", back, { "Crafts sold to pay it back", "The Blueprint's "
-            .. "price divided by the profit per craft, rounded up. Never: a craft makes no profit at these prices." })
+            .. "price divided by the " .. profitName .. ", rounded up. Never: a craft makes no profit at these "
+            .. "prices." })
     end
-    return rows
+    local profitPart = { key = "profit", title = profitName, amount = s.profit and real(s.profit) or grey("not known"),
+        value = s.profit, all = rows, help = { profitName, who, "What one crafted Arcane Salvager brings when you sell it at the price "
+            .. "now, after the auction house cut, less the " .. costName .. ". No deposit counted."
+            .. (avg and " An average: it rests on your stock's average cost." or ""),
+        "A click on the title opens and closes the table." } }
+    for _, part in ipairs({ costPart, profitPart }) do
+        -- (One way to open and close, ns.HeadingToggle: part.open and part.onClick.)
+        ns.HeadingToggle(part, closed, part.key, function() if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end end)
+        part.rows = part.open and part.all or {}
+    end
+    return { cost = costPart, profit = profitPart }
+end
+
+--- Every line of both insets as rows, each title first as a row of its own (name and total), open or closed: what
+--- the statement says, for the specs and the checks.
+function Tab.StatementRows(s)
+    local st, out = Tab.Statement(s), {}
+    for _, part in ipairs({ st.cost, st.profit }) do
+        out[#out + 1] = { cells = { part.title, part.amount }, title = true }
+        for _, r in ipairs(part.all) do out[#out + 1] = r end
+    end
+    return out
 end
 
 ------------------------------------------------------------------ the controls
@@ -198,32 +229,48 @@ function Tab.HelpLines()
             .. "material scan searches them too.",
         "Highest at / Lowest at: the 3 hours of the day when its price is highest (sell then) or lowest (buy then), "
             .. "from the last 14 days, in " .. ns.TimesName() .. ".",
-        "Under the table: one craft in money: its cost, craft or buy, and the profit of crafting and selling one.",
+        "Under the table, two tables of one craft in money: Craft Cost (its reagents, craft or buy) and Craft Profit "
+            .. "(crafting and selling one). Each total is in its title; a click on a title closes or opens its table.",
         "Avg: a value from your stock's average cost, an average over many.",
         "Hover a line or a column title for how it is worked out.",
     }
 end
 
---- The statement under the table (a Widgets.List), made once by the main window.
+--- The statement under the table: two Widgets.Lists, Craft Cost (Tab.statement) and Craft Profit (Tab.profit), made
+--- once by the main window (and its pop-out). @return the Craft Cost list, the Craft Profit list
 function Tab.BuildStatement(parent)
-    local l = W.List(parent, { rowHeight = 22 })
-    l:SetColumns(Tab.STATEMENT_COLUMNS)
-    l.margin = 20   -- (the room around it in the window: 10 px each side)
-    l:SetSource(0, function() return nil end)
-    Tab.statement = l
-    return l
+    local out = {}
+    for n = 1, 2 do
+        local l = W.List(parent, { rowHeight = 22 })
+        l:SetColumns({ { "What", 260, key = "What" }, { "Amount", 90, "RIGHT", key = "Amount" }, statement = true })
+        l.margin = 20   -- (the room around it in the window: 10 px each side)
+        l:SetSource(0, function() return nil end)
+        out[n] = l
+    end
+    Tab.statement, Tab.profit = out[1], out[2]
+    return out[1], out[2]
 end
 
---- Fills the statement (and its title) from the prices now.
-function Tab.RefreshStatement()
-    local l = Tab.statement
-    if not l then return end
-    Tab.STATEMENT_COLUMNS[1][1] = Tab.StatementTitle()
-    l:SetColumns(Tab.STATEMENT_COLUMNS)
-    local rows = Tab.StatementRows()
-    l:SetSource(#rows, function(i) return rows[i] end)
-    l:Refresh()
-    return rows
+--- Fills both insets (their titles: name and total) from the prices now. `place(st)`: the window places them first
+--- (their heights follow their rows). @return the Statement (Tab.Statement)
+function Tab.RefreshStatement(place)
+    if not Tab.statement then return end
+    local st = Tab.Statement()
+    if place then place(st) end
+    for _, x in ipairs({ { Tab.statement, st.cost }, { Tab.profit, st.profit } }) do
+        local l, part = x[1], x[2]
+        -- (Money in a title as in a cell, gold and silver: Tables 2; the copper on its hover.)
+        local help = AMOUNT_HELP
+        if part.value then help = { AMOUNT_HELP[1], "Exactly " .. ns.Money(part.value) .. ".", AMOUNT_HELP[2] } end
+        l:SetColumns({ { part.title, 260, key = "What", help = part.help },
+            { W.CellText(part.amount), 90, "RIGHT", key = "Amount", help = help }, statement = true })
+        l.titleOpen = part.open
+        l.onTitleClick = part.onClick
+        local rows = part.rows
+        l:SetSource(#rows, function(i) return rows[i] end)
+        l:Refresh()
+    end
+    return st
 end
 
 -- The recipe learned (the Blueprint used): "You know the recipe" changes.

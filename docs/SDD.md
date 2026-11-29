@@ -2037,6 +2037,26 @@ kind from all bands (118).
        with and without prices, the statement's lines from Craft.Summary (known, not known, stock costs as Avg, a
        losing craft in red), Scan off away from the auction house and its four items.
        2026-11-29: also that the Rod has no row and Scan does not search it.
+    - f. Craft Cost and Craft Profit (0.4.17, the user, 2026-11-29: "The cost to craft one salvager goes in the title
+       of its section, not as a new row ... rename the section Craft Cost"; the same for "Craft and sell one", renamed
+       Craft Profit; "two separate inset tables"; the profits per craft and per stack "the same font size"; "sections
+       with totals in their title are collapsible"). The statement is two `Widgets.List` insets under the items'
+       table (`SalvagerTab.Statement`: `cost` and `profit`, each its title, total, help and rows). Each inset's title
+       band is its section: the name in the first title ("Craft Cost", "Craft Profit"; "Avg" before it when it rests
+       on the stock's average cost), the total in the amount column's title (gold and silver as a cell, the copper on
+       its hover; the profit green or red with its sign). No total row and no bold font left: the profit per craft (a
+       title) and per stack (a row) are both in the small font. Craft Cost holds the reagents (indented, they sum to
+       its total), Price to buy one crafted, Cheaper and You know the recipe; Craft Profit the sale price after the cut
+       and the Craft Cost (indented), the profit per stack, and without the recipe the Blueprint heading with its price
+       and payback. What, for whom and at which time (Statements 1) is the first line of each title's help.
+       A title band opens and closes its table (`list.titleOpen`, `list.onTitleClick` in `Tables.lua`: the arrow
+       before the first title, the whole band the click target, its help areas too; the state `ns.HeadingToggle` in
+       `ns.GroupState("salvager.statement")`, both start open). A closed inset is its title band (22 px); the window's
+       least height on this tab follows both. Craft Cost is as tall as its rows, Craft Profit takes the rest. The
+       layout check (`spec/layoutcheck.lua`) lets a closed table be as tall as its titles. `Layout.lua`'s dump cuts the
+       titles of a list not on show (a title counted as shown by its own flag while its list was hidden: the second
+       inset's 14 titles in full pushed the Log's regions out of the size bound in the dump spec). `spec/salvagertab_spec.lua`: titles hold the totals, no row repeats
+       them, no bold row, a click on the band or a title closes and opens each, the state is saved.
 132. **The last scan per material, the Salvager Auction window (Sell, Buy), crafting booked** (0.4.2, the user's briefs
     of 2026-11-28: brief-salvager-tab 2, brief-popout 4; open requests 4 and 5).
     - a. `LastScan.lua`: every commodity search answer (`COMMODITY_SEARCH_RESULTS_UPDATED` / `_ADDED`: the material

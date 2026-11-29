@@ -207,7 +207,8 @@ local function listInfo(list)
     -- measured it (list.textNeed, SDD 123: layout.py places it in the box, as the self-check does).
     local need = type(rawget(list, "textNeed")) == "table" and list.textNeed or {}
     for i, h in ipairs(list.headers) do
-        local shown = call(h, "IsShown")
+        -- (On show: the list's own too. A hidden list's titles are cut, as every text not on show.)
+        local shown = call(h, "IsShown") and call(list, "IsVisible")
         info.headers[i] = (shown and call(h, "GetText") or cut(call(h, "GetText"))) .. "\t" .. (shown and "S" or "-")
             .. "\t" .. num(call(h, "GetWidth")) .. "\t" .. (call(h, "IsTruncated") and "T" or "-")
             .. "\t" .. (need[i] and num(need[i]) or "-")

@@ -209,8 +209,9 @@ function M.problems(win, where, out, atDefault, ns)
         local least = 3 * 22
         if isList(a.obj) then
             local rowH = rawget(a.obj.rows[1], "_h") or 22
-            -- (A table of one row may be as tall as that row.)
-            least = ((a.obj.headers[1]:IsShown() and 1 or 0) + math.min(2, math.max(1, rawget(a.obj, "count") or 2))) * rowH
+            -- (A table of one row may be as tall as that row; a closed one, its title band, as tall as its titles.)
+            local rows = rawget(a.obj, "titleOpen") == false and 0 or math.min(2, math.max(1, rawget(a.obj, "count") or 2))
+            least = ((a.obj.headers[1]:IsShown() and 1 or 0) + rows) * rowH
         end
         if a.r.h < least - EPS then
             add(string.format("table %s: %.0f px high, less than its titles and two rows (%.0f)", tableName(a.obj), a.r.h, least))

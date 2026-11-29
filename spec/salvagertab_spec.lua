@@ -70,7 +70,7 @@ describe("The Arcane Salvager tab", function()
         -- The statement: nothing known yet, said in grey, no total made up.
         local st = cellsOf(ns.SalvagerTab.StatementRows())
         assert.is_truthy(st:find("You know the recipe=No", 1, true), st)
-        assert.is_truthy(st:find("Cost to craft one=not scanned", 1, true), st)
+        assert.is_truthy(st:find("Craft Cost=not scanned", 1, true), st)
         assert.is_truthy(st:find("Crafts sold to pay it back=not known", 1, true), st)
         assert.is_true(ns.SalvagerTab.statement:IsShown())
         -- Worked out from the other essence form: "~", as the Materials' price, said on the hover.
@@ -97,15 +97,15 @@ describe("The Arcane Salvager tab", function()
         assert.are.equal(5000, s.cost.total)                       -- 2 x 10s + 30s
         local st = cellsOf(ns.SalvagerTab.StatementRows())
         assert.is_truthy(st:find("2 Vision Dust, at the price now=-" .. ns.MoneyColumn(2000), 1, true), st)
-        assert.is_truthy(st:find("Cost to craft one=-" .. ns.MoneyColumn(5000), 1, true), st)
+        assert.is_truthy(st:find("Craft Cost=-" .. ns.MoneyColumn(5000), 1, true), st)
         assert.is_truthy(st:find("Price to buy one crafted=-" .. ns.MoneyColumn(9000), 1, true), st)
         assert.is_truthy(st:find("Cheaper: craft, it saves=+" .. ns.MoneyColumn(4000), 1, true), st)
-        assert.is_truthy(st:find("Profit per craft=+" .. ns.MoneyColumn(s.profit), 1, true), st)
+        assert.is_truthy(st:find("Craft Profit=+" .. ns.MoneyColumn(s.profit), 1, true), st)
         assert.is_truthy(st:find("Profit per stack of 20=+" .. ns.MoneyColumn(s.profitStack), 1, true), st)
         assert.is_truthy(st:find("Crafts sold to pay it back=" .. s.payback, 1, true), st)
         -- Signed amounts in green or red (UI.md Tables 7).
         for _, r in ipairs(ns.SalvagerTab.StatementRows()) do
-            if plain(r.cells[1]):find("^Profit per craft") then assert.is_truthy(r.cells[2]:find("|cff40ff40", 1, true)) end
+            if plain(r.cells[1]):find("^Craft Profit") then assert.is_truthy(r.cells[2]:find("|cff40ff40", 1, true)) end
         end
         -- A craft that loses: red, and the Blueprint never pays back.
         ns.db.prices[SALV] = { p = 4000, t = t }
@@ -127,10 +127,70 @@ describe("The Arcane Salvager tab", function()
         ns.Ledger.KnownQty = function(_, id) return (id == VD or id == LNE) and 10 or real.known(L, id) end
         st = cellsOf(ns.SalvagerTab.StatementRows())
         assert.is_truthy(st:find("2 Vision Dust, at your Avg cost=-" .. ns.MoneyColumn(1000), 1, true), st)
-        assert.is_truthy(st:find("Avg cost to craft one=-" .. ns.MoneyColumn(1500), 1, true), st)
-        assert.is_truthy(st:find("Avg profit per craft=", 1, true), st)
+        assert.is_truthy(st:find("Avg Craft Cost=-" .. ns.MoneyColumn(1500), 1, true), st)
+        assert.is_truthy(st:find("Avg Craft Profit=", 1, true), st)
         ns.Ledger.AvgCost, ns.Ledger.KnownQty = real.avg, real.known
         _G.IsPlayerSpell = was
+    end)
+
+    it("has Craft Cost and Craft Profit as two insets, each total in its title, each opening and closing (0.4.17)",
+            function()
+        local t = env.clock
+        ns.db.prices[VD] = { p = 1000, t = t }
+        ns.db.prices[LNE] = { p = 3000, t = t }
+        ns.db.prices[SALV] = { p = 9000, t = t }
+        ns.db.prices[BP] = { p = 50000, t = t }
+        open()
+        local cost, profit = ns.SalvagerTab.statement, ns.SalvagerTab.profit
+        assert.are_not.equal(cost, profit)
+        assert.is_true(cost:IsVisible())
+        assert.is_true(profit:IsVisible())
+        local s = ns.Prices.Salvager()
+        -- The totals are in the titles, not in a row of their own.
+        assert.are.equal("Craft Cost", plain(cost.columns[1][1]))
+        assert.are.equal("-" .. plain(ns.MoneyColumn(5000)), plain(cost.columns[2][1]))
+        assert.are.equal("Craft Profit", plain(profit.columns[1][1]))
+        assert.are.equal("+" .. plain(ns.MoneyColumn(s.profit)), plain(profit.columns[2][1]))
+        assert.is_truthy(profit.columns[2][1]:find("|cff40ff40", 1, true))   -- a gain, green
+        local function labels(l)
+            local out = {}
+            for i = 1, l.count do out[#out + 1] = plain(l.getRow(i).cells[1]) end
+            return table.concat(out, "\n")
+        end
+        assert.is_falsy(labels(cost):find("Craft Cost", 1, true), labels(cost))
+        assert.is_truthy(labels(cost):find("2 Vision Dust", 1, true), labels(cost))
+        assert.is_falsy(labels(profit):find("Vision Dust", 1, true))
+        assert.is_truthy(labels(profit):find("Profit per stack of 20", 1, true), labels(profit))
+        -- Profit per craft (the title) and per stack (a row): one font size, no total in the larger font.
+        for _, l in ipairs({ cost, profit }) do
+            for i = 1, l.count do assert.is_falsy(l.getRow(i).bold, plain(l.getRow(i).cells[1])) end
+        end
+        assert.are.equal(ns.Widgets.TITLE_FONT, cost.headers[1].measureFont)
+        -- The whole title band opens and closes it, its arrow says which; the state is kept in the saved data.
+        assert.is_true(cost.titleOpen)
+        assert.is_true(cost.titleToggle:IsShown())
+        assert.is_true(cost.titleToggle.arrow.open)
+        local n = cost.count
+        cost.titleToggle:Click()
+        assert.is_false(cost.titleOpen)
+        assert.are.equal(0, cost.count)
+        assert.is_false(cost.titleToggle.arrow.open)
+        assert.is_true(ns.db.groups["salvager.statement"].cost)
+        assert.are.equal("-" .. plain(ns.MoneyColumn(5000)), plain(cost.columns[2][1]))   -- (its total stays)
+        assert.is_true(profit.count > 0)
+        profit.titleToggle:Click()
+        assert.are.equal(0, profit.count)
+        cost.titleToggle:Click()
+        profit.titleToggle:Click()
+        assert.are.equal(n, cost.count)
+        assert.is_nil(ns.db.groups["salvager.statement"].cost)
+        -- A click on a title's help area does the same (it is on the band).
+        cost.helps[1].scripts.OnMouseUp(cost.helps[1])
+        assert.are.equal(0, cost.count)
+        cost.helps[1].scripts.OnMouseUp(cost.helps[1])
+        assert.are.equal(n, cost.count)
+        -- The tables of other windows have no such band.
+        assert.is_nil(rawget(ns.UI.list, "titleOpen"))
     end)
 
     it("has a Scan for these items: off away from the auction house with the reason, on at it", function()

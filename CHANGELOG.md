@@ -16,6 +16,11 @@ A /reload is enough for this update.
 - Times shown in: a new choice, Follow clock settings (the default): the game clock's local or server time and its
   12 or 24 hours. If you had Local time (the old default), it moves to this once; Server time stays.
 - Every date reads YYYY-MM-DD, everywhere (log, ledger, reports, charts, backups).
+### Arcane Salvager
+- The cost to craft one is in the title of its own table, "Craft Cost"; the profit of crafting and selling one is in
+  the title of a second table, "Craft Profit". No extra row repeats them.
+- Click a table's title to close or open it. Salvager remembers which ones you closed.
+- The profit per craft and the profit per stack have the same font size.
 
 ## Salvager 0.4.16
 

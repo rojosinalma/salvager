@@ -363,6 +363,8 @@ end
 ---   list.onColumnsChanged = fn                            runs after a change in the chooser (else list:Refresh),
 ---                                                         and after a sort click (list.onSortChanged first)
 ---   list.sortId = id                                      where the order is saved (else the column set's id)
+---   list.titleOpen = true | false, list.onTitleClick = fn  the title band opens and closes the table (its arrow
+---                                                         before the first title; a click on the band calls fn)
 ---   list:SetSource(count, getRow)                         getRow(i) -> row, only called for rows on screen
 ---   list:Refresh()
 --- row = { cells = { text, ... }, itemID = icon and tooltip, link = tooltip, indent = pixels,
@@ -450,10 +452,31 @@ function Widgets.List(parent, opts)
         area:SetScript("OnLeave", function() GameTooltip:Hide() end)
         -- A click on a title sorts by that column (Widgets.SortClick); again, the other way round.
         area:SetScript("OnMouseUp", function()
-            if list.columns[i] and list:Sortable(i) then list:SortBy(i) end
+            if list.columns[i] and list:Sortable(i) then list:SortBy(i)
+            elseif rawget(list, "titleOpen") ~= nil and rawget(list, "onTitleClick") then list.onTitleClick() end
         end)
         area:Hide()
         helps[i] = area
+    end
+    -- A title band that opens and closes the table (`list.titleOpen` true or false; nil: none), UI.md Tables 15: the
+    -- arrow before the first title, a click anywhere on the band calls `list.onTitleClick()` (the Arcane Salvager
+    -- tab's Craft Cost and Craft Profit, their totals in the titles).
+    if HEAD_H > 0 then
+        local band = CreateFrame("Button", nil, list)
+        band:SetPoint("TOPLEFT", list, "TOPLEFT", 0, 0)
+        band:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, 0)
+        band:SetHeight(HEAD_H)
+        local hl = band:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(1, 1, 1, 0.08)
+        band.arrow = band:CreateTexture(nil, "ARTWORK")
+        band.arrow:SetSize(TOGGLE, TOGGLE)
+        band.arrow:SetPoint("LEFT", band, "LEFT", 4, 0)
+        band:SetScript("OnClick", function() if rawget(list, "onTitleClick") then list.onTitleClick() end end)
+        band:Hide()
+        list.titleToggle = band
+        -- (The titles' help areas over it: their hover shows the help, their click does the same.)
+        for _, area in ipairs(helps) do area:SetFrameLevel((tonumber((band:GetFrameLevel())) or 1) + 1) end
     end
     -- The column chooser, at the right end of the title band, over the scroll bar: the titles end before it.
     if HEAD_H > 0 then
@@ -712,6 +735,20 @@ function Widgets.List(parent, opts)
         if need then
             for i, col in ipairs(cols) do if col.least then need[i] = math.max(need[i], col.least) end end
         end
+        -- A title band that opens and closes: its arrow before the first title, counted in that column's width.
+        local titleOpen = rawget(self, "titleOpen")
+        if HEAD_H == 0 then titleOpen = nil end
+        local arrowW = titleOpen ~= nil and TOGGLE + 4 or 0
+        local band = rawget(self, "titleToggle")
+        if band then
+            band:SetShown(arrowW > 0)
+            if arrowW > 0 then Widgets.GroupArrow(band.arrow, titleOpen) end
+        end
+        if need and arrowW > 0 then
+            local tw = Widgets.TextWidth(titles[1], TITLE_FONT)
+            if tw then need[1] = math.max(need[1], math.ceil(tw) + Widgets.CELL_PAD + arrowW) end
+            if textNeed then textNeed[1] = math.max(textNeed[1] or 0, (tw or 0) + arrowW) end
+        end
         -- (What the self-check places in each column's box: the widest text of the data, on show or not.)
         self.textNeed = textNeed
         -- The space before each column: its text NORMAL_GAP from the one before, whatever their justification.
@@ -812,9 +849,10 @@ function Widgets.List(parent, opts)
             local on = col and fits[i] and HEAD_H > 0
             if on then
                 h:ClearAllPoints()
-                h:SetPoint("TOPLEFT", self, "TOPLEFT", xs[i], 0)
+                local shift = i == 1 and arrowW or 0
+                h:SetPoint("TOPLEFT", self, "TOPLEFT", xs[i] + shift, 0)
                 -- (`titleJustify`: a title centred over cells of another justification, the Limits' pairs.)
-                h:SetWidth(ws[i]) h:SetJustifyH(col.titleJustify or col[3] or "LEFT") h:SetText(titles[i]) h:Show()
+                h:SetWidth(ws[i] - shift) h:SetJustifyH(col.titleJustify or col[3] or "LEFT") h:SetText(titles[i]) h:Show()
             else
                 h:Hide()
             end
