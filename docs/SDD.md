@@ -2074,6 +2074,33 @@ kind from all bands (118).
        20, scanned <age>)"; yours in a column "Yours"; the ceiling and books paragraph behind its "?"
        (`Auction.BuyHelp`). The window is as tall as its tab's form or table needs (3 to 14 rows, then it scrolls;
        `Auction.FitHeight`). `spec/auctionfix_spec.lua`.
+    - j. The Sell tab's Duration is a row of radio buttons (2026-11-29, the user: "as the original auction"), until
+       0.4.13 a one-choice dropdown. `Widgets.Radio` (`Radio.lua`, uiKind "radio"): the game's
+       `UIRadioButtonTemplate` (`Blizzard_SharedXML/Shared/Button/CheckButtonTemplates.xml`, branch `forever`) where
+       the client has it, else its art `Interface\Buttons\UI-RadioButton` drawn; the label at its right, a click on
+       the label picks too. The labels and their order are the game's `AUCTION_DURATION_ONE`, `_TWO`, `_THREE`
+       ("2 Hours", "8 Hours", "24 Hours" on Forever, as the sim draws them with the game's strings; Short, Medium,
+       Long where the client has none). Off, each keeps its circle and its choice, grey (disabled art, as 133's check
+       boxes). Fact: the game's own sell frame on `forever`
+       (`Blizzard_AuctionHouseSellFrame.lua`, `AuctionHouseAlignedDurationMixin`) shows them as a dropdown whose
+       entries are radio buttons (`CreateRadio`); the row matches the older auction house the user asked for. One is
+       checked (`settings.postDuration`, kept over a /reload), the deposit follows a click at once. Off with Post's
+       reason where Post is off for a reason outside the form (the auction house closed, a purchase or a post on its
+       way, not sold by the unit, none in the bags); a quantity or a price being typed leaves it on.
+       `spec/radio_spec.lua`.
+    - k. A material nobody else lists (2026-11-29, the user: "I can't choose a price in the sell tab"): the price
+       stayed 0 0 0 with Post off ("Type a price.") where no price was stored. Now its starting price is the first
+       known of: the last scan's cheapest line, Salvager's price (`ns.PriceInfo`, the Materials Price, with its age:
+       "the last price seen, 2 h ago"), the break-even + the cut ("your break-even + 5 %") (`Post.Start`); the
+       form's first line says which. None known: the boxes are empty and Post says "Set a price.". The boxes always
+       take a price, Break-even is on wherever a break-even is known, Undercut lowest is off with its reason, Post is
+       on with a quantity and a price. `spec/nobodylists_spec.lua`.
+    - l. A table not placed yet (2026-11-29, the client's self-check: "auction/sell cut text: Price each" at 03:56,
+       the Sell tab clicked after Buy; "materials/materials cut text: Material" at 04:37): a panel shown in this frame
+       has width 0 until the client places it; the table's Refresh then left every column but the first out and gave
+       the first 10 px, and the self-check read that before the table's OnSizeChanged laid it out again. The sim and
+       the stand-in place at once, so they never saw it. Now a table of width 0 lays out as wide as its columns need
+       (`Tables.lua`, `list:Refresh`). `spec/unplaced_spec.lua`.
 133. **The Options in tabs, sliders, the log's and the archive's bounds set there** (0.4.x, the user, 2026-11-28,
     brief-options.md, branch options). Was: one long panel under a line "Disenchant trading: what gear to buy, and what
     your materials cost you." (gone, in the window and in the game's panel), number boxes for every number, the
@@ -2364,6 +2391,16 @@ kind from all bands (118).
     - m. Scan once during a scan (2026-11-29, BUG-11: Both and Gear were on and their click did nothing, without a
        word): Gear while the gear scan runs says that scan goes on; Gear during a Live round, and Both during any
        scan, wait and start by themselves when it is done (`ns.Defer`: a chat line and an INFO line say so).
+    - n. Reads of your auctions (2026-11-29, the user's session 04:37-04:45 posting 8 materials: "owned 51 sent, 45
+       answered, 6 dropped, 26 sent with the lock shut", while "search 69 sent, 68 answered"; the Live session at
+       04:08-04:18 had "owned 1/1"). The cause: each sale comes as an AUCTION_CANCELED of an auction that is gone, and
+       each asked for a read at once (37 sales in those 8 minutes), on top of one per post. Now: one read of your
+       auctions at a time (`Queue.Add`: a second request joins the read on its way, or the one in line); one after a
+       post's AUCTION_CREATED and a cancel (`fresh`: it goes after the one on its way); a sale's read waits
+       `Listings.SOON` 10 s after the last sale event and is not sent when any read came meanwhile
+       (`Listings.Soon`); no timer while nothing changes. `spec/ownedreads_spec.lua` (the 0.7 s lock model, 8 posts
+       with 4 sales each: 16 reads before, at most 9 now, at most 2 in flight or in line, none sent with the lock
+       shut but the gate's own forced ones, none in the 2 minutes after).
 
 138. **Every tab pops out, one mechanism** (the user's brief of 2026-11-28, open request 8; branch popout).
     Was: two pop-outs of their own, the Odds' (a second Odds view, its button at the right end of its filter row,
