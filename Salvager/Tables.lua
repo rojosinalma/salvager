@@ -374,6 +374,15 @@ end
 --- Unless `plain`, the list is drawn as a sunken table: dark panel, title band, every second row shaded.
 -- The fonts a table draws in, and measures in (Widgets.TextWidth): titles, cells, a total's texts (12 pt).
 local TITLE_FONT, CELL_FONT, BOLD_FONT = Widgets.TITLE_FONT, Widgets.CELL_FONT, Widgets.BOLD_FONT
+
+--- A cell's text with its own colour code (SDD 142c): a plain text (none at its start) gets white, so a font string
+--- that drew a coloured text before never draws it in that colour (the client's reused cells did, SDD 132h, 139c).
+local function own(text)
+    text = Widgets.CellText(text)
+    if text == "" or text:find("^|c") then return text end
+    return "|cffffffff" .. text .. "|r"
+end
+Widgets.OwnColour = own
 function Widgets.List(parent, opts)
     opts = opts or {}
     local ROW_H = opts.rowHeight or 22
@@ -860,7 +869,7 @@ function Widgets.List(parent, opts)
                         fs:SetJustifyH(col[3] or "LEFT")
                         fs.measureFont = data.bold and BOLD_FONT or CELL_FONT
                         fs:SetFontObject(fs.measureFont)
-                        fs:SetText(Widgets.CellText(data.cells[i]))
+                        fs:SetText(own(data.cells[i]))
                         fs:Show()
                     else
                         fs:Hide()
@@ -884,7 +893,7 @@ function Widgets.List(parent, opts)
                     if fs and fs:IsShown() then
                         local text, left = fn()
                         if left and left <= 0 then ended = true end
-                        fs:SetText(Widgets.CellText(text))
+                        fs:SetText(own(text))
                     end
                 end
             end
@@ -1341,7 +1350,7 @@ function Widgets.CardList(parent)
                         local fs = row.cells[i]
                         if cols[i] and stack.colShown[i] then
                             place(fs, row, i, nil, extra)
-                            fs:SetText(rowData.cells[i] or "")
+                            fs:SetText(own(rowData.cells[i]))
                             fs.measureFont = CELL_FONT
                             fs:Show()
                         else

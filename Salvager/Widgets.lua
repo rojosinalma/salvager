@@ -797,7 +797,11 @@ function Widgets.Dropdown(parent, width, options, get, set, tooltip, title, summ
     -- right end when there is no room at the right (a dropdown at a row's right end, a list wider than the field).
     local function place()
         local win = b
-        while win:GetParent() and win:GetParent() ~= UIParent do win = win:GetParent() end
+        while true do
+            local p = win:GetParent()
+            if type(p) ~= "table" or p == UIParent or not p.GetParent then break end
+            win = p
+        end
         local left, right, wr = b:GetLeft(), b:GetRight(), win:GetRight()
         list:ClearAllPoints()
         if left and right and wr and left + list:GetWidth() > wr + 0.5 then

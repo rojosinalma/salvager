@@ -15,7 +15,8 @@ local f, icon, nameText, nameArea, facts, buyButton, closeButton
 local parts = {}   -- per section: { title = label, list = Widgets.List }
 
 local function grey(t) return GREY .. t .. "|r" end
--- A plain value has a colour code of its own (the client's reused font string, SDD 132h).
+-- A plain value has a colour code of its own (the client's reused font string, SDD 132h); a plain cell gets its
+-- white in Tables.lua (SDD 142c), white() is for a 0 after a sign was taken off.
 local function white(t) return "|cffffffff" .. t .. "|r" end
 local function money(c) return c and ns.MoneyColumn(math.floor(c + 0.5)) or grey("-") end
 -- Every amount with its sign, green when it gains, red when it loses, forecasts too (UI.md Tables 7).
@@ -41,7 +42,7 @@ local function signedPct(p, decimals, few)
     return (shown > 0 and GREEN or RED) .. text .. "|r"
 end
 --- A chance with no sign (Loss chance): a plain number; its help says what it means (no color: it is no gain or loss).
-local function chance(x) return x and white(math.floor(x * 100 + 0.5) .. "%") or grey("-") end
+local function chance(x) return x and (math.floor(x * 100 + 0.5) .. "%") or grey("-") end
 
 --- The gear's name for the window: its link where the auction has one.
 local function nameOf(d)
@@ -215,7 +216,7 @@ function Gear.OtherRows(d)
     local rows = {}
     for _, x in ipairs(list) do
         local room = lim and (lim.limit - x.buyout)
-        rows[#rows + 1] = { cells = { white(x.pending and "Being bought" or "For sale"), ns.MoneyColumn(x.buyout), est(x.profit),
+        rows[#rows + 1] = { cells = { x.pending and "Being bought" or "For sale", ns.MoneyColumn(x.buyout), est(x.profit),
             room and real(room) or grey("-") } }
     end
     if #rows == 0 then rows[1] = { cells = { grey("None: this is the only auction of this gear in the list."), "", "", "" },

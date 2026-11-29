@@ -13,7 +13,8 @@ ns.LedgerWindow = Window
 
 local GREY, GOLD, GREEN, RED = "|cff808080", "|cffffd100", "|cff40ff40", "|cffff4040"
 -- A plain value has a colour code of its own: the client's reused font string draws a plain text in the colour of the
--- text it had before (SDD 132h), so a countdown read gold and a disenchant value yellow (0.4.8).
+-- text it had before (SDD 132h). A table's plain cell gets its white in Tables.lua (SDD 142c); white() is for a 0
+-- that is also drawn outside a table.
 local WHITE = "|cffffffff"
 local function white(t) return WHITE .. t .. "|r" end
 -- The Sales tables' money columns (item 12 of 2026-11-28): each title says whether it is one unit's or the row's.
@@ -844,11 +845,11 @@ function Window.SoldRows(history)
                 itemID = s.id,
                 live = left and { [3] = function()
                     local now = left - (time() - built)
-                    return white(countdown(now)), now
+                    return countdown(now), now
                 end } or nil,
                 cells = { s.count .. "x " .. ns.MaterialName(s.id),
                     when(s.t),
-                    due and white(countdown(left)) or (s.paidAt and when(s.paidAt) or (GREY .. "-|r")),
+                    due and countdown(left) or (s.paidAt and when(s.paidAt) or (GREY .. "-|r")),
                     ns.Money(math.floor(s.gross / s.count + 0.5)),
                     ns.Money(s.gross), ns.Money(s.net), cost, profit, profitEach },
             }
@@ -1076,7 +1077,7 @@ function Window.AccuracyMaterialRows()
         local valued = m.units > 0 and m.valued / m.units or nil
         local sold = m.soldUnits > 0 and m.soldNet / m.soldUnits or nil
         rows[#rows + 1] = { itemID = m.id, cells = { ns.MaterialName(m.id), tostring(m.units),
-            valued and white(ns.Money(valued)) or (GREY .. "-|r"), sold and white(ns.Money(sold)) or (GREY .. "not sold yet|r"),
+            valued and ns.Money(valued) or (GREY .. "-|r"), sold and ns.Money(sold) or (GREY .. "not sold yet|r"),
             -- (From the values as shown, rounded to the copper: the cells subtract as the player reads them.)
             (valued and sold) and gap(math.floor(sold + 0.5) - math.floor(valued + 0.5)) or "",
             (valued and sold) and share(math.floor(sold + 0.5), math.floor(valued + 0.5)) or "",

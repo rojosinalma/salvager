@@ -29,7 +29,7 @@ describe("Gear Details' signs and colours (findings 11, 12, 31)", function()
     it("shows Avg return and its per day green with +, red with -; Loss chance plain, no green", function()
         local m = ns.GearWindow.MeasureRows(deal())[1].cells
         assert.is_true(starts(m[1], GREEN .. "+200%"), m[1])
-        assert.are.equal(WHITE .. "27%|r", m[2])
+        assert.are.equal("27%", m[2])   -- (plain: Tables.lua draws it white, SDD 142c)
         assert.is_true(starts(m[6], GREEN .. "+"), m[6])
         local loss = ns.GearWindow.MeasureRows(deal({ profit = -2000, value = 8000 }))[1].cells
         assert.is_true(starts(loss[1], RED .. "-20%"), loss[1])
@@ -48,7 +48,7 @@ describe("Gear Details' signs and colours (findings 11, 12, 31)", function()
         local rows = ns.GearWindow.OtherRows(d)
         ns.GearWindow.Limit = realLimit
         ns.Scanner.deals = {}
-        assert.are.same({ WHITE .. "For sale|r", WHITE .. "Being bought|r" }, { rows[1].cells[1], rows[2].cells[1] })
+        assert.are.same({ "For sale", "Being bought" }, { rows[1].cells[1], rows[2].cells[1] })
         assert.are.equal(GREEN .. "+" .. ns.MoneyColumn(1000) .. "|r", rows[1].cells[4])
         assert.are.equal(RED .. "-" .. ns.MoneyColumn(1000) .. "|r", rows[2].cells[4])
     end)
@@ -65,8 +65,8 @@ describe("The Ledger's numbers (findings 6, 10, 20, 27, 30)", function()
             soldNet = 1224 } } } end
         local row = ns.LedgerWindow.AccuracyMaterialRows()[1]
         ns.Ledger.Accuracy = real
-        assert.are.equal(WHITE .. ns.Money(125) .. "|r", row.cells[3])
-        assert.are.equal(WHITE .. ns.Money(122) .. "|r", row.cells[4])
+        assert.are.equal(ns.Money(125), row.cells[3])
+        assert.are.equal(ns.Money(122), row.cells[4])
         assert.are.equal(RED .. ns.Money(-3) .. "|r", row.cells[5])
     end)
 
@@ -74,8 +74,6 @@ describe("The Ledger's numbers (findings 6, 10, 20, 27, 30)", function()
         ns.db.ledger.sales = { { id = DUST, count = 2, gross = 1000, net = 950, cost = 400, profit = 550, t = env.clock,
             unpaid = 950, due = env.clock + 3000 } }
         local row = ns.LedgerWindow.SoldRows(false)[1]
-        assert.is_true(starts(row.cells[3], WHITE), row.cells[3])
-        assert.is_true(starts((row.live[3]()), WHITE))
         -- Drawn in the Sales view after the cells held gold text: the countdown cell has its own colour code.
         ns.LedgerWindow.Toggle()
         ns.LedgerWindow.view = "sales"
@@ -83,6 +81,10 @@ describe("The Ledger's numbers (findings 6, 10, 20, 27, 30)", function()
         for _, r in ipairs(listB.rows) do for _, fs in ipairs(r.cells or {}) do fs:SetText("|cffffd1000:00|r") end end
         ns.LedgerWindow.Refresh()
         local cell = listB.rows[1].cells[3]
+        assert.is_true(starts(cell:GetText(), WHITE), cell:GetText())
+        -- and when it ticks (a live cell, Tables.lua's own colour too, SDD 142c).
+        cell:SetText("|cffffd1000:00|r")
+        listB.RefreshLive()
         assert.is_true(starts(cell:GetText(), WHITE), cell:GetText())
     end)
 
