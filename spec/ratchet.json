@@ -40,13 +40,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 455
+      "width": 531
     },
     "disenchant/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 455
+      "width": 531
     },
     "ledger/Accuracy/default": {
       "cut": 0,
@@ -776,7 +776,7 @@
     },
     "Disenchant/smallest": {
       "cut": 0,
-      "width": 528
+      "width": 680
     },
     "Gear/default": {
       "cut": 0,
@@ -1290,7 +1290,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 408
+      "width": 555
     },
     "gear/-/default": {
       "cut": 0,
@@ -1989,12 +1989,13 @@
     "2026-11-28 looser (layout-empty:main/Arcane Salvager/default:width, layout-empty:main/Arcane Salvager/smallest:width, layout-typical:main/Arcane Salvager/default:width, layout-typical:main/Arcane Salvager/smallest:width): SDD 132g: the AH button column on the Arcane Salvager tab",
     "2026-11-28 looser (layout-empty:auction/Buy/default:width, layout-empty:auction/Buy/smallest:width, layout-empty:auction/Sell/default:width, layout-empty:auction/Sell/smallest:width, layout-empty:breakdown/-/default:width, layout-empty:main/Materials/default:width, layout-empty:main/Materials/smallest:width, layout-empty:materials/-/default:width, layout-empty:materials/-/smallest:width, layout-typical:auction/Buy/default:width, layout-typical:auction/Buy/smallest:width, layout-typical:auction/Sell/default:width, layout-typical:auction/Sell/smallest:width, layout-typical:breakdown/-/default:width, layout-typical:main/Materials/default:width, layout-typical:main/Materials/smallest:width, layout-typical:materials/-/default:width, layout-typical:materials/-/smallest:width): 0.4.10: Auction window review fixes (Buy's Yours column, the Sell marks' price with its name, counts in price lines; SDD 132i); market depth columns (+201) and the Breakdown's Disenchants/Results split (+44; SDD 139)",
     "2026-11-28 looser (layout-empty:ledger/Purchases/All purchases/default:width, layout-empty:ledger/Purchases/All purchases/smallest:width, layout-empty:ledger/Purchases/default:width, layout-empty:ledger/Sales/Open and sold/default:width, layout-empty:ledger/Sales/Open and sold/smallest:width, layout-empty:ledger/Sales/default:width, layout-empty:odds/-/default:width, layout-empty:odds/-/smallest:width, layout-empty:reports/Gear/Bands/default:width, layout-empty:reports/Gear/Bands/smallest:width, layout-empty:reports/Gear/History/default:width, layout-empty:reports/Gear/History/smallest:width, layout-empty:reports/Gear/default:width, layout-empty:reports/Gear/smallest:width, layout-empty:reports/Odds/default:width, layout-empty:reports/Odds/smallest:width, layout-typical:market/Bands/default:gap, layout-typical:market/Bands/smallest:gap, layout-typical:market/Bands/smallest:width, layout-typical:market/Materials/smallest:width, layout-typical:market/Time of day/smallest:width, layout-typical:odds/-/default:width, layout-typical:odds/-/smallest:width, layout-typical:reports/Gear/Bands/default:width, layout-typical:reports/Gear/Bands/smallest:width, layout-typical:reports/Gear/History/default:width, layout-typical:reports/Gear/History/smallest:width, layout-typical:reports/Gear/default:width, layout-typical:reports/Gear/smallest:width, layout-typical:reports/Odds/default:width, layout-typical:reports/Odds/smallest:width): 0.4.12: pop-out for every tab (the Odds pop-out a fixed width as Reports, SDD 138), filter labels end with a colon (UI.md Controls 5), titles that say what they hold (Time left, Price/Value change), Odds facts name the Salvager count (SDD 141)",
-    "2026-11-29 looser (layout-empty:pop.main.deals/-/default, layout-empty:pop.main.deals/-/smallest, layout-extreme:GearPopOut/default, layout-extreme:GearPopOut/smallest, layout-typical:pop.main.deals/-/default, layout-typical:pop.main.deals/-/smallest): 0.4.15: the Gear tab never pops out (the user, 2026-11-29): its pop-out window and its numbers are gone"
+    "2026-11-29 looser (layout-empty:pop.main.deals/-/default, layout-empty:pop.main.deals/-/smallest, layout-extreme:GearPopOut/default, layout-extreme:GearPopOut/smallest, layout-typical:pop.main.deals/-/default, layout-typical:pop.main.deals/-/smallest): 0.4.15: the Gear tab never pops out (the user, 2026-11-29): its pop-out window and its numbers are gone",
+    "2026-11-29 looser (layout-empty:disenchant/-/default:width, layout-empty:disenchant/-/smallest:width, layout-typical:disenchant/-/smallest:width): The Disenchant footer holds the new Arcane Salvager Check box (SDD 143): its smallest and empty widths grow by the box and its label."
   ],
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 688
+      "specs": 710
     }
   }
 }

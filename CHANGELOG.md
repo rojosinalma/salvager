@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Disenchant panel
+- New "Arcane Salvager Check" box in the footer. When it is on, Disenchant works only while you have the Arcane
+  Salvager's boost (Boosted Disenchanting); without it the button is off and its tooltip says so. Off by default.
+- The Disenchant button has no tooltip in any other case; the footer says why it is off.
+
 ## Salvager 0.4.16
 
 A /reload is enough for this update.

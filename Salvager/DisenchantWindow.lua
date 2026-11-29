@@ -15,12 +15,16 @@ local BUTTON = "SalvagerDisenchantButton"
 local W0, H0, MIN_W, MIN_H = 640, 440, 520, 320   -- the size it opens with (Widgets.FitTables sets the width)
 local TOP, TITLE_H, FOOT = 28, 20, 44              -- under the title bar; a table's title; over the footer
 local BUTTON_W, CLOSE_W = 120, 64
+local CHECK_LABEL = "Arcane Salvager Check"
+-- The button's only tooltip (the user, 2026-11-29): Disenchant is off because the check found no boost.
+local BOOST_REASON = "The Arcane Salvager's boost (Boosted Disenchanting) is not active. Untick \"" .. CHECK_LABEL
+    .. "\" to disenchant without it."
 
 -- The key binding (Bindings.xml): Key Bindings, AddOns, Salvager.
 _G.BINDING_HEADER_SALVAGER = "Salvager"
 _G["BINDING_NAME_CLICK " .. BUTTON .. ":LeftButton"] = "Disenchant next piece"
 
-local f, button, bags, results, bagsTitle, resultsTitle, lootNote, nextLabel, leftLabel
+local f, button, bags, results, bagsTitle, resultsTitle, lootNote, nextLabel, leftLabel, boostCheck
 local state = { casting = false, loot = false, wasOpen = false, pendingOpen = false, bagsKnown = false,
     fightHide = false }
 Panel.state = state
@@ -127,7 +131,19 @@ function Panel.Reason(pieces)
     if state.loot then return "The loot window is open: take the loot first.", "Take the loot first" end
     if #pieces == 0 then return "Nothing left to disenchant: no gear of your purchases is in your bags.",
         "Nothing left to disenchant" end
+    if Panel.BoostMissing() then return BOOST_REASON, "No Salvager boost" end
     return nil
+end
+
+--- "Arcane Salvager Check" is on and the Arcane Salvager's boost (Boosted Disenchanting, Data.SALVAGER_AURA) is not
+--- on the player: Disenchant does not cast (SDD 143). Notes the boost's state for UNIT_AURA.
+function Panel.BoostMissing()
+    if not ns.db.settings.disenchantSalvagerCheck then
+        state.boost = nil
+        return false
+    end
+    state.boost = ns.Disenchant.SalvagerActive() and true or false
+    return not state.boost
 end
 
 ------------------------------------------------------------------ the secure button
@@ -164,6 +180,8 @@ function Panel.Update(pieces)
     pieces = pieces or Panel.Pieces()
     local reason, short = Panel.Reason(pieces)
     button.reason = reason
+    -- (Only the missing boost shows on hover; every other reason is in the footer only, the user 2026-11-29.)
+    button.quiet = reason ~= nil and reason ~= BOOST_REASON or nil
     if not combat() then
         Panel.Aim(not reason and pieces[1] or nil)
         button:SetEnabled(reason == nil)
@@ -175,6 +193,15 @@ function Panel.Update(pieces)
             or ("Next: " .. (p.link or ns.GetItemInfo(p.itemID) or ("item " .. p.itemID))))
         -- (None left: the reason at its left says so already, UI.md Words 2: once.)
         leftLabel:SetText(#pieces > 0 and (#pieces .. " left") or "")
+        -- (Hidden while empty, the reason ending at the button: the footer's need does not count its gap then.)
+        leftLabel:SetShown(#pieces > 0)
+        local to = #pieces > 0 and leftLabel or button
+        if state.nextTo ~= to then
+            state.nextTo = to
+            nextLabel:ClearAllPoints()
+            nextLabel:SetPoint("LEFT", boostCheck.label, "RIGHT", 8, 0)
+            nextLabel:SetPoint("RIGHT", to, "LEFT", to == button and -12 or -8, 0)
+        end
         -- (As wide as its text: the name left of it ends there, and the footer's need is measured from the texts.)
         leftLabel:SetWidth(math.ceil(tonumber((leftLabel:GetStringWidth())) or 40) + 2)
     end
@@ -191,24 +218,28 @@ local function buildButton(parent)
     -- Before the secure click: the slot must still hold the piece it aims at (bags can change between two updates).
     -- Out of combat the aim can still change here; in combat the click does nothing (no aim), and says why.
     button:SetScript("PreClick", function(self)
-        local piece = self.piece
+        local piece = rawget(self, "piece")
         if combat() then
             ns.Print("in combat: Disenchant waits until the fight ends")
             return
         end
-        if piece and C_Container.GetContainerItemID(piece.bag, piece.slot) ~= piece.itemID then
+        -- (The boost may have ended since the last update: the check reads it again here, SDD 143.)
+        if piece and (Panel.BoostMissing() or C_Container.GetContainerItemID(piece.bag, piece.slot) ~= piece.itemID) then
             local pieces = Panel.Pieces()
             Panel.Aim(not Panel.Reason(pieces) and pieces[1] or nil)
+            if not rawget(self, "piece") then Panel.Update(pieces) end
         end
-        if self.piece then
-            ns.Log("INFO", "disenchant", "Disenchanting " .. ns.LogItem(self.piece.itemID, self.piece.link) .. " from the panel.",
-                { item = self.piece.itemID, bag = self.piece.bag, slot = self.piece.slot })
+        local aim = rawget(self, "piece")
+        if aim then
+            ns.Log("INFO", "disenchant", "Disenchanting " .. ns.LogItem(aim.itemID, aim.link) .. " from the panel.",
+                { item = aim.itemID, bag = aim.bag, slot = aim.slot })
         end
     end)
-    -- No tooltip while it casts (the user, 2026-11-29: "not needed"); off, its reason only (UI.md Actions 3).
+    -- No tooltip (the user, 2026-11-29: "not needed"), but while "Arcane Salvager Check" finds no boost: that reason
+    -- only (UI.md Actions 3; the other reasons are in the footer).
     button:SetScript("OnEnter", function(self)
         local reason = rawget(self, "reason")
-        if not reason then return end
+        if not reason or rawget(self, "quiet") then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(reason, 1, 0.3, 0.3, 1, true)
         GameTooltip:Show()
@@ -473,12 +504,23 @@ local function build()
     leftLabel:SetWidth(leftW)
     leftLabel.uiKind = "readout"
     footer:AddRight(leftLabel, leftW, 10)
+    -- The footer's left end: "Arcane Salvager Check" (SDD 143), then the next piece.
+    boostCheck = W.Check(footer, CHECK_LABEL, "On: before each disenchant, Salvager checks that the Arcane Salvager's "
+        .. "boost (Boosted Disenchanting) is on you; without it, Disenchant is off. Off: Disenchant casts with or without "
+        .. "the boost.", function(on)
+            ns.db.settings.disenchantSalvagerCheck = on
+            ns.Log("INFO", "disenchant", on and "Arcane Salvager Check on: Disenchant casts only with the Salvager's boost."
+                or "Arcane Salvager Check off: Disenchant casts with or without the Salvager's boost.", { check = on })
+            Panel.Update()
+        end)
+    boostCheck:SetChecked(ns.db.settings.disenchantSalvagerCheck and true or false)
+    footer:AddCheck(boostCheck)
     nextLabel = W.Label(footer, "", "GameFontHighlightSmall")
-    footer:Add(nextLabel, 120)
-    nextLabel:SetPoint("RIGHT", leftLabel, "LEFT", -8, 0)
+    footer:Add(nextLabel, 120)   -- (its right end: at the count, or at Disenchant while there is none, Panel.Update)
     nextLabel:SetJustifyH("LEFT")
     nextLabel:SetWordWrap(false)   -- (never cut: the footer makes room for it, bar:Need)
     Panel.bars = { footer = footer }   -- (the specs read them)
+    Panel.boostCheck = boostCheck
     -- The tables' titles are content too (SDD 120): the bags' one ends before the "?" (40 px). The Auto Loot note wraps.
     f.extraNeed = function()
         local function sw(fs) return tonumber((fs:GetStringWidth())) or 0 end
@@ -605,6 +647,15 @@ for _, e in ipairs({ "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELL
     "UNIT_SPELLCAST_SUCCEEDED" }) do
     ns.On(e, castEnd)
 end
+-- The boost comes and goes (the player walks to or from the Salvager): with the check on, the button follows it. Only
+-- a change of the boost updates it (UNIT_AURA fires often).
+ns.On("UNIT_AURA", function(unit)
+    if unit ~= "player" or not button or not ns.db.settings.disenchantSalvagerCheck then return end
+    local now = ns.Disenchant.SalvagerActive() and true or false
+    if now == state.boost then return end
+    state.boost = now
+    Panel.Update()
+end)
 ns.On("LOOT_OPENED", function() state.loot = true Panel.Update() end)
 ns.On("LOOT_CLOSED", function()
     state.loot = false
