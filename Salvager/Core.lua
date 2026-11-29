@@ -1184,6 +1184,8 @@ ns.On("ADDON_LOADED", function(name)
     local w = ns.db.windows
     if w.results then w.ledger, w.results = w.ledger or w.results, nil end
     if w.activity then w.log, w.activity = w.log or w.activity, nil end
+    -- Gear popped out in 0.4.12 or 0.4.13: back in the main window, its own tab now (SDD 138).
+    ns.UI.pops.Settle()
     -- (A sentence in the player's words, UI.md Tables 18.)
     ns.Log("INFO", "session", string.format("Salvager %s loaded; buys count the Arcane Salvager: %s.", ns.VERSION,
         ns.SalvagerForBuy() and "yes" or "no"),
@@ -1313,10 +1315,13 @@ SlashCmdList.SALVAGER = function(msg)
             charts = ns.Market.pops })[(args[2] or ""):lower()]
         local tab = (args[3] or ""):lower()
         if not (pops and pops.Title(tab)) then
-            ns.Print("usage: /salv popout main|ledger|reports|charts <tab> (main: deals, materials, salvager)")
+            ns.Print("usage: /salv popout main|ledger|reports|charts <tab> (main: materials, salvager)")
             return
         end
-        if pops.IsOut(tab) then pops.PutBack(tab, true) else pops.PopOut(tab) end
+        local can, why = pops.CanPop(tab)
+        if pops.IsOut(tab) then pops.PutBack(tab, true)
+        elseif not can then ns.Print("%s", why)
+        else pops.PopOut(tab) end
     elseif cmd == "breakdown" then
         local id = parseItem(args[2])
         if not (id and ns.Breakdown.Is(id)) then ns.Print("usage: /salv breakdown <material id or link>") return end

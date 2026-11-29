@@ -75,17 +75,15 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    price line, its sellers, yours marked, how old the scan is); **Scan <material>** searches it again, **Auction**
    opens the Salvager Auction window for it. Crafting an Arcane Salvager takes its Vision Dust and Lesser Nether
    Essence out of your stock at their cost; the Reports' books check shows it.
-   **Units within 5%** and **Units within 10%** (Materials): how many units other sellers list at most 5% and 10%
-   over the cheapest listing, from the last scan of it (grey with * when the scan is older than a day or has few
-   price lines): how many you can buy before the price rises that much, or how many sit ahead of a post at that
-   price. The Breakdown shows the same under its last-scan table.
+   The Breakdown shows under its last-scan table how many units other sellers list at most 5% and 10% over the
+   cheapest listing (* when the scan is older than a day or has few price lines).
    **Pop out** (the icon in the title bar) moves the materials list to a window of its own; close it to put the list
    back.
    **Highest at** and **Lowest at**: the 3 hours of the day when a material's price is highest (sell then) and
    lowest (buy then), from its prices of the last 14 days; hover the row for how much higher or lower than the day's
    average. Grey "few data" or "no clear time" where the prices do not show one.
-   **Arcane Salvager** (the third tab): the Blueprint, the Arcane Salvager, Vision Dust, Lesser Nether Essence and the
-   Runed Golden Rod with their price now, its age and their best times; under it one craft in money: whether you
+   **Arcane Salvager** (the third tab): the Blueprint, the Arcane Salvager, Vision Dust and Lesser Nether Essence
+   with their price now, its age and their best times; under it one craft in money: whether you
    know the recipe, the cost to craft one (at your average cost when you hold the reagents), craft or buy, the profit
    of crafting and selling one and a stack of 20, and without the recipe how many crafts pay the Blueprint back.
    Its **Scan** searches these items at the auction house.
@@ -123,8 +121,8 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    **Search** (first on the filter row of Reports, Charts and the Ledger's Purchases) shows the rows whose name has
    the text you type; the X in the box or Escape clears it. Every list of materials is in the Materials window's
    order: dust, essences, shards, each from the lowest level up.
-   **Pop out**: every tab of every window (Gear, Materials, Arcane Salvager; the Ledger's, the Reports', the
-   Charts') can go to a window of its own: the pop-out icon in the title bar, left of the X. The tab stays dimmed in
+   **Pop out**: every tab of every window but Gear (Materials, Arcane Salvager; the Ledger's, the Reports', the
+   Charts') can go to a window of its own (Gear is the main window's own tab and stays there): the pop-out icon in the title bar, left of the X. The tab stays dimmed in
    its window; click it, or the pop-out's X or its icon, to put it back. Several can be out at once, and they stay
    out after a /reload; filters, sort and scroll are the same in both places. `/salv popout ledger sales` does it
    from the chat.

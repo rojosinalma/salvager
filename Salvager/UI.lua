@@ -695,7 +695,7 @@ function UI.reflowFooter()
     if layoutFooter() ~= (UI.listBottom or LIST_BOTTOM) then UI.RequestRefresh() end
 end
 
--- The window and the pop-outs of its Gear and Arcane Salvager tabs (SDD 138): each an instance of the widgets above
+-- The window and the pop-out of its Arcane Salvager tab (SDD 138): each an instance of the widgets above
 -- (Widgets.Instances; the Materials tab pops out into the Materials window, MaterialsWindow.lua). `popTab`: the tab
 -- of the pop-out whose widgets are loaded (nil: the window itself). A pop-out has no tabs: its view starts 30 px
 -- higher, right under the title bar.
@@ -1399,7 +1399,7 @@ local function buildSettings()
 
 end
 
--- Builds the window (host nil) or the pop-out of its Gear or Arcane Salvager tab (host: Widgets.PopOuts), with
+-- Builds the window (host nil) or the pop-out of its Arcane Salvager tab (host: Widgets.PopOuts), with
 -- fresh widgets; a pop-out is the window on that tab, without the tabs and the title bar's own buttons.
 local function build(host)
     rows, headers, headerHelp, tabs, P, groupTitles, dividers, ROWS = {}, {}, {}, {}, {}, {}, {}, 15
@@ -1973,10 +1973,13 @@ local function ensure()
     end
 end
 
--- Every tab pops out into a window of its own (SDD 138): Gear and Arcane Salvager into an instance of this window,
--- Materials into the Materials window (MaterialsWindow.lua; its name and place from before).
+-- Every tab but Gear pops out into a window of its own (SDD 138): Arcane Salvager into an instance of this window,
+-- Materials into the Materials window (MaterialsWindow.lua; its name and place from before). Gear is the main window's
+-- own tab (the user, 2026-11-29): its pop-out icon is off with the reason (UI.md Actions 3; the icon keeps its place).
+UI.GEAR_STAYS = "Gear is the main window's own tab: it stays here."
 UI.pops = W.PopOuts({ name = "", key = "main", keys = { materials = "materials" },
-    globals = { deals = "SalvagerGearPopOut", materials = "SalvagerMaterialsFrame", salvager = "SalvagerSalvagerPopOut" },
+    globals = { materials = "SalvagerMaterialsFrame", salvager = "SalvagerSalvagerPopOut" },
+    fixed = { deals = UI.GEAR_STAYS },
     tabs = { { "deals", "Gear" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } },
     build = function(h)
         if h.tab == "materials" then return ns.Materials.Build(h) end

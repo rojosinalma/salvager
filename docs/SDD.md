@@ -2009,6 +2009,11 @@ kind from all bands (118).
        statement takes the rest; on this tab the window is at least as tall as the whole statement needs (its
        least height, up to the screen), so no line is scrolled away. The window's width: the table's, the
        statement's or the controls', the widest.
+       2026-11-29 (0.4.14, the user: "Remove the runed golden rod from the list of arcane salvager"): the table has
+       four rows (`SalvagerTab.Items()`: the items the auction house sells), no Rod row, no "a tool: not used up", no
+       Rod sentence in the Price now help. The Rod stays in `Data` as the recipe's tool (`auction = false`); the
+       statement keeps what it said before (the recipe's tooltip names the tool, Craft one's says it is not used up):
+       no new line for it.
     - d. Its Scan is at the right end of the tab's filter row (no filter there): `Prices.ScanSalvager()`, the four
        items the auction house sells; off with the reason away from the auction house, and while a material scan runs
        (it searches them too). `SPELLS_CHANGED` / `LEARNED_SPELL_IN_TAB` redraw "You know the recipe".
@@ -2017,6 +2022,7 @@ kind from all bands (118).
        (`SimDeals.lua`, `salvtab-<prices|none>-<known|unknown>`). `spec/salvagertab_spec.lua`: the tab order, the rows
        with and without prices, the statement's lines from Craft.Summary (known, not known, stock costs as Avg, a
        losing craft in red), Scan off away from the auction house and its four items.
+       2026-11-29: also that the Rod has no row and Scan does not search it.
 132. **The last scan per material, the Salvager Auction window (Sell, Buy), crafting booked** (0.4.2, the user's briefs
     of 2026-11-28: brief-salvager-tab 2, brief-popout 4; open requests 4 and 5).
     - a. `LastScan.lua`: every commodity search answer (`COMMODITY_SEARCH_RESULTS_UPDATED` / `_ADDED`: the material
@@ -2418,6 +2424,14 @@ kind from all bands (118).
     - g. The main window's pop-outs (Gear, Arcane Salvager) have the window's footer (status, gold, bags, Play, Buy
        Top); the pop-out's Buy Top has no global name: the "Salvager Buy" macro clicks the window's.
     - h. `/salv popout <main|ledger|reports|charts> <tab>` toggles one (the sim's views use it).
+    - k. 2026-11-29 (0.4.14, the user: "The only tab that cant be popped out is gear, thats the main window and
+       tab"): the main window's Gear never pops out (`Widgets.PopOuts` `fixed`, `UI.GEAR_STAYS`). Its pop-out icon
+       stays in its place, off with the reason "Gear is the main window's own tab: it stays here." (UI.md Actions 3: a
+       control that cannot act is off with its reason; Layout 13: the icon does not jump). `/salv popout main deals`
+       prints that reason. A Gear pop-out saved open by 0.4.12 or 0.4.13 is put back at load (`PopOuts.Settle`, one
+       INFO `ui` line). The `SalvagerGearPopOut` window is gone; the Arcane Salvager pop-out keeps its copy of the
+       footer and its Buy Top without a global name (g). The last-tab rule stays for the other windows (in the main
+       window Gear is always the one left). `spec/popout_spec.lua`, `spec/popouts.lua`, the sim's view list.
     - i. Specs: `spec/popout_spec.lua` (every tab pops out and back with its title, the dimmed tab and its click, the
        X, the state one object, several at once, the last tab, Restore; the Gear pop-out's settings, list, footer and
        Buy Top); the gates (`spec/tight_spec.lua`, `spec/fit_spec.lua`) open every pop-out with its subtabs
@@ -2458,6 +2472,11 @@ kind from all bands (118).
        `spec/depth_spec.lua` (price lines shaped as the scans of 2026-11-28: Soul Dust from 4.37s, Small Radiant
        Shard 6 + 6 + 8, Large Glimmering Shard 308 in one line), `spec/depthui_spec.lua`; the sim state `depth`
        (every material scanned: deep, thin, a day old, cut) in the main window, the Materials and Breakdown windows.
+       2026-11-29 (0.4.14, the user: "We dont need the units within 5% and units within 10% columns either, remove
+       them"): (1) is gone: the Materials tab and window end with Lowest at, the row's hover has no depth line; a
+       saved sort on a removed column falls back to the default order, a saved column choice of one is ignored
+       (the chooser lists the columns there are). `Widgets.List` makes 14 cells a row again, the main window 13.
+       (2), the Breakdown's line, and `Depth.lua` stay (the user named the columns). `spec/depthui_spec.lua`.
     - c. The review's cell faults: every cell of the Materials rows and the Arcane Salvager rows has its own colour
        code (`Materials.OwnColours`: "-" grey, a text without one white): the client's reused font string drew a 10
        minute age and an unknown "-" in the orange of the stale age it drew before (review 18). Profit is "+" green,

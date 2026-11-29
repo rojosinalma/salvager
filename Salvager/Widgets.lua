@@ -1290,11 +1290,12 @@ end
 ---   tabs: { { key, title }, ... } in the tabs' order,
 ---   build(host): builds the tab's window (host.global, host.title, host.key, host.tab) and returns its frame,
 ---   show(tab): shows the tab in the window again (put back), current(): the tab the window shows,
----   refresh(): draws every instance }.
+---   refresh(): draws every instance,
+---   fixed: { [tab] = reason } the tabs that never pop out (the main window's Gear: the main window's own tab) }.
 --- Popped = its window shows (Escape hides it: the tab is back in the window until the windows come back).
 function Widgets.PopOuts(o)
     local P = { frames = {}, buttons = {} }
-    local titles = {}
+    local titles, fixed = {}, o.fixed or {}
     for _, t in ipairs(o.tabs) do titles[t[1]] = t[2] end
     local function host(tab)
         local short = (tab:gsub("^%l", string.upper))
@@ -1334,7 +1335,7 @@ function Widgets.PopOuts(o)
     P.FrameOf = frameOf
     --- Moves the tab to its own window. The last tab stays in the window (its button is off then).
     function P.PopOut(tab)
-        if not titles[tab] or P.IsOut(tab) then return end
+        if not titles[tab] or fixed[tab] or P.IsOut(tab) then return end
         if P.Left() <= 1 then return end
         local f = frameOf(tab)
         if o.before then o.before(tab, f) end
@@ -1349,12 +1350,29 @@ function Widgets.PopOuts(o)
         end
         if not stay then o.show(tab) end
     end
+    --- A tab that never pops out but was saved out (0.4.12, 0.4.13: Gear) is put back, with one log line (at load).
+    function P.Settle()
+        for tab, why in pairs(fixed) do
+            local s = ns.db.windows[host(tab).key]
+            if type(s) == "table" and s.open then
+                s.open = nil
+                ns.Log("INFO", "ui", string.format("%s put back: %s", host(tab).title, why), { tab = tab })
+            end
+        end
+    end
     --- Opens the pop-outs that were open the last time.
     function P.Restore()
+        P.Settle()
         for _, t in ipairs(o.tabs) do
             local s = ns.db.windows[host(t[1]).key]
             if type(s) == "table" and s.open and not P.IsOut(t[1]) and P.Left() > 1 then frameOf(t[1]):Show() end
         end
+    end
+    --- Can this tab pop out? @return boolean, string|nil the reason it cannot
+    function P.CanPop(tab)
+        if fixed[tab] then return false, fixed[tab] end
+        if P.Left() <= 1 then return false, "The last tab stays in this window: close the window instead." end
+        return true
     end
     --- The window's tabs (buttons by key) as the pop-outs leave them: a popped one dimmed, "(popped out)" on its
     --- hover; a click on it puts it back. Call on each refresh of the window; it updates the title bar's button too.
@@ -1386,9 +1404,9 @@ function Widgets.PopOuts(o)
         local b = P.buttons.main
         if b then
             local cur = o.current()
-            local left = P.Left()
-            b:SetEnabled(cur ~= nil and left > 1)
-            b.reason = left <= 1 and "The last tab stays in this window: close the window instead." or nil
+            local can, why = P.CanPop(cur)
+            b:SetEnabled(cur ~= nil and can)
+            b.reason = why
         end
     end
     --- The pop-out button in a window's title bar, left of `rightOf` (the close button by default): in the window it

@@ -3,7 +3,6 @@
 local M = {}
 
 M.LIST = {
-    { "SalvagerGearPopOut", "main", "deals" },
     { "SalvagerSalvagerPopOut", "main", "salvager" },
     { "SalvagerLedgerSalesPopOut", "ledger", "sales" },
     { "SalvagerLedgerPurchasesPopOut", "ledger", "purchases" },

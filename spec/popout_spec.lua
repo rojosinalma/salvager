@@ -1,7 +1,8 @@
 -- Every main tab of every window pops out into a window of its own and back (SDD 138, UI.md Layout 13): one
 -- mechanism (Widgets.PopOuts): the button in the title bar, the title "Salvager <Window> – <Tab>", the parent's tab
 -- dimmed with "(popped out)" on its hover, put back by a click on that tab, the pop-out's X or its own button; several
--- at once, the last tab stays; remembered across sessions; the tab's state is one object in both places.
+-- at once, the last tab stays; remembered across sessions; the tab's state is one object in both places. The main
+-- window's Gear never pops out (0.4.14, the user: "the main window and tab"): its icon is off with the reason.
 local wow = require("spec.wow")
 
 local function walk(x, fn)
@@ -29,6 +30,7 @@ local function windows(ns)
     return {
         {
             name = "", frame = "SalvagerFrame",
+            fixed = { deals = true },   -- (Gear stays: the main window's own tab)
             pops = function() return ns.UI.pops end,
             show = function(tab) ns.UI.ShowView(tab) end,
             view = function() return ns.UI.view end,
@@ -85,6 +87,7 @@ describe("Every tab pops out into a window of its own (SDD 138)", function()
             local P = w.pops()
             w.show(w.state.tab)
             for key in pairs(w.tabs()) do
+              if not (w.fixed and w.fixed[key]) then
                 ns.UI.Show()
                 w.show(key)
                 local parent = _G[w.frame]
@@ -108,6 +111,7 @@ describe("Every tab pops out into a window of its own (SDD 138)", function()
                 assert.is_false(ns.db.windows[P.Host(key).key].open, where .. ": remembered closed")
                 assert.is_nil(rawget(w.tabs()[key], "poppedOut"))
                 assert.are.equal(key, w.view(), where .. ": shown again")
+              end
             end
         end
     end)
@@ -182,14 +186,19 @@ describe("Every tab pops out into a window of its own (SDD 138)", function()
             local P = w.pops()
             ns.UI.Show()
             w.show(P.FirstIn(w.view()))
-            local keys = {}
-            for key in pairs(w.tabs()) do keys[#keys + 1] = key end
+            -- (The tab that stays last: a fixed one (the main window's Gear), else the last by key.)
+            local keys, stays = {}, nil
+            for key in pairs(w.tabs()) do
+                if w.fixed and w.fixed[key] then stays = key else keys[#keys + 1] = key end
+            end
             table.sort(keys)
+            if stays then keys[#keys + 1] = stays end
             for i = 1, #keys - 1 do P.PopOut(keys[i]) end
             for i = 1, #keys - 1 do assert.is_true(P.IsOut(keys[i]), w.name .. "/" .. keys[i]) end
             assert.are.equal(keys[#keys], w.view(), w.name .. ": the last tab shows")
             assert.is_false(P.buttons.main:IsEnabled(), w.name .. ": the last tab cannot pop out")
             assert.is_truthy(P.buttons.main.reason)
+            if stays then assert.are.equal(ns.UI.GEAR_STAYS, P.buttons.main.reason) end
             P.PopOut(keys[#keys])
             assert.is_false(P.IsOut(keys[#keys]))
             -- Escape (or the window closing) hides them without changing what is remembered; they come back.
@@ -202,25 +211,59 @@ describe("Every tab pops out into a window of its own (SDD 138)", function()
         end
     end)
 
-    it("pops the main window's Gear out with its settings, list and footer; the macro's Buy Top stays the window's", function()
+    it("never pops the main window's Gear out: its icon off with the reason, the command says it", function()
         local P = ns.UI.pops
         ns.UI.Show()
         ns.UI.ShowView("deals")
-        P.buttons.main:Click()
-        local pop = P.frames.deals
-        assert.is_true(pop:IsShown())
-        assert.are.equal("SalvagerGearPopOut", pop:GetName())
-        assert.is_truthy(walk(pop, function(c) return rawget(c, "uiKind") == "settings" and c:IsVisible() end))
-        local top = walk(pop, function(c) return c.text == "Buy Top" end)
-        assert.is_truthy(top, "the pop-out's Buy Top")
-        assert.are_not.equal(_G.SalvagerBuyTopButton, top)
+        assert.are.equal("deals", ns.UI.view)
+        local b = P.buttons.main
+        assert.is_true(b:IsShown())                              -- (the icon keeps its place, off)
+        assert.is_false(b:IsEnabled())
+        assert.are.equal("Gear is the main window's own tab: it stays here.", b.reason)
+        b:Click()
+        P.PopOut("deals")
+        assert.is_false(P.IsOut("deals"))
+        assert.is_nil(P.frames.deals)
+        assert.is_nil(_G.SalvagerGearPopOut)
+        local chat = {}
+        local print0 = ns.Print
+        ns.Print = function(fmt, ...) chat[#chat + 1] = string.format(fmt, ...) end
+        SlashCmdList.SALVAGER("popout main deals")
+        ns.Print = print0
+        assert.is_nil(P.frames.deals)
+        assert.are.same({ "Gear is the main window's own tab: it stays here." }, chat)
+        -- The other two still pop out from Gear's window (Gear stays: the window is never empty).
+        P.PopOut("materials")
+        P.PopOut("salvager")
+        assert.is_true(P.IsOut("materials") and P.IsOut("salvager"))
+        assert.are.equal("deals", ns.UI.view)
+        P.PutBack("materials", true)
+        P.PutBack("salvager", true)
+        -- The window's own Buy Top is the macro's.
         assert.are.equal(_G.SalvagerFrame, _G.SalvagerBuyTopButton:GetParent():GetParent())
-        assert.are.equal("materials", ns.UI.view)
-        -- Refreshes draw both; the window's own widgets stay its own between them.
-        ns.UI.Refresh()
-        assert.are.equal(_G.SalvagerFrame, ns.UI.Frame())
-        assert.are.equal(_G.SalvagerBuyTopButton, ns.UI.buyTop)
-        P.PutBack("deals")
+    end)
+end)
+
+describe("Gear popped out in 0.4.12 or 0.4.13", function()
+    it("is back in the main window at load, with one log line; the other pop-outs come back", function()
+        wow.install()
+        local ns = wow.loadAddon()
+        _G.SalvagerDB = { windows = { ["main.deals"] = { open = true, x = 10, y = 10 },
+            ["main.salvager"] = { open = true } }, settings = { restoreWindows = true } }
+        wow.fire(ns, "ADDON_LOADED", "Salvager")
+        assert.is_nil(ns.db.windows["main.deals"].open)
+        local lines = 0
+        for i = 1, #ns.db.log do
+            if ns.LogText(ns.db.log[i]):find("Gear put back: Gear is the main window's own tab", 1, true) then
+                lines = lines + 1
+            end
+        end
+        assert.are.equal(1, lines)
+        ns.UI.Show()
+        ns.UI.RestoreWindows()
+        assert.is_false(ns.UI.pops.IsOut("deals"))
+        assert.is_nil(_G.SalvagerGearPopOut)
+        assert.is_true(ns.UI.pops.IsOut("salvager"))
         assert.are.equal("deals", ns.UI.view)
     end)
 end)
