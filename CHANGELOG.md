@@ -9,6 +9,17 @@ A /reload is enough for this update.
   Breakdown and Disenchant. It says "Collapse all" while any heading is open, else "Expand all". Expand all opens
   the headings that start closed too (History's days, the competitors) and those under them. A click on one heading
   still opens or closes it alone, and Salvager remembers it all.
+## Salvager 0.4.20
+
+This update adds a new file: restart the game (a /reload is not enough).
+
+- Mini panel: a new row above Disenchant, Auctions and Tracker.
+- Auctions opens the Ledger on Sales, Open and sold (or that tab's own window when you popped it out). Click it
+  again to close it; on another Ledger view it switches to Open and sold.
+- Tracker is a new small window: the gold on its way in the mail (after the cut), what is in the mail already, and
+  the time until the next and the last money arrive. Click its table's title row to see each sold material with its
+  units, gold and time left, and each sale under it. It remembers whether the table is open, and it opens again
+  with your other windows if you left it open. Also `/salv tracker`.
 
 ## Salvager 0.4.18
 

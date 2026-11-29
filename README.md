@@ -33,7 +33,7 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
 
 1. Open the auction house. The main window, Salvager Scan, opens with it (also: minimap button or `/salv`). The
    other windows open from the mini panel, always on: Scan, Materials, Salvager (the Arcane Salvager tab in its own
-   window), Ledger; Charts, Reports, Log, Options; Disenchant under them (Shift + click the
+   window), Ledger, Auctions; Charts, Reports, Log, Options, Tracker; Disenchant under them (Shift + click the
    minimap button, or its X, to hide or show it). The **_** button in the main window's title bar minimizes it; the
    gear icon next to it opens the options.
 2. Under **Scan once**, click **Both**: material prices first (about 20 seconds), then the gear.
@@ -103,6 +103,11 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    often, on which materials, by how much, and what it cost you) and the sales already paid with their
    profit (each Sales title says whether it is one unit's or the row's: Price each, Price total, Profit total,
    Profit each).
+   **Auctions** (mini panel) opens the Ledger straight on Sales, Open and sold (or that tab's own window when it is
+   popped out); click it again to close it. **Tracker** (mini panel, or `/salv tracker`) is a small window with the
+   gold on its way: what you get after the cut for what sold and is not taken from the mail yet, what is in the mail
+   already, and the time until the next and the last money arrive. Click its table's title row to open it: each sold
+   material with its units, gold and time left, and each sale under it.
    Point at a column title for what it means. **Log** opens the activity log: time, level (ERROR, WARN, INFO,
    DEBUG), category and message, with filters for each; point at a line for its details. `/salv log export` writes
    the whole log as text lines to the saved data (on disk after `/reload`, in

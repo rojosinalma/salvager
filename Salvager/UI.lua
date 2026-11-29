@@ -2005,6 +2005,7 @@ function UI.RestoreWindows()
     ns.LedgerWindow.pops.Restore()
     ns.Market.pops.Restore()
     ns.LimitsWindow.Restore()
+    ns.Tracker.Restore()
 end
 
 --- Only the auction house window (the game's, or another addon's): the Salvager windows close, scans and

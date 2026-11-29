@@ -1535,7 +1535,7 @@ the journal's glue, `Report` the chat report, `Backup`,
 `Tooltip`, `Listings` your auctions, `Convert` essences), the widgets (`Widgets`, `Slider` (133), `Tables`, `Chart`), and the
 windows (`Post` the Auction window's Sell tab, `MaterialsWindow`, `LimitsWindow`, `UI` the main window, `LedgerWindow`, `StandWindow`,
 `BreakdownWindow`, `GearWindow` Gear Details, `MarketWindow`, `OddsWindow`, `ReportsWindow`, `DisenchantWindow`,
-`LogView` the Log's table and filters, `LogWindow`, `Options`, `Macros` the two macros (127k), `MiniPanel`, `Minimap`, `Layout` the layout dump, 94); last `LastScan` (the last scan per item), `AuctionWindow` (Sell, Buy) and
+`LogView` the Log's table and filters, `LogWindow`, `Options`, `Macros` the two macros (127k), `TrackerWindow` (150), `MiniPanel`, `Minimap`, `Layout` the layout dump, 94); last `LastScan` (the last scan per item), `AuctionWindow` (Sell, Buy) and
 `Crafted` (crafting booked), 132.
 `Bindings.xml`: the Disenchant key (112g).
 
@@ -2926,3 +2926,36 @@ kind from all bands (118).
        table and over no text or control; a click closes every heading, the next opens every one (and the ones
        under them), one heading still flips alone, the state is the same after a /reload of the saved data; old
        saved data reads unchanged.
+150. **The Tracker window and the mini panel's Auctions** (0.4.20, branch tracker; the user, 2026-11-29: "Add another
+    button to the mini panel called Tracker ... When collapsed it shows how much gold is coming in the mail and the
+    time left to pick it up. When expanded it shows the materials that were sold that are bringing this gold, grouped
+    per material"; and "Column 1 Auctions, Column 2 Tracker" above Disenchant).
+    - a. Mini panel: a row of two directly above Disenchant, Auctions (left) and Tracker (right); the other rows as
+       they were (UI.md Controls 13).
+    - b. Auctions = `LedgerWindow.ToggleOpenAndSold`: the Ledger on Sales, subtab Open and sold. While Sales is popped
+       out (138) its pop-out takes it (the subtab set to Open and sold, raised). A click while that view shows closes
+       its window (the pop-out closed is the tab put back, the mechanism's rule); on another view or subtab it
+       switches to Open and sold.
+    - c. The Tracker window (`TrackerWindow.lua`, `SalvagerTrackerFrame`, `windows.tracker`): fixed, its width the
+       content's (`Widgets.FitTables`), its height its rows'. Two insets. The top one, always: its title band "Gold to
+       collect" with the sum in the amount title: `Ledger.Waiting` (the Sales footer's Waiting, after the cut, not
+       collected); its rows "In the mail now" (the sales whose money is due: ready to take), "Next arrives in" and
+       "Last arrives in" (one sale or one time left: "Arrives in"); with nothing waiting one line, "No gold is on its
+       way: no sale waits for its mail." Under it the table Sold materials | Units | Gold | Time left, whose title
+       band opens and closes it (`list.titleOpen`, UI.md Tables 15; closed at first, `ns.GroupState("tracker.window")`):
+       closed, the window is the summary and that band (the collapsed view); open, the totals row first (pinned), a
+       heading per material in the materials' order (its units, gold, the time to its last arrival; opens and closes,
+       `ns.GroupState("tracker")`), its sales under it (when sold, units, gold, time left or "in the mail"), the first
+       to arrive first. Not sortable: the order is the arrival order, and a click on the band opens and closes.
+    - d. One sum: `Ledger.WaitingShare(s)` is a sale's part of `Ledger.Waiting` (its unpaid units' share of the
+       net); the Tracker sums it per material. Times from `Ledger.MoneyDue` (146a), counted down with the Ledger's
+       countdown (`LedgerWindow.Countdown`, sample "00:00:00"), once a second while it shows, their cells only
+       (`RefreshLive`); one at 0 draws the window again. It draws again on `SALVAGER_LEDGER` (a sale seen, paid or
+       gone from the mailbox) and `SALVAGER_LISTINGS`.
+    - e. It opens from the mini panel or `/salv tracker`, comes back with the other windows (`UI.RestoreWindows`),
+       closes with Escape, is in the layout dump (94, "tracker") and in the gates (tight, fit, perf, the monkey's
+       windows). A new file in the .toc: the game needs a restart.
+    - f. The gates' layout check places a first column's rows from the column's left where a title band opens and
+       closes (its first title starts after the arrow); the monkey counts a Disenchant panel that opens during a tick
+       from that tick's start (the timer of the event just before it).
+    - g. `spec/tracker_spec.lua`.

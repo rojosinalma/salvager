@@ -6,7 +6,8 @@ local wow = require("spec.wow")
 
 local WINDOWS = { "SalvagerFrame", "SalvagerMiniFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
     "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLogFrame", "SalvagerLimitsFrame", "SalvagerOptionsFrame",
-    "SalvagerAuctionFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame" }
+    "SalvagerAuctionFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame",
+    "SalvagerTrackerFrame" }
 local layoutcheck = require("spec.layoutcheck")
 -- Every tab's pop-out (SDD 138): a window of its own, with its subtabs.
 local popouts = require("spec.popouts")
@@ -212,6 +213,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
             SalvagerMarketFrame = function() if not (_G.SalvagerMarketFrame or {}).shown then ns.Market.Toggle() end end,
             SalvagerReportsFrame = function() ns.Reports.Show() end,
             SalvagerLogFrame = function() ns.LogWindow.Show() end,
+            SalvagerTrackerFrame = function() ns.Tracker.Show() ns.Tracker.SetOpen(true) end,
             SalvagerLimitsFrame = function() ns.LimitsWindow.Show() end,
             SalvagerOptionsFrame = function() ns.Options.Open() end,
             SalvagerAuctionFrame = function() ns.Post.Open(mat) answer() end,
@@ -776,6 +778,7 @@ describe("Every window fits its texts with no data at all (an empty table says w
             SalvagerMarketFrame = function() if not (_G.SalvagerMarketFrame or {}).shown then ns.Market.Toggle() end end,
             SalvagerReportsFrame = function() ns.Reports.Show() end,
             SalvagerLogFrame = function() ns.LogWindow.Show() end,
+            SalvagerTrackerFrame = function() ns.Tracker.Show() ns.Tracker.SetOpen(true) end,
             SalvagerBreakdownFrame = function() ns.Breakdown.Open(mat) end,
             SalvagerDisenchantFrame = function() ns.DisenchantPanel.Show() end,
         }

@@ -1295,6 +1295,7 @@ local HELP = {
     "/salv ledger - the ledger window (sales, purchases)",
     "/salv charts - the charts window (profit, materials, bands, time of day); /salv market works too",
     "/salv limits - the buy limits window",
+    "/salv tracker - the gold on its way in the mail (the Tracker window)",
     "/salv macros - create the Salvager Buy and Salvager DE macros again (a deleted one)",
     "/salv disenchant - the Disenchant panel: each click on its Disenchant button (or the key bound to it) is one cast",
     "/salv breakdown <material> - where a material came from, e.g. /salv breakdown 11083",
@@ -1408,6 +1409,8 @@ SlashCmdList.SALVAGER = function(msg)
         ns.Market.Toggle()
     elseif cmd == "limits" then
         ns.LimitsWindow.Toggle()
+    elseif cmd == "tracker" then
+        ns.Tracker.Toggle()
     elseif cmd == "macros" then
         ns.Macros.Create(true)
     elseif cmd == "log" and (args[2] or ""):lower() == "export" then

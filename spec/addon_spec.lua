@@ -3275,11 +3275,12 @@ describe("Salvager control hierarchy (UI.md Controls)", function()
     end)
 
     it("closes every window with Escape", function()
+        ns.Tracker.Show()   -- (built on its first opening)
         local names = {}
         for _, n in ipairs(_G.UISpecialFrames) do names[n] = true end
         for _, n in ipairs({ "SalvagerFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
             "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLogFrame", "SalvagerLimitsFrame",
-            "SalvagerOptionsFrame", "SalvagerGearFrame" }) do
+            "SalvagerOptionsFrame", "SalvagerGearFrame", "SalvagerTrackerFrame" }) do
             assert.is_true(names[n] or false, n)
         end
     end)

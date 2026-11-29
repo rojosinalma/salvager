@@ -710,6 +710,7 @@ local function countdown(seconds)
     if h > 0 then return string.format("%d:%02d:%02d", h, m, sec) end
     return string.format("%d:%02d", m, sec)
 end
+Window.Countdown, Window.COUNTDOWN_MAX = countdown, COUNTDOWN_MAX   -- (the Tracker window counts the same way)
 
 --- Your auctions as last read: what is listed, what is sold and waiting for its money.
 function Window.ListingRows()
@@ -1694,6 +1695,24 @@ function Window.Restore()
         ensure()
         f:Show()
     end
+end
+
+--- The mini panel's Auctions (SDD 150): the Sales tab on Open and sold, where that tab is (its pop-out while it is
+--- out). A click while that view shows closes its window (a pop-out closed is put back); on another view it switches.
+function Window.ToggleOpenAndSold()
+    ensure()
+    local s = saved()
+    local onOpen = s.salesTab ~= "history" and s.salesTab ~= "competition"
+    if Window.pops.IsOut("sales") then
+        if onOpen then Window.pops.PutBack("sales", true) return end
+        s.salesTab = "open"
+        Window.Refresh()
+        Window.pops.frames.sales:Raise()
+        return
+    end
+    if f:IsShown() and Window.view == "sales" and onOpen then f.UserHide() return end
+    s.salesTab = "open"
+    Window.ShowView("sales")
 end
 
 -- The countdowns of the Sales view run: once a second while it shows, only their cells (list:RefreshLive; the whole

@@ -67,9 +67,11 @@ reply must say so.
 12. Text contrast 4.5:1 or more; control edges 3:1; one color means one thing everywhere.
 13. Buttons that open other windows are one group, never where they read as tabs. The main window has none (the user,
     2026-11-28): they are on the mini panel, always on (shown or hidden as the player left it: its X, Shift + left
-    click on the minimap button), only such buttons, two columns (Scan, Materials, Salvager, Ledger; Charts,
-    Reports, Log, Options; the user, 2026-11-29), Disenchant across both under them. Scan opens the main window,
-    Salvager the Arcane Salvager tab in its own window (its pop-out); Limits has no button (/salv limits). The main
+    click on the minimap button), only such buttons, two columns (Scan, Materials, Salvager, Ledger, Auctions;
+    Charts, Reports, Log, Options, Tracker; the user, 2026-11-29), Disenchant across both under them. Scan opens the
+    main window, Salvager the Arcane Salvager tab in its own window (its pop-out), Auctions the Ledger's Sales on Open
+    and sold (its pop-out while Sales is out), Tracker the Tracker window (SDD 150); Limits has no button (/salv
+    limits). The main
     window's Options is a gear icon in its title bar, left of Minimize.
 14. Checked by the specs (rows of tabs hold tabs only; filters under the subtabs; every row fits the smallest width;
     `spec/fit_spec.lua`: no cut text, no overlap in a row, nothing outside its window, at the smallest and the
