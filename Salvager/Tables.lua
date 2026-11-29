@@ -684,7 +684,8 @@ function Widgets.List(parent, opts)
         bar:Update(self.offset, self.count - fit)
         -- Column positions. The first column takes what is left of the width and shrinks with the
         -- window; a column that still does not fit is left out, from the right.
-        local avail = (self:GetWidth() or 0) - BAR_W - 8 - ACTION_W
+        -- (Its width as its anchors give it now: GetWidth() lags its window for a frame, Widgets.SettledWidth.)
+        local avail = Widgets.SettledWidth(self) - BAR_W - 8 - ACTION_W
         local spanW = avail - 4   -- (a note's width: the whole row up to the scroll bar)
         -- Every column but the first is as wide as its widest text (title or cell), and no wider; the first
         -- takes the room that is left. Where the client cannot measure text, the widths given are used.

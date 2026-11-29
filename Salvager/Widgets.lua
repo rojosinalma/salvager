@@ -95,7 +95,11 @@ function Widgets.HelpButton(parent, title, getLines, opts)
         local lines = Widgets.Explanations(getLines())
         head:SetText(type(title) == "function" and title() or title)
         body:SetText(table.concat(lines, "\n\n"))
-        panel:SetHeight((tonumber(body:GetStringHeight()) or (#lines * 32)) + 44)
+        -- (The text's box as tall as its lines: with no height of its own the client keeps the box one line high
+        -- and says the text is cut, the Materials help of 2026-11-29: "Price: the average of the cheapest 20 un".)
+        local h = math.ceil(tonumber((body:GetStringHeight())) or (#lines * 32)) + 2
+        body:SetHeight(h)
+        panel:SetHeight(h + 44)
     end
     b:SetScript("OnClick", function()
         if panel:IsShown() then panel:Hide() return end
@@ -1442,6 +1446,40 @@ function Widgets.PopOuts(o)
         return b
     end
     return P
+end
+
+--- A frame's width as its anchors give it, from its window's width (the window's own size, set with SetWidth, is
+--- current at once): the client resolves anchors on the next frame, so a list's GetWidth() lags its window for a
+--- frame after the window is sized (a pop-out, a tab change, Widgets.FitTables). A layout read from the lagging width
+--- drew the first column too narrow ("Material" cut) or too wide (a 26 px gap) until the next frame, when the
+--- self-check had already read it (the client's log of 2026-11-29). Falls back to GetWidth() where an edge is not
+--- anchored to the left or right edge of a frame it can follow up to the window (a frame with a width of its own).
+local function edgeX(fr, side, depth)
+    if depth > 8 or not fr then return nil end
+    local parent = fr.GetParent and fr:GetParent()
+    if parent == nil or parent == UIParent then
+        -- (The window: its left edge is 0, its right edge its own width.)
+        return side == "LEFT" and 0 or tonumber((fr:GetWidth())), fr
+    end
+    local n = tonumber((fr.GetNumPoints and fr:GetNumPoints())) or 0
+    for i = 1, n do
+        local point, rel, relPoint, x = fr:GetPoint(i)
+        rel = rel or parent
+        if type(point) == "string" and type(relPoint) == "string" and point:find(side) then
+            local rs = relPoint:find("LEFT") and "LEFT" or (relPoint:find("RIGHT") and "RIGHT") or nil
+            if rs then
+                local base, win = edgeX(rel, rs, depth + 1)
+                if base then return base + (x or 0), win end
+            end
+        end
+    end
+    return nil
+end
+function Widgets.SettledWidth(fr)
+    local l, lw = edgeX(fr, "LEFT", 0)
+    local r, rw = edgeX(fr, "RIGHT", 0)
+    if l and r and lw == rw and r > l then return r - l end
+    return tonumber((fr:GetWidth())) or 0
 end
 
 --- The screen's width in the UI's units: no window fits its tables wider than this (SDD 91, 107).

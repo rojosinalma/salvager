@@ -2604,3 +2604,14 @@ kind from all bands (118).
     - e. The Log's load line as a sentence: "Salvager <version> loaded; buys count the Arcane Salvager: yes." (UI.md
        Tables 18). `ns.LoseText` stays (the Gear list and Gear Details use it). `spec/loadline_spec.lua`.
     - f. Depth, Camp, Fault and TsmGear use no game API (TsmGear gets TSM's API passed in): pure modules.
+    - g. 2026-11-29 (0.4.14; the real client's self-check in the user's saved data of 04:45, which the stand-in and
+       the sim missed): "materials/materials cut text: Material", "... cut text: Price: the average of the cheapest
+       20 un", "main/deals column gaps over 16 px: Gear>Type 26", "main/salvager cut text: One Arcane Salvager, at the
+       prices now, ". Causes: (1) the client resolves anchors on the next frame, so a list's GetWidth() lags its window
+       for a frame after the window is sized (0 at a pop-out's first show, the old width after a tab change); the
+       layout and the self-check read that width (the first column 40 px: the title cut; or the old room: a 26 px gap;
+       the statement's title cut). `Widgets.SettledWidth` follows the list's left and right anchors up to its window,
+       whose own width is current at once; `Widgets.List` and the main window's table lay out from it. (2) The "?"
+       box's text had no height of its own: the client keeps such a box one line high and calls the rest cut; it gets
+       the height of its lines (`Widgets.HelpButton`). `spec/settledwidth_spec.lua` (a stand-in that lags as the client
+       does: each case fails on the old code).

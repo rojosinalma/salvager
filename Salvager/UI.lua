@@ -422,7 +422,8 @@ local function widths(view, data)
         local used = view.indent or (view.icon and 30 or 4)
         for i = 1, #view.cols do if colShown(view, i) then used = used + w[i] + gapAfter(view, i) end end
         if view.actionTitle then used = used + 22 + 64 end   -- (the warning sign and the button, as `layout` puts them)
-        local room = tonumber((UI.list and UI.list:GetWidth())) or 0
+        -- (Its width as its anchors give it now: GetWidth() lags the window for a frame, Widgets.SettledWidth.)
+        local room = UI.list and W.SettledWidth(UI.list) or 0
         UI.tableNeed = used   -- (the list's width that shows every column in full: the window widens to it)
         if room > used + 4 then
             w[1] = w[1] + math.floor(room - used - 4)
