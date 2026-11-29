@@ -1,5 +1,30 @@
 # Changelog
 
+## Salvager 0.4.15
+
+A /reload is enough for this update.
+
+### Materials and Arcane Salvager
+- Materials rows have a Sell button: it opens the Sell tab, and it is off when you hold none of that material (the
+  reason is on its hover). It follows your bags.
+- Arcane Salvager rows have a Buy button: it opens the Buy tab. The Runed Golden Rod row is gone.
+- The "Units within 5%" and "Units within 10%" columns are gone (the Breakdown window keeps its line).
+
+### Buy tab
+- No Seller column. The quantity starts at 1.
+
+### Disenchant panel
+- Your pieces are grouped by name, under headings that open and close (remembered), each with its count, Paid, Avg
+  value and Avg profit.
+- The Results totals are the first row, fixed under the titles.
+
+### Pop-out
+- The Gear tab stays in the main window: it never pops out. A Gear pop-out that was open goes back.
+
+### Fixes
+- Texts that were cut and a gap that was too wide in the game (the Materials window, the Gear list, the Arcane
+  Salvager statement): the game reports a window's width one frame late, and Salvager now reads it from its anchors.
+
 ## Salvager 0.4.14
 
 Restart the game after this update (a /reload does not load the new file).
