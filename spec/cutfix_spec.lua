@@ -35,7 +35,8 @@ describe("The Ledger's Show list (UI.md Tables 2: no text is cut)", function()
         local win = _G.SalvagerLedgerFrame
         local show
         local function walk(x)
-            if rawget(x, "uiKind") == "dropdown" and rawget(x, "title") == "Show" then show = x end
+            -- (The Purchases' one: the History has a Show of its own, hidden here.)
+            if rawget(x, "uiKind") == "dropdown" and rawget(x, "title") == "Show" and x:IsVisible() then show = x end
             for _, c in ipairs({ x:GetChildren() }) do walk(c) end
         end
         walk(win)

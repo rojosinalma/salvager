@@ -149,7 +149,8 @@ reply must say so.
 13. A totals row is the last row, with a line above it; it does not sort. One exception (the user, 2026-11-29: "In the
     disenchant window keep the bottom line totals of the results as the first line fixed"): the Disenchant panel's
     Results has its totals as the first row, right under the titles, fixed while the rows scroll, with a line under
-    it in place of the line above (`row.pinned`, `rule = "under"`).
+    it in place of the line above (`row.pinned`, `rule = "under"`). The Ledger's Sold, History and Competition and
+    the Reports' Competitors have their totals first the same way (2026-11-29, SDD 143).
 14. A column computed from others is at their right. While a table loads it says so, not "nothing".
 15. A group heading opens and closes; its arrow shows the state; the state is remembered. The arrow is at the left
     of the heading and points right while closed, down while open (`Widgets.GroupArrow`); the whole heading row is

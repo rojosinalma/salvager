@@ -1,6 +1,7 @@
 -- Stream F (2026-11-28): the Ledger's Sales titles each or total with Profit each (item 12), Accuracy's SV/EV %
 -- (item 10) and its section of gear bought under a pricing fault (item 11).
 local wow = require("spec.wow")
+local helper = require("spec.helper")
 
 local DUST = 11083
 
@@ -27,12 +28,13 @@ describe("The Ledger's Sales tables (item 12)", function()
         local cols = ns.LedgerWindow.COLUMNS
         assert.are.same({ "Material", "Status", "Time left", "Price each", "Price total", "You get", "Cost", "Profit total",
             "Profit each" }, titles(cols.listed))
-        assert.are.same({ "Material", "Sold", "Time left", "Price each", "Price total", "You get", "Cost", "Profit total",
+        -- The Sold table and the History in the user's order (2026-11-29), no You get / You got.
+        assert.are.same({ "Material", "Sold", "Time left", "Cost", "Price total", "Price each", "Profit total",
             "Profit each" }, titles(cols.paid))
-        assert.are.same({ "Material", "Sold", "Collected", "Price each", "Price total", "You got", "Cost",
-            "Profit total", "Profit each" }, titles(cols.history))
+        assert.are.same({ "Material", "Sold", "Collected", "Cost", "Price total", "Price each", "Profit total",
+            "Profit each" }, titles(cols.history))
         for _, set in ipairs({ cols.listed, cols.paid, cols.history }) do
-            for i = 4, 9 do
+            for i = 4, #set do
                 local c = set[i]
                 assert.are.equal("RIGHT", c[3], c[1])
                 assert.is_table(c.help, c[1])
@@ -48,22 +50,22 @@ describe("The Ledger's Sales tables (item 12)", function()
         L.sales = { { id = DUST, count = 5, gross = 2500, net = 2375, cost = 1120, untracked = 1, profit = 780, t = t,
             unpaid = 5, due = t + 3600 },
             { id = DUST, qty = 10, count = 0, lost = "expired", net = -60, profit = -60, t = t, unpaid = 5 } }
-        local rows = ns.LedgerWindow.SoldRows(false)
+        local rows = helper.saleRows(ns, false)
         assert.are.equal(2, #rows)
         local lost, sale = rows[1], rows[2]
-        assert.are.equal(9, #sale.cells)
-        assert.are.equal(ns.Money(500), sale.cells[4])                  -- Price each
+        assert.are.equal(8, #sale.cells)
+        assert.are.equal(ns.Money(500), sale.cells[6])                  -- Price each
         assert.are.equal(ns.Money(2500), sale.cells[5])                 -- Price total
-        assert.is_truthy(sale.cells[7]:find("+1?", 1, true))            -- the unit of no known cost
-        assert.are.equal("|cff40ff40+" .. ns.Money(780) .. "|r", sale.cells[8])   -- its "+" (0.4.8)
-        assert.are.equal("|cff40ff40+" .. ns.Money(195) .. "|r", sale.cells[9])
+        assert.is_truthy(sale.cells[4]:find("+1?", 1, true))            -- the unit of no known cost
+        assert.are.equal("|cff40ff40+" .. ns.Money(780) .. "|r", sale.cells[7])   -- its "+" (0.4.8)
+        assert.are.equal("|cff40ff40+" .. ns.Money(195) .. "|r", sale.cells[8])
         -- An auction that expired: its deposit in Profit total, nothing sold, so no Profit each.
-        assert.are.equal(9, #lost.cells)
-        assert.are.equal("", lost.cells[9])
+        assert.are.equal(8, #lost.cells)
+        assert.are.equal("", lost.cells[8])
         -- None of known cost: not known, in grey.
         L.sales = { { id = DUST, count = 2, gross = 1000, net = 950, cost = 0, untracked = 2, profit = 0, t = t } }
-        local h = ns.LedgerWindow.SoldRows(true)[1]
-        assert.is_truthy(h.cells[9]:find("not known", 1, true))
+        local h = helper.saleRows(ns, true)[1]
+        assert.is_truthy(h.cells[8]:find("not known", 1, true))
         -- An open auction: the profit it would make, and each.
         ns.Ledger.AddStock(L, DUST, 20, 20 * 300)
         ns.db.listings.rows = { { itemID = DUST, qty = 20, each = 500, commodity = true, t = t } }
@@ -105,7 +107,6 @@ describe("Accuracy's SV/EV % (item 10)", function()
 end)
 
 describe("Gear bought under a pricing fault (item 11)", function()
-    local helper = require("spec.helper")
     local Fault
     setup(function()
         local ns = helper.load()

@@ -122,15 +122,15 @@
     },
     "ledger/Sales/History/default": {
       "cut": 0,
-      "gap": 18,
+      "gap": 17,
       "overlap": 0,
-      "width": 589
+      "width": 557
     },
     "ledger/Sales/History/smallest": {
       "cut": 0,
-      "gap": 18,
+      "gap": 17,
       "overlap": 0,
-      "width": 589
+      "width": 557
     },
     "ledger/Sales/Open and sold/default": {
       "cut": 0,
@@ -398,15 +398,15 @@
     },
     "pop.ledger.sales/-/History/default": {
       "cut": 0,
-      "gap": 18,
+      "gap": 17,
       "overlap": 0,
-      "width": 589
+      "width": 557
     },
     "pop.ledger.sales/-/History/smallest": {
       "cut": 0,
-      "gap": 18,
+      "gap": 17,
       "overlap": 0,
-      "width": 589
+      "width": 557
     },
     "pop.ledger.sales/-/Open and sold/default": {
       "cut": 0,
@@ -828,35 +828,35 @@
     },
     "Ledger / Sales / Competition/default": {
       "cut": 0,
-      "width": 1201
+      "width": 1233
     },
     "Ledger / Sales / Competition/smallest": {
       "cut": 0,
-      "width": 1201
+      "width": 1233
     },
     "Ledger / Sales / History/default": {
       "cut": 0,
-      "width": 742
+      "width": 911
     },
     "Ledger / Sales / History/smallest": {
       "cut": 0,
-      "width": 742
+      "width": 911
     },
     "Ledger / Sales / Open and sold/default": {
       "cut": 0,
-      "width": 972
+      "width": 1013
     },
     "Ledger / Sales / Open and sold/smallest": {
       "cut": 0,
-      "width": 972
+      "width": 1013
     },
     "Ledger / Sales/default": {
       "cut": 0,
-      "width": 1201
+      "width": 1233
     },
     "Ledger / Sales/smallest": {
       "cut": 0,
-      "width": 972
+      "width": 1013
     },
     "Ledger/default": {
       "cut": 0,
@@ -864,7 +864,7 @@
     },
     "Ledger/smallest": {
       "cut": 0,
-      "width": 972
+      "width": 1013
     },
     "LedgerAccuracyPopOut/default": {
       "cut": 0,
@@ -908,35 +908,35 @@
     },
     "LedgerSalesPopOut / Competition/default": {
       "cut": 0,
-      "width": 1201
+      "width": 1233
     },
     "LedgerSalesPopOut / Competition/smallest": {
       "cut": 0,
-      "width": 1201
+      "width": 1233
     },
     "LedgerSalesPopOut / History/default": {
       "cut": 0,
-      "width": 742
+      "width": 911
     },
     "LedgerSalesPopOut / History/smallest": {
       "cut": 0,
-      "width": 742
+      "width": 911
     },
     "LedgerSalesPopOut / Open and sold/default": {
       "cut": 0,
-      "width": 972
+      "width": 1013
     },
     "LedgerSalesPopOut / Open and sold/smallest": {
       "cut": 0,
-      "width": 972
+      "width": 1013
     },
     "LedgerSalesPopOut/default": {
       "cut": 0,
-      "width": 1201
+      "width": 1233
     },
     "LedgerSalesPopOut/smallest": {
       "cut": 0,
-      "width": 1201
+      "width": 1233
     },
     "Limits/default": {
       "cut": 0,
@@ -1076,11 +1076,11 @@
     },
     "Reports / Competition/default": {
       "cut": 0,
-      "width": 1393
+      "width": 1388
     },
     "Reports / Competition/smallest": {
       "cut": 0,
-      "width": 1393
+      "width": 1388
     },
     "Reports / Gear / Bands/default": {
       "cut": 0,
@@ -1164,11 +1164,11 @@
     },
     "ReportsCompetitionPopOut/default": {
       "cut": 0,
-      "width": 1393
+      "width": 1388
     },
     "ReportsCompetitionPopOut/smallest": {
       "cut": 0,
-      "width": 1393
+      "width": 1388
     },
     "ReportsGearPopOut / Bands/default": {
       "cut": 0,
@@ -1368,49 +1368,49 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 888
+      "width": 920
     },
     "ledger/Sales/Competition/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 888
+      "width": 920
     },
     "ledger/Sales/History/default": {
       "cut": 0,
-      "gap": 18,
+      "gap": 17,
       "overlap": 0,
-      "width": 589
+      "width": 703
     },
     "ledger/Sales/History/smallest": {
       "cut": 0,
-      "gap": 18,
+      "gap": 17,
       "overlap": 0,
-      "width": 589
+      "width": 703
     },
     "ledger/Sales/Open and sold/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 792
+      "width": 817
     },
     "ledger/Sales/Open and sold/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 792
+      "width": 817
     },
     "ledger/Sales/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 792
+      "width": 817
     },
     "ledger/Sales/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 888
+      "width": 920
     },
     "limits/-/default": {
       "cut": 0,
@@ -1644,49 +1644,49 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 888
+      "width": 920
     },
     "pop.ledger.sales/-/Competition/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 888
+      "width": 920
     },
     "pop.ledger.sales/-/History/default": {
       "cut": 0,
-      "gap": 18,
+      "gap": 17,
       "overlap": 0,
-      "width": 589
+      "width": 703
     },
     "pop.ledger.sales/-/History/smallest": {
       "cut": 0,
-      "gap": 18,
+      "gap": 17,
       "overlap": 0,
-      "width": 589
+      "width": 703
     },
     "pop.ledger.sales/-/Open and sold/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 792
+      "width": 817
     },
     "pop.ledger.sales/-/Open and sold/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 792
+      "width": 817
     },
     "pop.ledger.sales/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 888
+      "width": 920
     },
     "pop.ledger.sales/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 888
+      "width": 920
     },
     "pop.main.salvager/-/default": {
       "cut": 0,
@@ -1989,12 +1989,14 @@
     "2026-11-28 looser (layout-empty:main/Arcane Salvager/default:width, layout-empty:main/Arcane Salvager/smallest:width, layout-typical:main/Arcane Salvager/default:width, layout-typical:main/Arcane Salvager/smallest:width): SDD 132g: the AH button column on the Arcane Salvager tab",
     "2026-11-28 looser (layout-empty:auction/Buy/default:width, layout-empty:auction/Buy/smallest:width, layout-empty:auction/Sell/default:width, layout-empty:auction/Sell/smallest:width, layout-empty:breakdown/-/default:width, layout-empty:main/Materials/default:width, layout-empty:main/Materials/smallest:width, layout-empty:materials/-/default:width, layout-empty:materials/-/smallest:width, layout-typical:auction/Buy/default:width, layout-typical:auction/Buy/smallest:width, layout-typical:auction/Sell/default:width, layout-typical:auction/Sell/smallest:width, layout-typical:breakdown/-/default:width, layout-typical:main/Materials/default:width, layout-typical:main/Materials/smallest:width, layout-typical:materials/-/default:width, layout-typical:materials/-/smallest:width): 0.4.10: Auction window review fixes (Buy's Yours column, the Sell marks' price with its name, counts in price lines; SDD 132i); market depth columns (+201) and the Breakdown's Disenchants/Results split (+44; SDD 139)",
     "2026-11-28 looser (layout-empty:ledger/Purchases/All purchases/default:width, layout-empty:ledger/Purchases/All purchases/smallest:width, layout-empty:ledger/Purchases/default:width, layout-empty:ledger/Sales/Open and sold/default:width, layout-empty:ledger/Sales/Open and sold/smallest:width, layout-empty:ledger/Sales/default:width, layout-empty:odds/-/default:width, layout-empty:odds/-/smallest:width, layout-empty:reports/Gear/Bands/default:width, layout-empty:reports/Gear/Bands/smallest:width, layout-empty:reports/Gear/History/default:width, layout-empty:reports/Gear/History/smallest:width, layout-empty:reports/Gear/default:width, layout-empty:reports/Gear/smallest:width, layout-empty:reports/Odds/default:width, layout-empty:reports/Odds/smallest:width, layout-typical:market/Bands/default:gap, layout-typical:market/Bands/smallest:gap, layout-typical:market/Bands/smallest:width, layout-typical:market/Materials/smallest:width, layout-typical:market/Time of day/smallest:width, layout-typical:odds/-/default:width, layout-typical:odds/-/smallest:width, layout-typical:reports/Gear/Bands/default:width, layout-typical:reports/Gear/Bands/smallest:width, layout-typical:reports/Gear/History/default:width, layout-typical:reports/Gear/History/smallest:width, layout-typical:reports/Gear/default:width, layout-typical:reports/Gear/smallest:width, layout-typical:reports/Odds/default:width, layout-typical:reports/Odds/smallest:width): 0.4.12: pop-out for every tab (the Odds pop-out a fixed width as Reports, SDD 138), filter labels end with a colon (UI.md Controls 5), titles that say what they hold (Time left, Price/Value change), Odds facts name the Salvager count (SDD 141)",
-    "2026-11-29 looser (layout-empty:pop.main.deals/-/default, layout-empty:pop.main.deals/-/smallest, layout-extreme:GearPopOut/default, layout-extreme:GearPopOut/smallest, layout-typical:pop.main.deals/-/default, layout-typical:pop.main.deals/-/smallest): 0.4.15: the Gear tab never pops out (the user, 2026-11-29): its pop-out window and its numbers are gone"
+    "2026-11-29 looser (layout-empty:pop.main.deals/-/default, layout-empty:pop.main.deals/-/smallest, layout-extreme:GearPopOut/default, layout-extreme:GearPopOut/smallest, layout-typical:pop.main.deals/-/default, layout-typical:pop.main.deals/-/smallest): 0.4.15: the Gear tab never pops out (the user, 2026-11-29): its pop-out window and its numbers are gone",
+    "2026-11-29 looser (layout-typical:ledger/Sales/Competition/default:width, layout-typical:ledger/Sales/Competition/smallest:width, layout-typical:ledger/Sales/History/default:width, layout-typical:ledger/Sales/History/smallest:width, layout-typical:ledger/Sales/Open and sold/default:width, layout-typical:ledger/Sales/Open and sold/smallest:width, layout-typical:ledger/Sales/default:width, layout-typical:ledger/Sales/smallest:width): 2026-11-29 SDD 143: Sold/History group headings and totals first, YYYY-MM-DD dates, the History's search and filters, Waiting in the footer: wider content, measured tight",
+    "2026-11-29 looser (layout-typical:pop.ledger.sales/-/Competition/default:width, layout-typical:pop.ledger.sales/-/Competition/smallest:width, layout-typical:pop.ledger.sales/-/History/default:width, layout-typical:pop.ledger.sales/-/History/smallest:width, layout-typical:pop.ledger.sales/-/Open and sold/default:width, layout-typical:pop.ledger.sales/-/Open and sold/smallest:width, layout-typical:pop.ledger.sales/-/default:width, layout-typical:pop.ledger.sales/-/smallest:width): 2026-11-29 SDD 143: the Sales pop-out, as the Ledger's Sales view: group headings and totals first, YYYY-MM-DD dates, the History's search and filters"
   ],
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 688
+      "specs": 714
     }
   }
 }

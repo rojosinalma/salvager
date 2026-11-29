@@ -24,8 +24,6 @@ local PRICE_TOTAL = { "Price total", 76, "RIGHT", help = { "Price total", "Price
     .. "before the cut: what the buyer pays." } }
 local YOU_GET = { "You get", 76, "RIGHT", help = { "You get", "Price total after the auction house cut: the money "
     .. "that comes by mail for every unit of the row." } }
-local YOU_GOT = { "You got", 76, "RIGHT", help = { "You got", "Price total after the auction house cut: the money "
-    .. "that came by mail for every unit of the row." } }
 local COST = { "Cost", 84, "RIGHT", help = { "Cost", "What every unit of the row cost you: their share of what you "
     .. "paid for the gear they came from.", "\"+3?\" = 3 units with no recorded cost, left out of the cost and the "
     .. "profit." } }
@@ -135,16 +133,19 @@ local COLUMNS = {
         { "Time left", 62, "RIGHT", sample = COUNTDOWN_MAX, key = "Time", help = { "Time left",
             "A sold auction: the time until its money arrives by mail. "
             .. "An auction still for sale: the time until it ends. It counts down from the last time the addon read "
-            .. "your auctions (see \"as of\" above)." } },
+            .. "your auctions (see \"as of\" above).", "Where the game gives no seconds: its band (\"2 h - 12 h\")." } },
         PRICE_EACH, PRICE_TOTAL, YOU_GET, COST, PROFIT_TOTAL, PROFIT_EACH },
     history = { { "Material", 150 },
-        { "Sold", 110, help = ns.TimeHelp("Sold", "When it sold (an auction that expired or was cancelled: when that was).") },
-        { "Collected", 110, "LEFT", help = ns.TimeHelp("Collected", "When you took the money of this sale from the mail.") },
-        PRICE_EACH, PRICE_TOTAL, YOU_GOT, COST, PROFIT_TOTAL, PROFIT_EACH },
+        { "Sold", 110, help = ns.TimeHelp("Sold", "When it sold (an auction that expired or was cancelled: when that was). "
+            .. "Grouped by date: the time of day.") },
+        { "Collected", 110, "LEFT", help = ns.TimeHelp("Collected", "When you took the money of this sale from the mail. "
+            .. "\"collected unseen\": its mail was gone when you opened the mailbox, taken without the addon seeing "
+            .. "the take. \"not seen in 30 days\": its take was never seen, and the sale was closed after 30 days.") },
+        COST, PRICE_TOTAL, PRICE_EACH, PROFIT_TOTAL, PROFIT_EACH },
     -- The Sales view's third subtab: who undercuts you (SDD 109).
     competition = { { "Name", 150, help = { "Name", "The seller whose listing was under the price of one of your "
-            .. "auctions of that material, as the auction house names them. Unknown seller: the client did not give a "
-            .. "name (it learns names over time). Click a row for each time it was seen, newest first." } },
+            .. "auctions of that material, as the auction house names them. A seller the client gave no name for is left "
+            .. "out. Click a row for each time it was seen, newest first." } },
         { "Times seen", 60, "RIGHT", help = { "Times seen", "How many times a search found a price line of theirs "
             .. "under one of your auctions: once per line, not again while the line stays the same. All time." } },
         { "Last seen", 82, help = ns.TimeHelp("Last seen", "The last time a search found them under you.") },
@@ -159,10 +160,14 @@ local COLUMNS = {
             .. "the lower price your reposted units sold at against your first price. Split evenly when several "
             .. "were under you. Units not sold yet are not in it." } } },
     paid = { { "Material", 150 },
-        { "Sold", 110, help = ns.TimeHelp("Sold", "When it sold (an auction that expired or was cancelled: when that was).") },
+        { "Sold", 110, help = ns.TimeHelp("Sold", "When it sold. Grouped by date: the time of day.") },
         { "Time left", 62, "RIGHT", sample = COUNTDOWN_MAX, key = "Time", help = { "Time left",
-            "The time until the money of this sale arrives by mail." } },
-        PRICE_EACH, PRICE_TOTAL, YOU_GET, COST, PROFIT_TOTAL, PROFIT_EACH },
+            "The time until the money of this sale arrives by mail.",
+            "\"in the mail\": its money is due: take it from the mailbox.",
+            "\"collected\": you took its money (shown here for 12 hours, then in History only).",
+            "\"collected unseen\": its mail was gone when you opened the mailbox: taken without the addon seeing the "
+                .. "take (the mailbox closed before the take showed, or another computer)." } },
+        COST, PRICE_TOTAL, PRICE_EACH, PROFIT_TOTAL, PROFIT_EACH },
 }
 
 Window.COLUMNS = COLUMNS   -- (the specs read the titles)
@@ -742,9 +747,13 @@ Window.BAG_HELP = "Free slots / all slots of your backpack and bags, now; after 
     .. "every purchase still in the mail (one slot each). Below 0, red with the alert sign: that many slots are missing. "
     .. "Profession bags are left out: they do not hold gear."
 
+-- The game's time-left bands of an auction (Enum.AuctionHouseTimeLeftBand) where it gives no seconds.
+local BAND_TEXT = { [0] = "under 30 min", [1] = "30 min - 2 h", [2] = "2 h - 12 h", [3] = "over 12 h" }
+Window.BAND_TEXT = BAND_TEXT
+
 --- A countdown: "44:05", or "23:10:42" from one hour up.
 local function countdown(seconds)
-    if not seconds then return GREY .. "?|r" end
+    if not seconds then return GREY .. "no time given|r" end
     seconds = math.max(0, math.floor(seconds))
     local h, m, sec = math.floor(seconds / 3600), math.floor(seconds % 3600 / 60), seconds % 60
     if h > 0 then return string.format("%d:%02d:%02d", h, m, sec) end
@@ -791,7 +800,8 @@ function Window.ListingRows()
                 return countdown(now), now
             end } or nil,
             cells = { r.qty .. "x " .. ((r.link and r.link:match("%[(.-)%]")) or ns.MaterialName(r.itemID)), status,
-                countdown(left),
+                -- (No seconds from the game: its time-left band, else the words that say so; never a "?", SDD 143.)
+                left and countdown(left) or (GREY .. (BAND_TEXT[r.band] or "no time given") .. "|r"),
                 ns.Money(r.each), ns.Money(gross), ns.Money(net), cost and ns.Money(cost) or (GREY .. "not known|r"),
                 cost and signed(net - cost) or "", cost and signed(each(net - cost, r.qty)) or "" },
         }
@@ -801,65 +811,237 @@ function Window.ListingRows()
     return rows
 end
 
---- Every sale, newest first. Profit = what you get after the cut - what those materials cost you.
---- A sale is booked when its listing is seen as sold; Time counts down to its money, "paid" = mail taken.
---- @param history boolean  true = the sales whose money you have taken; false = the ones still to collect
+-- A collected sale stays in the Sold table this long after its money was taken, its Time left "collected" (SDD 143).
+local COLLECTED_SHOWN = 12 * 3600
+Window.COLLECTED_SHOWN = COLLECTED_SHOWN
+
+--- How the Sold table (`history` false) or the History (true) groups its rows: "item" (a heading per material, the
+--- default) or "date" (year, month, day), kept with the window.
+local function ledgerSaved()
+    ns.db.windows.ledger = ns.db.windows.ledger or {}
+    return ns.db.windows.ledger
+end
+--- The History's search and filters (kept with the window): `search` (in the material's name, any case), `kind`
+--- ("all" | "sold" | "lost": expired or cancelled), `period` ("all" | "day" | "week" | "month": by the sale's time).
+local PERIOD = { day = 86400, week = 7 * 86400, month = 30 * 86400 }
+function Window.HistoryFilter()
+    local x = ledgerSaved()
+    x.historyFilter = type(x.historyFilter) == "table" and x.historyFilter or {}
+    local hf = x.historyFilter
+    if hf.kind ~= "sold" and hf.kind ~= "lost" then hf.kind = "all" end
+    if not PERIOD[hf.period] then hf.period = "all" end
+    return hf
+end
+function Window.SalesGroup(history)
+    local v = ledgerSaved()[history and "historyGroup" or "soldGroup"]
+    return v == "date" and "date" or "item"
+end
+function Window.SetSalesGroup(history, v)
+    ledgerSaved()[history and "historyGroup" or "soldGroup"] = (v == "date") and "date" or nil
+    Window.Refresh()
+end
+
+-- Dates as YYYY-MM-DD, times of day as HH:MM, on the Times option's clock (ns.Date, UI.md Data 3).
+local function stamp(t) return (t and t > 0) and ns.Date("%Y-%m-%d %H:%M", t) or "-" end
+local function units(n) return n .. (n == 1 and " unit" or " units") end
+local function salesN(n) return n .. (n == 1 and " sale" or " sales") end
+
+--- Is sale `s` in the Sold table (`history` false: its money still to collect, or collected in the last
+--- COLLECTED_SHOWN) or in the History (true: its money collected, or the auction expired or was cancelled)?
+local function inTable(s, history, now)
+    local open = (s.unpaid or 0) > 0
+    if history then return not open end
+    if open then return true end
+    if s.lost then return false end
+    local at = s.paidAt or s.goneAt
+    return at ~= nil and now - at < COLLECTED_SHOWN
+end
+
+--- The sums of a group of sales: sales, units, price total, cost (of the units with one), units with and without a
+--- known cost, profit (deposits lost included), the newest sale.
+local function newSum() return { n = 0, units = 0, gross = 0, cost = 0, tracked = 0, untracked = 0, profit = 0, last = 0 } end
+local function addSale(t, s)
+    if s.lost then
+        t.profit = t.profit + (s.profit or 0)
+    else
+        local tracked = s.count - (s.untracked or 0)
+        t.n, t.units, t.gross = t.n + 1, t.units + s.count, t.gross + (s.gross or 0)
+        t.untracked = t.untracked + (s.untracked or 0)
+        if tracked > 0 then
+            t.tracked, t.cost, t.profit = t.tracked + tracked, t.cost + (s.cost or 0), t.profit + (s.profit or 0)
+        end
+    end
+    if (s.t or 0) > t.last then t.last = s.t or 0 end
+end
+--- The cells of a heading or the totals: Cost, Price total and Profit total of the group; no each (they would be
+--- averages over the group's sales, UI.md Words 2).
+local function sumCells(label, sold, t)
+    local cost = t.tracked > 0 and (ns.Money(t.cost) .. (t.untracked > 0 and (GREY .. " +" .. t.untracked .. "?|r") or ""))
+        or (t.n > 0 and (GREY .. "not known|r") or "")
+    return { label, sold, "", cost, t.n > 0 and ns.Money(t.gross) or "", "", signed(t.profit), "" }
+end
+
+--- The sales of the Sold table (`history` false) or the History (true), newest first, grouped as Window.SalesGroup
+--- says (SDD 143): by item, a heading per material (they sort with each other by their totals), its sales under it;
+--- by date, a heading per year, month and day, newest first, the Sold column the time of day. Every heading has its
+--- group's totals and opens and closes (ns.GroupState); the totals of the whole table are the first row, pinned.
+--- Time left (Sold): the countdown to the money, "in the mail" once it is due, "collected" or "collected unseen";
+--- never a "?" (a sale from before 0.3.66 has no due time of its own: its booking time + MAIL_DELAY).
+--- Profit = what you get after the cut - what those materials cost you.
 function Window.SoldRows(history)
-    local rows = {}
+    local now = time()
     local sales = ns.db.ledger.sales
+    local byDate = Window.SalesGroup(history) == "date"
     -- A sale booked before the due time was kept: its time is the one of the sold auction it came from.
     local used = {}
-    local function dueOf(s)
-        if s.due then return s.due - time() end
+    local function leftOf(s)
+        if s.due then return s.due - now end
         for _, r in ipairs(ns.db.listings.rows or {}) do
             if not used[r] and r.sold and r.itemID == s.id and r.qty == s.count and s.each and math.abs(s.each - r.each) < 1 then
                 used[r] = true
-                return ns.Listings.TimeLeft(r)
+                local left = ns.Listings.TimeLeft(r)
+                if left then return left end
             end
         end
+        local due = Ledger.MoneyDue(s)
+        return due and (due - now) or 0
     end
-    for i = #sales, 1, -1 do
-      local s = sales[i]
-      local due = (s.unpaid or 0) > 0
-      if due ~= history then
-        local tracked = s.count - (s.untracked or 0)
+    --- Collected: when, or what happened.
+    local function collected(s)
+        if s.goneAt then return GREY .. "collected unseen|r" end
+        if s.paidAt then return stamp(s.paidAt) end
+        if s.unpaidExpired then return GREY .. "not seen in 30 days|r" end
+        return GREY .. "not seen|r"
+    end
+    local function saleRow(s, indent)
+        local first = byDate and ((s.lost and (s.qty or 0) or s.count) .. "x " .. ns.MaterialName(s.id))
+            or units(s.lost and (s.qty or 0) or s.count)
+        local sold = byDate and ns.Clock(s.t or 0) or stamp(s.t)
         if s.lost then
             -- An auction that expired or was cancelled: the deposit the auction house kept.
-            rows[#rows + 1] = {
-                itemID = s.id,
-                cells = { (s.qty or 0) .. "x " .. ns.MaterialName(s.id), when(s.t),
-                    GREY .. (s.lost == "cancelled" and "cancelled" or "expired") .. "|r", "", "",
-                    signed(s.net), "", signed(s.profit), "" },
-            }
-        else
-            local cost, profit, profitEach
-            if tracked <= 0 then
-                cost, profit, profitEach = GREY .. "not known|r", GREY .. "not known|r", GREY .. "not known|r"
-            else
-                -- "+3?" = units with no known cost: they are left out of the profit.
-                cost = ns.Money(s.cost) .. ((s.untracked or 0) > 0 and (GREY .. " +" .. s.untracked .. "?|r") or "")
-                profit, profitEach = signed(s.profit), signed(each(s.profit, tracked))
-            end
-            local left, built = due and dueOf(s), time()
-            rows[#rows + 1] = {
-                itemID = s.id,
-                live = left and { [3] = function()
-                    local now = left - (time() - built)
-                    return countdown(now), now
-                end } or nil,
-                cells = { s.count .. "x " .. ns.MaterialName(s.id),
-                    when(s.t),
-                    due and countdown(left) or (s.paidAt and when(s.paidAt) or (GREY .. "-|r")),
-                    ns.Money(math.floor(s.gross / s.count + 0.5)),
-                    ns.Money(s.gross), ns.Money(s.net), cost, profit, profitEach },
-            }
+            local word = GREY .. (s.lost == "cancelled" and "cancelled" or "expired") .. "|r"
+            return { itemID = s.id, indent = indent, sort = { [2] = s.t or 0 },
+                cells = { first, sold, word, "", "", "", signed(s.profit), "" } }
         end
-      end
+        local tracked = s.count - (s.untracked or 0)
+        local cost, profit, profitEach
+        if tracked <= 0 then
+            cost, profit, profitEach = GREY .. "not known|r", GREY .. "not known|r", GREY .. "not known|r"
+        else
+            -- "+3?" = units with no known cost: they are left out of the profit.
+            cost = ns.Money(s.cost) .. ((s.untracked or 0) > 0 and (GREY .. " +" .. s.untracked .. "?|r") or "")
+            profit, profitEach = signed(s.profit), signed(each(s.profit, tracked))
+        end
+        local third, live, left
+        if history then
+            third = collected(s)
+        elseif (s.unpaid or 0) > 0 then
+            left = leftOf(s)
+            if left > 0 then
+                third = countdown(left)
+                -- The countdown runs: only its cell is drawn again each second (list:RefreshLive); at 0 the table
+                -- is drawn again, "in the mail".
+                live = { [3] = function()
+                    local n = left - (time() - now)
+                    return countdown(n), n
+                end }
+            else
+                third = "in the mail"
+            end
+        else
+            third = s.goneAt and (GREY .. "collected unseen|r") or "collected"
+        end
+        return { itemID = s.id, indent = indent, live = live, sort = { [2] = s.t or 0, [3] = left },
+            cells = { first, sold, third, cost, ns.Money(s.gross), ns.Money(math.floor(s.gross / s.count + 0.5)),
+                profit, profitEach } }
     end
-    if #rows == 0 then
-        rows[1] = note(history and "No sale collected yet. A sale comes here when you take its mail."
-            or "No sale is waiting for its money.")
+
+    -- The History's search and filters: the groups and the totals follow them.
+    local hf = history and Window.HistoryFilter() or nil
+    local search = hf and (hf.search or ""):lower() or ""
+    local since = hf and PERIOD[hf.period] and (now - PERIOD[hf.period]) or nil
+    local names = {}
+    local function kept(s)
+        if not hf then return true end
+        if hf.kind == "sold" and s.lost then return false end
+        if hf.kind == "lost" and not s.lost then return false end
+        if since and (s.t or 0) < since then return false end
+        if search ~= "" then
+            local name = names[s.id]
+            if not name then name = (ns.MaterialName(s.id) or tostring(s.id)):lower() names[s.id] = name end
+            if not name:find(search, 1, true) then return false end
+        end
+        return true
     end
+    -- The sales of the table, newest first, and their groups.
+    local total, groups, order = newSum(), {}, {}
+    for i = #sales, 1, -1 do
+        local s = sales[i]
+        if inTable(s, history, now) and (s.lost or (s.count or 0) > 0) and kept(s) then
+            addSale(total, s)
+            local keys
+            if byDate then
+                local t = s.t or 0
+                keys = { "y" .. ns.Date("%Y", t), "m" .. ns.Date("%Y-%m", t), "d" .. ns.Date("%Y-%m-%d", t) }
+            else
+                keys = { "i" .. tostring(s.id) }
+            end
+            local parent = nil
+            for level, key in ipairs(keys) do
+                local g = groups[key]
+                if not g then
+                    g = { key = key, level = level, sum = newSum(), kids = {}, sales = {}, id = s.id }
+                    groups[key] = g
+                    if parent then parent.kids[#parent.kids + 1] = g else order[#order + 1] = g end
+                end
+                addSale(g.sum, s)
+                parent = g
+            end
+            parent.sales[#parent.sales + 1] = s
+        end
+    end
+    if #order == 0 and search ~= "" then return { note(W.NoMatch(hf.search)) } end
+    if #order == 0 and hf and (hf.kind ~= "all" or since) then
+        return { note("No entry matches Show and Period. Pick All in both to see every entry.") }
+    end
+    if #order == 0 then
+        return { note(history and "No sale collected yet. A sale comes here when you take its mail."
+            or "No sale is waiting for its money.") }
+    end
+    -- By item: the materials in their one order (UI.md Tables 16) until a title is clicked.
+    if not byDate then Data.SortMaterials(order, function(g) return g.id end) end
+    local rows = {}
+    local state = ns.GroupState(history and "ledger.history" or "ledger.sold")
+    local function refresh() Window.Refresh() end
+    -- The totals of the whole table: the first row, fixed under the titles (the totals first, 2026-11-29).
+    rows[1] = { bold = true, pinned = true, rule = "under",
+        cells = sumCells("Total" .. GREY .. "  " .. salesN(total.n) .. "|r", "", total),
+        tip = { "Total", history and "Every sale whose money you collected, and the deposits of the auctions that "
+            .. "expired or were cancelled." or "Every sale whose money is on its way or in your mail, and the ones you "
+            .. "collected in the last 12 hours." } }
+    local LABEL = { "%Y", "%Y-%m", "%Y-%m-%d" }
+    -- History by date: the years and months open, the days closed (the totals of each day); the Sold table: all open.
+    -- By item: History's materials closed, the Sold table's open.
+    local function emit(g, indent)
+        local label, sold
+        if byDate then
+            label = GOLD .. ns.Date(LABEL[g.level], g.sum.last) .. "|r"
+            sold = ""
+        else
+            label = GOLD .. (ns.MaterialName(g.id) or tostring(g.id)) .. "|r"
+            sold = stamp(g.sum.last)
+        end
+        local head = { group = true, item = not byDate or nil, itemID = (not byDate) and g.id or nil, indent = indent,
+            sort = { [2] = g.sum.last },
+            cells = sumCells(label .. GREY .. "  " .. salesN(g.sum.n) .. "|r", sold, g.sum) }
+        rows[#rows + 1] = head
+        local closedFirst = history and (not byDate or g.level == 3)
+        if ns.HeadingToggle(head, state, g.key, refresh, closedFirst) then
+            for _, kid in ipairs(g.kids) do emit(kid, indent + INDENT) end
+            for _, s in ipairs(g.sales) do rows[#rows + 1] = saleRow(s, indent + INDENT) end
+        end
+    end
+    for _, g in ipairs(order) do emit(g, 0) end
     return rows
 end
 
@@ -895,13 +1077,17 @@ function Window.CompetitionRows()
             .. "lists under your price.") }
     end
     local lost = ns.Competition.Lost(state)
-    local rows, groups, total = {}, ns.GroupState("ledger.competition"), 0
+    -- The totals first (2026-11-29), fixed under the titles; their numbers are known after the rows.
+    local rows, groups, total, lostTotal = { {} }, ns.GroupState("ledger.competition"), 0, 0
     for _, g in ipairs(comps) do
+      -- (No Unknown seller, the user 2026-11-29: a seller the client gave no name for is no one to watch.)
+      if g.key ~= ns.Competition.UNKNOWN then
         local name = g.key
         local seen = state.names[name] or { n = g.n, last = g.last }
         total = total + seen.n
         local by = lost.by[name] or { total = 0, cancel = 0, repost = 0, price = 0 }
-        local head = { group = true, item = true, cells = { name, tostring(seen.n), when(seen.last), matList(g.matOrder),
+        lostTotal = lostTotal + by.total
+        local head = { group = true, item = true, cells = { name, tostring(seen.n), stamp(seen.last), matList(g.matOrder),
             gapText(g.gap), gapPct(g.pct), ns.Money(g.lowest), lostText(by.total) },
             tip = { name, string.format("Lowest price seen: %s each, on %s.", ns.Money(g.lowest),
                 ns.MaterialName(g.lowestId) or "?"),
@@ -917,20 +1103,26 @@ function Window.CompetitionRows()
                     shown = shown + 1
                     if shown > EVENTS_SHOWN then break end
                     rows[#rows + 1] = { indent = INDENT, itemID = e.id, cells = {
-                        string.format("%d of theirs under your %d", e.q, e.u), "", when(e.t),
+                        string.format("%d of theirs under your %d", e.q, e.u), "", stamp(e.t),
                         ns.MaterialName(e.id) or tostring(e.id), gapText(e.g), gapPct(e.my > 0 and e.g / e.my * 100 or 0),
                         ns.Money(e.p), "" },
                         tip = { ns.MaterialName(e.id) or "", string.format("%s: %d units at %s each, under your %d at %s each "
-                            .. "(%s less).", ns.Date("%m-%d %H:%M", e.t), e.q, ns.Money(e.p), e.u, ns.Money(e.my), ns.Money(e.g)) } }
+                            .. "(%s less).", stamp(e.t), e.q, ns.Money(e.p), e.u, ns.Money(e.my), ns.Money(e.g)) } }
                 end
             end
             if shown > EVENTS_SHOWN then
                 rows[#rows + 1] = { indent = INDENT, cells = { GREY .. "older ones: Reports, Competition|r" } }
             end
         end
+      end
     end
-    rows[#rows + 1] = { rule = "total", bold = true, cells = { "Total", tostring(total), "", "", "", "", "",
-        lostText(lost.total) }, tip = { "Total", "Every undercut seen and every copper lost to competitors, all time." } }
+    if #rows == 1 then
+        return { note("No named seller seen under you yet. Check undercuts, the Post window's search and a material "
+            .. "scan record who lists under your price.") }
+    end
+    rows[1] = { rule = "under", bold = true, pinned = true, cells = { "Total", tostring(total), "", "", "", "", "",
+        lostText(lostTotal) }, tip = { "Total", "Every undercut seen and every copper lost to the sellers listed, all "
+        .. "time. Sellers the client gave no name for are left out." } }
     return rows
 end
 
@@ -1104,6 +1296,9 @@ function Window.Summary()
     -- The top line: four numbers. The rest is behind the chart button, one line each.
     local short = string.format("%sBought|r %d for %s    %sDisenchanted|r %d    %sSold|r %d for %s    %sProfit|r %s",
         GOLD, bought, ns.Money(spent), GOLD, done, GOLD, t.sold, ns.Money(t.soldNet), GOLD, signed(t.soldProfit))
+    -- The Sales view: the money sold and not collected yet, after the cut (the user, 2026-11-29).
+    local waitingNet, waitingN = Ledger.Waiting(ns.db.ledger)
+    if Window.view == "sales" then short = short .. string.format("    %sWaiting|r %s", GOLD, ns.Money(waitingNet)) end
     local lines = {
         string.format("%sBought|r %d pieces of gear for %s", GOLD, bought, ns.Money(spent)),
         string.format("%sDisenchanted|r %d, materials worth %s after the cut", GOLD, done, ns.Money(got)),
@@ -1125,6 +1320,8 @@ function Window.Summary()
             ns.Money(waitingCost), table.concat(where, ", "))
     end
     lines[#lines + 1] = string.format("%sSold|r %d materials for %s after the cut", GOLD, t.sold, ns.Money(t.soldNet))
+    lines[#lines + 1] = string.format("%sWaiting|r %s after the cut, of %d %s sold and not collected yet (on its way or "
+        .. "in your mail)", GOLD, ns.Money(waitingNet), waitingN, waitingN == 1 and "sale" or "sales")
     lines[#lines + 1] = string.format("%sProfit on sales|r %s", GOLD, signed(t.soldProfit))
     if t.untracked > 0 then
         lines[#lines + 1] = string.format("%sNo recorded cost|r %d units, %s after the cut (not in the profit)", GOLD,
@@ -1208,7 +1405,8 @@ end
 local WIDTH = 890   -- the width it opens with, before its content is measured (Widgets.FitTables sets it)
 -- The least height (SDD 113): the rows above the tables (the tabs, a subtab row or a filter row), two titles, two
 -- tables of TABLE_MIN each and the footer, so the Sales and Accuracy tables never overlap.
-local MIN_H = TABS_TOP + W.BAR_H.tabs + 4 + W.BAR_H.filters + 4 + 44 + 2 * W.TABLE_MIN + FOOT
+-- (The Sales view's first subtab has both a subtab row and a filter row, its Group by, SDD 143.)
+local MIN_H = TABS_TOP + W.BAR_H.tabs + 4 + W.BAR_H.subtabs + 4 + W.BAR_H.filters + 4 + 44 + 2 * W.TABLE_MIN + FOOT
 
 local draw
 --- Draws the window and each of its pop-outs that shows.
@@ -1242,10 +1440,15 @@ function draw()
     bars.purchases:SetShown(purchases)
     if sales or purchases then top = top + W.BAR_H.subtabs + 4 end
     local filterBar = (purchases and purchaseTab == "all" and bars.purchaseFilters) or (accuracy and bars.accuracyFilters)
-        or nil
-    for _, b in ipairs({ bars.purchaseFilters, bars.accuracyFilters }) do b:SetShown(b == filterBar) end
+        or (sales and history and bars.historyFilters) or (sales and not competition and bars.soldFilters) or nil
+    for _, b in ipairs({ bars.purchaseFilters, bars.accuracyFilters, bars.soldFilters, bars.historyFilters }) do
+        b:SetShown(b == filterBar)
+    end
     for _, c in ipairs((filterBar == bars.purchaseFilters and purchaseControls)
-        or (filterBar == bars.accuracyFilters and accuracyControls) or {}) do
+        or (filterBar == bars.accuracyFilters and accuracyControls)
+        or (filterBar == bars.soldFilters and bars.soldControls)
+        or (filterBar == bars.historyFilters and bars.historyControls)
+        or {}) do
         if c.Update then c:Update() end
     end
     if filterBar then
@@ -1295,7 +1498,8 @@ function draw()
         local l = ns.db.listings
         salesParts[1]:SetText(GOLD .. "Open auctions|r" .. (l.t and (GREY .. "  as of " .. ns.Date("%H:%M", l.t) .. "|r") or "")
             .. GREY .. "  click one to see where it stands|r")
-        salesParts[3]:SetText(GOLD .. "Sold|r" .. GREY .. "  the money is on its way, or waits in your mail|r")
+        salesParts[3]:SetText(GOLD .. "Sold|r" .. GREY .. "  the money on its way, in your mail, or collected in the "
+            .. "last 12 hours|r")
         local listed, paid = Window.ListingRows(), Window.SoldRows(false)
         salesParts[2]:SetColumns(COLUMNS.listed, "listed")
         salesParts[4]:SetColumns(COLUMNS.paid, "paid")
@@ -1594,6 +1798,55 @@ local function build(host)
         fbar:AddFilter("Show", show, 150, SHOW_HELP)
         purchaseControls[#purchaseControls + 1] = show
         fbar:Hide()
+    end
+    -- The Sold table's and the History's filter row: how the sales are grouped (SDD 143), one choice.
+    for _, h in ipairs({ false, true }) do
+        local GROUP_HELP = (h and "How the History groups the sales" or "How the Sold table groups the sales")
+            .. ": by item (a heading per material) or by date (year, month, day; Sold is then the time of day)."
+        local gbar = W.Bar(f, "filters")
+        local controls = {}
+        if h then
+            -- The History's search and filters first (UI.md Controls 6), then Group by (2026-11-29).
+            local changed = on(function()
+                list.offset = 0
+                Window.Refresh()
+            end)
+            local SEARCH_HELP = "Shows the sales of the materials whose name has this text in it, in any case."
+            local search = W.Search(gbar, 110, function() return Window.HistoryFilter().search or "" end, function(text)
+                Window.HistoryFilter().search = text
+                changed()
+            end, SEARCH_HELP)
+            gbar:AddFilter("Search", search, 110, SEARCH_HELP)
+            local function choice(label, key, width, options, help)
+                local d
+                d = W.Dropdown(gbar, width, options, function(k) return Window.HistoryFilter()[key] == k end,
+                    function(k)
+                        Window.HistoryFilter()[key] = k
+                        d:Close()
+                        changed()
+                    end, help, label, nil, true)
+                gbar:AddFilter(label, d, width, help)
+                controls[#controls + 1] = d
+            end
+            choice("Show", "kind", 170, { { "all", "All" }, { "sold", "Sold" }, { "lost", "Expired or cancelled" } },
+                "Every entry, only the sales, or only the auctions that expired or were cancelled (their deposit lost).")
+            choice("Period", "period", 130, { { "all", "All" }, { "day", "Last 24 hours" }, { "week", "Last 7 days" },
+                { "month", "Last 30 days" } }, "The entries of this time, by when they sold (or expired, or were "
+                .. "cancelled).")
+        end
+        local drop
+        drop = W.Dropdown(gbar, 80, { { "item", "Item" }, { "date", "Date" } },
+            function(key) return Window.SalesGroup(h) == key end,
+            on(function(key)
+                drop:Close()
+                if h then list.offset = 0 else salesParts[4].offset = 0 end
+                Window.SetSalesGroup(h, key)
+            end), GROUP_HELP, "Group by", nil, true)
+        gbar:AddFilter(h and "Group by" or "Group sold by", drop, 80, GROUP_HELP)
+        controls[#controls + 1] = drop
+        bars[h and "historyFilters" or "soldFilters"], bars[h and "historyGroup" or "soldGroup"] = gbar, drop
+        bars[h and "historyControls" or "soldControls"] = controls
+        gbar:Hide()
     end
     -- The Accuracy view: the filter row, Salvager too.
     do
