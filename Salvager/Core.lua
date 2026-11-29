@@ -38,6 +38,7 @@ local DEFAULTS = {
         maxLevel = 0,
         autoInterval = 20,         -- seconds between Play's full gear rounds (when the Live scan fell back, SDD 122)
         liveInterval = 8,          -- seconds Play's Live scan rests between rounds (SDD 122)
+        findLife = 30,             -- seconds the deals of a Live round wait before the next look (SDD 137, 142d)
         maxChecks = 60,            -- item searches per gear scan (best candidates first)
         autoOpen = true,           -- open the window with the auction house
         restoreWindows = true,     -- and with it the Ledger, Log and Materials windows that were open last time

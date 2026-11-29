@@ -236,6 +236,15 @@ local function scanningTab(page, s, refit)
     page:Row("Rest between Live rounds", live, SLIDER_W, { "Play waits this long; your Buy clicks go through meanwhile." },
         "Play's Live scan rests between its rounds. A longer rest leaves the auction house free longer, a shorter one "
             .. "sees new auctions sooner.", live.valueText)
+    -- (Live.lua reads it; 30 when not set, SDD 142d.)
+    local LIFE = "Play, Live: deals wait before the next look (seconds)"
+    local life = W.Slider(page, SLIDER_W, steps(10, 120, 5), function() return s.findLife or 30 end,
+        function(v) s.findLife = math.max(10, v) changed("findLife", s.findLife) end, seconds, refit,
+        "While the deals a Live round found wait in the Gear list, the Live scan sends no new looks for this long, or "
+            .. "until you buy them: their searches stay current, so a Buy click buys at once.", LIFE)
+    page:Row(LIFE, life, SLIDER_W, { "While a round's deals wait in the Gear list, no new looks go out this long or until you buy them." },
+        "A longer wait leaves you more time to buy what a round found; a shorter one looks for new deals sooner.",
+        life.valueText)
     local full = W.Slider(page, SLIDER_W, steps(5, 120, 5), function() return s.autoInterval end,
         function(v) s.autoInterval = math.max(5, v) changed("autoInterval", s.autoInterval) end, seconds, refit,
         "When the auction house does not sort the listings by price, Play reads every page instead: this often.",
@@ -260,7 +269,7 @@ local function scanningTab(page, s, refit)
             .. "More units = a price that one cheap listing moves less.", "Price from the cheapest")
     page:Row("Price from the cheapest", units, SLIDER_W, { "A material's price: the average of these cheapest units." },
         "More units = a price that one cheap listing moves less.", units.valueText)
-    page.sliders = { live = live, full = full, rescan = rescan, units = units }
+    page.sliders = { live = live, life = life, full = full, rescan = rescan, units = units }
     for _, sl in pairs(page.sliders) do page.controls[#page.controls + 1] = { refresh = sl.Update } end
 
     -- TradeSkillMaster as a second source of material prices (SDD 133h, 134): both rows are off, with the reason,
