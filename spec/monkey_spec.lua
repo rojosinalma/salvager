@@ -378,17 +378,15 @@ describe("A seeded random player: every invariant after every step (" .. STEPS .
         if #lines > 0 then print("monkey soft findings:\n" .. table.concat(lines, "\n")) end
     end)
 
-    -- Repro BUG-08: Materials (mini panel) away from the auction house: each row's Post is off, its tooltip says
-    -- nothing of why; Post window: a quantity over the bags' count turns Post off with no reason, Break-even and
-    -- Undercut lowest are off with none where there is no break-even or listing; Options: Restore backup is off with
-    -- none before the first backup; the main window's Materials tab: Post says "..." (its price loading), no reason.
+    -- BUG-08 (fixed in 0.4.13, SDD 142a; the last of it: the Materials window's AH "..." while its price loads, a
+    -- table row's action with no reason of its own): no control on show is off without its reason.
     it("leaves no control off without its reason (UI.md Actions 3)", function()
         local off = {}
         for _, res in ipairs(results) do for k in pairs(res.soft) do off[k] = true end end
         local lines = {}
         for k in pairs(off) do lines[#lines + 1] = k end
         table.sort(lines)
-        if #lines > 0 then pending("BUG-08: " .. table.concat(lines, "; ")) end
+        assert.are.equal("", table.concat(lines, "; "))
     end)
 
     -- h. No auction house message is sent while the lock is closed (the gate of 0.4.8, Queue.lua; a message the gate

@@ -551,6 +551,17 @@ function Widgets.List(parent, opts)
                 if a and a.onClick then a.onClick() end
             end)
             row.action:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+            -- (Its hover: the row's `action.tip` (title, text) and, while it is off, `action.reason`, UI.md Actions 3.)
+            row.action:SetScript("OnEnter", function(self)
+                local a = row.data and row.data.action
+                if not a or not (a.tip or self.reason) then return end
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(self:GetText() or "", 1, 1, 1)
+                if a.tip then GameTooltip:AddLine(a.tip, 1, 0.82, 0, true) end
+                GameTooltip:Show()
+            end)
+            row.action:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            Widgets.ReasonTip(row.action)
             row.action:Hide()
             row.warn = CreateFrame("Frame", nil, row)
             row.warn:SetSize(18, 18)
@@ -793,6 +804,8 @@ function Widgets.List(parent, opts)
                 if a then
                     row.action:SetText(a.text)
                     row.action:SetEnabled(a.enabled and true or false)
+                    -- (Off: its reason on hover; a row's `action.reason`, UI.md Actions 3.)
+                    row.action.reason = not a.enabled and a.reason or nil
                 end
                 row.warn:SetShown(data ~= nil and data.warn ~= nil)
                 if actionX then
