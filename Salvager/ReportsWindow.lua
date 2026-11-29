@@ -160,8 +160,8 @@ local COLUMNS = {
             .. "its sell price ratio, after the cut, less the deposits lost per unit sold (as in the statement's stock)." } } },
     -- Competition (SDD 109): the summary is a statement; then one table per competitor, one per material.
     compNames = { { "Name", 140, help = { "Name", "The seller whose listing was under the price of one of your "
-            .. "auctions, as the auction house names them (Unknown seller: no name given). Click to open it: per "
-            .. "material." } },
+            .. "auctions, as the auction house names them (a seller with no name given is left out). Click to "
+            .. "open it: per material." } },
         { "Undercuts", 54, "RIGHT", help = { "Undercuts", "Price lines of theirs seen under one of your auctions in "
             .. "this period: once per line, not again while the line stays the same." } },
         { "Share", 44, "RIGHT", help = { "Share", "Their part of all undercuts in this period." } },
@@ -181,7 +181,7 @@ local COLUMNS = {
             .. "row's tooltip." } } },
     compMats = { { "Material", 150 },
         { "Undercuts", 54, "RIGHT" },
-        { "Competitors", 64, "RIGHT", help = { "Competitors", "How many sellers undercut you on it." } },
+        { "Competitors", 64, "RIGHT", help = { "Competitors", "How many sellers, by name, undercut you on it." } },
         { "Main competitor", 110, help = { "Main competitor", "The one seen under you most often on it." } },
         { "Typical gap", 70, "RIGHT", help = { "Typical gap", "How far under your price each: the median, in coins." } },
         { "Typical gap %", 50, "RIGHT", help = { "Typical gap %", "The same in percent of your price each." } } },
@@ -630,8 +630,10 @@ function Reports.CompetitionSummaryRows()
     rows[#rows + 1] = heading("Undercuts", { "Undercuts", "Price lines of others seen under one of your auctions: once "
         .. "per line and owner, not again while the line stays the same." })
     rows[#rows + 1] = line("Undercuts seen", tostring(total), { "Undercuts seen", "Every one in this period." })
-    rows[#rows + 1] = line("Competitors", tostring(#list), { "Competitors", "Sellers seen under you (Unknown seller "
-        .. "counts as one)." })
+    local named = 0
+    for _, g in ipairs(list) do if g.key ~= ns.Competition.UNKNOWN then named = named + 1 end end
+    rows[#rows + 1] = line("Competitors", tostring(named), { "Competitors", "Sellers seen under you, by name (a seller "
+        .. "the client gave no name for is left out of the lists below)." })
     local top = mats[1]
     rows[#rows + 1] = line("Material most undercut", top and string.format("%s (%d)", ns.MaterialName(top.key) or "?",
         top.n) or "-", { "Material most undercut", "The material with the most undercuts, and how many." })
@@ -681,9 +683,11 @@ function Reports.CompetitorRows()
     local lost = ns.Competition.Lost(state, from, to, id)
     local pf, pt = previous(from, to)
     local before = pf and ns.Competition.Counts(state, pf, pt, id)
-    local groups, rows = ns.GroupState("reports.competitors"), {}
+    -- The totals first (2026-11-29), fixed under the titles; their numbers are known after the rows.
+    local groups, rows = ns.GroupState("reports.competitors"), { {} }
     local shownN, shownLost = 0, 0   -- (the totals of the rows shown: the search narrows them)
-    for _, g in ipairs(list) do if matches(g.key) then
+    -- (No Unknown seller, the user 2026-11-29: a seller the client gave no name for is no one to watch.)
+    for _, g in ipairs(list) do if g.key ~= ns.Competition.UNKNOWN and matches(g.key) then
         local by = lost.by[g.key] or { total = 0, cancel = 0, repost = 0, price = 0, mats = {} }
         shownN, shownLost = shownN + g.n, shownLost + by.total
         local trend = GREY .. "-|r"
@@ -710,9 +714,12 @@ function Reports.CompetitorRows()
             end
         end
     end end
-    if #rows == 0 then return { note(W.NoMatch(Reports.SearchText())) } end
-    rows[#rows + 1] = { rule = "total", bold = true, cells = { "Total", tostring(shownN), share(shownN, total), "", "", "",
-        "", "", "", "", "", lostCol(Reports.SearchText() == "" and lost.total or shownLost) } }
+    if #rows == 1 then
+        return { note(Reports.SearchText() ~= "" and W.NoMatch(Reports.SearchText())
+            or "No named seller under you in this period.") }
+    end
+    rows[1] = { rule = "under", bold = true, pinned = true, cells = { "Total", tostring(shownN), share(shownN, total), "",
+        "", "", "", "", "", "", "", lostCol(shownLost) } }
     return rows
 end
 
@@ -724,15 +731,17 @@ function Reports.CompetitionMaterialRows()
     ns.Data.SortMaterials(list, function(g) return g.key end)
     local groups, rows = ns.GroupState("reports.compMaterials"), {}
     for _, g in ipairs(list) do if matches(ns.MaterialName(g.key)) then
-        local main = g.nameOrder[1]
+        local named = {}
+        for _, o in ipairs(g.nameOrder) do if o.name ~= ns.Competition.UNKNOWN then named[#named + 1] = o end end
+        local main = named[1]
         local head = { group = true, item = true, itemID = g.key, cells = { ns.MaterialName(g.key) or tostring(g.key), tostring(g.n),
-            tostring(#g.nameOrder), main and main.name or "-", gapCol(g.gap), gapPctCol(g.pct) } }
+            tostring(#named), main and main.name or "-", gapCol(g.gap), gapPctCol(g.pct) } }
         rows[#rows + 1] = head
         if ns.HeadingToggle(head, groups, tostring(g.key), function() Reports.Refresh() end, true) then
-            for _, o in ipairs(g.nameOrder) do
+            for _, o in ipairs(g.nameOrder) do if o.name ~= ns.Competition.UNKNOWN then
                 local x = g.byName[o.name]
                 rows[#rows + 1] = { indent = INDENT, cells = { o.name, tostring(x.n), "", "", gapCol(x.gap), gapPctCol(x.pct) } }
-            end
+            end end
         end
     end end
     if #rows == 0 then return { note(W.NoMatch(Reports.SearchText())) } end
@@ -838,7 +847,13 @@ function Reports.LayoutCompetition(top)
     local summary, names, mats = Reports.CompetitionSummaryRows(), Reports.CompetitorRows(), Reports.CompetitionMaterialRows()
     local ROW, TITLE = 22, 20
     local room = compRest(top)
-    local hSum = math.max(W.TABLE_MIN, math.min(math.floor(room * 0.45), (#summary + 1) * ROW + 4, room - 2 * W.TABLE_MIN))
+    -- The summary's height: as tall as its rows up to 45% of the room, or where its bar was dragged (2026-11-29: "its
+    -- first table can be resized vertically like the other tables"); the two tables under it keep TABLE_MIN each.
+    local part = saved().compSumSplit
+    local hSum = part and math.floor(room * math.max(W.SPLIT_LO, math.min(W.SPLIT_HI, part)))
+        or math.min(math.floor(room * 0.45), (#summary + 1) * ROW + 4)
+    hSum = math.max(W.TABLE_MIN, math.min(hSum, room - 2 * W.TABLE_MIN))
+    comp.room = function() return compRest(top) end
     comp.rest = function() return compRest(top) - hSum end
     local hNames = W.SplitHeight(room - hSum, saved().compSplit or 0.6)
     comp.summary:ClearAllPoints()
@@ -1198,7 +1213,12 @@ local function build(host)
         saved().compSplit = part
         Reports.Refresh()
     end)
-    comp.parts = { comp.summary, comp.namesTitle, comp.names, comp.matsTitle, comp.mats, comp.bar }
+    -- The bar under the summary: its height against the two tables under it.
+    comp.sumBar = W.SplitBar(f, comp.summary, on(function() return comp.room and comp.room() or 0 end), function(part)
+        saved().compSumSplit = part
+        Reports.Refresh()
+    end)
+    comp.parts = { comp.summary, comp.namesTitle, comp.names, comp.matsTitle, comp.mats, comp.bar, comp.sumBar }
     -- The Competition view's two titles are content too: the window is at least as wide as they are.
     f.extraNeed = on(function()
         if Reports.view ~= "competition" then return 0 end

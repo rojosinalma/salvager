@@ -165,7 +165,7 @@ describe("Your auctions in a simulated client", function()
         assert.are.same({ "cancelled", -60, 20 }, { last().lost, last().profit, last().qty })
         assert.are.equal(60, ns.Report.Totals().depositsLost)
         local found
-        for _, r in ipairs(ns.LedgerWindow.SoldRows(true)) do
+        for _, r in ipairs(require("spec.helper").saleRows(ns, true)) do
             if r.cells[3] and r.cells[3]:find("cancelled", 1, true) then found = r end
         end
         assert.is_table(found)

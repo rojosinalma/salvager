@@ -114,7 +114,7 @@ function Listings.Read()
             local each = known or (l.priceIsTotal and math.floor(price / qty + 0.5)) or price
             rows[#rows + 1] = {
                 auctionID = info.auctionID, itemID = info.itemKey.itemID, link = info.itemLink, qty = qty, each = each,
-                sold = info.status == Enum.AuctionStatus.Sold, left = info.timeLeftSeconds,
+                sold = info.status == Enum.AuctionStatus.Sold, left = info.timeLeftSeconds, band = info.timeLeft,
                 commodity = isCommodity(info.itemKey.itemID),
             }
         end
@@ -126,7 +126,7 @@ function Listings.Read()
     local sold = {}
     for _, r in ipairs(rows) do
         if r.sold and Data.MATERIAL_BY_ID[r.itemID] then
-            sold[#sold + 1] = { auctionID = r.auctionID, qty = r.qty, due = l.t + (r.left or 0), itemID = r.itemID,
+            sold[#sold + 1] = { auctionID = r.auctionID, qty = r.qty, due = l.t + (r.left or ns.Ledger.MAIL_DELAY), itemID = r.itemID,
                 each = r.each, left = r.left }
         end
     end
@@ -135,6 +135,7 @@ function Listings.Read()
         local rec = ns.Ledger.SaleSeen(ns.db.ledger, r.itemID, r.qty, r.each, ns.Cut(), l.t)
         ns.Competition.NoteSale(ns.db.competition, r.auctionID, r.qty, r.each, l.t)
         rec.due = r.due   -- when its money arrives, for the countdown in the Ledger
+        rec.c = ns.Gold.Char(true)   -- whose mailbox its money goes to (the mailbox check, SDD 146)
         local post = postedEntry(r.auctionID)
         rec.val = post and post.val or nil   -- the value when it was posted (sell price ratio, SDD 3)
         rec.postedAt = post and post.t or nil   -- when it was posted (time to sell, SDD 100)

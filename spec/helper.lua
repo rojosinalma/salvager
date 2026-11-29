@@ -26,4 +26,21 @@ function M.sheetPrices(ns)
     end
 end
 
+-- The sale rows of the Ledger's Sold table (`history` false) or History (true), every heading opened first (they
+-- start closed in the History, SDD 146): rows that are neither a heading nor the totals.
+function M.saleRows(ns, history)
+    for _ = 1, 10 do
+        local closed = false
+        for _, r in ipairs(ns.LedgerWindow.SoldRows(history)) do
+            if r.group and r.open == false then r.onClick() closed = true end
+        end
+        if not closed then break end
+    end
+    local out = {}
+    for _, r in ipairs(ns.LedgerWindow.SoldRows(history)) do
+        if not r.group and not r.bold then out[#out + 1] = r end
+    end
+    return out
+end
+
 return M

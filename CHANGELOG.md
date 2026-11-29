@@ -34,6 +34,15 @@ A /reload is enough for this update.
 - Buy Top has no tooltip any more; hover the gear above it for its numbers.
 - The Materials tab looks like the Materials window: "?" at the right of its filter row, Scan owned and Scan
   materials at the bottom right.
+- Ledger, Sales: the footer shows "Waiting" with the gold sold and not collected yet.
+- No "?" in Time left any more: a sale shows its countdown, "in the mail", "collected" (kept 12 hours) or
+  "collected unseen". Sales whose mail was taken without the addon seeing it are marked collected the next time
+  you open the mailbox.
+- Sold and History: group by item (the default) or by date (year, month, day, each opens and closes); the totals are
+  the first row. New column order: Material, Sold, Time left, Cost, Price total, Price each, Profit total, Profit each.
+- History: a search box and Show and Period filters.
+- Competition (Ledger and Reports): no Unknown seller; the totals are the first row; the Reports' summary can be
+  resized with its bar.
 
 ## Salvager 0.4.16
 

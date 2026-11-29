@@ -2797,3 +2797,48 @@ kind from all bands (118).
        buy search is out, its sniper sends no look, so the auction house is idle when the player clicks; a find lives
        30 s. The game's own Buyout calls PlaceBid without a throttle check and waits for PURCHASE_COMPLETED or
        SHOW_ERROR (Blizzard_AuctionHouseFrame.lua, branch forever).
+146. **Sales, History and Competition of 2026-11-29** (stream A, the user's requests of 2026-11-29; branch
+    r1129-sales).
+    - a. Why Time left showed "?": the Sold table showed the sales whose money was not collected (`unpaid` > 0) with
+       a countdown to `s.due`, and with no `due` and no sold auction on screen to read it from, "?". In the user's
+       saved data of 2026-11-29 18:44: 12 sales waited, all sold on 2026-11-26 between 03:00 and 03:35. Five were
+       booked by a build before 0.3.66 (it kept no due time): "?". Seven had a due time three days past: "0:00".
+       None was ever matched to an "Auction successful" mail: their takes were not seen (the mailbox closed before
+       the take showed, Mail.lua logs it as WARN; or a take by another computer), so they stayed "on their way"
+       until the 30-day expiry (SDD Ledger.Expire), and counted in the money waiting. Fixes: (1) every sale has a
+       money due time, `Ledger.MoneyDue` (its due time, else its booking time + MAIL_DELAY); a sold auction the game
+       gives no seconds for is due MAIL_DELAY after the read (was at once). (2) Once the mailbox has shown its mail
+       (2 s after MAIL_SHOW, every mail of the inbox on show, no take on its way, every seller mail's material
+       known), a sale due by GONE_GRACE (10 min) or more whose material has no "Auction successful" mail holding
+       money is marked collected: `unpaid` 0, `goneAt` now, no `paidAt` (no take was seen); one INFO line per sale,
+       one chat line (`Ledger.MarkGoneFromMail`, `Mail.CheckGone`). A sale keeps the character it was sold by (`c`,
+       from 0.4.17); only that character's mailbox closes it; a sale with no character counts as anyone's. (3)
+       Time left is never "?": the countdown; "in the mail" once due; "collected"; "collected unseen" (`goneAt`).
+       An open auction with no seconds from the game shows its band ("2 h - 12 h", `info.timeLeft`), else "no time
+       given". History's Collected: the time, "collected unseen", or "not seen in 30 days" (`unpaidExpired`).
+    - b. The Sold table keeps a collected sale 12 hours (`COLLECTED_SHOWN`), Time left "collected"; an expired or
+       cancelled auction is in History only.
+    - c. Columns: Sold: Material, Sold, Time left, Cost, Price total, Price each, Profit total, Profit each; History
+       the same with Collected for Time left. You get / You got are out (the user's list of columns had none; the
+       money waiting is the footer's Waiting).
+    - d. Group by (a one-choice dropdown in the filter row; the Sold table's "Group sold by" on the first subtab,
+       the History's own): Item (the default: a heading per material in the materials' order, sorting with each
+       other by their totals, its sales under it as "5 units") or Date (a heading per year, month and day, newest
+       first; the Sold column the time of day; the rows "5x Soul Dust"). Every heading has its group's Cost, Price
+       total and Profit total (no each: they would be averages) and opens and closes (`ledger.sold`,
+       `ledger.history`); the History starts with materials and days closed, the Sold table open. The totals of the
+       whole table are its first row, pinned under the titles, a line under it (the totals first, 2026-11-29).
+    - e. The History's search (the material's name, any case, live: `Widgets.Search`) and filters Show (All, Sold,
+       Expired or cancelled) and Period (All, Last 24 hours, Last 7 days, Last 30 days, by the sale's time), kept
+       in `windows.ledger.historyFilter`; the groups and the totals follow them. A sale has no Salvager or gear
+       data: no such filter.
+    - f. The Sales view's footer line ends with "Waiting <money>": what is sold and not collected, after the cut
+       (`Ledger.Waiting`); the totals' list has it in full.
+    - g. Competition, the Ledger's subtab and the Reports' tab: the Unknown seller is left out of the lists and of
+       the totals (its share of the profit lost too; the Reports' summary still counts every undercut seen), the
+       totals are the first row, pinned. The Reports' Competition summary has a bar under it like the other tables
+       (`compSumSplit`; right-click: as tall as its rows up to 45% again).
+    - h. Dates in the Ledger's Sales and Competition: YYYY-MM-DD HH:MM through `ns.Date` (stream E's central date
+       function may replace the local `stamp`).
+    - i. The Ledger's least height adds a subtab row: the Sales view's first subtab has subtabs and a filter row.
+       `spec/sales_spec.lua`.

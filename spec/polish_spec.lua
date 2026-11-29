@@ -79,7 +79,8 @@ describe("The Ledger's numbers (findings 6, 10, 20, 27, 30)", function()
         local listB = ns.LedgerWindow.salesParts[4]
         for _, r in ipairs(listB.rows) do for _, fs in ipairs(r.cells or {}) do fs:SetText("|cffffd1000:00|r") end end
         ns.LedgerWindow.Refresh()
-        local cell = listB.rows[1].cells[3]
+        -- (The totals first, then the material's heading, then the sale, SDD 146.)
+        local cell = listB.rows[3].cells[3]
         assert.is_true(starts(cell:GetText(), WHITE), cell:GetText())
         -- and when it ticks (a live cell, Tables.lua's own colour too, SDD 142c).
         cell:SetText("|cffffd1000:00|r")

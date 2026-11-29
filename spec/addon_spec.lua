@@ -225,10 +225,10 @@ describe("Salvager in a simulated client", function()
         assert.is_truthy(accRows[3].cells[1]:find("Uncommon", 1, true))
         assert.is_true(accRows[3].group)
         assert.are.equal("26-30", accRows[4].cells[1])             -- the band row: its range only
-        local sales = ns.LedgerWindow.SoldRows(true)               -- booked from its mail: it is history at once
+        local sales = require("spec.helper").saleRows(ns, true)    -- booked from its mail: it is history at once
         local paid
         for _, r in ipairs(sales) do if r.itemID == 11083 then paid = r end end
-        assert.is_truthy(paid.cells[1]:find("2x Soul Dust", 1, true))
+        assert.are.equal("2 units", paid.cells[1])                 -- under its material's heading
         -- The Odds (the Reports' Odds tab, SDD 114).
         ns.db.windows.ledger, ns.db.windows.odds = nil, nil
         ns.Odds.Filter().classes[ns.Data.CLASS_WEAPON] = nil       -- the Gear filter: armor only
@@ -1998,11 +1998,15 @@ describe("Salvager listings", function()
     it("splits the Sales view: open auctions, sold with the money to collect, and a history subtab", function()
         local listed, paid = ns.LedgerWindow.ListingRows(), ns.LedgerWindow.SoldRows(false)
         assert.are.equal(2, #listed)                               -- the two auctions still for sale
-        -- The sold one is booked as a sale as soon as it is seen, before its mail is taken.
-        assert.are.equal(1, #paid)
-        assert.is_truthy(paid[1].cells[1]:find("5x Soul Dust", 1, true))
-        assert.is_nil(paid[1].cells[2]:find("money due", 1, true))
-        assert.is_truthy(paid[1].cells[3]:find("%d+:%d%d"))        -- the time until its money, as a timer
+        -- The sold one is booked as a sale as soon as it is seen, before its mail is taken: the totals first, the
+        -- material's heading, the sale.
+        assert.are.equal(3, #paid)
+        assert.are.same({ true, true }, { paid[1].bold, paid[1].pinned })
+        assert.is_truthy(paid[2].cells[1]:find("Soul Dust", 1, true))
+        assert.is_true(paid[2].group)
+        assert.are.equal("5 units", paid[3].cells[1])
+        assert.is_nil(paid[3].cells[2]:find("money due", 1, true))
+        assert.is_truthy(paid[3].cells[3]:find("%d+:%d%d"))        -- the time until its money, as a timer
         local sale = ns.db.ledger.sales[1]
         assert.are.equal(5, sale.count)
         assert.are.equal(5, sale.unpaid)
@@ -2019,9 +2023,15 @@ describe("Salvager listings", function()
         ns.db.windows.ledger.salesTab = "history"
         ns.LedgerWindow.Refresh()
         ns.Ledger.SalePaid(ns.db.ledger, DUST, 5, 2400, 120, time())
-        local history = ns.LedgerWindow.SoldRows(true)
-        assert.is_truthy(history[1].cells[1]:find("5x Soul Dust", 1, true))
+        local history = require("spec.helper").saleRows(ns, true)
+        assert.are.equal("5 units", history[1].cells[1])
+        -- Collected: it stays in the Sold table for a while, "collected" in Time left (2026-11-29).
+        local stays = require("spec.helper").saleRows(ns, false)
+        assert.are.equal("collected", stays[1].cells[3])
+        local was = sale.paidAt
+        sale.paidAt = time() - ns.LedgerWindow.COLLECTED_SHOWN - 1
         assert.is_truthy(ns.LedgerWindow.SoldRows(false)[1].cells[1]:find("No sale is waiting", 1, true))
+        sale.paidAt = was
         sale.unpaid, sale.paidAt = 5, nil                          -- (back, for the tests that follow)
         ns.db.windows.ledger.salesTab = nil
         ns.LedgerWindow.Refresh()
@@ -2044,11 +2054,11 @@ describe("Salvager listings", function()
         end
         assert.is_truthy(listed.cells[2]:find("listed", 1, true))          -- not checked yet
         assert.is_nil(sold)                                                -- a sold auction is not an open one
-        sold = ns.LedgerWindow.SoldRows(false)[1]
-        assert.is_truthy(sold.cells[1]:find("5x", 1, true))
+        sold = require("spec.helper").saleRows(ns, false)[1]
+        assert.are.equal("5 units", sold.cells[1])
         assert.is_truthy(sold.cells[3]:find("%d+:%d%d"))                   -- a running timer, minutes:seconds
-        assert.is_nil(sold.cells[7]:find("not known", 1, true))            -- its cost: 5 x 3s
-        assert.is_truthy(sold.cells[7]:find("15", 1, true))
+        assert.is_nil(sold.cells[4]:find("not known", 1, true))            -- its cost: 5 x 3s
+        assert.is_truthy(sold.cells[4]:find("15", 1, true))
         assert.is_truthy(listed.cells[8]:find("35", 1, true))              -- 20 x 500 x 0.95 - 20 x 300 = 35s profit
     end)
 
