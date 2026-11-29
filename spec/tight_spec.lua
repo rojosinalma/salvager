@@ -863,10 +863,11 @@ describe("The Arcane Salvager tab in each state (SDD 131c)", function()
             for _, size in ipairs({ "default", "smallest" }) do
                 look(ns, win, "main", "Arcane Salvager " .. state, size, found, numbers)
             end
-            assert.is_true(ns.SalvagerTab.statement:IsVisible(), state)
-            -- The whole statement shows: the window is as tall as it needs on this tab (no line scrolled away).
-            local l = ns.SalvagerTab.statement
-            assert.is_true(l:GetHeight() >= (rawget(l, "count") + 1) * 22, state .. ": " .. l:GetHeight())
+            -- Both insets show whole: the window is as tall as they need on this tab (no line scrolled away).
+            for _, l in ipairs({ ns.SalvagerTab.statement, ns.SalvagerTab.profit }) do
+                assert.is_true(l:IsVisible(), state)
+                assert.is_true(l:GetHeight() >= (rawget(l, "count") + 1) * 22, state .. ": " .. l:GetHeight())
+            end
         end
         _G.IsPlayerSpell = was
         assert.are.equal(8, (function() local n = 0 for _ in pairs(numbers) do n = n + 1 end return n end)())

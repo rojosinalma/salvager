@@ -85,12 +85,12 @@ describe("Times in a simulated client", function()
     local function pickServer()
         ns.Options.Open()
         local drop = _G.SalvagerOptionsFrame.timesDrop
-        drop.checks[2]:Click()
+        drop.checks[3]:Click()   -- (Follow clock settings, Local time, Server time)
         return drop
     end
 
-    it("shows local time first, and server time once the option says so, and the windows draw again", function()
-        assert.are.equal("local", ns.db.settings.timeZone)
+    it("follows the game clock first (here local time), and server time once the option says so", function()
+        assert.are.equal("clock", ns.db.settings.timeZone)
         assert.are.equal(os.date("%H:%M", T), ns.Clock(T))
         assert.are.equal("local time", ns.TimesName())
         local drawn = 0
@@ -111,7 +111,8 @@ describe("Times in a simulated client", function()
         assert.is_truthy(ns.LogText(ns.db.log[#ns.db.log]):find("^23:13:20 INFO ui: a line"))
         -- Back to local.
         ns.Options.Open() ns.Options.Open()
-        _G.SalvagerOptionsFrame.timesDrop.checks[1]:Click()
+        _G.SalvagerOptionsFrame.timesDrop.checks[2]:Click()
+        assert.are.equal("local", ns.db.settings.timeZone)
         assert.are.equal(os.date("%H:%M", T), ns.Clock(T))
     end)
 
@@ -119,10 +120,10 @@ describe("Times in a simulated client", function()
         pickServer()
         ns.Ledger.AuctionPurchase(ns.db.ledger, 1001, 500, 600, NEAR_MIDNIGHT, nil)
         local rows = ns.LedgerWindow.PurchaseRows()
-        assert.is_truthy(rows[1].cells[1]:find("Wed 11-15", 1, true))
+        assert.is_truthy(rows[1].cells[1]:find("2023-11-15", 1, true))
         nextHour(-5 * H - HALF)
         rows = ns.LedgerWindow.PurchaseRows()
-        assert.is_truthy(rows[1].cells[1]:find("Tue 11-14", 1, true))
+        assert.is_truthy(rows[1].cells[1]:find("2023-11-14", 1, true))
     end)
 
     it("follows a daylight saving change of the realm at the next hourly reading", function()
@@ -148,6 +149,83 @@ describe("Times in a simulated client", function()
         pickServer()
         assert.is_truthy(ns.TimesNote():find("UTC-5:30", 1, true))
         assert.are.equal("17:43", ns.Clock())
+    end)
+end)
+
+describe("Follow clock settings: the game clock's CVars (SDD 110)", function()
+    local env, ns
+    before_each(function()
+        env = wow.install()
+        env.clock = T
+        local c = os.date("!*t", T + H)              -- the realm runs on UTC+1
+        _G.C_DateAndTime = { GetCurrentCalendarTime = function()
+            return { year = c.year, month = c.month, monthDay = c.day, hour = c.hour, minute = c.min }
+        end }
+        ns = wow.loadAddon()
+        wow.fire(ns, "ADDON_LOADED", "Salvager")
+        wow.fire(ns, "PLAYER_ENTERING_WORLD", false, false)
+    end)
+    after_each(function() _G.C_DateAndTime = nil end)
+
+    it("is the default, and reads timeMgrUseLocalTime and timeMgrUseMilitaryTime each time a time is drawn", function()
+        assert.are.equal("clock", ns.db.settings.timeZone)
+        assert.are.equal(os.date("%H:%M", T), ns.Clock(T))            -- local, 24 hours (the stand-in's clock)
+        env.cvars.timeMgrUseLocalTime = false
+        assert.are.equal("23:13", ns.Clock(T))                         -- the realm's clock
+        assert.are.equal("server time", ns.TimesName())
+        assert.is_truthy(ns.TimesNote():find("as the game clock shows", 1, true))
+        env.cvars.timeMgrUseMilitaryTime = false
+        assert.are.equal("11:13 PM", ns.Clock(T))
+        assert.are.equal("11:13:20 PM", ns.Clock(T, true))
+        assert.are.equal("2023-11-14 11:13 PM", ns.Util.FormatDateTime(T))
+        assert.are.equal("12:30 AM", ns.Clock(NEAR_MIDNIGHT))
+        assert.are.equal("2023-11-15", ns.Util.FormatDate(NEAR_MIDNIGHT))   -- the realm's day
+        -- 12 hours only where the times follow the game clock.
+        ns.db.settings.timeZone = "server"
+        assert.are.equal("23:13", ns.Clock(T))
+    end)
+
+    it("moves the old default once: local time -> Follow clock settings; server time stays", function()
+        local s = { timeZone = "local" }
+        local lines = ns.MigrateSettings(s)
+        assert.are.same({ "clock", true }, { s.timeZone, s.timeClock })
+        assert.truthy(lines[1][1]:find("Follow clock settings", 1, true))
+        s.timeZone = "local"
+        ns.MigrateSettings(s)
+        assert.are.equal("local", s.timeZone)                          -- (once: a later pick stays)
+        s = { timeZone = "server" }
+        ns.MigrateSettings(s)
+        assert.are.same({ "server", true }, { s.timeZone, s.timeClock })
+    end)
+end)
+
+describe("Dates are YYYY-MM-DD, from one formatter (Util.FormatDate)", function()
+    it("formats a date, a time and both", function()
+        local Util = helper.load().Util
+        assert.are.equal(os.date("%Y-%m-%d", T), Util.FormatDate(T))
+        assert.are.equal(os.date("%Y-%m-%d %H:%M", T), Util.FormatDateTime(T))
+        assert.are.equal(os.date("%H:%M:%S", T), Util.FormatTime(T, true))
+    end)
+
+    it("no other date format in the addon: ns.Date only for hours and days counted, not shown", function()
+        local stray = {}
+        for line in io.lines("Salvager/Salvager.toc") do
+            local file = line:match("^([%w_]+)%.lua$")
+            if file then
+                local n = 0
+                for text in io.lines("Salvager/" .. file .. ".lua") do
+                    n = n + 1
+                    local code = text:gsub("%-%-.*$", "")
+                    for fmt in code:gmatch("Date%(\"([^\"]*)\"") do
+                        local counted = fmt == "*t" or fmt == "%H" or fmt == "%Y%j" or fmt:sub(1, 1) == "!"
+                        if not counted and (fmt ~= "%Y-%m-%d" or file ~= "Util") then
+                            stray[#stray + 1] = file .. ".lua:" .. n .. " " .. fmt
+                        end
+                    end
+                end
+            end
+        end
+        assert.are.same({}, stray)
     end)
 end)
 

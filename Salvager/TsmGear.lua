@@ -29,7 +29,7 @@ local function idOf(t) return t.name or t.key end
 --- The function that gives TSM's market value of a gear (`c.key.itemID`) of the kind in use, or nil when there is no
 --- hint to give: no TSM API, `kind` nil, or TSM's data of that kind older than MAX_AGE.
 --- @param api table|nil TSM_API (nil or false when TSM is off)
---- @param kind string|nil "realm" | "alt" | "region" (ns.TsmKind)
+--- @param kind string|nil "realm" | "region" (ns.TsmKind)
 --- @return function|nil valueOf(c) -> copper|nil
 function TsmGear.ValueOf(api, kind, now)
     if type(api) ~= "table" or type(api.GetCustomPriceValue) ~= "function" then return nil end

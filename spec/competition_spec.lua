@@ -154,8 +154,11 @@ describe("Competition in a simulated client", function()
         ns.LedgerWindow.tabs.sales:Click()
         ns.LedgerWindow.salesTabs.competition:Click()
         local rows = ns.LedgerWindow.CompetitionRows()
-        assert.are.equal("Bob", rows[1].cells[1])
-        assert.are.equal("1", rows[1].cells[2])
+        -- The totals first (2026-11-29), then the sellers by name: no Unknown seller.
+        assert.are.same({ "Total", true, "1" }, { rows[1].cells[1], rows[1].pinned, rows[1].cells[2] })
+        assert.are.equal("Bob", rows[2].cells[1])
+        assert.are.equal("1", rows[2].cells[2])
+        for _, r in ipairs(rows) do assert.are_not.equal(ns.Competition.UNKNOWN, r.cells[1]) end
     end)
 
     it("books what a cancel of an undercut auction, its repost and the lower sale cost, to those under you", function()
@@ -181,7 +184,10 @@ describe("Competition in a simulated client", function()
         assert.is_truthy(text:find("Reposted after an undercut | 1 of 1", 1, true))
         assert.is_truthy(text:find("Profit lost to competitors", 1, true))
         local comp = ns.Reports.CompetitorRows()
-        assert.is_truthy(comp[#comp].cells[12]:find(ns.MoneyColumn(lost.total), 1, true))
+        -- The totals first: Bob's part (the unknown seller's half is left out with the seller, 2026-11-29).
+        assert.are.same({ "Total", true }, { comp[1].cells[1], comp[1].pinned })
+        assert.is_truthy(comp[1].cells[12]:find(ns.MoneyColumn(lost.by.Bob.total), 1, true))
+        for _, r in ipairs(comp) do assert.are_not.equal(ns.Competition.UNKNOWN, r.cells[1]) end
     end)
 
     it("clears with Clear history", function()

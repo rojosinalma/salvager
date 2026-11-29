@@ -218,17 +218,19 @@ describe("Salvager in a simulated client", function()
         x.show = "all"
         assert.are.same({ 6, true }, { ns.LedgerWindow.PurchaseSort().col, ns.LedgerWindow.PurchaseSort().desc })
         x.open, x.collapsed = {}, {}
-        local accRows = ns.LedgerWindow.AccuracyBandRows()
+        ns.Reports.range = "all"
+        local accRows = ns.Reports.AccuracyRows()                  -- (the Reports' Accuracy tab, SDD 147)
         assert.is_true(#accRows >= 4)                              -- all bands, gear type, quality, a band
+        assert.are.same({ "All bands", "under" }, { accRows[1].cells[1], accRows[1].rule })   -- the totals first
         assert.is_truthy(accRows[2].cells[1]:find("Armor", 1, true))
         assert.is_true(accRows[2].group)
         assert.is_truthy(accRows[3].cells[1]:find("Uncommon", 1, true))
         assert.is_true(accRows[3].group)
         assert.are.equal("26-30", accRows[4].cells[1])             -- the band row: its range only
-        local sales = ns.LedgerWindow.SoldRows(true)               -- booked from its mail: it is history at once
+        local sales = require("spec.helper").saleRows(ns, true)    -- booked from its mail: it is history at once
         local paid
         for _, r in ipairs(sales) do if r.itemID == 11083 then paid = r end end
-        assert.is_truthy(paid.cells[1]:find("2x Soul Dust", 1, true))
+        assert.are.equal("2 units", paid.cells[1])                 -- under its material's heading
         -- The Odds (the Reports' Odds tab, SDD 114).
         ns.db.windows.ledger, ns.db.windows.odds = nil, nil
         ns.Odds.Filter().classes[ns.Data.CLASS_WEAPON] = nil       -- the Gear filter: armor only
@@ -391,107 +393,23 @@ describe("Salvager in a simulated client", function()
         assert.are.same({ true, true }, { ns.Odds.Filter().qualities[3], ns.Odds.Filter().dataOnly })
         assert.is_nil(ns.db.windows.ledger.oddsTab)
         ns.db.windows.odds = nil
-        -- Accuracy: AP/EP %, its filters and its headings that close.
+        -- The Ledger's tabs: Sales and Purchases (the Accuracy is a Reports tab since SDD 147).
         ns.db.windows.ledger = nil
-        local acc = ns.LedgerWindow.AccuracyBandRows()
-        assert.are.equal(12, #acc[1].cells)                         -- with AP/EP % and SV/EV %
-        -- AP/EP % in percent of the expected profit (its size: it can be a loss); "-" where none.
-        local realAccuracy = ns.Ledger.Accuracy
-        local function vsExpected(cost, promised, sold)
-            ns.Ledger.Accuracy = function()
-                return { total = { n = 30, paid = cost, promised = promised, got = promised, sold = sold, units = 10,
-                    soldUnits = 10 }, bands = {}, mats = {} }
-            end
-            local cells = ns.LedgerWindow.AccuracyBandRows()[1].cells
-            ns.Ledger.Accuracy = realAccuracy
-            return cells[11], cells
-        end
-        local vs, cells = vsExpected(1000, 2000, 2500)              -- expected 1000, actual 1500
-        assert.are.equal("|cff40ff40+50%|r", vs)                    -- better than the forecast: green, signed
-        assert.are.equal("+" .. ns.Money(1000), cells[9]:match("^|cff40ff40(.*)|r$"))    -- Expected profit, green
-        assert.are.equal("+" .. ns.Money(1500), cells[10]:match("^|cff40ff40(.*)|r$"))  -- Actual profit: its +
-        assert.are.equal("|cffff4040-25%|r", (vsExpected(1000, 2000, 1750)))          -- actual 750: less, red
-        assert.are.equal("|cffff4040-100%|r", (vsExpected(1000, 800, 600)))           -- expected -200, actual -400
-        assert.are.equal("|cff808080-|r", (vsExpected(1000, 1000, 1500)))             -- nothing expected
-        assert.is_true(acc[2].open)
-        acc[2].onClick()                                            -- the Armor heading closes
-        assert.are.equal(2, #ns.LedgerWindow.AccuracyBandRows())
-        ns.LedgerWindow.AccuracyFilter().collapsed = {}
-        ns.LedgerWindow.AccuracyFilter().qualities[2] = nil         -- no uncommon: nothing left to compare
-        assert.are.equal(1, #ns.LedgerWindow.AccuracyBandRows())
-        ns.db.windows.ledger = nil
-        -- In the window: the By band table shows AP/EP %, after Actual profit, with the titles in order,
-        -- and its first column is wide enough for the indented quality heading ("Uncommon", not "Uncom...").
-        local realWidth = ns.Widgets.TextWidth
-        ns.Widgets.TextWidth = shownWidth
         ns.LedgerWindow.Show()
-        local frame = _G.SalvagerLedgerFrame
-        local frameW = 860
-        frame.GetWidth = function() return frameW end
-        -- The client keeps a resizable frame inside its resize bounds, SetWidth included.
-        local minW, maxW = 860, 860
-        frame.SetResizeBounds = function(_, lo, _, hi) minW, maxW = lo, hi or math.huge end
-        frame.SetWidth = function(_, w) frameW = math.max(minW, math.min(maxW, w)) end
-        local byBand = ns.LedgerWindow.salesParts[2]
-        byBand.GetWidth = function() return frameW - 24 end   -- anchored 12 px in from each side
-        byBand.GetHeight = function() return 300 end
-        local byMat = ns.LedgerWindow.salesParts[4]
-        byMat.GetWidth, byMat.GetHeight = byBand.GetWidth, byBand.GetHeight
-        local headW
-        byBand.headers[1].SetWidth = function(_, w) headW = w end
-        ns.LedgerWindow.view = "accuracy"
-        ns.LedgerWindow.Refresh()                             -- one refresh: the window fits at once
-        -- The quality heading: its indent, its open/close sign and its text fit the first column.
-        local uncommon
-        for r = 1, #byBand.rows do
-            local data = rawget(byBand.rows[r], "data")
-            if data and data.cells[1]:find("Uncommon", 1, true) then uncommon = byBand.rows[r] end
-        end
-        assert.is_table(uncommon)
-        local text = ns.Widgets.TextWidth(uncommon.data.cells[1])
-        assert.is_true(headW >= uncommon.data.indent + 22 + text)   -- indent, open/close sign (18 + 4), text
-        local at
-        local titles = {}
-        for i, h in ipairs(byBand.headers) do if h:IsShown() then titles[#titles + 1] = h:GetText() end
-            if h:IsShown() and h:GetText() == "AP/EP %" then at = i end end
-        assert.are.same({ "Band", "Disenchanted", "Paid", "Average value (EV)", "Disenchant value (DV)", "DV/EV %", "Sold value (SV)",
-            "SV/DV %", "Average profit (EP)", "Actual profit (AP)", "AP/EP %", "SV/EV %" }, titles)
-        -- The help of a comparison names both values in full.
-        assert.is_truthy(byBand.columns[8].help[2]:find("Sold value (SV) and Disenchant value (DV)", 1, true))
-        assert.is_number(at)                                  -- the title is drawn, inside the resize bounds
-        local total = ns.Ledger.Accuracy(ns.db.ledger, function() return true end).total
-        local cell = byBand.rows[1].cells[at]
-        assert.is_true(cell:IsShown())
-        local expected, actual = total.promised - total.paid, math.floor(total.sold + 0.5) - total.paid
-        local pct = math.floor((actual - expected) / math.abs(expected) * 100 + 0.5)
-        local tone = pct > 0 and "|cff40ff40" or pct < 0 and "|cffff4040" or ""
-        assert.are.equal(tone .. (pct > 0 and "+" or "") .. pct .. "%" .. (pct ~= 0 and "|r" or ""), cell:GetText())
-        local matTitles = {}
-        for _, h in ipairs(byMat.headers) do if h:IsShown() then matTitles[#matTitles + 1] = h:GetText() end end
-        assert.are.same({ "Material", "Units", "Disenchant value each (DV)", "Sold value each (SV)", "SV - DV",
-            "SV/DV %", "Units sold" }, matTitles)
+        assert.is_nil(ns.LedgerWindow.tabs.accuracy)
+        ns.LedgerWindow.ShowView("accuracy")                  -- (an old link to it: nothing happens)
+        assert.are_not.equal("accuracy", ns.LedgerWindow.view)
         -- At logout the layout of every window on show is written for the developer: the main window and the
-        -- Ledger with their regions, and the By band table as the client drew it.
+        -- Ledger with their regions.
         _G.SalvagerFrame:Show()
         wow.fire(ns, "PLAYER_LOGOUT")
         local layout = _G.SalvagerDB.layout
         assert.are.equal(ns.VERSION, layout.version)
         local main, ledger = layout.windows.main, layout.windows.ledger
         assert.is_true(main.shown and ledger.shown)
-        assert.are.equal("accuracy", ledger.view)
         assert.is_true(#main.regions > 10 and #ledger.regions > 10)
         assert.is_truthy(ledger.regions[1]:find("^ledger\tFrame\tSV"))
-        local bandList
-        for _, info in pairs(ledger.lists) do
-            if info.columns[10] == "Actual profit (AP)\t70" then bandList = info end
-        end
-        assert.is_table(bandList)
-        assert.are.equal(14, bandList.cells)          -- (Widgets.List makes 14 cells a row again: the Materials have 13)
-        assert.are.equal("AP/EP %\tS", bandList.headers[11]:match("^[^\t]*\t[^\t]*"))
         assert.is_true(layout.entries <= 2000 and layout.size <= 600 * 1024)
-        ns.Widgets.TextWidth = realWidth
-        assert.is_true(frameW > 860)                          -- wider than its bounds at build
-        frame.GetWidth, frame.SetWidth, frame.SetResizeBounds = nil, nil, nil
         ns.db.windows.ledger = nil
         local short, lines = ns.LedgerWindow.Summary()
         for _, word in ipairs({ "Bought", "Disenchanted", "Sold", "Profit" }) do
@@ -811,9 +729,8 @@ describe("Salvager window and options", function()
         for _, r in ipairs(limitRows) do if r.head then qualities[#qualities + 1] = r.cells[1] end end
         assert.are.equal(3, #qualities)                       -- Uncommon, Rare, Epic, even with only Uncommon scanned
         ns.LedgerWindow.Toggle()
-        assert.is_true(#ns.LedgerWindow.AccuracyBandRows() >= 1)
-        assert.is_true(#ns.LedgerWindow.AccuracyMaterialRows() >= 1)
-        for _, v in ipairs({ "purchases", "sales", "accuracy" }) do
+        assert.is_true(#ns.Reports.AccuracyRows() >= 1)
+        for _, v in ipairs({ "purchases", "sales" }) do
             ns.LedgerWindow.view = v
             ns.LedgerWindow.Refresh()
         end
@@ -925,7 +842,7 @@ describe("Salvager window and options", function()
         end
         ns.LimitsWindow.Show()
         ns.LimitsWindow.Refresh()
-        for _, v in ipairs({ "purchases", "sales", "accuracy" }) do
+        for _, v in ipairs({ "purchases", "sales" }) do
             ns.LedgerWindow.view = v
             ns.LedgerWindow.Refresh()
         end
@@ -1612,15 +1529,20 @@ describe("Salvager deals list", function()
         local a, b, c = deal(11, 500), deal(12, 501), deal(13, 502)
         ns.Scanner.deals = { a, b, c }
         local before = #(ns.db.ledger.purchases[5001] or {})
+        local bids = #env.ah.bids
         ns.Scanner.Buy(a)
-        ns.Scanner.Buy(b)                                  -- clicked before the first one came back
-        ns.Scanner.Buy(c)
+        ns.Scanner.Buy(b)                                  -- clicked before the first one came back: the click
+        assert.are.equal(bids + 1, #env.ah.bids)           -- settles, nothing sent (SDD 145a)
+        assert.is_falsy(b.pending)
         assert.is_true(ns.Scanner.Buying())
         ns.Queue.Add({ commodity = 11083, onResult = function() end, onFail = function() end })
         wow.tick(ns, 0.5)
         assert.is_nil(ns.Queue.current)                    -- searches wait for the purchases
         wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", 11)
+        ns.Scanner.Buy(b)                                  -- answered: the next click buys
         wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", 12)
+        ns.Scanner.Buy(c)
+        assert.are.equal(bids + 3, #env.ah.bids)
         wow.fire(ns, "AUCTION_HOUSE_SHOW_ERROR", 5)        -- the third was sold to someone else
         assert.are.equal(before + 2, #ns.db.ledger.purchases[5001])
         assert.is_false(c.pending)
@@ -1993,11 +1915,15 @@ describe("Salvager listings", function()
     it("splits the Sales view: open auctions, sold with the money to collect, and a history subtab", function()
         local listed, paid = ns.LedgerWindow.ListingRows(), ns.LedgerWindow.SoldRows(false)
         assert.are.equal(2, #listed)                               -- the two auctions still for sale
-        -- The sold one is booked as a sale as soon as it is seen, before its mail is taken.
-        assert.are.equal(1, #paid)
-        assert.is_truthy(paid[1].cells[1]:find("5x Soul Dust", 1, true))
-        assert.is_nil(paid[1].cells[2]:find("money due", 1, true))
-        assert.is_truthy(paid[1].cells[3]:find("%d+:%d%d"))        -- the time until its money, as a timer
+        -- The sold one is booked as a sale as soon as it is seen, before its mail is taken: the totals first, the
+        -- material's heading, the sale.
+        assert.are.equal(3, #paid)
+        assert.are.same({ true, true }, { paid[1].bold, paid[1].pinned })
+        assert.is_truthy(paid[2].cells[1]:find("Soul Dust", 1, true))
+        assert.is_true(paid[2].group)
+        assert.are.equal("5 units", paid[3].cells[1])
+        assert.is_nil(paid[3].cells[2]:find("money due", 1, true))
+        assert.is_truthy(paid[3].cells[3]:find("%d+:%d%d"))        -- the time until its money, as a timer
         local sale = ns.db.ledger.sales[1]
         assert.are.equal(5, sale.count)
         assert.are.equal(5, sale.unpaid)
@@ -2014,9 +1940,15 @@ describe("Salvager listings", function()
         ns.db.windows.ledger.salesTab = "history"
         ns.LedgerWindow.Refresh()
         ns.Ledger.SalePaid(ns.db.ledger, DUST, 5, 2400, 120, time())
-        local history = ns.LedgerWindow.SoldRows(true)
-        assert.is_truthy(history[1].cells[1]:find("5x Soul Dust", 1, true))
+        local history = require("spec.helper").saleRows(ns, true)
+        assert.are.equal("5 units", history[1].cells[1])
+        -- Collected: it stays in the Sold table for a while, "collected" in Time left (2026-11-29).
+        local stays = require("spec.helper").saleRows(ns, false)
+        assert.are.equal("collected", stays[1].cells[3])
+        local was = sale.paidAt
+        sale.paidAt = time() - ns.LedgerWindow.COLLECTED_SHOWN - 1
         assert.is_truthy(ns.LedgerWindow.SoldRows(false)[1].cells[1]:find("No sale is waiting", 1, true))
+        sale.paidAt = was
         sale.unpaid, sale.paidAt = 5, nil                          -- (back, for the tests that follow)
         ns.db.windows.ledger.salesTab = nil
         ns.LedgerWindow.Refresh()
@@ -2039,11 +1971,11 @@ describe("Salvager listings", function()
         end
         assert.is_truthy(listed.cells[2]:find("listed", 1, true))          -- not checked yet
         assert.is_nil(sold)                                                -- a sold auction is not an open one
-        sold = ns.LedgerWindow.SoldRows(false)[1]
-        assert.is_truthy(sold.cells[1]:find("5x", 1, true))
+        sold = require("spec.helper").saleRows(ns, false)[1]
+        assert.are.equal("5 units", sold.cells[1])
         assert.is_truthy(sold.cells[3]:find("%d+:%d%d"))                   -- a running timer, minutes:seconds
-        assert.is_nil(sold.cells[7]:find("not known", 1, true))            -- its cost: 5 x 3s
-        assert.is_truthy(sold.cells[7]:find("15", 1, true))
+        assert.is_nil(sold.cells[4]:find("not known", 1, true))            -- its cost: 5 x 3s
+        assert.is_truthy(sold.cells[4]:find("15", 1, true))
         assert.is_truthy(listed.cells[8]:find("35", 1, true))              -- 20 x 500 x 0.95 - 20 x 300 = 35s profit
     end)
 
@@ -2099,7 +2031,7 @@ describe("Salvager listings", function()
         ns.LedgerWindow.Show()
         local names = {}
         for _, t in ipairs(ns.LedgerWindow.bars.tabs.items) do names[#names + 1] = t:GetText() end
-        assert.are.same({ "Sales", "Purchases", "Accuracy" }, names)
+        assert.are.same({ "Sales", "Purchases" }, names)   -- (the Accuracy is a Reports tab, SDD 147)
         ns.Reports.Toggle()
         ns.LedgerWindow.Toggle()
     end)
@@ -2306,11 +2238,20 @@ describe("Salvager Buy Top", function()
         local rows = ns.UI.Rows("deals")
         assert.are.equal(HIGH, rows[1].itemID)               -- by Expected profit the helm comes first
         assert.is_true(ns.UI.buyTop:IsEnabled())
-        local tip = reason()
-        assert.is_truthy(tip:find("High Helm", 1, true))     -- the tooltip says what the click buys
+        -- (The gear above the button says what the click buys; the button has no tooltip, SDD 145f.)
+        assert.is_truthy(ns.UI.topItem.text:GetText():find("High Helm", 1, true))
+        -- Each click settles until its purchase is answered (SDD 145a): the auction house answers each one here.
+        local function answered()
+            wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", bid().id)
+            wow.tick(ns, 0.1)                                 -- (the window follows at its next tick)
+        end
         click(ns.UI.buyTop)
         assert.are.same({ id = 201, amount = pHigh }, bid())
         assert.is_true(ns.Scanner.Buying())                   -- the scan holds for the purchase, as for a row's Buy
+        local bids0 = #env.ah.bids
+        click(ns.UI.buyTop)                                   -- a click before its answer sends nothing
+        assert.are.equal(bids0, #env.ah.bids)
+        answered()
         -- By Return (a click on the Return title): the boots first; the pending helm is never bought twice.
         local area
         for _, fr in ipairs(env.frames) do if rawget(fr, "sortKey") == "return" then area = fr end end
@@ -2319,13 +2260,18 @@ describe("Salvager Buy Top", function()
         assert.are.equal(LOW, ns.UI.Rows("deals")[1].itemID)
         click(ns.UI.buyTop)
         assert.are.same({ id = 101, amount = 1 }, bid())
+        answered()
         click(ns.UI.buyTop)                                  -- the next one: the other boots
         assert.are.same({ id = 102, amount = 2 }, bid())
+        answered()
         click(ns.UI.buyTop)                                  -- then the other helm
         assert.are.same({ id = 202, amount = pHigh + 1 }, bid())
         ns.UI.Refresh()
-        assert.is_false(ns.UI.buyTop:IsEnabled())            -- all on their way
-        assert.is_truthy(reason():find("being bought", 1, true))
+        assert.is_false(ns.UI.buyTop:IsEnabled())            -- the last one on its way
+        answered()
+        ns.UI.Refresh()
+        assert.is_false(ns.UI.buyTop:IsEnabled())            -- all bought: the list is empty, said in red
+        assert.is_truthy(reason():find("empty", 1, true), reason())
         local bids = #env.ah.bids
         click(ns.UI.buyTop)
         assert.are.equal(bids, #env.ah.bids)
@@ -2346,7 +2292,7 @@ describe("Salvager Buy Top", function()
         assert.are.equal(0, #ns.Scanner.deals)
         ns.UI.Refresh()
         assert.is_false(ns.UI.buyTop:IsEnabled())
-        assert.is_truthy(reason():find("Gear list is empty", 1, true))
+        assert.is_truthy(reason():find("Scan List is empty", 1, true))
         wow.fire(ns, "AUCTION_HOUSE_CLOSED")
         assert.is_false(ns.UI.buyTop:IsEnabled())
         assert.is_truthy(reason():find("Open the auction house first", 1, true))
@@ -2417,18 +2363,19 @@ describe("Salvager Buy Top, the best single auction", function()
         assert.is_truthy(label():find("Alpha Boots", 1, true))   -- the label above the button: what it buys
         local shown
         _G.GameTooltip.SetHyperlink = function(_, l) shown = l end
-        ns.UI.topItem.scripts.OnEnter(ns.UI.topItem)              -- its hover: the item's own tooltip
-        assert.is_truthy(shown and shown:find("item:" .. A, 1, true))
+        ns.UI.topItem.scripts.OnEnter(ns.UI.topItem)              -- its hover: our tooltip, not the item's own
+        assert.is_nil(shown)
+        assert.is_truthy(table.concat(_G.GameTooltip.lines, "\n"):find("Alpha Boots", 1, true))
         ns.UI.topItem.scripts.OnLeave(ns.UI.topItem)
         local order = {}
         for _, want in ipairs({ { 301, "Beta Boots" }, { 401, "Alpha Boots" }, { 302, "Alpha Boots" }, { 303 } }) do
             click(ns.UI.buyTop)
             order[#order + 1] = bid()
+            wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", bid())   -- (each click settles until its answer)
             wow.tick(ns, 0.5)                                     -- the window's own refresh (all four within 3 s)
             if want[2] then assert.is_truthy(label():find(want[2], 1, true), label()) end
         end
         assert.are.same({ 301, 401, 302, 303 }, order)
-        assert.are.equal(A, ns.UI.Rows("deals")[1].itemID)        -- the list does not move
         ns.UI.Refresh()
         assert.is_false(ns.UI.buyTop:IsEnabled())
         assert.are.equal("", label())                             -- no deal: no label
@@ -2459,7 +2406,12 @@ describe("Salvager Buy Top, the best single auction", function()
         assert.is_true(R(byId[301]) > R(byId[501]) and R(byId[501]) > R(byId[302]) and R(byId[302]) > R(byId[303]))
         assert.is_true(byId[501].profit > byId[301].profit)       -- by Expected profit the helm would come first
         local order = {}
-        for _ = 1, 4 do click(ns.UI.buyTop) order[#order + 1] = bid() end
+        for _ = 1, 4 do
+            click(ns.UI.buyTop)
+            order[#order + 1] = bid()
+            wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", bid())   -- (each click settles until its answer)
+            wow.tick(ns, 0.1)
+        end
         assert.are.same({ 301, 501, 302, 303 }, order)
     end)
 
@@ -2508,7 +2460,7 @@ describe("Salvager column chooser", function()
     -- One band of uncommon armor, so By band has the total, the Armor and Uncommon headings and the band.
     local function accuracy()
         local band = { classID = 4, quality = 2, band = 30, n = 25, paid = 1000, promised = 2000, got = 1900,
-            sold = 2100, units = 10, soldUnits = 8 }
+            sold = 2100, units = 10, soldUnits = 8, lo = 1500, hi = 2500, el = 100, loss = 80, losers = 2 }
         local total = {}
         for k, v in pairs(band) do total[k] = v end
         return { total = total, bands = { band }, mats = { { id = 11083, units = 10, valued = 1000, soldUnits = 8,
@@ -2527,23 +2479,22 @@ describe("Salvager column chooser", function()
         ns.Widgets.TextWidth = shownWidth
     end
 
-    -- The Ledger on its Accuracy view, as wide as the client lets it be (its resize bounds).
+    -- The Reports on their Accuracy view (SDD 147), as wide as the client lets it be (its resize bounds).
     local function openAccuracy()
-        ns.LedgerWindow.Show()
-        local frame = _G.SalvagerLedgerFrame
-        frameW = 860
-        local minW, maxW = 860, 860
+        ns.Reports.Show()
+        local frame = _G.SalvagerReportsFrame
+        frameW = 1050
+        local minW, maxW = 1050, 1050
         frame.GetWidth = function() return frameW end
         frame.SetResizeBounds = function(_, lo, _, hi) minW, maxW = lo, hi or math.huge end
         frame.SetWidth = function(_, w) frameW = math.max(minW, math.min(maxW, w)) end
-        local byBand, byMat = ns.LedgerWindow.salesParts[2], ns.LedgerWindow.salesParts[4]
-        for _, l in ipairs({ byBand, byMat }) do
-            l.GetWidth = function() return frameW - 24 end
-            l.GetHeight = function() return 300 end
-        end
-        ns.LedgerWindow.view = "accuracy"
-        ns.LedgerWindow.Refresh()
-        return byBand, byMat
+        local byBand = ns.Reports.list
+        byBand.GetWidth = function() return frameW - 24 end
+        byBand.GetHeight = function() return 300 end
+        ns.Reports.range = "all"
+        ns.Reports.ShowView("accuracy")
+        ns.Reports.Refresh()
+        return byBand
     end
 
     local function shownTitles(list)
@@ -2615,9 +2566,9 @@ describe("Salvager column chooser", function()
         assert.is_false(check(mats.chooser, "Auction"):IsEnabled())
         mats.chooser:Click()
         ns.Materials.PutBack()
-        -- The Ledger's tables, each view.
-        local byBand, byMat = openAccuracy()
-        for _, l in ipairs({ byBand, byMat }) do assert.is_true(l.chooser:IsShown()) end
+        -- The Reports' Accuracy table, and the Ledger's tables, each view.
+        assert.is_true(openAccuracy().chooser:IsShown())
+        ns.LedgerWindow.Show()
         for _, v in ipairs({ "purchases", "sales" }) do
             ns.LedgerWindow.view = v
             ns.LedgerWindow.Refresh()
@@ -2626,13 +2577,12 @@ describe("Salvager column chooser", function()
         for _, m in ipairs(env.chat) do assert.is_nil(m:find("error", 1, true), m) end
     end)
 
-    it("hides SV/DV % in rows and headings, narrows the table, keeps the choice over a reload, and shows all again",
+    it("hides EDV/DV % in rows and headings, narrows the table, keeps the choice over a reload, and shows all again",
         function()
         load(nil)
-        local byBand, byMat = openAccuracy()
-        assert.are.same({ "Band", "Disenchanted", "Paid", "Average value (EV)", "Disenchant value (DV)", "DV/EV %",
-            "Sold value (SV)", "SV/DV %", "Average profit (EP)", "Actual profit (AP)", "AP/EP %", "SV/EV %" },
-            shownTitles(byBand))
+        local byBand = openAccuracy()
+        assert.are.same({ "Band", "Disenchanted", "APP", "Avg EDV: low - avg - high", "Avg DV", "EDV/DV %", "Avg EL",
+            "Avg AL", "EL/AL %", "Avg EP: low - avg - high", "Avg AP", "EP/AP %" }, shownTitles(byBand))
         local wide = byBand.neededWidth
         assert.is_number(wide)
         local chooser = byBand.chooser
@@ -2645,47 +2595,46 @@ describe("Salvager column chooser", function()
         assert.are.same({ true, false }, { first:GetChecked(), first:IsEnabled() })
         assert.is_truthy(first.reason:find("first column", 1, true))
         assert.is_false(chooser.showAll:IsEnabled())                -- nothing hidden yet
-        toggle(check(chooser, "SV/DV %"))
-        assert.is_nil(hasTitle(byBand, "SV/DV %"))
-        assert.is_number(hasTitle(byMat, "SV/DV %"))                -- By material keeps its own
+        toggle(check(chooser, "EDV/DV %"))
+        assert.is_nil(hasTitle(byBand, "EDV/DV %"))
         -- Its cells are gone from every row, the headings included; the next column moves into its place.
         local headings = 0
         for _, row in ipairs(byBand.rows) do
             local data = rawget(row, "data")
             if data then
-                assert.is_false(row.cells[8]:IsShown())
-                if data.group or data.head then headings = headings + 1 end
+                assert.is_false(row.cells[6]:IsShown())
+                if data.group or data.head or data.bold then headings = headings + 1 end
             end
         end
         assert.is_true(headings >= 3)                               -- All bands, Armor, Uncommon
         assert.is_true(byBand.neededWidth < wide)
         assert.is_true(chooser.showAll:IsEnabled())
-        assert.are.same({ ["SV/DV %"] = false }, _G.SalvagerDB.columns.accBands)
+        assert.are.same({ ["EDV/DV %"] = false }, _G.SalvagerDB.columns["reports.accuracy"])
         -- The first column stays even when the saved data says otherwise; unknown titles are ignored.
-        _G.SalvagerDB.columns.accBands.Band = false
-        _G.SalvagerDB.columns.accBands["Not a column"] = false
+        _G.SalvagerDB.columns["reports.accuracy"].Band = false
+        _G.SalvagerDB.columns["reports.accuracy"]["Not a column"] = false
         -- A reload: a new load with the same saved data.
         wow.fire(ns, "PLAYER_LOGOUT")
         local layout = _G.SalvagerDB.layout
-        assert.is_truthy(layout.hidden.accBands:find("SV/DV %", 1, true))
+        assert.is_truthy(layout.hidden["reports.accuracy"]:find("EDV/DV %", 1, true))
         local db = _G.SalvagerDB
         load(db)
         byBand = openAccuracy()
-        assert.is_nil(hasTitle(byBand, "SV/DV %"))
+        assert.is_nil(hasTitle(byBand, "EDV/DV %"))
         assert.are.equal(1, hasTitle(byBand, "Band"))
         assert.are.equal(11, #shownTitles(byBand))
         local listed
         wow.fire(ns, "PLAYER_LOGOUT")
-        for _, info in pairs(_G.SalvagerDB.layout.windows.ledger.lists) do
-            if info.set == "accBands" then listed = info end
+        for _, info in pairs(_G.SalvagerDB.layout.windows.reports.lists) do
+            if info.set == "reports.accuracy" then listed = info end
         end
         assert.is_table(listed)
-        assert.is_truthy(table.concat(listed.hidden, ","):find("SV/DV %", 1, true))
+        assert.is_truthy(table.concat(listed.hidden, ","):find("EDV/DV %", 1, true))
         -- Show all brings every column back.
         byBand.chooser:Click()
         byBand.chooser.showAll:Click()
         assert.are.equal(12, #shownTitles(byBand))
-        assert.is_nil(_G.SalvagerDB.columns.accBands)
+        assert.is_nil(_G.SalvagerDB.columns["reports.accuracy"])
         assert.is_true(byBand.chooser.menu:IsShown())
         for _, m in ipairs(env.chat) do assert.is_nil(m:find("error", 1, true), m) end
     end)
@@ -2972,27 +2921,22 @@ describe("Sessions and the statement in a simulated client", function()
         local seen = {}
         for _, r in ipairs(rows) do
             local plain = r.cells[1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-            if (r.indent or 0) == 0 and (plain == "Trading" or plain == "Gold not from trading"
-                or plain == "Check against your gold") then
-                assert.is_true(r.group, plain)                           -- a section heading, no amount
-                assert.are.equal("", r.cells[2])
+            -- A section: its heading holds its total (the user, 2026-11-29), bold, opening and closing.
+            if (r.indent or 0) == 0 and (plain == "Trading profit" or plain == "Gold not from trading"
+                or plain == "Total: how much richer you are" or plain == "Check against your gold: change in gold and mail"
+                or plain == "Explained by the records" or plain == "Not explained: none") then
+                assert.is_true(r.group, plain)
+                assert.is_true(r.bold, plain)                            -- totals are bold
+                assert.is_nil(r.rule, plain)                             -- no total row of its own
+                assert.are_not.equal("", r.cells[2], plain)
+                assert.is_boolean(r.open, plain)
+                assert.are.equal(0, r.indent or 0)
                 seen[plain] = true
             end
             if plain:find("^Sales, after the auction house cut") or plain:find("^Less gold at the start") then
                 assert.is_true((r.indent or 0) > 0, plain)               -- lines indented under their heading
             end
-            if plain == "Trading profit" or plain == "Change in gold and mail" or plain == "Explained by the records"
-                or plain == "Total gold not from trading" then
-                assert.are.equal("total", r.rule, plain)                 -- a subtotal: a rule over the amount
-                assert.is_true(r.bold, plain)                            -- totals are bold
-                assert.are.equal(0, r.indent or 0)                       -- at the heading's level
-                seen[plain] = true
-            end
-            if plain == "Total: how much richer you are" or plain == "Not explained: none" then
-                assert.are.equal("final", r.rule, plain)                 -- the bottom line: a double rule under it
-                assert.is_true(r.bold, plain)
-                seen[plain] = true
-            end
+            assert.are_not.equal("total", r.rule, plain)                 -- no total rows left
             assert.is_nil(plain:find("^="), plain)                       -- no "=" lines
             -- One sign rule: + came in, - went out, on every amount.
             local amount = r.cells[2]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
@@ -3009,14 +2953,21 @@ describe("Sessions and the statement in a simulated client", function()
             end
             if r.cells[1] ~= "" and not r.cells[1]:find("^|cff808080") then assert.is_table(r.tip, r.cells[1]) end
         end
-        for _, want in ipairs({ "Trading", "Gold not from trading", "Check against your gold", "Trading profit",
-            "Change in gold and mail", "Explained by the records", "Total gold not from trading",
-            "Total: how much richer you are", "Not explained: none" }) do
+        for _, want in ipairs({ "Trading profit", "Gold not from trading", "Total: how much richer you are",
+            "Check against your gold: change in gold and mail", "Explained by the records", "Not explained: none" }) do
             assert.is_true(seen[want], want)
         end
+        -- A heading closes: its lines go, its total stays.
+        local n, head = #rows, nil
+        for _, r in ipairs(rows) do if r.group and r.cells[1]:find("Trading profit", 1, true) then head = r end end
+        head.onClick()
+        local closed = ns.Reports.StatementRows()
+        assert.are.equal(n - 4, #closed)
+        assert.is_nil(labels(closed):find("Cost of what you sold", 1, true))
+        head.onClick()
         -- The heading says what it is, for which character and which time.
         assert.are.equal("Gold statement of Tester-Realm", rows[1].cells[1])
-        assert.is_truthy(rows[2].cells[1]:find("This session: %d%d%-%d%d %d%d:%d%d to now %(%d+ min%)"), rows[2].cells[1])
+        assert.is_truthy(rows[2].cells[1]:find("This session: %d%d%d%d%-%d%d%-%d%d %d%d:%d%d to now %(%d+ min%)"), rows[2].cells[1])
         -- A statement: the amount column as wide as its widest text (the stand-in measures 6 px a character) and
         -- flush with the table's right edge; the label column takes the rest.
         local real = ns.Widgets.TextWidth
@@ -3102,7 +3053,7 @@ describe("Sessions and the statement in a simulated client", function()
         -- No Sessions subtab: the Gold view has Statement and All gold changes; a session is a choice of the period.
         for _, fr in ipairs(env.frames) do assert.are_not.equal("Sessions", rawget(fr, "text")) end
         local name = ns.Reports.SessionName(ns.db.sessions.list[1])
-        assert.is_truthy(name:match("^%d%d%-%d%d %d%d:%d%d, %d+ min$"), name)
+        assert.is_truthy(name:match("^%d%d%d%d%-%d%d%-%d%d %d%d:%d%d, %d+ min$"), name)
         local keys = {}
         for _, o in ipairs(ns.Reports.PeriodOptions()) do keys[#keys + 1] = o[1] end
         assert.are.same({ "session", "s:1700000000", "24h", "7d", "30d", "all" }, keys)
@@ -3197,7 +3148,7 @@ describe("Salvager control hierarchy (UI.md Controls)", function()
         ns.UI.Show()
         for _, v in ipairs({ "deals", "materials" }) do ns.UI.view = v ns.UI.Refresh() end
         ns.LedgerWindow.Show()
-        for _, v in ipairs({ "sales", "purchases", "accuracy" }) do
+        for _, v in ipairs({ "sales", "purchases" }) do
             ns.LedgerWindow.view = v
             ns.LedgerWindow.Refresh()
         end
@@ -3294,10 +3245,14 @@ describe("Salvager control hierarchy (UI.md Controls)", function()
         L.Refresh()
         local b = L.bars
         assert.is_true(b.tabs.top < b.purchases.top and b.purchases.top < b.purchaseFilters.top)
-        L.view = "accuracy"
-        L.Refresh()
-        assert.is_true(b.tabs.top < b.accuracyFilters.top)
-        assert.are.equal(b.purchases.top, b.accuracyFilters.top)   -- no subtabs: right under the tabs
+        -- The Reports' Accuracy: no subtabs, its filter row right under the tabs, the Salvager check box in it.
+        ns.Reports.Show()
+        ns.Reports.ShowView("accuracy")
+        local rb = ns.Reports.bars
+        assert.is_true(rb.tabs.top < rb.filters.top)
+        assert.is_true(ns.Reports.accCheck:IsShown())
+        ns.Reports.ShowView("gold")
+        assert.is_false(ns.Reports.accCheck:IsShown())
         -- The main window: tabs, then the Deals view's settings or the Materials view's filter row.
         assert.are.equal(24, ns.UI.tabBar.top)
         assert.is_true(ns.UI.materialsBar.top > ns.UI.tabBar.top)
@@ -3398,9 +3353,6 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         assert.are.equal(b[2], b[1].points[1][2])
         assert.are.equal(b[3], b[2].points[1][2])
         assert.are.equal("Buy Top", ns.UI.buyTop:GetText())
-        ns.UI.buyTop.scripts.OnEnter(ns.UI.buyTop)
-        assert.are.equal("Buy Top", _G.GameTooltip.lines[1])
-        ns.UI.buyTop.scripts.OnLeave(ns.UI.buyTop)
         -- The help in chat says gear, not items.
         local before = #env.chat
         SlashCmdList.SALVAGER("help")
@@ -3442,8 +3394,10 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
             "Avg return per day = ", "Rule: documented" }) do
             assert.is_truthy(fromTop:find(want, 1, true), want)
         end
-        -- The row's tooltip is the same; each ends with the hint of its click.
-        assert.are.equal((fromTop:gsub("\n[^\n]*$", "")), (fromRow:gsub("\n[^\n]*$", "")))
+        -- The row's deal lines are the same (the gear above Buy Top says first why it is the one, SDD 145f); each
+        -- ends with the hint of its click.
+        local body = fromRow:gsub("\n[^\n]*$", ""):gsub("^[^\n]*\n", "")
+        assert.is_truthy(fromTop:find(body, 1, true), fromTop)
         assert.is_truthy(fromRow:find("Click: open or close the group", 1, true))
         assert.is_truthy(fromTop:find("Click: Gear Details", 1, true))
         -- The profit range and the average return with their sign: green when they gain (UI.md Tables 7).
@@ -3545,7 +3499,7 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", 301)
         g.Refresh()
         assert.are.equal(301, g.deal.auctionID)
-        assert.is_truthy(g.BuyReason(nil):find("no longer in the Gear list", 1, true))
+        assert.is_truthy(g.BuyReason(nil):find("no longer in the Scan List", 1, true))
         assert.is_false(g.buyButton:IsEnabled())
         local names = {}
         for _, n in ipairs(_G.UISpecialFrames) do names[n] = true end
@@ -3555,14 +3509,14 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         ns.Queue.Clear()
     end)
 
-    it("has the Reports tabs Gold, Gear, Materials, Competition, Odds, Camp; Gear has Bands then History; an old Items view "
+    it("has the Reports tabs Gold, Gear, Materials, Competition, Odds, Accuracy; Gear has Bands then History; an old Items view "
         .. "moves over", function()
         ns.db.windows.reports = { view = "items" }                           -- saved by 0.3.128: the Items tab
         ns.Reports.Show()
         assert.are.same({ "gear", "history" }, { ns.Reports.view, ns.Reports.gearTab })
         local names = {}
         for _, t in ipairs(ns.Reports.bars.tabs.items) do names[#names + 1] = t:GetText() end
-        assert.are.same({ "Gold", "Gear", "Materials", "Competition", "Odds", "Camp" }, names)
+        assert.are.same({ "Gold", "Gear", "Materials", "Competition", "Odds", "Accuracy" }, names)
         names = {}
         for _, t in ipairs(ns.Reports.bars.gear.items) do names[#names + 1] = t:GetText() end
         assert.are.same({ "Bands", "History" }, names)

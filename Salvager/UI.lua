@@ -56,6 +56,7 @@ local VIEWS = {
     materials = {
         id = "materials",   -- (the same set as the Materials window's list: one choice for both)
         icon = true,
+        titleOverIcon = true,   -- (its help is at the filter row's right end, as in the Materials window)
         actionTitle = "Auction",   -- (its Sell buttons, the Salvager Auction window, SDD 132g; as Materials.ACTION_TITLE)
         ahTab = "sell",
         header = { "Material", "Price", "Age", "Bags", "Listed", "Sold", "Avg cost", "Break-even", "Profit",
@@ -234,6 +235,8 @@ function UI.SetStatus(changed)
 end
 
 function statusText()
+    -- (The Materials tab's status is the Materials window's: the tab looks as its pop-out.)
+    if UI.view == "materials" then return ns.Materials.StatusText() end
     local parts = {}
     if ns.Prices.scanning then parts[#parts + 1] = string.format("Materials %d/%d", ns.Prices.done, ns.Prices.total) end
     local s = ns.Scanner
@@ -245,6 +248,13 @@ function statusText()
     elseif s.state == "idle" and not ns.Prices.scanning and ns.Live.Status() then parts[#parts + 1] = ns.Live.Status()
     end
     if s.paused then table.insert(parts, 1, "|cffffd100Paused|r") end
+    -- While Play scans in the background: how many auctions can be bought now (ForeverForge Auction's count, SDD 145).
+    -- ("Live: 12 deals waiting" says it already.)
+    if s.auto and UI.view == "deals" and not (ns.Live.Waiting() and s.state == "idle") then
+        local n = 0
+        for _, d in ipairs(s.deals) do if not d.pending then n = n + 1 end end
+        if n > 0 then parts[#parts + 1] = string.format("%d ready to buy", n) end
+    end
     if #parts == 0 then parts[1] = ns.Queue.open and (s.auto and "Waiting for the next scan" or "Ready")
         or "Auction house closed" end
     return table.concat(parts, "  ·  ")
@@ -306,7 +316,7 @@ local function topDeal()
     if not ns.Queue.open then return nil, "Open the auction house first." end
     if #ns.Scanner.deals == 0 then
         if not ns.Scanner.summary then return nil, "No gear scan yet: click Play, or Scan once: Gear." end
-        return nil, "The Gear list is empty: the next scan fills it."
+        return nil, "The Scan List is empty: the next scan fills it."
     end
     local money = GetMoney() or 0
     local best, affordable
@@ -351,9 +361,12 @@ local function helpLines()
         "Click such a row to open or close it (the arrow shows which); it stays as you left it.",
         "Click an auction's row to see its Gear details: every outcome of one disenchant, your history with it.",
         "Buy needs one click per auction. After a purchase that gear is searched again.",
-        "A Buy that is on buys with one click. It is off for the moment the auction house answers a request (your last "
-            .. "purchase or the scan) and comes back by itself.",
-        "For a second after each Buy click the scan sends nothing, so a quick next click finds the auction house free.",
+        "Buy stays on while the scan runs. After a click it is off once, until your purchase is answered, and then on "
+            .. "again.",
+        "A click in the moment the auction house still answers a request of the scan sends nothing (the game would lose "
+            .. "the purchase): Buy shows ... for that moment, the scan waits, and your next click buys.",
+        "A click on a gear's row (or on the gear above Buy Top) stops the auto scan and searches that gear again. Play "
+            .. "continues the scan.",
         string.format("Each scan searches and shows the top %d gear candidates, the best by the sort first (Show top, in the "
             .. "Scan settings).",
             ns.db.settings.maxChecks),
@@ -456,11 +469,13 @@ local function layout(view, data)
         row:SetPoint("TOPLEFT", UI.list, "TOPLEFT", 0, -r * ROW_H - top)
         row:SetPoint("RIGHT", UI.list, "RIGHT", 0, 0)
     end
+    -- (A view whose help is in its filter row has its first title over the icons, as the Materials window's list.)
+    UI.titleShift = view.titleOverIcon and (x - 4) or 0
     for i = 1, MAX_COLS do
         local col = view.cols[i]
         xs[i] = x
         headers[i]:ClearAllPoints()
-        headers[i]:SetPoint("TOPLEFT", headers[i]:GetParent(), "TOPLEFT", x, -top)
+        headers[i]:SetPoint("TOPLEFT", headers[i]:GetParent(), "TOPLEFT", x - (i == 1 and UI.titleShift or 0), -top)
         for _, row in ipairs(rows) do
             row.cells[i]:ClearAllPoints()
             row.cells[i]:SetPoint("LEFT", row, "LEFT", x, 0)
@@ -549,24 +564,22 @@ function UI.UpdatePlay()
     end
 end
 
---- What a Buy button (a row's, Buy Top, Gear Details) shows for the auction it buys (SDD 105): "Buy"; "..." and off
---- while the purchase is on its way or waits for the auction house (the reason in `b.reason`); "Buy now", lit, when
---- the auction house is ready for the click a waiting purchase needs.
+--- What a Buy button (a row's, Buy Top, Gear Details) shows for the auction it buys (SDD 105, 143): "Buy", lit,
+--- whatever the scan sends; "..." and off while this auction is being bought or its search for a click is out; off
+--- (its name kept) while the player's last click settles (Scanner.BuyBusy). The reason in `b.reason`.
 function UI.BuyLook(b, d, label)
-    -- A Buy that is on always buys with one click (0.4.0, the user): it is off for the fraction of a second the
-    -- auction house is answering a request (the last purchase or a scan's), and lights again by itself.
-    local busy = d and ns.Queue.open and not ns.Scanner.Ready()
+    -- A Buy follows the player's own clicks only, never the background scan (the user, 2026-11-29: "Buy is never
+    -- visually disabled by background scanning"): after a click it is off once and on again once, when it is stable.
+    local settle = d and ns.Queue.open and ns.Scanner.BuyBusy() or nil
     local why = not d and "Every auction of this row is being bought." or d.pending and "This auction is being bought."
         or d.wait == "search" and "Searching this gear again first (a scan browse came after its search): Buy comes "
             .. "back in a moment."
-        or busy and "The auction house is answering a request (your last purchase or the scan): Buy comes back in a "
-            .. "moment by itself." or nil
+        or settle
     b:SetEnabled(why == nil)
     -- (Each why here is a purchase or a request on its way, which ends by itself: the button is off, and its tooltip
     -- says nothing in red, the user 2026-11-29.)
     b.reason, b.quiet = why, why ~= nil or nil
-    -- ("..." while the last purchase is answered; the name stays for a scan's request, a fraction of a second.)
-    b:SetText((why and (not busy or ns.Scanner.PurchaseOut())) and "..." or label)
+    b:SetText((d and (d.pending or d.wait)) and "..." or label)
     b:UnlockHighlight()
 end
 
@@ -625,46 +638,50 @@ function UI.RangeTooltip(owner, d)
     GameTooltip:Show()
 end
 
---- The "Buy Top" button's tooltip: what the click buys now, or why it is off.
-local function buyTopTooltip(self)
-    local d, why, skipped = topDeal()
+--- The tooltip of the gear above "Buy Top" (the user, 2026-11-29: the Buy Top button has none; its gear shows ours,
+--- not the game's item tooltip): the gear the next click buys, why it is the one, and its deal lines.
+local function topItemTooltip(self)
+    local d, _, skipped = topDeal()
+    d = d or self.deal
+    if not d then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText("Buy Top", 1, 1, 1)
-    if d and (d.wait or (not d.pending and ns.Scanner.BuyBusy())) then
-        -- (A purchase or a request on its way, the fast clicks' every click: off, back by itself; the gear the next
-        -- click buys, and no red line, the user 2026-11-29.)
-        GameTooltip:AddLine(d.link or dealName(d), 1, 1, 1)
-        UI.AddDealLines(GameTooltip, d)
-    elseif d then
-        W.AddHelp(GameTooltip, nil, "Buys the auction with the highest " .. (byReturn() and "average return" or "average profit")
-            .. " in the Gear tab (the sort), from any row. Each click buys the next best one.")
-        if skipped then
-            GameTooltip:AddLine(string.format("The best one, %s (%s), is skipped: not enough gold.", dealName(skipped),
-                ns.Money(skipped.buyout)), 1, 0.3, 0.3, true)
-        end
-        GameTooltip:AddLine(d.link or dealName(d), 1, 1, 1)
-        UI.AddDealLines(GameTooltip, d)
-    else
-        GameTooltip:AddLine(why, 1, 0.3, 0.3, true)
+    GameTooltip:SetText(d.link or dealName(d), 1, 1, 1)
+    W.AddHelp(GameTooltip, nil, "Buy Top buys this one: the auction with the highest " .. (byReturn() and "average return"
+        or "average profit") .. " in the Gear tab (the sort), from any row. Each click buys the next best one.")
+    if skipped then
+        GameTooltip:AddLine(string.format("The best one, %s (%s), is skipped: not enough gold.", dealName(skipped),
+            ns.Money(skipped.buyout)), 1, 0.3, 0.3, true)
     end
+    UI.AddDealLines(GameTooltip, d)
+    GameTooltip:AddLine("Click: Gear Details" .. (ns.Scanner.auto and " (the auto scan stops; Play continues it)" or ""),
+        0.5, 0.8, 1, true)
     GameTooltip:Show()
 end
 
---- The "Buy Top" button: on while there is a deal to buy; its tooltip follows the list while it shows.
+--- The "Buy Top" button's tooltip: none while it can buy (its gear's is on the name above it); while it is off for a
+--- reason that does not end by itself (no deal, no gold, the auction house closed), that reason (UI.md Actions 3).
+local function buyTopTooltip(self)
+    local reason = rawget(self, "reason")
+    if self:IsEnabled() or not reason or rawget(self, "quiet") then GameTooltip:Hide() return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText("Buy Top", 1, 1, 1)
+    GameTooltip:AddLine(reason, 1, 0.3, 0.3, true)
+    GameTooltip:Show()
+end
+
+--- The "Buy Top" button: on while there is a deal to buy, whatever the scan does (SDD 145); off with "..." once
+--- after each click until it settles.
 local function updateBuyTop()
     local d, why = topDeal()
     UI.BuyLook(buyTop, d, "Buy Top")
-    if not d then buyTop.reason = why buyTop:SetText("Buy Top") end
-    -- The auction house is busy (mostly: still answering the last purchase): a click now would lose the purchase,
-    -- so Buy Top is off with the reason until it is ready (its name stays), and a click meanwhile does nothing.
-    local busy = d and not d.pending and not d.wait and ns.Scanner.BuyBusy()
-    if busy then
-        buyTop:SetEnabled(false)
-        buyTop.reason = busy
-        -- ("..." until the last purchase is answered, the user 2026-11-29; a scan's request keeps the name.)
-        buyTop:SetText(ns.Scanner.PurchaseOut() and "..." or "Buy Top")
-        buyTop:UnlockHighlight()
+    if not d then
+        -- (The last ones on their way: that ends by itself, no red line.)
+        local out = ns.Scanner.PurchaseOut()
+        buyTop.reason, buyTop.quiet = why, out or nil
+        buyTop:SetText(out and "..." or "Buy Top")
     end
+    -- (The player's last click settles: "...", the fast clicks' every click, the user 2026-11-29.)
+    if d and rawget(buyTop, "quiet") then buyTop:SetText("...") end
     -- Above the button: the gear the next click buys, as wide as its name. Nothing when the button is off: the
     -- reason is in its tooltip.
     topItem.link = d and (d.link or ("item:" .. d.itemID)) or nil
@@ -676,16 +693,17 @@ local function updateBuyTop()
     local w = math.max(1, tw + 2)   -- (as wide as its name, never cut: the footer's texts wrap in what is left)
     topItem.text:SetWidth(w)
     topItem:SetWidth(w + (icon and 17 or 0))   -- the icon (14) and its gap (3)
-    topItem:SetShown(d ~= nil)
+    topItem:SetShown(d ~= nil and UI.view ~= "materials")
     if buyTop.hover then buyTopTooltip(buyTop) end
+    if topItem.hover and d then topItemTooltip(topItem) end
 end
 
 --- The footer's two texts wrap in the room left of the status (and its spinner) and the gear Buy Top buys; the list
 --- ends above their lines. @return number  the list's bottom (px above the window's bottom)
 local function layoutFooter()
+    -- (The status is on the row of buttons, at its left end: only the gear Buy Top buys is at the texts' right.)
     local right = 0
-    if (status:GetText() or "") ~= "" then right = (tonumber((status:GetWidth())) or 0) + 24 end
-    if topItem:IsShown() then right = math.max(right, tonumber((topItem:GetWidth())) or 0) end
+    if topItem:IsShown() then right = tonumber((topItem:GetWidth())) or 0 end
     local w = math.max(120, (tonumber((f:GetWidth())) or 0) - 14 - 24 - 16 - right)
     local h = 0
     for _, fs in ipairs({ footer2, footer }) do
@@ -695,6 +713,9 @@ local function layoutFooter()
         fs:SetHeight(math.max(1, fh))
         h = h + fh
     end
+    -- (The status is on the row of buttons now: the list ends right over it, as the Materials window's, unless the
+    -- gear Buy Top buys or the texts need the room.)
+    if UI.view == "materials" and h == 0 then return 40 end
     return math.max(LIST_BOTTOM, 36 + h + 4)
 end
 
@@ -712,7 +733,7 @@ local popTab
 local UI_KEYS = { "list", "bar", "offset", "view", "listBottom", "textNeed", "tableNeed", "leastHeight", "leastWidth",
     "fitReadouts", "scanButtons", "footerBar", "tabBar", "materialsBar", "salvagerBar", "listArea", "playButton", "gold",
     "bags", "buyTop", "topItem", "footerLines", "columnsButton", "headers", "actionHeader", "rows", "optionsButton",
-    "minimizeButton", "shownView" }
+    "minimizeButton", "shownView", "status", "materialsFooter" }
 local inst = W.Instances(function(t)
     t.f, t.rows, t.headers, t.status, t.footer, t.minProfit, t.playButton, t.gearChoice, t.tabs = f, rows, headers,
         status, footer, minProfit, playButton, gearChoice, tabs
@@ -726,7 +747,7 @@ local inst = W.Instances(function(t)
         footer2, bags, P, groupTitles, dividers, titleBand, ROWS
     t.ui = t.ui or {}
     for _, k in ipairs(UI_KEYS) do t.ui[k] = UI[k] end
-    t.scanButton, t.statement = ns.SalvagerTab.scanButton, ns.SalvagerTab.statement
+    t.scanButton, t.statement, t.profit = ns.SalvagerTab.scanButton, ns.SalvagerTab.statement, ns.SalvagerTab.profit
 end, function(t)
     f, rows, headers, status, footer, minProfit, playButton, gearChoice, tabs = t.f, t.rows, t.headers,
         t.status, t.footer, t.minProfit, t.playButton, t.gearChoice, t.tabs
@@ -742,7 +763,7 @@ end, function(t)
     for _, k in ipairs(UI_KEYS) do UI[k] = ui[k] end
     if UI.view == nil then UI.view = "deals" end
     if UI.offset == nil then UI.offset = 0 end
-    ns.SalvagerTab.scanButton, ns.SalvagerTab.statement = t.scanButton, t.statement
+    ns.SalvagerTab.scanButton, ns.SalvagerTab.statement, ns.SalvagerTab.profit = t.scanButton, t.statement, t.profit
     popTab = t.tab
 end)
 UI.instances = inst
@@ -788,24 +809,41 @@ function draw()
     local filtered = materials or salvager   -- (a filter row under the tabs, not the settings block)
     P.settingsBox:SetShown(not filtered)
     P.materialsBar:SetShown(materials)
+    -- The footer per tab: Play only on Gear (the user, 2026-11-29); the Materials tab has the Materials window's
+    -- footer (its scans), no gold, bags or Buy Top.
+    for _, x in ipairs({ gold, bags, buyTop }) do x:SetShown(not materials) end
+    playButton:SetShown(UI.view == "deals")
+    P.materialsFooter:SetShown(materials)
+    helpButton:SetShown(not materials)
+    -- (The bag space next to Play, or to Buy Top where Play is not shown.)
+    bags:ClearAllPoints()
+    bags:SetPoint("RIGHT", UI.view == "deals" and playButton or buyTop, "LEFT", -12, 0)
     P.salvagerBar:SetShown(salvager)
     P.statement:SetShown(salvager)
+    P.profit:SetShown(salvager)
     local insetTop = (filtered and (FILTERS_TOP + W.BAR_H.filters + 4) or (SETTINGS_TOP + SETTINGS_H + 6)) - shift()
     P.inset:ClearAllPoints()
     P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -insetTop)
     if salvager then
-        -- The items' table as tall as its rows; the statement under it takes the rest (it scrolls when short).
+        -- The items' table as tall as its rows; under it Craft Cost as tall as its rows, then Craft Profit taking
+        -- the rest (it scrolls when short). A closed one is its title band only.
         local n = #ns.SalvagerTab.Items()
         local h = ROW_H * (n + 1) + 6
         P.inset:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -10, -(insetTop + h))
-        P.statement:ClearAllPoints()
-        P.statement:SetPoint("TOPLEFT", P.inset, "BOTTOMLEFT", 0, -6)
-        P.statement:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
         ns.SalvagerTab.UpdateScan()
-        local lines = ns.SalvagerTab.RefreshStatement()
-        -- (Tall enough for the whole statement: its least height, Layout 6; the other tabs keep MIN_H.)
-        UI.leastHeight = math.min(math.floor(UIParent:GetHeight()), insetTop + h + 6 + (#lines + 1) * 22 + 6
-            + (UI.listBottom or LIST_BOTTOM))
+        local costH
+        local st = ns.SalvagerTab.RefreshStatement(function(x)
+            costH = (#x.cost.rows + 1) * 22 + 4
+            P.statement:ClearAllPoints()
+            P.statement:SetPoint("TOPLEFT", P.inset, "BOTTOMLEFT", 0, -6)
+            P.statement:SetPoint("BOTTOMRIGHT", P.inset, "BOTTOMRIGHT", 0, -(6 + costH))
+            P.profit:ClearAllPoints()
+            P.profit:SetPoint("TOPLEFT", P.statement, "BOTTOMLEFT", 0, -6)
+            P.profit:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
+        end)
+        -- (Tall enough for both whole insets: its least height, Layout 6; the other tabs keep MIN_H.)
+        UI.leastHeight = math.min(math.floor(UIParent:GetHeight()), insetTop + h + 6 + costH + 6
+            + (#st.profit.rows + 1) * 22 + 4 + (UI.listBottom or LIST_BOTTOM))
     else
         UI.leastHeight = nil
         P.inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
@@ -831,7 +869,9 @@ function draw()
         -- and the Gear view's settings, measured; or the table's columns; nothing else.)
         local least = W.ControlsWidth(f)
         UI.leastWidth = least
-        local stmt = salvager and tonumber(rawget(P.statement, "neededWidth"))
+        local stmt = salvager and math.max(tonumber(rawget(P.statement, "neededWidth")) or 0,
+            tonumber(rawget(P.profit, "neededWidth")) or 0)
+        if stmt == 0 then stmt = nil end
         local want = math.min(math.floor(W.ScreenWidth()),
             math.max(least, UI.tableNeed and math.ceil(UI.tableNeed + 4 + LIST_MARGIN) or least,
                 stmt and math.ceil(stmt + P.statement.margin) or 0))
@@ -850,14 +890,14 @@ function draw()
             f:SetHeight(minH)
             UI.fitting = false
             ROWS = fitRows()
-            if salvager then P.statement:Refresh() end
+            if salvager then P.statement:Refresh() P.profit:Refresh() end
         end
         if math.abs((tonumber((f:GetWidth())) or 0) - want) >= 1 then
             UI.fitting = true
             f:SetWidth(want)
             UI.fitting = false
             w = layout(view, data)
-            if salvager then P.statement:Refresh() end
+            if salvager then P.statement:Refresh() P.profit:Refresh() end
         end
     end
     UI.offset = math.max(0, math.min(UI.offset, #data - ROWS))
@@ -869,7 +909,7 @@ function draw()
         local col = view.cols[i] and colShown(view, i) and view.cols[i]
         if col then
             local title = shownTitle(view, i, view.header[i] or "")
-            h:SetWidth(w[i]) h:SetJustifyH(col[2]) h:SetText(title) h:Show()
+            h:SetWidth(w[i] + (i == 1 and UI.titleShift or 0)) h:SetJustifyH(col[2]) h:SetText(title) h:Show()
         else
             h:Hide()
         end
@@ -971,7 +1011,7 @@ function draw()
     end
     -- The self-check (SDD 120): no wider than the content, normal gaps.
     if not UI.fitting then
-        W.CheckLayout(f, salvager and { UI.mainTable, P.statement } or { UI.mainTable }, UI.view)
+        W.CheckLayout(f, salvager and { UI.mainTable, P.statement, P.profit } or { UI.mainTable }, UI.view)
     end
 end
 
@@ -1084,7 +1124,7 @@ local function placeMain()
         title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         title:SetPoint("TOP", f, "TOP", 0, -5)
     end
-    title:SetText("Salvager")
+    title:SetText("Salvager Scan")
     W.TitleVersion(f, title, MIN_W)
     tinsert(UISpecialFrames, "SalvagerFrame")
 end
@@ -1364,7 +1404,7 @@ local function buildSettings()
     local checksLabel = W.Label(box, "Show top", "GameFontHighlightSmall")
     checksLabel:SetPoint("RIGHT", maxChecks, "LEFT", -8, 0)
         W.HelpArea(box, checksLabel, "Show top", "How many of the best gear candidates each scan searches and shows (the best "
-        .. "by the sort first). Each one is one auction house search (about 0.7 s), and the Gear list holds at most this many.")
+        .. "by the sort first). Each one is one auction house search (about 0.7 s), and the Scan List holds at most this many.")
         -- Left of Show top (the row with room): the Arcane Salvager's bonus in the buy prices, a setting of the scan
     -- (UI.md Controls 10; it left the Options, Layout 1, and replaced the footer's "Arcane Salvager bonus included",
     -- 0.4.0).
@@ -1486,7 +1526,10 @@ local function build(host)
     buyTop = W.Button(P.footerBar, "Buy Top", 80, own(function(self)
         if not (f:IsVisible() and self:IsEnabled()) then return end
         local d = topDeal()
-        if d and not d.wait then ns.Scanner.Buy(d, true) end
+        if d and not d.wait then
+            ns.Scanner.Buy(d, true)
+            updateBuyTop()   -- (the click's "..." at once, not at the next refresh)
+        end
     end), nil, not host and "SalvagerBuyTopButton" or nil)
     P.footerBar:AddRight(buyTop, 80)
     P.footerBar:AddRight(playButton, 24, 12)
@@ -1551,28 +1594,41 @@ local function build(host)
     topItem.icon:SetSize(14, 14)
     topItem.icon:SetPoint("RIGHT", topItem.text, "LEFT", -3, 0)
     topItem:SetWidth(1)   -- set from the text in updateBuyTop (anchoring it to its own icon is a loop the client refuses)
-    -- Its hover: the game's tooltip of the gear, then the same deal lines as its Gear row (UI.AddDealLines); a
-    -- click opens its Gear Details, as a click on its row does.
-    topItem:SetScript("OnEnter", function(self)
-        if not self.link then return end
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetHyperlink(self.link)
-        if self.deal then UI.AddDealLines(GameTooltip, self.deal) end
-        GameTooltip:AddLine("Click: Gear Details", 0.5, 0.8, 1)
-        GameTooltip:Show()
+    -- Its hover: our tooltip of what Buy Top buys (topItemTooltip: the deal lines of its Gear row, never the game's
+    -- item tooltip, the user 2026-11-29); a click selects it, as a click on its row does (Scanner.Select).
+    topItem:SetScript("OnEnter", own(function(self)
+        self.hover = true
+        topItemTooltip(self)
+    end))
+    topItem:SetScript("OnClick", own(function(self)
+        if self.deal then
+            ns.Scanner.Select(self.deal)
+            ns.GearWindow.Open(self.deal)
+        end
+    end))
+    topItem:SetScript("OnLeave", function(self)
+        self.hover = false
+        GameTooltip:Hide()
     end)
-    topItem:SetScript("OnClick", function(self)
-        if self.deal then ns.GearWindow.Open(self.deal) end
-    end)
-    topItem:SetScript("OnLeave", function() GameTooltip:Hide() end)
     UI.topItem = topItem
-    -- The upper line of text, at the right: what the addon is doing now (the spinner before it). (The gold is in the
-    -- row of buttons, left of Play.)
+    -- What the addon is doing now ("Live: ..."), at the left end of the footer's row of buttons, the spinner after it
+    -- (the user, 2026-11-29: the Live label and its info at the left; the Materials window has its status there too).
     status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    status:SetPoint("RIGHT", f, "BOTTOMRIGHT", -24, 58)
-    status:SetJustifyH("RIGHT")
+    status:SetPoint("LEFT", P.footerBar, "LEFT", 2, 0)
+    status:SetJustifyH("LEFT")
     status:SetWordWrap(false)
-    spinner:SetPoint("RIGHT", status, "LEFT", -6, 0)
+    spinner:SetPoint("LEFT", status, "RIGHT", 6, 0)
+    P.footerBar:Track(status, "L")
+    UI.status = status   -- (the specs read it)
+    -- The Materials tab's footer, as the Materials window's (its pop-out): the status at the left, Scan owned and Scan
+    -- materials at the right; no gold, bags, Play or Buy Top there (the user, 2026-11-29: the tab looks as the window).
+    P.materialsFooter = W.Bar(f, "footer"):PlaceBottom(6, 10, 24)
+    P.materialsFooter:AddRight(ns.Materials.ScanAllButton(P.materialsFooter), 115)
+    scanOwned = ns.Materials.ScanOwnedButton(P.materialsFooter)
+    P.materialsFooter:AddRight(scanOwned, 96)
+    P.materialsFooter:Track(status, "L")
+    P.materialsFooter:Hide()
+    UI.materialsFooter = P.materialsFooter
 
     buildSettings()
 
@@ -1604,9 +1660,10 @@ local function build(host)
     UI.materialsBar = P.materialsBar
     materialsOnly = ns.Materials.DataOnlyCheck(P.materialsBar)
     P.materialsBar:AddCheck(materialsOnly)
-    -- (Its pop-out button is in the title bar, as every tab's (SDD 138).)
-    scanOwned = ns.Materials.ScanOwnedButton(P.materialsBar)
-    P.materialsBar:AddRight(scanOwned, 96)
+    -- (Its pop-out button is in the title bar, as every tab's (SDD 138). The help at the filter row's right end, and
+    -- Scan owned in the footer, as in the Materials window.)
+    P.materialsHelp = W.HelpButton(P.materialsBar, "Materials", ns.Materials.HelpLines)
+    P.materialsBar:AddRight(P.materialsHelp, 22)
     P.materialsBar:Hide()
     -- The Arcane Salvager view's filter row: no filter, its Scan at the right end (UI.md Controls 6). Its statement
     -- under the table (placed in UI.Refresh).
@@ -1614,8 +1671,9 @@ local function build(host)
     UI.salvagerBar = P.salvagerBar
     P.salvagerBar:AddRight(ns.SalvagerTab.ScanButton(P.salvagerBar), 64)
     P.salvagerBar:Hide()
-    P.statement = ns.SalvagerTab.BuildStatement(f)
+    P.statement, P.profit = ns.SalvagerTab.BuildStatement(f)
     P.statement:Hide()
+    P.profit:Hide()
 
     ---------------------------------------------------------------- the list, in its own sunken panel
     -- (Its top follows the view: under the settings block or the filter row. Its bottom leaves room for the
@@ -1793,7 +1851,10 @@ local function build(host)
             if not item then return end
             if item.ah then ns.Auction.Open(item.itemID, VIEWS[UI.view] and VIEWS[UI.view].ahTab) return end
             local deal = item.deal or (item.group and ns.Scanner.Cheapest(item.group.deals))
-            if deal then ns.Scanner.Buy(deal) end
+            if deal then
+                ns.Scanner.Buy(deal)
+                UI.Refresh()   -- (the click's "..." at once, not at the next refresh)
+            end
         end)
         -- Off, the reason shows on hover.
         row.buy:SetMotionScriptsWhileDisabled(true)
@@ -1835,6 +1896,8 @@ local function build(host)
             if item and item.onClick then
                 item.onClick()
             elseif item and item.deal then
+                -- (Selecting a gear stops the auto scan and searches it again, TSM's rule, SDD 145.)
+                ns.Scanner.Select(item.deal)
                 ns.GearWindow.Open(item.deal)
             elseif item and UI.view == "materials" then
                 ns.RowClick(item)
@@ -2074,9 +2137,10 @@ ns.OnTick(function()
         UI.SetStatus(true)
     end
 
-    -- Every Buy follows the auction house: off while it is busy, on the moment it is ready (one click buys).
+    -- Every Buy follows the player's own last click (SDD 145): off once while it settles, on again once.
     local busy = ns.Scanner.BuyBusy() ~= nil
-    if busy ~= wasBusy then
+    -- (Also a Buy Top still off from a click that settled before any tick saw it: its answer came at once.)
+    if busy ~= wasBusy or (not busy and buyTop and rawget(buyTop, "quiet") and not ns.Scanner.PurchaseOut()) then
         if buyTop and f and f:IsVisible() then updateBuyTop() UI.RequestRefresh() end
         if ns.GearWindow and ns.GearWindow.Frame() and ns.GearWindow.Frame():IsVisible() then ns.GearWindow.Refresh() end
     end

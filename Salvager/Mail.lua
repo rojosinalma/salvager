@@ -156,6 +156,45 @@ end
 
 ns.On("MAIL_INBOX_UPDATE", function() safe(settle) end)
 
+-- The mailbox check (SDD 146): once the mailbox has shown its mail, a sale whose money is due and whose "Auction
+-- successful" mail is not there any more was collected without the addon seeing the take: it is marked collected.
+local SETTLE_AFTER = 2   -- s after the mailbox opened: its list has come from the server by then
+local shownAt
+local function checkGone()
+    if not shownAt or GetTime() - shownAt < SETTLE_AFTER or next(watch) then return end
+    local shown, total = GetInboxNumItems()
+    shown = shown or 0
+    if total and total > shown then return end   -- (more mail than the mailbox shows: the rest is not known)
+    local holding = {}
+    for i = 1, shown do
+        local key, holds, info = describe(i)
+        if key and holds and info.type == "seller" then
+            local id = materialByName(info.itemName)
+            if not id then return end   -- (a name not known yet: it may be one of them)
+            holding[id] = true
+        end
+    end
+    local marked = Ledger.MarkGoneFromMail(ns.db.ledger, holding, time(), ns.Gold.Char())
+    if #marked == 0 then return end
+    for _, s in ipairs(marked) do
+        ns.Log("INFO", "mail", string.format("the money of %dx %s (sold %s) is not in the mail any more: marked collected",
+            s.count or 0, ns.MaterialName(s.id) or tostring(s.id), ns.Util.FormatDateTime(s.t or 0)),
+            { item = s.id, count = s.count, net = s.net, t = s.t, due = s.due })
+    end
+    ns.Print("%d %s money was collected without the addon seeing it: marked collected (Ledger, Sales).", #marked,
+        #marked == 1 and "sale's" or "sales'")
+    ns.Fire("SALVAGER_LEDGER")
+end
+Mail.CheckGone = checkGone   -- (the specs call it)
+
+ns.On("MAIL_INBOX_UPDATE", function() safe(checkGone) end)
+ns.On("MAIL_SHOW", function()
+    shownAt = GetTime()
+    if C_Timer and C_Timer.After then
+        C_Timer.After(SETTLE_AFTER + 1, function() if shownAt then safe(checkGone) end end)
+    end
+end)
+
 ns.On("MAIL_CLOSED", function()
     for _, w in pairs(watch) do
         if w.asked > w.booked then
@@ -165,4 +204,5 @@ ns.On("MAIL_CLOSED", function()
         end
     end
     wipe(watch)
+    shownAt = nil
 end)

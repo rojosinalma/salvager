@@ -97,7 +97,7 @@ describe("Materials cells (SDD 139c)", function()
         end
         walk(_G.SalvagerMaterialsFrame)
         walk(_G.SalvagerFrame)
-        assert.are.equal(3, #buttons)   -- the window's two, the tab's Scan owned
+        assert.are.equal(4, #buttons)   -- the window's two, the tab's two (its footer, as the window's)
         ns.Queue.open = false
         ns.Materials.UpdateScans()
         for _, b in ipairs(buttons) do

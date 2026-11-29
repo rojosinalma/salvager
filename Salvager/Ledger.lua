@@ -498,6 +498,47 @@ function Ledger.SalePaid(state, matID, count, gross, cutPaid, t, back)
     return rec, count - left
 end
 
+--- When the money of a sale comes by mail: the due time read from the sold auction, else (a sale booked before
+--- 0.3.66 kept none, SDD 146) its booking time + MAIL_DELAY. nil for a record with neither.
+function Ledger.MoneyDue(s)
+    return s.due or (s.t and (s.t + Ledger.MAIL_DELAY)) or nil
+end
+
+--- The money of the sales sold and not collected yet, after the cut (their unpaid units' share of it).
+--- @return number copper, number sales
+function Ledger.Waiting(state)
+    local total, n = 0, 0
+    for _, s in ipairs(state.sales) do
+        if (s.unpaid or 0) > 0 and not s.lost then
+            total = total + math.floor((s.net or 0) * s.unpaid / math.max(1, s.count or 1) + 0.5)
+            n = n + 1
+        end
+    end
+    return total, n
+end
+
+Ledger.GONE_GRACE = 600   -- a sale's mail counts as late, not gone, this long after its money was due (SDD 146)
+
+--- The mailbox was read in full, and the sales whose money is due (by GONE_GRACE) but whose "Auction successful"
+--- mail is not in it were collected without the addon seeing the take (the mailbox closed before the take showed,
+--- another computer, an addon that took it before the hook): they are marked collected, `goneAt` = now, and their
+--- units leave the money on its way. `holding[matID]` = true where a seller mail of that material still holds money
+--- (its sales may wait for it: none of them is touched). `char` = the character whose mailbox it is: a sale of
+--- another character is left alone; a sale with no character (booked before 0.4.17) counts as anyone's.
+--- @return table the sales marked
+function Ledger.MarkGoneFromMail(state, holding, now, char)
+    local marked = {}
+    for _, s in ipairs(state.sales) do
+        local due = Ledger.MoneyDue(s)
+        if (s.unpaid or 0) > 0 and not s.lost and due and now - due >= Ledger.GONE_GRACE and not holding[s.id]
+            and (s.c == nil or s.c == char) then
+            s.unpaid, s.goneAt = 0, now
+            marked[#marked + 1] = s
+        end
+    end
+    return marked
+end
+
 --- Which of the sold auctions on screen are new. A listing sells in parts, and its parts share the
 --- listing's auction ID, so a part is known by (auction ID, quantity). The time its money is due only
 --- tells two parts of the same size apart: the game reports it loosely (it was seen to move by 36 s
@@ -1806,8 +1847,15 @@ end
 ---   total = the same fields over all bands,
 ---   mats = { { id, units (from these disenchants), valued (their value at the disenchants, after the cut),
 ---              soldUnits, soldNet (all your sales of it) }, ... } }
+--- Every money field is a sum over the row's pieces (n): divide by n for the average of one piece (SDD 147b).
+--- Each band and the total also have (SDD 147c, d): `lo`, `hi` (the pessimistic and optimistic value of one
+--- disenchant when bought, `judged.lo`/`hi`; the Average value where the record has none: before 0.3.152, rolled up),
+--- `loss` (what the pieces whose sold value was under their price lost: paid - sold where sold < paid; a rolled-up day
+--- by its sums, all its pieces when they lost together), `losers` (those pieces), `el` (the expected loss: `opts.lossOf(record, paid each,
+--- average value each)` per piece, 0 without it).
 --- `keep(record)` (optional): only the disenchants it says yes to count.
-function Ledger.Accuracy(state, keep)
+function Ledger.Accuracy(state, keep, opts)
+    opts = opts or {}
     -- What one unit of each material really sold for, after the cut.
     local sold = {}
     for _, list in ipairs({ state.sales, archived(state, "s") }) do
@@ -1822,12 +1870,13 @@ function Ledger.Accuracy(state, keep)
     local function blank(extra)
         local b = extra or {}
         b.n, b.paid, b.promised, b.got, b.sold, b.units, b.soldUnits = 0, 0, 0, 0, 0, 0, 0
+        b.lo, b.hi, b.loss, b.losers, b.el = 0, 0, 0, 0, 0
         return b
     end
     local out = { bands = {}, total = blank(), mats = {} }
     local byBand, byMat = {}, {}
     -- (A disenchant with a known cost, or the known part of a rolled-up day: its materials as { [id] = { qty, at } }.)
-    local function add(r, n, paid, promised, got, gave)
+    local function add(r, n, paid, promised, got, gave, lo, hi)
         local key = Ledger.BandKey(r.quality, r.classID, r.band)
         local b = byBand[key]
         if not b then
@@ -1854,6 +1903,8 @@ function Ledger.Accuracy(state, keep)
                 soldValue = soldValue + at
             end
         end
+        local short = paid - soldValue
+        local el = opts.lossOf and n > 0 and n * (opts.lossOf(r, paid / n, promised / n) or 0) or 0
         for _, x in ipairs({ b, out.total }) do
             x.n = x.n + n
             x.paid = x.paid + paid
@@ -1861,13 +1912,16 @@ function Ledger.Accuracy(state, keep)
             x.got = x.got + got
             x.sold = x.sold + soldValue
             x.units, x.soldUnits = x.units + units, x.soldUnits + soldUnits
+            x.lo, x.hi, x.el = x.lo + (lo or promised), x.hi + (hi or promised), x.el + el
+            if short > 0 then x.loss, x.losers = x.loss + short, x.losers + n end
         end
     end
     for _, r in ipairs(state.disenchants) do
         if r.costKnown and (not keep or keep(r)) then
             local gave = {}
             for id, qty in pairs(r.got or {}) do gave[id] = { qty, r.vals and r.vals[id] or 0 } end
-            add(r, 1, r.cost or 0, r.evAtBuy or r.planned or 0, r.value or 0, gave)
+            local j, ev = r.judged, r.evAtBuy or r.planned or 0
+            add(r, 1, r.cost or 0, ev, r.value or 0, gave, j and j.lo and j.hi and j.lo, j and j.lo and j.hi and j.hi)
         end
     end
     for _, a in ipairs(archived(state, "d")) do

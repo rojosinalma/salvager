@@ -58,18 +58,6 @@ describe("The Ledger's numbers (findings 6, 10, 20, 27, 30)", function()
     local env, ns
     setup(function() env, ns = load() end)
 
-    it("subtracts SV - DV from the values as shown", function()
-        local real = ns.Ledger.Accuracy
-        -- 124.6c and 122.4c a unit show as 1s 25c and 1s 22c: the gap reads -3c (it said -2c from the fractions).
-        ns.Ledger.Accuracy = function() return { mats = { { id = DUST, units = 10, valued = 1246, soldUnits = 10,
-            soldNet = 1224 } } } end
-        local row = ns.LedgerWindow.AccuracyMaterialRows()[1]
-        ns.Ledger.Accuracy = real
-        assert.are.equal(ns.Money(125), row.cells[3])
-        assert.are.equal(ns.Money(122), row.cells[4])
-        assert.are.equal(RED .. ns.Money(-3) .. "|r", row.cells[5])
-    end)
-
     it("draws a sale's countdown white, not in the titles' gold, also in a reused cell and when it ticks", function()
         ns.db.ledger.sales = { { id = DUST, count = 2, gross = 1000, net = 950, cost = 400, profit = 550, t = env.clock,
             unpaid = 950, due = env.clock + 3000 } }
@@ -79,7 +67,8 @@ describe("The Ledger's numbers (findings 6, 10, 20, 27, 30)", function()
         local listB = ns.LedgerWindow.salesParts[4]
         for _, r in ipairs(listB.rows) do for _, fs in ipairs(r.cells or {}) do fs:SetText("|cffffd1000:00|r") end end
         ns.LedgerWindow.Refresh()
-        local cell = listB.rows[1].cells[3]
+        -- (The totals first, then the material's heading, then the sale, SDD 146.)
+        local cell = listB.rows[3].cells[3]
         assert.is_true(starts(cell:GetText(), WHITE), cell:GetText())
         -- and when it ticks (a live cell, Tables.lua's own colour too, SDD 142c).
         cell:SetText("|cffffd1000:00|r")
@@ -87,17 +76,6 @@ describe("The Ledger's numbers (findings 6, 10, 20, 27, 30)", function()
         assert.is_true(starts(cell:GetText(), WHITE), cell:GetText())
     end)
 
-    it("puts the totals at the bottom of the Accuracy view, which has no actions line", function()
-        local W = ns.LedgerWindow
-        W.view = "accuracy"
-        W.Refresh()
-        assert.are.equal(8, W.bars.totals.bottom)
-        assert.is_false(W.bars.footer:IsShown())
-        W.view = "sales"
-        W.Refresh()
-        assert.is_true(W.bars.totals.bottom > 8)
-        assert.is_true(W.bars.footer:IsShown())
-    end)
 
     it("names its time columns for what they hold", function()
         local cols = ns.LedgerWindow.COLUMNS

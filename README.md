@@ -31,8 +31,9 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
 
 ## Use
 
-1. Open the auction house. The Salvager window opens with it (also: minimap button or `/salv`). The other windows
-   open from the mini panel, always on: one button for each Salvager window, in two columns (Shift + click the
+1. Open the auction house. The main window, Salvager Scan, opens with it (also: minimap button or `/salv`). The
+   other windows open from the mini panel, always on: Scan, Materials, Salvager (the Arcane Salvager tab in its own
+   window), Ledger; Charts, Reports, Log, Options; Disenchant under them (Shift + click the
    minimap button, or its X, to hide or show it). The **_** button in the main window's title bar minimizes it; the
    gear icon next to it opens the options.
 2. Under **Scan once**, click **Both**: material prices first (about 20 seconds), then the gear.
@@ -65,7 +66,7 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    each disenchant gave, its totals on the first line. Close it and it stays closed until that batch is done. Open it any time from the mini panel or
    with `/salv disenchant`; Options, Disenchant, "Open by itself", turns the opening by itself off.
    Two macros are made at the first login: **Salvager Buy** (clicks Buy Top) and **Salvager DE** (clicks the
-   Disenchant button). Drag them from `/macro` to your bars or bind them to keys; Options, Buying, "Create the macros again",
+   Disenchant button). Drag them from `/macro` to your bars or bind them to keys; Options, Macros, "Create the macros again",
    makes a deleted one again and gives the macros their icons back if they have none.
 6. **Materials** shows price, stock, average cost and break-even. **Sell** (the last column of the Materials tab and
    the Materials window; off for a material you hold none of) opens the **Salvager Auction** window on its **Sell** tab (it posts at 1 copper under the
@@ -101,9 +102,7 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    minute while the auction house is open), who undercuts you (Competition: each seller under your price, how
    often, on which materials, by how much, and what it cost you) and the sales already paid with their
    profit (each Sales title says whether it is one unit's or the row's: Price each, Price total, Profit total,
-   Profit each), and how close the forecasts came (Accuracy: SV/EV % next to AP/EP % shows how far the sold value
-   was from the average value, so a small value error is not read as a large profit error; gear bought under a
-   pricing fault, valued as other gear, is in a section of its own, out of the other rows).
+   Profit each).
    Point at a column title for what it means. **Log** opens the activity log: time, level (ERROR, WARN, INFO,
    DEBUG), category and message, with filters for each; point at a line for its details. `/salv log export` writes
    the whole log as text lines to the saved data (on disk after `/reload`, in
@@ -116,9 +115,8 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    Odds the game's disenchant table of every band against your own disenchants (tick "Show with and without the
    Salvager" for the dust and essence with its bonus apart), with the chance to lose at the buy limit; point at a
    band's "?" for its value, buy limit and prices.
-   Camp plans the next Arcane Salvager camp: your Salvagers, free bag slots and gold, how many pieces a 15-minute
-   camp can disenchant at your pace, and per band the gear on offer from the last gear scan, the best Avg profit
-   per bag slot first, with the pieces and gold the camp can take and what limits it.
+   Accuracy shows per item level band how good the values were when you bought: the average price, the expected
+   disenchant value, loss and profit against what the disenchants really made, each per piece of gear.
    A heading of a grouped table (gear type, quality) opens and closes with a click; it stays as you left it.
    **Search** (first on the filter row of Reports, Charts and the Ledger's Purchases) shows the rows whose name has
    the text you type; the X in the box or Escape clears it. Every list of materials is in the Materials window's
@@ -128,12 +126,14 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    its window; click it, or the pop-out's X or its icon, to put it back. Several can be out at once, and they stay
    out after a /reload; filters, sort and scroll are the same in both places. `/salv popout ledger sales` does it
    from the chat.
-7. Options: Esc > Options > AddOns > Salvager, the **Options** button, or right-click the minimap button. Five
-   tabs: **Scanning** (required level, Play's rests, material price rescans and units, and whether TSM's prices
-   check and fill yours, from which realm; off while TradeSkillMaster is not loaded), **Buying** (the Salvager's
-   starting chance, the high-return highlight, the macros), **Disenchant** (which bought gear the Disenchant panel
-   offers, and whether it opens by itself), **Windows** (**Times shown in**: your computer's clock or the realm's;
-   opening with the auction house, the minimap button, the mini panel) and **Data** (how many log lines and how
+7. Options: Esc > Options > AddOns > Salvager, the **Options** button, or right-click the minimap button. Seven
+   tabs: **Scanning** (required level, Play's rests, material price rescans and units), **Buying** (the Salvager's
+   starting odds, the high-return highlight), **Disenchant** (which bought gear the Disenchant panel
+   offers, and whether it opens by itself), **Windows** (**Times shown in**: Follow clock settings (the game clock's
+   local or server time and 12 or 24 hours, the default), your computer's clock or the realm's; opening with the
+   auction house, the minimap button, the mini panel), **Macros** (create the macros again), **Integrations**
+   (TradeSkillMaster, loaded or not: what the material prices take from it, No data, Only missing data, or All data)
+   and **Data** (how many log lines and how
    many days of full records are kept, up to Unlimited, with the saved size now and at that setting; Clear history
    and Restore backup). Records older than the days kept are rolled up per day: every total stays. Purchases that
    never matched their mail or a disenchant still go after 30 days.
@@ -142,7 +142,7 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
 
 One disenchant gives whole units of one material: 1, 2 or 3 Soul Dust, never 1.5. For a piece of gear the addon
 lists every such outcome with its chance and its value (units × price, minus the 5% auction house cut), with the
-Arcane Salvager bonus when you can use it. The Gear list shows three of them as profit: the pessimistic outcome (9 in
+Arcane Salvager bonus when you can use it. The Scan List shows three of them as profit: the pessimistic outcome (9 in
 10 disenchants give this or more), the average over many pieces (chance × value, added up; no single disenchant
 gives it) and the optimistic outcome (1 in 10 gives this or more). The buy limit is the average minus your minimum
 profit; where the band's rule is not measured on Forever (Epic item level 56 and up), the pessimistic value minus
@@ -161,15 +161,16 @@ your minimum profit.
   return per day (Avg return ÷ the days until its materials sell, at least one day).
 - Arcane Salvager: how often it gives one more unit is learned per material kind from all your disenchants with
   it, starting from the community figure (a 50% chance of one extra dust or essence, never on shards) as if it were
-  50 results; Options, Buying, "Starting chance", sets that start. It is included in the
+  50 results; Options, Buying, "Starting odds", sets that start. It is included in the
   buy prices while the main window's **Arcane Salvager** box is ticked (`/salv salvager on|off`).
 - Material price: the average of the cheapest 20 units listed (your own listings left out).
   When those 20 units reach listings over 1.5 × the cheapest, their median instead; when fewer than 20 units are
   listed, never more than the median of the last 24 hours.
-- TradeSkillMaster (optional): when it is installed, its market value checks each material price; a price over
-  1.5 × TSM's is valued at TSM's and marked "~". A price that is missing or older than a day takes TSM's lowest value
-  (marked "TSM", with the age of TSM's data). TSM's values are those of your realm, or of the region or TSM's other
-  realm, whichever matches your last scans best, when TSM has none of yours. The Materials list and the Arcane
+- TradeSkillMaster (optional; Options, Integrations, "Material prices from TSM"): with Only missing data (the
+  default), its market value checks each material price; a price over 1.5 × TSM's is valued at TSM's and marked
+  "~". A price that is missing or older than a day takes TSM's lowest value (marked "TSM", with the age of TSM's
+  data). All data: every material price TSM has is TSM's lowest value. No data: TSM is not read. TSM's values are
+  those of your realm (the region's where TSM has none of your realm). The Materials list and the Arcane
   Salvager tab show the mark before the price (grey "TSM" with "TSM, 3 h old" in Age); hover the row for what it
   means.
 - With TSM installed, Play's Live scan searches gear that TSM values at over 3 × its buy limit after the other

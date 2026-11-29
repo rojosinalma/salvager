@@ -11,11 +11,17 @@ reply must say so.
 2. Buying comes before everything: a Buy click stops scans and searches at once, until its purchase is answered.
    Where the mouse is never stops a scan. When the game cannot take the purchase in that click (the auction house
    is busy, or a browse made its search stale), nothing is sent into the void: a row's Buy says "Buy now", lit, with
-   a chat line, the moment it can, and that click buys. Never a silent wait. Buy Top, made for fast clicks, is
-   off while the auction house is busy and is back the moment it is ready. A Buy off while a purchase or a request
-   is on its way (it ends by itself) shows no red reason on hover (the user, 2026-11-29); the reason stays with it.
+   a chat line, the moment it can, and that click buys. Never a silent wait. Buy never follows the background scan
+   (the user, 2026-11-29, SDD 145): every Buy stays on while Play scans; after a click it is off once ("...") until its
+   purchase is answered and the auction house is free, then on again once. A click in the moment the scan's request
+   holds the auction house sends nothing (the game would lose it): the scan waits at once, Buy says "..." for that
+   moment, the chat says to click again. A Buy off while a purchase or a request is on its way (it ends by itself)
+   shows no red reason on hover (the user, 2026-11-29); the reason stays with it. Selecting a gear (its row, the gear
+   above Buy Top) stops the auto scan and searches it; Play continues.
 3. A control that cannot do anything is disabled, with the reason in its tooltip. It does not
-   print an error when clicked. A table row's button too (`action.reason`, SDD 142a).
+   print an error when clicked. A table row's button too (`action.reason`, SDD 142a). One exception (the user,
+   2026-11-29): the Disenchant panel's Disenchant has no tooltip but while "Arcane Salvager Check" finds no boost
+   (SDD 144); its other reasons show in the footer.
 4. Background work (scans, refreshes) never removes, moves or empties what the player is looking
    at. A list is emptied only by a click that asks for new content.
 5. Cancel is the last button of its group. The main action comes before it.
@@ -34,7 +40,7 @@ reply must say so.
    "Cautious", "Arcane Salvager", the Options' check boxes). Picking one of several values is a one-choice dropdown
    (`Widgets.Dropdown` with `single`; every list opens inside its window, leftwards from the field's right end where
    the right has no room, SDD 142b): a plain list, the current value tinted with a gold marker, a click picks it
-   and closes the list (Period, Show, Lines, Time, Times shown in, Salvager all/with/without, Material). The Sell
+   and closes the list (Period, Show, Lines, Time, Times shown in, Material prices from TSM, Salvager all/with/without, Material). The Sell
    tab's Duration is a row of radio buttons as in the game's auction house (`Widgets.Radio`, the user, 2026-11-29).
    Never a row of check boxes where one is on, never an on/off setting as a dropdown of two. A spec opens every
    dropdown and checks both.
@@ -53,15 +59,18 @@ reply must say so.
    destructive action stands apart from the frequent ones and is never the default.
 8. Tabs separate different content. A choice that only narrows or re-sorts the same content is a filter.
 9. The selected tab shows it in two ways (shape and text color). Tab titles are nouns, one or two words; six at most.
+   One exception (the user, 2026-11-29): the Options have seven (Scanning, Buying, Disenchant, Windows, Macros,
+   Integrations, Data).
 10. What belongs together is close and aligned; what does not is apart by a clearly larger gap; a group of settings
     sits in its own inset with a heading (the main window's Scan settings), apart from the tabs and the list.
 11. Text that cannot be clicked never looks like a control.
 12. Text contrast 4.5:1 or more; control edges 3:1; one color means one thing everywhere.
 13. Buttons that open other windows are one group, never where they read as tabs. The main window has none (the user,
     2026-11-28): they are on the mini panel, always on (shown or hidden as the player left it: its X, Shift + left
-    click on the minimap button), only such buttons, two columns (Salvager, Ledger, Materials, Limits; Reports,
-    Charts, Log, Options), Disenchant across both under them. The main window's Options is a gear icon in its title
-    bar, left of Minimize.
+    click on the minimap button), only such buttons, two columns (Scan, Materials, Salvager, Ledger; Charts,
+    Reports, Log, Options; the user, 2026-11-29), Disenchant across both under them. Scan opens the main window,
+    Salvager the Arcane Salvager tab in its own window (its pop-out); Limits has no button (/salv limits). The main
+    window's Options is a gear icon in its title bar, left of Minimize.
 14. Checked by the specs (rows of tabs hold tabs only; filters under the subtabs; every row fits the smallest width;
     `spec/fit_spec.lua`: no cut text, no overlap in a row, nothing outside its window, at the smallest and the
     default size, SDD 106; the self-check: every text of a window, cut or outside it, logged, SDD 127l; `spec/tight_spec.lua`: no window or column wider than its content, Tables 2, SDD 120)
@@ -79,7 +88,7 @@ reply must say so.
 ## Tables
 
 1. One value per cell. A number and its percentage, or a rate and a quantity, are two columns. One exception (the
-   user, 2026-11-27): the Gear list's profit is one range cell, "pessimistic - average - optimistic" (title "Profit:
+   user, 2026-11-27): the Scan List's profit is one range cell, "pessimistic - average - optimistic" (title "Profit:
    low - avg - high", its help in full), each part green or red by its sign; the column sorts by the average, and
    the cell's hover lists every outcome. A range is never a single number in disguise: its parts are real outcomes
    and the average, each named.
@@ -143,18 +152,20 @@ reply must say so.
     value, never the text (money in copper, percents as numbers, times in order; unknown last both ways; ties keep the
     order before); grouped tables sort inside each group, headings and totals stay in place, totals last. Not
     sortable: a statement, a column of controls or buttons, a list whose order is its meaning (the Post and Stand
-    price ladders). The Gear list's profit range sorts by its average. One implementation: `Widgets.SortRows`.
+    price ladders). The Scan List's profit range sorts by its average. One implementation: `Widgets.SortRows`.
 11. Rows are told apart by space and a highlight under the pointer, faint stripes in wide tables. No grid.
 12. The titles stay in view when the table scrolls. Titles and rows have one height in every table.
-13. A totals row is the last row, with a line above it; it does not sort. One exception (the user, 2026-11-29: "In the
-    disenchant window keep the bottom line totals of the results as the first line fixed"): the Disenchant panel's
-    Results has its totals as the first row, right under the titles, fixed while the rows scroll, with a line under
-    it in place of the line above (`row.pinned`, `rule = "under"`).
+13. A totals row is the first row, right under the titles, fixed while the rows scroll, with a line under it
+    (`row.pinned`, `rule = "under"`, bold); it does not sort (the user, 2026-11-29: "totals rows are always the first
+    row"; the Disenchant panel's Results first). A table whose headings carry the totals (a statement, a grouped
+    table) needs no totals row for them; every heading with totals opens and closes (Tables 15).
 14. A column computed from others is at their right. While a table loads it says so, not "nothing".
 15. A group heading opens and closes; its arrow shows the state; the state is remembered. The arrow is at the left
     of the heading and points right while closed, down while open (`Widgets.GroupArrow`); the whole heading row is
     the click target, with the hover highlight; a closed heading keeps its totals. One implementation for every table
-    with groupings: `ns.HeadingToggle`, `ns.GroupedRows` with `ns.GroupState(<table>)` (saved data).
+    with groupings: `ns.HeadingToggle`, `ns.GroupedRows` with `ns.GroupState(<table>)` (saved data). A table with its
+    totals in its title band opens and closes by that band the same way (`list.titleOpen`, the Arcane Salvager tab's
+    insets); closed, it is its title band alone.
 16. Every list of materials is in one order, the Materials window's (dust, essences, shards, each from the lowest
     level up): `Data.SortMaterials`. A click on a column title may re-sort it; with none, that order.
 17. A stack of small tables of the same kind (the Odds' bands) sets two next to each other where both fit, each half
@@ -170,9 +181,13 @@ reply must say so.
     names, never IDs (the IDs are in its data).
 19. The main window's Arcane Salvager tab (SDD 131c): the items' table (Item | Price now | Age of the price | Highest
     at | Lowest at; the four items the auction house sells, no Runed Golden Rod: the user, 2026-11-29) as tall as its
-    rows, the statement of one craft under it taking the rest of the height (the window is
-    at least as tall as the whole statement on this tab); its Scan at the right end of the tab's filter row, off away from the auction house and
-    while a material scan runs, with the reason. A value from the stock's average cost says "Avg" in its label.
+    rows, the statement of one craft under it in two insets (the user, 2026-11-29): Craft Cost as tall as its rows,
+    Craft Profit taking the rest of the height (the window is at least as tall as both on this tab). Each inset's
+    title band is its section: its name, and its total in the amount column's title; the band opens and closes it
+    (Tables 15); what, for whom and at which time is on its hover. No total row repeats it; the profit per craft (the
+    title) and per stack (a row) are the same font size. Its Scan at the right end of the tab's filter row, off away
+    from the auction house and while a material scan runs, with the reason. A value from the stock's average cost says
+    "Avg" in its label.
 20. Highest at / Lowest at (Materials tab and window, Arcane Salvager tab): the window's hours ("18:00-21:00") on the
     Times option's clock, sorted by the start hour, grey "few data" or "no clear time" (sorted last); the row's hover
     says how much higher or lower than the day's average, on how many prices; the titles' help names the clock.
@@ -180,9 +195,8 @@ reply must say so.
     heading (`picked`, not `group`): it sorts with the other rows, and a click on a row never changes their order.
 22. Money columns that can be one unit's or a row's say which in the title (the Ledger's Sales: "Price each", "Price
     total", "Profit total", "Profit each"); "You get" and "Cost" are the row's, and their help says so. A comparison of
-    values sits next to the comparison of profits it explains (Accuracy: "AP/EP %", then "SV/EV %"). Records whose
-    forecast was no forecast (gear bought under a pricing fault) are a section of their own with its own totals, left
-    out of the totals above it; its heading's hover says why (Accuracy, SDD 135).
+    values sits next to the comparison of profits it explains. No record is set apart as "bought under a pricing fault"
+    (the user, 2026-11-29, SDD 147a).
 
 23. A last-scan table (the Breakdown window's top, the Auction window's Buy tab, SDD 132): Seller | Price each | Units
     | Units up to here, cheapest first and sortable; the age of the scan in the heading ("Auction house  last scan 3
@@ -201,10 +215,13 @@ reply must say so.
 1. The heading says what it is, for which character and for which time.
 2. Labels at the left; amounts in one column flush with the right edge of the panel. The label column takes the
    spare width. Faint stripes or a highlight carry the eye across.
-3. A section is a heading row without an amount; its lines are indented one step; its total is at the heading's level.
-4. A thin line above a total's amount, a double line under the last total. Totals are bold. No "=" lines.
+3. A section is a heading row with its total in it (bold; no amount where it has no total); its lines are indented
+   one step under it; the heading opens and closes, a closed one keeps its total (the user, 2026-11-29, SDD 147f).
+   Or a section is an inset of its own (the Arcane Salvager tab, SDD 131f): its title band holds its name and its
+   total, its lines indented under it, other lines of that inset not indented.
+4. No separate total rows, no "=" lines.
 5. One sign rule in the whole statement: "+" comes in, "-" goes out, on every amount. Every total is the sum of the
-   lines above it since the last total.
+   lines under its heading.
 6. Every line reads without the pointer; the hover says how it is computed.
 7. A comparison with another time is a second amount column at the right, with the same rows.
 
@@ -226,9 +243,12 @@ reply must say so.
    An average is never shown without saying it is one (the user, 2026-11-27: "never show average numbers without
    reflecting that they are averages"): its title or label says "average" or "avg", and its help says it is the
    average over many pieces while one disenchant gives one of the outcomes; a sum of averages is an average too. A
-   quantity is whole units; an average of units says "Avg quantity". "Expected" is not used (a spec scans for it).
+   quantity is whole units; an average of units says "Avg quantity". "Expected" is used only with "average" (the
+   Reports' Accuracy: EDV, EL, EP, the user's names of 2026-11-29); a spec scans for it.
    Their abbreviations: EV (Average value), DV (Disenchant value), SV (Sold value), EP (Average profit),
-   AP (Actual profit). A column that compares two values is named for them, with the abbreviations:
+   AP (Actual profit); in the Reports' Accuracy (SDD 147c): APP (Average purchase price), EDV (Expected disenchant
+   value), EL and AL (expected and actual loss), EP and AP (expected and actual profit), its comparisons named
+   expected first ("EDV/DV %"). A column that compares two values is named for them, with the abbreviations:
    "SV/DV %" (percent), "SV - DV" (coins), never "Diff" or a nickname. A value title shows its abbreviation in
    parentheses ("Sold value (SV)") where a comparison column of the same table uses it, and only there. The
    help on a comparison title says it in full and names both terms.
@@ -252,7 +272,7 @@ reply must say so.
    the mini panel, or while the main window is closed, are independent of it. The game's auction house is one click
    away (the main window's X), and Salvager one click back (its button on the auction house window). Hiding windows never stops a scan.
 6. Nothing overlaps, at the smallest size a window allows (its smallest width is its controls', measured: Tables 2). Two or more tables in a view share the height, each at
-   least its titles and two rows; a bar between two of them moves the border (drag it; a right-click resets it). A filter row that is full wraps to a second filter row,
+   least its titles and two rows (a closed one: its titles); a bar between two of them moves the border (drag it; a right-click resets it). A filter row that is full wraps to a second filter row,
    or the window's smallest width grows; a control never moves to a row of tabs. A text that can grow either wraps
    and pushes what is under it down, or is one line cut at the next control.
 7. A window can be dragged partly off the screen, until 40 px of its title bar are left, so it can always be
@@ -260,7 +280,8 @@ reply must say so.
 8. Only a question about a destructive action blocks the game. Every other window leaves the game usable.
 9. Every window has the close button at its top right. Escape closes the windows (`UISpecialFrames`).
 10. A window's title is "Salvager <Name>", the name capitalized like a name, every word: "Salvager Ledger",
-    "Salvager Gear Details". The main window is "Salvager".
+    "Salvager Gear Details". The main window is "Salvager Scan" (its mini panel button "Scan", the user 2026-11-29);
+    the mini panel is "Salvager".
 11. A window opens by itself only on an event the player expects, once per event (the user, 2026-11-28: "The
     disenchant window opens seemingly random after I close it"). Closed by the player, it stays closed until that
     event is over (the Disenchant panel: until the batch is done, SDD 130); a /reload never opens it; an Options box
@@ -289,6 +310,9 @@ reply must say so.
 2. A number that rests on few samples says so. Learned numbers weigh recent results more (SDD 118): where the
    count matters, it shows as a weight ("Weighted 533.3", "12 sales (weight 11.6)"), and "few results" or "few
    sales" compares the weight with the floor.
-3. Times follow the Times option (Options, "Times shown in": local or server time, SDD 110): every shown time and day
-   goes through `ns.Date`, and where the clock matters (a time column's help, a statement's period line) it says
-   which one.
+3. Times follow the Times option (Options, "Times shown in": Follow clock settings (the default: the game clock's
+   local or server time and its 12 or 24 hours), local or server time, SDD 110, 143): every shown time and day goes
+   through `ns.Date`, and where the clock matters (a time column's help, a statement's period line) it says which one.
+   A date is always YYYY-MM-DD ("2026-11-29"), from one formatter, `Util.FormatDate(t)`; a time of day `ns.Clock(t)`
+   ("14:05", "2:05 PM" on a 12-hour game clock), both `Util.FormatDateTime(t)`. No weekday, no month name, no "11-29"
+   (the user, 2026-11-29; `spec/times_spec.lua` fails on any other date format).

@@ -84,9 +84,14 @@ describe("TSM's gear prices in the Live scan's order", function()
         it("reads the kind's market value, the region's when the kind has none; old TSM data gives no hint", function()
             local api = { GetCustomPriceValue = function(source, itemString)
                 if itemString ~= "i:2" then return nil end
-                return ({ DBAltMarket = 9000, DBRegionMarketAvg = 1000 })[source]
+                return ({ DBMarket = 9000, DBRegionMarketAvg = 1000 })[source]
             end }
-            assert.are.equal(9000, G.TsmGear.ValueOf(api, "alt", 0)(cand(2, 1, 1, 1)))
+            assert.are.equal(9000, G.TsmGear.ValueOf(api, "realm", 0)(cand(2, 1, 1, 1)))
+            G.Tsm.Clear()
+            api.GetCustomPriceValue = function(source, itemString)
+                if itemString ~= "i:2" then return nil end
+                return ({ DBRegionMarketAvg = 1000 })[source]
+            end
             G.Tsm.Clear()
             assert.are.equal(1000, G.TsmGear.ValueOf(api, "realm", 0)(cand(2, 1, 1, 1)))
             G.Tsm.loaded["AUCTIONDB_NON_COMMODITY_DATA|PvP-Horde"] = 1000
@@ -174,11 +179,11 @@ describe("TSM's gear prices in the Live scan's order", function()
             assert.is_nil(ns.TsmGearValueOf())
             _G.TSM_API = fakeTsm(MARKET)
             ns.Tsm.Clear()
-            ns.db.settings.tsmPrices = true
+            ns.db.settings.tsmData = "missing"
             assert.are.equal(9000, ns.TsmGearValueOf()(cand(2, 1100, 2000, 800)))
-            ns.db.settings.tsmPrices = false
+            ns.db.settings.tsmData = "none"
             assert.is_nil(ns.TsmGearValueOf())
-            ns.db.settings.tsmPrices = true
+            ns.db.settings.tsmData = "missing"
             assert.is_truthy(env)
         end)
     end)

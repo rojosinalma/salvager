@@ -229,16 +229,15 @@ end
 --- Why Buy cannot buy now, or nil. `d` = the auction as the list has it now. Second: true when the why is a purchase
 --- or a request on its way, which ends by itself (no red line in the tooltip, the user 2026-11-29).
 function Gear.BuyReason(d)
-    if not d then return "This auction is no longer in the Gear list: it sold, or the last scan did not find it." end
+    if not d then return "This auction is no longer in the Scan List: it sold, or the last scan did not find it." end
     if d.pending then return "This auction is being bought.", true end
     if d.wait == "search" then
         return "Searching this gear again first (a scan browse came after its search): Buy comes back in a moment.", true
     end
     if not ns.Queue.open then return "Open the auction house first." end
-    if not ns.Scanner.Ready() then
-        return "The auction house is answering a request (your last purchase or the scan): Buy comes back in a moment "
-            .. "by itself.", true
-    end
+    -- (The player's last click settles; the scan never turns Buy off, SDD 145.)
+    local settle = ns.Scanner.BuyBusy()
+    if settle then return settle, true end
     if (GetMoney() or 0) < d.buyout then return "Not enough gold for it (" .. ns.Money(d.buyout) .. ")." end
     return nil
 end

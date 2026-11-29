@@ -574,7 +574,7 @@ function Scanner.Scan(clear)
     -- asked for; another one runs when it is done.
     if Scanner.state ~= "idle" then
         if Scanner.state == "browsing" or Scanner.state == "checking" then
-            ns.Print("the gear scan is running already: its deals come into the Gear list")
+            ns.Print("the gear scan is running already: its deals come into the Scan List")
             ns.Log("INFO", "ui", "Scan once: Gear clicked while the gear scan runs: that scan goes on", { action = "gear" })
             return
         end
@@ -672,8 +672,9 @@ end
 --- Play: scan the gear now and again every few seconds. Also resumes after a pause.
 function Scanner.Play()
     if not ns.Queue.open then ns.Print("open the auction house first") return end
-    local wasPaused = Scanner.paused
-    Scanner.auto, Scanner.paused = true, false
+    -- (Resuming: after a pause, or after a selected gear stopped the auto scan, Scanner.Select.)
+    local wasPaused = Scanner.paused or Scanner.resumable
+    Scanner.auto, Scanner.paused, Scanner.resumable = true, false, nil
     ns.Queue.SetPaused(false)
     ns.Log("INFO", "scan", wasPaused and "auto scan resumed" or "auto scan started")
     ns.Queue.Pump()   -- (what waited for the pause goes now)
@@ -695,7 +696,7 @@ end
 --- Stop: end auto scanning and drop the scan that is running. Deals found so far stay.
 function Scanner.Stop()
     if Scanner.state ~= "idle" or ns.Prices.scanning then logHolds() end
-    Scanner.auto, Scanner.paused = false, false
+    Scanner.auto, Scanner.paused, Scanner.resumable = false, false, nil
     ns.Queue.SetPaused(false)
     ns.Queue.Clear(true)   -- a price the player just asked for (Post) still comes
     Scanner.browseSeq = (Scanner.browseSeq or 0) + 1
@@ -710,6 +711,22 @@ function Scanner.Stop()
         ns.Fire("SALVAGER_LISTINGS")
     end
     ns.Log("INFO", "scan", "scanning stopped")
+    ns.Fire("SALVAGER_SCAN")
+end
+
+--- The player selects a gear (a click on its Gear row, or on the gear above Buy Top): TSM's rule (SDD 145). While
+--- Play runs, the auto scan stops (the toggle shows Play again; the list and what the Live scan learned stay) and
+--- that gear is searched again, first in line, so its Gear Details show what is listed now. Play continues from
+--- there, the list kept. With no auto scan running only the search goes (not while one of its purchases is out).
+function Scanner.Select(deal)
+    if not deal or not ns.Queue.open then return end
+    if Scanner.auto then
+        Scanner.Stop()
+        Scanner.resumable = true
+        ns.Log("INFO", "scan", string.format("auto scan stopped: %s selected (Play continues it)",
+            ns.LogItem(deal.itemID, deal.link)), { item = deal.itemID, auction = deal.auctionID })
+    end
+    if not deal.pending and not deal.wait and not pendingBuys[deal.auctionID] then Scanner.Recheck(deal, true) end
     ns.Fire("SALVAGER_SCAN")
 end
 
@@ -758,12 +775,31 @@ function oldestBuy()
     return d
 end
 
+local isReady   -- (below)
+
+-- The player's click settles (SDD 145, the user 2026-11-29: "click Buy -> it buys and the button disables ->
+-- re-enables once, only when the state is stable"): from a Buy click until its purchase is answered (or given up), a
+-- search the click waits for is answered, and the lock is open again. Every Buy is off meanwhile and on again once;
+-- the scan's messages wait (HoldReason "click"), so the lock stays open after it. Nothing else turns a Buy off: not
+-- the scan's messages, not the lock they shut (Buy never follows the background scan, the user's FFA rule).
+local settling = false
+ns.On("AUCTION_HOUSE_CLOSED", function() settling = false end)
+
+--- Is the player's last Buy click still settling? (Clears itself the first time it is not.)
+function Scanner.Settling()
+    if not settling then return false end
+    if next(pendingBuys) or next(waiting) or not isReady() then return true end
+    settling = false
+    return false
+end
+
 --- Why the scan and every other request wait for a purchase now, or nil: "click" (Buy was clicked a moment ago, or
---- the auction house dropped a purchase), "waiting" (a click waits for the auction house or its search, or "Buy
---- now" is offered), "purchase" (one is on its way). Where the mouse is does not hold anything (0.3.142, the user:
---- the scan must not stop under the mouse; SDD 105b).
+--- the auction house dropped a purchase, or the click still settles), "waiting" (a click waits for its search),
+--- "purchase" (one is on its way). Where the mouse is does not hold anything (0.3.142, the user: the scan must not
+--- stop under the mouse; SDD 105b).
 function Scanner.HoldReason()
     if GetTime() - lastBuyAt < (liveMode() and LIVE_BUY_QUIET or BUY_QUIET) then return "click" end
+    if settling and not next(pendingBuys) and not next(waiting) and Scanner.Settling() then return "click" end
 
     if next(waiting) then return "waiting" end
     -- (A purchase from a price list, Buy.lua, SDD 128, holds the same way.)
@@ -870,28 +906,21 @@ local function offer(d)
     ns.Fire("SALVAGER_DEALS")
 end
 
-local function isReady() return not AH.IsThrottledMessageSystemReady or AH.IsThrottledMessageSystemReady() end
+function isReady() return not AH.IsThrottledMessageSystemReady or AH.IsThrottledMessageSystemReady() end
 
--- (Buy Top's gear while a Live look made its search stale: the round searches it again first, SDD 137k.)
-local function staleTopReason()
-    if not (ns.Live and ns.Live.TopStale and ns.Live.TopStale()) then return nil end
-    return "A look of the Live scan came after the search of Buy Top's gear: it is searched again first, and Buy Top "
-        .. "is on again the moment that is answered."
-end
-
---- Why a click cannot send a purchase now, or nil: the auction house is busy (a purchase sent now is lost without
---- an answer, SDD 105e). Buy Top shows "..." with this reason; its click does nothing until it is ready.
 --- Is a purchase of a Buy click still waiting for its answer? (Buy Top and the rows' Buy say "..." meanwhile.)
 function Scanner.PurchaseOut() return next(pendingBuys) ~= nil end
 
+--- Why every Buy is off now, or nil: only the player's own last click, while it settles (Scanner.Settling): its
+--- purchase on its way, the search it waits for, or the lock its purchase shut. Never the scan (SDD 145): a scan's
+--- message, the lock it shuts and a Live look that made Buy Top's search stale leave every Buy on.
 function Scanner.BuyBusy()
-    if not ns.Queue.open then return nil end
-    if isReady() then return staleTopReason() end
+    if not ns.Queue.open or not Scanner.Settling() then return nil end
     if next(pendingBuys) then
-        return "The auction house is still answering your last purchase: Buy Top buys the next one the moment it has "
-            .. "answered."
+        return "Your last purchase is on its way: Buy is on again the moment the auction house has answered it."
     end
-    return "The auction house is answering a request of the scan: Buy Top is on again the moment it is ready."
+    if next(waiting) then return "Searching the gear you clicked again first: Buy is on again in a moment." end
+    return "The auction house is taking your last click: Buy is on again in a moment."
 end
 
 --- The answer of the search a click waited for (from readAuctions). `listed` = the auction is still there.
@@ -940,21 +969,39 @@ function Scanner.Buy(deal, top)
     end
     if GetMoney() < deal.buyout then ns.Print("not enough money for %s", deal.link or "this gear") return end
     local ready = isReady()
-    -- Busy (the answer to the last purchase, or a scan request, is still out): a purchase sent now is lost, and it
-    -- cannot be sent later without a click. Every Buy button is off while busy (UI.BuyLook), so this is a click in the
-    -- same instant the auction house became busy: nothing is sent and nothing waits; the button lights again in a
-    -- moment and the next click buys (0.4.0, the user: no "Buy now" second click).
-    if not ready and ns.db.buyResendBlocked then
+    -- Busy: the last click still settles (its purchase on its way: every Buy is off, so this is a macro or the very
+    -- instant it turned off), or the lock is shut by a message of the scan (Buy stays on through the scan, SDD 145). A
+    -- purchase sent now is lost without an answer (SDD 65), and it cannot be sent later without a click. Nothing is
+    -- sent; the scan holds at once (this click settles), so the lock opens within a moment and stays open; Buy says
+    -- "..." until then, and the next click buys.
+    local own = Scanner.Settling()
+    if own or (not ready and ns.db.buyResendBlocked) then
         busyClicks = busyClicks + 1
+        settling = true
+        if not own then lastBuyAt = GetTime() end   -- (the scan holds from this click on)
         if busyClicks == 1 then
             -- (How fast clicks work, not a fault: INFO, the user 2026-11-29.)
             ns.Log("INFO", "buy", string.format("%s clicked while the auction house was still answering (%s): "
                 .. "nothing sent; the next click after its answer buys (in flight: %s)", top and "Buy Top" or "Buy",
                 next(pendingBuys) and "the last purchase" or "a request", inFlight()),
                 { item = deal.itemID, auction = deal.auctionID, top = top and true or nil })
+            if not own then
+                ns.Print("the auction house was answering the scan: nothing sent for %s; Buy is on again in a moment, "
+                    .. "click it again", deal.link or "the gear")
+            end
         end
+        -- A look made its search stale too: searched again while the click settles (first in line), so the click
+        -- after it buys (one click lost, not two).
+        if not own and deal.task and deal.epoch ~= nil and deal.epoch < Scanner.browseEpoch then
+            forget(deal)
+            deal.wait, deal.waitAt = "search", GetTime()
+            waiting[deal.auctionID] = deal
+            Scanner.Recheck(deal, true)
+        end
+        ns.Fire("SALVAGER_DEALS")
         return
     end
+    settling = true
     local stale = deal.epoch ~= nil and deal.epoch < Scanner.browseEpoch
     ns.Log("INFO", "buy", string.format("Buy click on %s: auction house %s, %s%s; in flight: %s",
         ns.LogItem(deal.itemID, deal.link), ready and "ready" or "busy",
