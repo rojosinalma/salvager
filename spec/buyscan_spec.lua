@@ -158,6 +158,7 @@ describe("Buying during a scan", function()
         assert.are.equal(bids, #env.ah.bids)
         assert.is_nil(deal.wait)
         assert.are.equal("click", ns.Scanner.HoldReason())             -- the scan holds at once
+        assert.is_true(said("click it again"))                         -- and the chat says to click again
         ns.UI.Refresh()
         assert.is_false(ns.UI.buyTop:IsEnabled())                      -- the click settles: off, "..."
         assert.are.equal("...", ns.UI.buyTop:GetText())
