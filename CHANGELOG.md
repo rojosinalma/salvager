@@ -1,5 +1,17 @@
 # Changelog
 
+## Salvager 0.4.16
+
+A /reload is enough for this update.
+
+- The Materials and Arcane Salvager tabs show every row when you first open them, not one row until you scroll.
+- No red text on Buy while your purchase is still going through; Buy Top shows "..." until it is done, and the next
+  click buys.
+- The Disenchant panel shows your items again, not "Backpack, slot X"; an item with one piece is a single row, and
+  only items with two or more pieces have a heading that opens and closes.
+- No tooltip on the Disenchant button.
+- The Sell tab's "Better: combine..." hint is no longer cut.
+
 ## Salvager 0.4.15
 
 A /reload is enough for this update.
