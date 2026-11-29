@@ -11,6 +11,8 @@ A /reload is enough for this update.
   only items with two or more pieces have a heading that opens and closes.
 - No tooltip on the Disenchant button.
 - The Sell tab's "Better: combine..." hint is no longer cut.
+- A column a table has no room for says in its column menu that the window is too narrow (it said the window
+  was as wide as the screen, also at the window's smallest size).
 
 ## Salvager 0.4.15
 
