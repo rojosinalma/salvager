@@ -1591,10 +1591,6 @@ local function build(host)
                 changed()
                         end, SHOW_HELP, "Show", nil, true)
         fbar:AddFilter("Show", show, 150, SHOW_HELP)
-        -- (The last control of the row, at the window's right edge, and its list wider than the field: the list opens
-        -- leftwards from the field's right end, so it stays in the window as the window narrows, UI.md Tables 2.)
-        show.list:ClearAllPoints()
-        show.list:SetPoint("TOPRIGHT", show, "BOTTOMRIGHT", 0, -2)
         purchaseControls[#purchaseControls + 1] = show
         fbar:Hide()
     end
