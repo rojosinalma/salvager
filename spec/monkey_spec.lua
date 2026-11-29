@@ -79,6 +79,7 @@ local function play(seed, steps)
     local soft, noEffect, sentClosed, known = {}, {}, 0, {}
     local closed = {}        -- [window] = true: the player closed it (its X, its button on the mini panel)
     local lastClick = -100
+    local lastEvent = -100   -- (the end of the last game event's step: the panel's bag check runs 0.2 s after it)
     local failed
 
     -- 2h: no auction house message is sent while the lock is closed. Counted from the requests the world
@@ -274,21 +275,25 @@ local function play(seed, steps)
             local opening = w.actions[#w.actions]:find("open the auction house", 1, true) ~= nil
             for name in pairs(w:shown()) do
                 if not was[name] then
+                    -- (The Disenchant panel opens on a new batch from its bag check, 0.2 s after the event that
+                    -- brought it (DisenchantWindow's REFRESH_GAP): within 0.5 s of that event's step it is the event's.)
                     local dePanel = name == "SalvagerDisenchantFrame"
+                    local deEvent = dePanel and (kind == "event" or w.env.now - lastEvent <= 0.5)
                     local late = LATE[name] and w.env.now - lastClick <= 15
                     if closed[name] and not late and not (opening and name == "SalvagerFrame")
-                        and not (dePanel and kind == "event") then
+                        and not deEvent then
                         problems[#problems + 1] = "the player closed " .. name .. ", it opened again by itself (" .. kind .. ")"
                     elseif CLICK_ONLY[name] and not opening then
                         problems[#problems + 1] = name .. " opened without a click (" .. kind .. ")"
                     elseif LATE[name] and w.env.now - lastClick > 15 then
                         problems[#problems + 1] = name .. " opened " .. math.floor(w.env.now - lastClick) .. " s after the last click"
-                    elseif dePanel and kind == "tick" then
+                    elseif dePanel and not deEvent then
                         problems[#problems + 1] = "the Disenchant panel opened on a tick"
                     end
                 end
             end
         end
+        if kind == "event" then lastEvent = w.env.now end
         -- (Triage: MONKEY_INSPECT=<step> runs .agents/tmp/inspect.lua on the world after that step.)
         if tonumber(os.getenv("MONKEY_INSPECT") or "") == i then dofile(".agents/tmp/inspect.lua")(w) end
         if i % LAYOUT_EVERY == 0 then
