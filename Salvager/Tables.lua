@@ -808,8 +808,8 @@ function Widgets.List(parent, opts)
         end
         -- A pinned first row (row.pinned) stays in the first line; the rows under it scroll (its count is the same:
         -- row r shows row r + offset, the first line row 1).
-        local first = self.count > 0 and self.getRow(1) or nil
-        local pinned = first ~= nil and first.pinned == true
+        local top = self.count > 0 and self.getRow(1) or nil
+        local pinned = top ~= nil and top.pinned == true
         for r = 1, MAX_ROWS do
             local row = rows[r]
             local idx = (pinned and r == 1) and 1 or (r + self.offset)

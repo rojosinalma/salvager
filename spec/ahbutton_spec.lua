@@ -1,7 +1,7 @@
 -- The Sell and Buy buttons of a row (SDD 132g, 0.4.14): the Materials tab and the Materials window say "Sell" and open
 -- the Salvager Auction window on its Sell tab (off with none in the bags, with the reason), the Arcane Salvager tab
--- says "Buy" and opens Buy, whatever the bags hold; the text and the tab that opens always agree. The Runed Golden Rod has no row (0.4.14). The column is titled
--- "Auction" (UI.md Words 3: no verbs as titles).
+-- says "Buy" and opens Buy, whatever the bags hold; the text and the tab that opens always agree. The Runed Golden
+-- Rod has no row (0.4.14). The column is titled "Auction" (UI.md Words 3: no verbs as titles).
 local wow = require("spec.wow")
 
 describe("The Sell and Buy buttons of a row (SDD 132g)", function()
