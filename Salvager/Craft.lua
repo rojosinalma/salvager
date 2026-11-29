@@ -5,6 +5,7 @@
 --   price to buy one crafted = the Arcane Salvager's price now; cheaper = craft or buy, by how much.
 --   profit for crafting and selling one = its price now after the cut - the cost to craft (and per stack of 20).
 --   Blueprint payback = how many crafted-and-sold salvagers pay the Blueprint's price back.
+-- (The tab names the cost to craft one "Craft Cost" and the profit per craft "Craft Profit": SalvagerTab.Statement.)
 local _, ns = ...
 ns = ns or {}
 

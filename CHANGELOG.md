@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Arcane Salvager
+- The cost to craft one is in the title of its own table, "Craft Cost"; the profit of crafting and selling one is in
+  the title of a second table, "Craft Profit". No extra row repeats them.
+- Click a table's title to close or open it. Salvager remembers which ones you closed.
+- The profit per craft and the profit per stack have the same font size.
+
 ## Salvager 0.4.16
 
 A /reload is enough for this update.

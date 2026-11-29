@@ -154,7 +154,9 @@ reply must say so.
 15. A group heading opens and closes; its arrow shows the state; the state is remembered. The arrow is at the left
     of the heading and points right while closed, down while open (`Widgets.GroupArrow`); the whole heading row is
     the click target, with the hover highlight; a closed heading keeps its totals. One implementation for every table
-    with groupings: `ns.HeadingToggle`, `ns.GroupedRows` with `ns.GroupState(<table>)` (saved data).
+    with groupings: `ns.HeadingToggle`, `ns.GroupedRows` with `ns.GroupState(<table>)` (saved data). A table with its
+    totals in its title band opens and closes by that band the same way (`list.titleOpen`, the Arcane Salvager tab's
+    insets); closed, it is its title band alone.
 16. Every list of materials is in one order, the Materials window's (dust, essences, shards, each from the lowest
     level up): `Data.SortMaterials`. A click on a column title may re-sort it; with none, that order.
 17. A stack of small tables of the same kind (the Odds' bands) sets two next to each other where both fit, each half
@@ -170,9 +172,13 @@ reply must say so.
     names, never IDs (the IDs are in its data).
 19. The main window's Arcane Salvager tab (SDD 131c): the items' table (Item | Price now | Age of the price | Highest
     at | Lowest at; the four items the auction house sells, no Runed Golden Rod: the user, 2026-11-29) as tall as its
-    rows, the statement of one craft under it taking the rest of the height (the window is
-    at least as tall as the whole statement on this tab); its Scan at the right end of the tab's filter row, off away from the auction house and
-    while a material scan runs, with the reason. A value from the stock's average cost says "Avg" in its label.
+    rows, the statement of one craft under it in two insets (the user, 2026-11-29): Craft Cost as tall as its rows,
+    Craft Profit taking the rest of the height (the window is at least as tall as both on this tab). Each inset's
+    title band is its section: its name, and its total in the amount column's title; the band opens and closes it
+    (Tables 15); what, for whom and at which time is on its hover. No total row repeats it; the profit per craft (the
+    title) and per stack (a row) are the same font size. Its Scan at the right end of the tab's filter row, off away
+    from the auction house and while a material scan runs, with the reason. A value from the stock's average cost says
+    "Avg" in its label.
 20. Highest at / Lowest at (Materials tab and window, Arcane Salvager tab): the window's hours ("18:00-21:00") on the
     Times option's clock, sorted by the start hour, grey "few data" or "no clear time" (sorted last); the row's hover
     says how much higher or lower than the day's average, on how many prices; the titles' help names the clock.
@@ -202,6 +208,8 @@ reply must say so.
 2. Labels at the left; amounts in one column flush with the right edge of the panel. The label column takes the
    spare width. Faint stripes or a highlight carry the eye across.
 3. A section is a heading row without an amount; its lines are indented one step; its total is at the heading's level.
+   Or a section is an inset of its own (the Arcane Salvager tab): its title band holds its name and its total, its
+   lines indented under it, other lines of that inset not indented.
 4. A thin line above a total's amount, a double line under the last total. Totals are bold. No "=" lines.
 5. One sign rule in the whole statement: "+" comes in, "-" goes out, on every amount. Every total is the sum of the
    lines above it since the last total.
@@ -252,7 +260,7 @@ reply must say so.
    the mini panel, or while the main window is closed, are independent of it. The game's auction house is one click
    away (the main window's X), and Salvager one click back (its button on the auction house window). Hiding windows never stops a scan.
 6. Nothing overlaps, at the smallest size a window allows (its smallest width is its controls', measured: Tables 2). Two or more tables in a view share the height, each at
-   least its titles and two rows; a bar between two of them moves the border (drag it; a right-click resets it). A filter row that is full wraps to a second filter row,
+   least its titles and two rows (a closed one: its titles); a bar between two of them moves the border (drag it; a right-click resets it). A filter row that is full wraps to a second filter row,
    or the window's smallest width grows; a control never moves to a row of tabs. A text that can grow either wraps
    and pushes what is under it down, or is one line cut at the next control.
 7. A window can be dragged partly off the screen, until 40 px of its title bar are left, so it can always be

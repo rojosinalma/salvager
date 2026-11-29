@@ -726,7 +726,7 @@ local inst = W.Instances(function(t)
         footer2, bags, P, groupTitles, dividers, titleBand, ROWS
     t.ui = t.ui or {}
     for _, k in ipairs(UI_KEYS) do t.ui[k] = UI[k] end
-    t.scanButton, t.statement = ns.SalvagerTab.scanButton, ns.SalvagerTab.statement
+    t.scanButton, t.statement, t.profit = ns.SalvagerTab.scanButton, ns.SalvagerTab.statement, ns.SalvagerTab.profit
 end, function(t)
     f, rows, headers, status, footer, minProfit, playButton, gearChoice, tabs = t.f, t.rows, t.headers,
         t.status, t.footer, t.minProfit, t.playButton, t.gearChoice, t.tabs
@@ -742,7 +742,7 @@ end, function(t)
     for _, k in ipairs(UI_KEYS) do UI[k] = ui[k] end
     if UI.view == nil then UI.view = "deals" end
     if UI.offset == nil then UI.offset = 0 end
-    ns.SalvagerTab.scanButton, ns.SalvagerTab.statement = t.scanButton, t.statement
+    ns.SalvagerTab.scanButton, ns.SalvagerTab.statement, ns.SalvagerTab.profit = t.scanButton, t.statement, t.profit
     popTab = t.tab
 end)
 UI.instances = inst
@@ -790,22 +790,30 @@ function draw()
     P.materialsBar:SetShown(materials)
     P.salvagerBar:SetShown(salvager)
     P.statement:SetShown(salvager)
+    P.profit:SetShown(salvager)
     local insetTop = (filtered and (FILTERS_TOP + W.BAR_H.filters + 4) or (SETTINGS_TOP + SETTINGS_H + 6)) - shift()
     P.inset:ClearAllPoints()
     P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -insetTop)
     if salvager then
-        -- The items' table as tall as its rows; the statement under it takes the rest (it scrolls when short).
+        -- The items' table as tall as its rows; under it Craft Cost as tall as its rows, then Craft Profit taking
+        -- the rest (it scrolls when short). A closed one is its title band only.
         local n = #ns.SalvagerTab.Items()
         local h = ROW_H * (n + 1) + 6
         P.inset:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -10, -(insetTop + h))
-        P.statement:ClearAllPoints()
-        P.statement:SetPoint("TOPLEFT", P.inset, "BOTTOMLEFT", 0, -6)
-        P.statement:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
         ns.SalvagerTab.UpdateScan()
-        local lines = ns.SalvagerTab.RefreshStatement()
-        -- (Tall enough for the whole statement: its least height, Layout 6; the other tabs keep MIN_H.)
-        UI.leastHeight = math.min(math.floor(UIParent:GetHeight()), insetTop + h + 6 + (#lines + 1) * 22 + 6
-            + (UI.listBottom or LIST_BOTTOM))
+        local costH
+        local st = ns.SalvagerTab.RefreshStatement(function(x)
+            costH = (#x.cost.rows + 1) * 22 + 4
+            P.statement:ClearAllPoints()
+            P.statement:SetPoint("TOPLEFT", P.inset, "BOTTOMLEFT", 0, -6)
+            P.statement:SetPoint("BOTTOMRIGHT", P.inset, "BOTTOMRIGHT", 0, -(6 + costH))
+            P.profit:ClearAllPoints()
+            P.profit:SetPoint("TOPLEFT", P.statement, "BOTTOMLEFT", 0, -6)
+            P.profit:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
+        end)
+        -- (Tall enough for both whole insets: its least height, Layout 6; the other tabs keep MIN_H.)
+        UI.leastHeight = math.min(math.floor(UIParent:GetHeight()), insetTop + h + 6 + costH + 6
+            + (#st.profit.rows + 1) * 22 + 4 + (UI.listBottom or LIST_BOTTOM))
     else
         UI.leastHeight = nil
         P.inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
@@ -831,7 +839,9 @@ function draw()
         -- and the Gear view's settings, measured; or the table's columns; nothing else.)
         local least = W.ControlsWidth(f)
         UI.leastWidth = least
-        local stmt = salvager and tonumber(rawget(P.statement, "neededWidth"))
+        local stmt = salvager and math.max(tonumber(rawget(P.statement, "neededWidth")) or 0,
+            tonumber(rawget(P.profit, "neededWidth")) or 0)
+        if stmt == 0 then stmt = nil end
         local want = math.min(math.floor(W.ScreenWidth()),
             math.max(least, UI.tableNeed and math.ceil(UI.tableNeed + 4 + LIST_MARGIN) or least,
                 stmt and math.ceil(stmt + P.statement.margin) or 0))
@@ -850,14 +860,14 @@ function draw()
             f:SetHeight(minH)
             UI.fitting = false
             ROWS = fitRows()
-            if salvager then P.statement:Refresh() end
+            if salvager then P.statement:Refresh() P.profit:Refresh() end
         end
         if math.abs((tonumber((f:GetWidth())) or 0) - want) >= 1 then
             UI.fitting = true
             f:SetWidth(want)
             UI.fitting = false
             w = layout(view, data)
-            if salvager then P.statement:Refresh() end
+            if salvager then P.statement:Refresh() P.profit:Refresh() end
         end
     end
     UI.offset = math.max(0, math.min(UI.offset, #data - ROWS))
@@ -971,7 +981,7 @@ function draw()
     end
     -- The self-check (SDD 120): no wider than the content, normal gaps.
     if not UI.fitting then
-        W.CheckLayout(f, salvager and { UI.mainTable, P.statement } or { UI.mainTable }, UI.view)
+        W.CheckLayout(f, salvager and { UI.mainTable, P.statement, P.profit } or { UI.mainTable }, UI.view)
     end
 end
 
@@ -1614,8 +1624,9 @@ local function build(host)
     UI.salvagerBar = P.salvagerBar
     P.salvagerBar:AddRight(ns.SalvagerTab.ScanButton(P.salvagerBar), 64)
     P.salvagerBar:Hide()
-    P.statement = ns.SalvagerTab.BuildStatement(f)
+    P.statement, P.profit = ns.SalvagerTab.BuildStatement(f)
     P.statement:Hide()
+    P.profit:Hide()
 
     ---------------------------------------------------------------- the list, in its own sunken panel
     -- (Its top follows the view: under the settings block or the filter row. Its bottom leaves room for the

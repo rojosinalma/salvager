@@ -90,7 +90,7 @@ describe("Layout read from settled widths (the client's log of 2026-11-29)", fun
         for _, p in ipairs(problems) do assert.is_nil(tostring(p):find("column gaps", 1, true), p) end
     end)
 
-    it("keeps the Arcane Salvager statement's title whole while its width lags (3)", function()
+    it("keeps the Arcane Salvager's Craft Cost title whole while its width lags (3)", function()
         ns.UI.Show()
         ns.UI.ShowView("salvager")
         local st = ns.SalvagerTab.statement
@@ -99,7 +99,7 @@ describe("Layout read from settled widths (the client's log of 2026-11-29)", fun
         undo()
         local h = st.headers[1]
         local title = h:GetText()
-        assert.truthy(title:find("One Arcane Salvager, at the prices now", 1, true))
+        assert.truthy(title:find("Craft Cost", 1, true))
         assert.is_true(h:GetWidth() >= W.TextWidth(title, W.TITLE_FONT), string.format("%q in %.0f px", title, h:GetWidth()))
         ns.UI.ShowView("deals")
     end)
