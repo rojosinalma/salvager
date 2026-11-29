@@ -192,7 +192,7 @@ function Widgets.ColumnChooser(parent, getColumns, changed)
         dot:SetPoint("CENTER", b, "CENTER", 0, 8 - i * 4)
     end
     b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        Widgets.TipOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText("Columns", 1, 1, 1)
         Widgets.AddHelp(GameTooltip, nil, "Choose the columns this table shows.")
         local _, cols = getColumns()
@@ -242,7 +242,7 @@ function Widgets.ColumnChooser(parent, getColumns, changed)
         c:SetScript("OnEnter", function(self)
             local why = rawget(self, "reason")
             if not why then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            Widgets.TipOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(rawget(self, "key"), 1, 1, 1)
             Widgets.AddHelp(GameTooltip, nil, why)
             GameTooltip:Show()
@@ -258,7 +258,7 @@ function Widgets.ColumnChooser(parent, getColumns, changed)
     end)
     showAll:SetMotionScriptsWhileDisabled(true)
     showAll:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        Widgets.TipOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Show all", 1, 1, 1)
         Widgets.AddHelp(GameTooltip, nil, self:IsEnabled() and "Shows every column of this table again."
             or "Every column shows already.")
@@ -445,7 +445,7 @@ function Widgets.List(parent, opts)
             local help = helpText[i]
             local sortable = list.columns[i] and list:Sortable(i)
             if not help and not sortable then return end
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            Widgets.TipOwner(self, "ANCHOR_TOP")
             local lines = {}
             for n = 2, #(help or {}) do lines[#lines + 1] = helpLine(help[n]) end
             Widgets.AddHelp(GameTooltip, help and help[1] or tostring(Widgets.ColumnKey(list.columns[i])), lines)
@@ -553,7 +553,7 @@ function Widgets.List(parent, opts)
             -- A row's own help: what the line is and how it is computed.
             local tip = data and data.tip
             if tip then
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                Widgets.TipOwner(self, "ANCHOR_RIGHT")
                 local lines = {}
                 for i = 2, #tip do lines[#lines + 1] = tip[i] end
                 Widgets.AddHelp(GameTooltip, tip[1], lines)
@@ -567,14 +567,14 @@ function Widgets.List(parent, opts)
                 local first = self.cells[1]
                 local cut = data and first:IsShown() and first:IsTruncated()
                 if cut or Widgets.HasExactLines(list.columns, data) then
-                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                    Widgets.TipOwner(self, "ANCHOR_RIGHT")
                     GameTooltip:SetText(cut and first:GetText() or Widgets.CellText(data.cells[1]) or "", 1, 1, 1, 1, true)
                     exact()
                     GameTooltip:Show()
                 end
                 return
             end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            Widgets.TipOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetHyperlink(link)
             local hint = ns.RowHint and ns.RowHint(data)
             if hint then GameTooltip:AddLine(hint, 0.5, 0.8, 1) end
@@ -597,7 +597,7 @@ function Widgets.List(parent, opts)
             row.action:SetScript("OnEnter", function(self)
                 local a = row.data and row.data.action
                 if not a or not (a.tip or self.reason) then return end
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                Widgets.TipOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetText(self:GetText() or "", 1, 1, 1)
                 if a.tip then GameTooltip:AddLine(a.tip, 1, 0.82, 0, true) end
                 GameTooltip:Show()
@@ -615,7 +615,7 @@ function Widgets.List(parent, opts)
             row.warn:SetScript("OnEnter", function(self)
                 local w = row.data and row.data.warn
                 if not w then return end
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                Widgets.TipOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetText(w.title, 1, 0.3, 0.3)
                 Widgets.AddHelp(GameTooltip, nil, w.text)
                 GameTooltip:Show()
@@ -1080,7 +1080,7 @@ function Widgets.CardList(parent)
 
     local function tip(self, help)
         if not help then return end
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        Widgets.TipOwner(self, "ANCHOR_TOP")
         local lines = {}
         for n = 2, #help do lines[#lines + 1] = helpLine(help[n]) end
         Widgets.AddHelp(GameTooltip, help[1], lines)
@@ -1255,7 +1255,7 @@ function Widgets.CardList(parent)
         row:SetScript("OnEnter", function(self)
             local id = self.data and self.data.itemID
             if not id then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            Widgets.TipOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetHyperlink("item:" .. id)
             -- The row's own lines (the Odds: how many of your disenchants gave it).
             for _, line in ipairs(self.data.lines or {}) do Widgets.AddHelp(GameTooltip, nil, line) end

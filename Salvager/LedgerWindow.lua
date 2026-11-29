@@ -1455,7 +1455,7 @@ local function build(host)
     end)
     autoButton:SetMotionScriptsWhileDisabled(true)
     autoButton:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        W.TipOwner(self, "ANCHOR_RIGHT")
         local every = ns.Listings.AUTO_INTERVAL
         if ns.Listings.auto then
             GameTooltip:SetText("Stop checking undercuts", 1, 1, 1)

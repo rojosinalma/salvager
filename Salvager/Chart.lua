@@ -163,7 +163,7 @@ function Widgets.Chart(parent)
         local data = chart.data
         local format = data.format or ns.Money
         local xFormat = data.xFormat or function(at) return ns.Util.FormatDateTime(at) end
-        GameTooltip:SetOwner(plot, "ANCHOR_CURSOR")
+        Widgets.TipOwner(plot, "ANCHOR_CURSOR")
         GameTooltip:SetText(xFormat(n.t), 1, 1, 1)
         local d = 0
         for _, v in ipairs(n.values) do

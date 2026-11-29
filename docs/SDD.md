@@ -1532,7 +1532,7 @@ The TOC's order: pure modules first (no game API, the specs load them alone: `Ut
 the forecast glue, slash commands), `Log` (the activity log, 129), the game glue (`Queue` searches, `Items` item levels, `Prices`, `Scanner` the
 gear scan and buying, `Buy` buying from a price list (128), `Live` Play's Live scan (122), `Disenchant`, `Mail`, `Gold`
 the journal's glue, `Report` the chat report, `Backup`,
-`Tooltip`, `Listings` your auctions, `Convert` essences), the widgets (`Widgets`, `Slider` (133), `Tables`, `Chart`), and the
+`Tooltip`, `Listings` your auctions, `Convert` essences), the widgets (`Widgets`, `TipPlace` where tooltips show (151), `Slider` (133), `Tables`, `Chart`), and the
 windows (`Post` the Auction window's Sell tab, `MaterialsWindow`, `LimitsWindow`, `UI` the main window, `LedgerWindow`, `StandWindow`,
 `BreakdownWindow`, `GearWindow` Gear Details, `MarketWindow`, `OddsWindow`, `ReportsWindow`, `DisenchantWindow`,
 `LogView` the Log's table and filters, `LogWindow`, `Options`, `Macros` the two macros (127k), `MiniPanel`, `Minimap`, `Layout` the layout dump, 94); last `LastScan` (the last scan per item), `AuctionWindow` (Sell, Buy) and
@@ -2894,3 +2894,27 @@ kind from all bands (118).
     0.7, 625.9999 for 626), and `Widgets.List` floored its rows from it, so the last row went to the scroll bar.
     The list (and the Market's own list) now counts its rows with `Widgets.FIT_SLACK` (0.5 px) added: a row is
     never 0.5 px short of fitting, so no list shows a row less. `spec/materialsfit_spec.lua`.
+
+151. **Where the addon's tooltips show: Window edge, Free floating, At mouse** (0.4.21, branch tipplace, the user,
+    2026-11-29: "Add an option to configure where the tooltips for our addon will be").
+    - a. One way in: `Widgets.TipOwner(owner, anchor)` (`TipPlace.lua`) owns GameTooltip for every tooltip the addon
+       opens (the 36 `GameTooltip:SetOwner` calls of 0.4.18, the game's item tooltips our rows show with
+       `SetHyperlink` too). `anchor` (the control's old one) is used only while the window has no place yet.
+       `spec/tipplace_spec.lua` fails on any other `SetOwner` in the addon, so new code is caught. The game's own
+       tooltips and other addons' are not touched; the game puts its comparison tooltips next to GameTooltip itself.
+    - b. `settings.tipPlace`: "edge" (Window edge, the default), "free" (Free floating), "mouse" (At mouse).
+       Default "edge": nearly every old call anchored the tooltip right of or over the control, and a table row
+       spans its window, so right of the window is where most of them already showed.
+    - c. Window edge: the window is the control's last parent under UIParent (`TipPlace.WindowOf`: a Salvager window,
+       the mini panel, the minimap's frame for its button, the game's settings for the AddOns page). The tooltip
+       sits 2 px outside its right edge, or its left edge where the left of the screen has more room; its top level
+       with the control's top (the hovered row); the client keeps it on the screen (the tooltip template is clamped).
+    - d. Free floating: `settings.tipSpot` = `{ point, x, y }`, a corner of UIParent and the offsets of the tooltip's
+       same corner from it, so the tooltip grows away from that corner and the place keeps its corner when the
+       resolution or the UI scale changes. Until one is set: bottom right, -100, 120 (near the game's own default
+       place). The placer (`TipPlace.Open`, `SalvagerTipPlacer`): a sample in the tooltip's look, "Drag me where the
+       tooltips should show", Done; on drop and on hide (Done, Escape) it saves the corner nearest its center
+       (`TipPlace.SpotOf`). Picking Free floating opens it; "Set place" next to the dropdown opens it again.
+    - e. At mouse: `ANCHOR_CURSOR_RIGHT`, 16 px right of the cursor, following it.
+    - f. Options, Windows tab, heading "Tooltips": "Tooltips show", a one-choice dropdown (Window edge, Free
+       floating, At mouse) with its help; "Set place" (a red button, an action) only while Free floating is picked.

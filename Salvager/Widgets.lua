@@ -250,7 +250,7 @@ end
 --- Shows a title and text when the mouse is over `frame`.
 function Widgets.Tooltip(frame, title, text)
     frame:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        Widgets.TipOwner(self, "ANCHOR_RIGHT")
         Widgets.AddHelp(GameTooltip, title, text)
         GameTooltip:Show()
     end)
@@ -264,7 +264,7 @@ function Widgets.ReasonTip(b)
     b:HookScript("OnEnter", function(self)
         if not self.reason then return end
         if not GameTooltip:IsOwned(self) then
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            Widgets.TipOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(self:GetText() or "", 1, 1, 1)
         end
         GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true)
@@ -368,7 +368,7 @@ function Widgets.Search(parent, width, get, set, tooltip)
     e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     if tooltip then
         e:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            Widgets.TipOwner(self, "ANCHOR_TOP")
             GameTooltip:SetText("Search", 1, 1, 1)
             Widgets.AddHelp(GameTooltip, nil, tooltip)
             GameTooltip:Show()
@@ -1395,7 +1395,7 @@ function Widgets.PopOuts(o)
                 b:HookScript("OnEnter", function(self)
                     if not rawget(self, "poppedOut") then return end
                     if not GameTooltip:IsOwned(self) then
-                        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                        Widgets.TipOwner(self, "ANCHOR_RIGHT")
                         GameTooltip:SetText(titles[key], 1, 1, 1)
                     end
                     GameTooltip:AddLine(" ")
@@ -1425,7 +1425,7 @@ function Widgets.PopOuts(o)
         if rightOf then b:SetPoint("RIGHT", rightOf, "LEFT", -2, 0) else b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -2) end
         b:SetMotionScriptsWhileDisabled(true)
         b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            Widgets.TipOwner(self, "ANCHOR_RIGHT")
             local name = "Salvager" .. (o.name ~= "" and (" " .. o.name) or "")
             if tab then
                 Widgets.AddHelp(GameTooltip, "Put back " .. titles[tab], "Closes this window and shows " .. titles[tab]

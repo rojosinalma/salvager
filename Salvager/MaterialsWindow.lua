@@ -406,7 +406,7 @@ local function build(host)
             b:HookScript("OnEnter", function(self)
                 local a = row.data and row.data.action
                 if not (a and (a.tip or a.reason)) then return end
-                GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+                W.TipOwner(self, "ANCHOR_LEFT")
                 GameTooltip:SetText(a.text or "", 1, 1, 1)
                 if a.tip then GameTooltip:AddLine(a.tip, 1, 0.82, 0, true) end
                 if a.reason then GameTooltip:AddLine(a.reason, 1, 0.3, 0.3, true) end

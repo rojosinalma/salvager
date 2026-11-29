@@ -21,6 +21,7 @@ local ROW_X = 12          -- a row's name from the page's left edge (a heading i
 local COLUMN_GAP = 16     -- between the column of names and the column of controls
 local ROW_H, HINT_H, ROW_GAP, HEAD_H = 24, 13, 8, 22
 local SLIDER_W = 180
+local TIP_W, SET_PLACE_W = 150, 80   -- the "Tooltips show" dropdown, its "Set place" button (Windows tab)
 local BIG = 20 * 1024 * 1024   -- saved data over this: the game loads it at every login (a grey warning)
 
 local function tw(text, font)
@@ -225,7 +226,7 @@ local TABS = {
     { "scanning", "Scanning", "What Play and the scans look at, and how often." },
     { "buying", "Buying", "How the deals are valued and marked." },
     { "disenchant", "Disenchant", "Which gear the Disenchant panel offers, and when it opens." },
-    { "windows", "Windows", "The clock of the times shown, and which windows and buttons show." },
+    { "windows", "Windows", "The clock of the times shown, where tooltips show, and which windows and buttons show." },
     { "macros", "Macros", "The macros Salvager Buy and Salvager DE." },
     { "integrations", "Integrations", "Other addons Salvager reads: TradeSkillMaster's prices." },
     { "data", "Data", "How much the addon keeps, its size, and the history with its backups." },
@@ -420,6 +421,34 @@ local function windowsTab(page, s)
         end, TIMES_HELP, "Times shown in", nil, true)
     page:Row("Times shown in", times, 220, { "Every time and day in the windows, the log and the chat." })
     page.timesDrop = times
+    page:Heading("Tooltips")
+    -- Where the addon's tooltips show (SDD 151): one choice; Free floating has its place, set with the placer.
+    local tipBox = CreateFrame("Frame", nil, page)
+    local tips
+    tips = W.Dropdown(tipBox, TIP_W, ns.TipPlace.MODES,
+        function(v) return ns.TipPlace.Mode() == v end,
+        function(v)
+            tips:Close()
+            if ns.TipPlace.Mode() == v then tips:Update() return end
+            s.tipPlace = v
+            changed("tipPlace", v)
+            if v == "free" then ns.TipPlace.Open() end
+        end, "Window edge: outside the edge of the window you point at, on the side with more room, level with "
+            .. "what you point at.\n\nFree floating: always at one place you choose; Set place shows a sample to drag "
+            .. "there.\n\nAt mouse: at the mouse pointer, following it.\n\nOnly Salvager's tooltips move: the game's "
+            .. "and other addons' stay where they are.", "Tooltips show", nil, true)
+    tips:SetPoint("LEFT", tipBox, "LEFT", 0, 0)
+    local setPlace = W.Button(tipBox, "Set place", SET_PLACE_W, function() ns.TipPlace.Open() end,
+        "Shows a sample tooltip: drag it where the tooltips should show, then Done. They grow away from the nearest "
+            .. "corner of the screen.")
+    setPlace:SetPoint("LEFT", tips, "RIGHT", 8, 0)
+    setPlace:SetShown(ns.TipPlace.Mode() == "free")
+    local function tipWidth()
+        return TIP_W + (ns.TipPlace.Mode() == "free" and (8 + SET_PLACE_W) or 0)
+    end
+    tipBox:SetSize(tipWidth(), 24)
+    page:Row("Tooltips show", tipBox, tipWidth, { "Where Salvager's tooltips open." })
+    page.tipsDrop, page.tipPlaceButton = tips, setPlace
     page:Heading("Opening")
     local autoOpen = checkBox(page, "Open with the auction house", "The main window opens when you open the auction house.",
         function(on) s.autoOpen = on changed("autoOpen", on) end)
@@ -449,6 +478,9 @@ local function windowsTab(page, s)
     page.miniBox = panelBox
     page.controls[#page.controls + 1] = { refresh = function()
         times:Update()
+        tips:Update()
+        setPlace:SetShown(ns.TipPlace.Mode() == "free")
+        tipBox:SetWidth(tipWidth())
         autoOpen:SetChecked(s.autoOpen) restore:SetChecked(s.restoreWindows) mini:SetChecked(not s.minimap.hide)
         panelBox:SetChecked(miniShown())
     end }
@@ -658,6 +690,7 @@ local function populate(panel, standalone)
     -- (The specs reach these controls.)
     panel.disenchantAutoBox = panel.pages.disenchant.disenchantAutoBox
     panel.timesDrop = panel.pages.windows.timesDrop
+    panel.tipsDrop, panel.tipPlaceButton = panel.pages.windows.tipsDrop, panel.pages.windows.tipPlaceButton
 
     local version = W.Label(panel, "Version " .. ns.VERSION, "GameFontDisableSmall")
     version:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 16, 16)

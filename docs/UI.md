@@ -303,6 +303,11 @@ reply must say so.
     The tab's state (subtab, filters, sort, scroll) is one object, read in both places. A row of tabs never holds the
     icon (Controls 3): many views have no filter row, and an icon that moved with the subtab would jump.
 
+14. Tooltips show where the player set (Options, Windows, "Tooltips show", SDD 151): at the edge of the window the
+    hovered control is in (the default), at one place he chose, or at the mouse. Every tooltip the addon opens goes
+    through `Widgets.TipOwner`, never `GameTooltip:SetOwner` (a spec checks it); the game's and other addons' tooltips
+    are left where they are.
+
 ## Data
 
 1. What the player is told to pay for is checked against the thing itself (the auction's own
