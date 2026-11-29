@@ -35,13 +35,14 @@ local ROWS = {
     { { "Materials", materials, "SalvagerMaterialsFrame", "Opens or closes the materials list in a window of its own: "
         .. "price, stock, average cost, break-even, and Post." },
       { "Reports", function() ns.Reports.Toggle() end, "SalvagerReportsFrame", "Opens or closes the reports: your "
-        .. "gold, the profit of your gear, your materials, your competitors and the odds (on the tab you saw last)." } },
+        .. "gold, the profit of your gear, your materials, your competitors, the odds and the accuracy of the values "
+        .. "when you bought (on the tab you saw last)." } },
     { { "Salvager", salvager, "SalvagerSalvagerPopOut", "Opens or closes the Arcane Salvager tab in a window of its "
         .. "own: the prices of the craft's items and what one craft costs and gives." },
       { "Log", function() ns.LogWindow.Toggle() end, "SalvagerLogFrame", "Opens or closes the log: what the addon "
         .. "did, and any error." } },
     { { "Ledger", function() ns.LedgerWindow.Toggle() end, "SalvagerLedgerFrame", "Opens or closes the ledger: your "
-        .. "sales, purchases and competition, and the accuracy of the forecasts." },
+        .. "sales, purchases and competition." },
       { "Options", function() ns.Options.Open() end, nil, "Opens the addon's options." } },
     { { "Disenchant", function() ns.DisenchantPanel.Toggle() end, "SalvagerDisenchantFrame", "Opens or closes the "
         .. "Disenchant panel: the gear of your purchases in your bags, and a button that disenchants the next piece." } },

@@ -242,14 +242,11 @@ function Gold.InMail()
 end
 
 --- The buys disenchanted since `from` that gave less than they cost, worst first.
---- `misjudged` = the item was not what it was valued as when bought (quality, gear type or band).
 function Gold.Losses(from)
     local list = {}
     for _, r in ipairs(ns.db.ledger.disenchants or {}) do
         if r.costKnown and (r.boughtAt or r.t or 0) >= from and (r.value or 0) < (r.cost or 0) then
-            local j = r.judged
-            list[#list + 1] = { link = r.link, cost = r.cost, value = r.value or 0, loss = (r.value or 0) - r.cost,
-                misjudged = j and (j.q ~= r.quality or j.cls ~= r.classID or j.band ~= r.band) or false }
+            list[#list + 1] = { link = r.link, cost = r.cost, value = r.value or 0, loss = (r.value or 0) - r.cost }
         end
     end
     table.sort(list, function(a, b) return a.loss < b.loss end)
@@ -259,7 +256,7 @@ end
 local function signed(c) return (c > 0 and "+" or "") .. ns.Money(c) end
 
 --- What happened to this character's gold in the last `hours` hours: Journal.Summary plus the money in
---- the mail (mail, mailSales, mailLast) and the buys that lost (losses, lost, lostWrong). nil before any record.
+--- the mail (mail, mailSales, mailLast) and the buys that lost (losses, lost). nil before any record.
 function Gold.Period(hours)
     seen()
     local c = Gold.Char()
@@ -269,11 +266,8 @@ function Gold.Period(hours)
     if s.start == nil then return nil end
     s.char, s.hours = c, hours
     s.mail, s.mailSales, s.mailLast = Gold.InMail()
-    s.losses, s.lost, s.lostWrong = Gold.Losses(from), 0, 0
-    for _, l in ipairs(s.losses) do
-        s.lost = s.lost + l.loss
-        if l.misjudged then s.lostWrong = s.lostWrong + l.loss end
-    end
+    s.losses, s.lost = Gold.Losses(from), 0
+    for _, l in ipairs(s.losses) do s.lost = s.lost + l.loss end
     return s
 end
 
@@ -293,13 +287,10 @@ function Gold.Report(hours)
         if x then ns.Print("  %s: %s (%d)", k[2], signed(x.gain + x.loss), x.n) end
     end
     if #s.losses > 0 then
-        ns.Print("  buys that lost: %d, %s in all%s", #s.losses, ns.Money(s.lost),
-            s.lostWrong < 0 and string.format(", %s of it on gear valued as something it was not",
-                ns.Money(s.lostWrong)) or "")
+        ns.Print("  buys that lost: %d, %s in all", #s.losses, ns.Money(s.lost))
         for i = 1, math.min(3, #s.losses) do
             local l = s.losses[i]
-            ns.Print("    %s: paid %s, gave %s%s", l.link or "?", ns.Money(l.cost), ns.Money(l.value),
-                l.misjudged and " (valued wrong)" or "")
+            ns.Print("    %s: paid %s, gave %s", l.link or "?", ns.Money(l.cost), ns.Money(l.value))
         end
     end
 end

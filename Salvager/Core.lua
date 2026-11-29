@@ -1266,7 +1266,7 @@ local HELP = {
     "/salv auras - list your buffs (to find the Salvager's)",
     "/salv materials - the materials list in its own window (again: put it back)",
     "/salv popout <window> <tab> - a tab in its own window (again: back); main, ledger, reports, charts",
-    "/salv ledger - the ledger window (sales, purchases, accuracy)",
+    "/salv ledger - the ledger window (sales, purchases)",
     "/salv charts - the charts window (profit, materials, bands, time of day); /salv market works too",
     "/salv limits - the buy limits window",
     "/salv macros - create the Salvager Buy and Salvager DE macros again (a deleted one)",

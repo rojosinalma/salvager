@@ -499,11 +499,18 @@ end
 --- Time passes until no scan, search or purchase is on its way (at most `limit` seconds).
 function World:settle(limit)
     local ns = self.ns
+    local function busy()
+        return ns.Scanner.state ~= "idle" or ns.Queue.current or ns.Prices.scanning or #self.queue > 0
+            or ns.scanBothPending or (self.atAH and not self.env.ah.ready and not self.busy)
+    end
     for _ = 1, math.floor((limit or 120) * 10) do
         self:run(0.1)
-        local busy = ns.Scanner.state ~= "idle" or ns.Queue.current or ns.Prices.scanning or #self.queue > 0
-            or ns.scanBothPending or (self.atAH and not self.env.ah.ready and not self.busy)
-        if not busy then self:run(0.3) return true end   -- (and the windows catch up: one tick)
+        -- (Then the windows catch up: one tick. Still idle after it: work that waited for the one before, a gear
+        -- scan after a material scan, has not started in that tick either.)
+        if not busy() then
+            self:run(0.3)
+            if not busy() then return true end
+        end
     end
     return false
 end

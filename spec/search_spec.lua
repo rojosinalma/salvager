@@ -58,7 +58,7 @@ describe("One material order, and a search on the Reports and Market filter rows
         ns.Reports.Show()
         ns.Reports.view = "materials"
         local rows = ns.Reports.MaterialRows()
-        table.remove(rows)   -- (the totals)
+        table.remove(rows, 1)   -- (the totals, the first row)
         assert.are.same(window, idsOf(rows))
         ns.Reports.range = "all"
         local comp = {}
@@ -73,7 +73,7 @@ describe("One material order, and a search on the Reports and Market filter rows
         assert.is_true(box:IsShown())
         typeIn(box, "sOuL")
         local rows = ns.Reports.MaterialRows()
-        assert.are.same({ "Soul Dust", "Total" }, firstCells(rows))
+        assert.are.same({ "Total", "Soul Dust" }, firstCells(rows))
         -- A text that matches nothing says so.
         typeIn(box, "zzz")
         assert.are.equal("|cff808080" .. ns.Widgets.NoMatch("zzz") .. "|r", ns.Reports.MaterialRows()[1].cells[1])

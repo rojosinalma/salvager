@@ -155,11 +155,10 @@ reply must say so.
     price ladders). The Scan List's profit range sorts by its average. One implementation: `Widgets.SortRows`.
 11. Rows are told apart by space and a highlight under the pointer, faint stripes in wide tables. No grid.
 12. The titles stay in view when the table scrolls. Titles and rows have one height in every table.
-13. A totals row is the last row, with a line above it; it does not sort. One exception (the user, 2026-11-29: "In the
-    disenchant window keep the bottom line totals of the results as the first line fixed"): the Disenchant panel's
-    Results has its totals as the first row, right under the titles, fixed while the rows scroll, with a line under
-    it in place of the line above (`row.pinned`, `rule = "under"`). The Ledger's Sold, History and Competition and
-    the Reports' Competitors have their totals first the same way (2026-11-29, SDD 146).
+13. A totals row is the first row, right under the titles, fixed while the rows scroll, with a line under it
+    (`row.pinned`, `rule = "under"`, bold); it does not sort (the user, 2026-11-29: "totals rows are always the first
+    row"; the Disenchant panel's Results first). A table whose headings carry the totals (a statement, a grouped
+    table) needs no totals row for them; every heading with totals opens and closes (Tables 15).
 14. A column computed from others is at their right. While a table loads it says so, not "nothing".
 15. A group heading opens and closes; its arrow shows the state; the state is remembered. The arrow is at the left
     of the heading and points right while closed, down while open (`Widgets.GroupArrow`); the whole heading row is
@@ -196,9 +195,8 @@ reply must say so.
     heading (`picked`, not `group`): it sorts with the other rows, and a click on a row never changes their order.
 22. Money columns that can be one unit's or a row's say which in the title (the Ledger's Sales: "Price each", "Price
     total", "Profit total", "Profit each"); "You get" and "Cost" are the row's, and their help says so. A comparison of
-    values sits next to the comparison of profits it explains (Accuracy: "AP/EP %", then "SV/EV %"). Records whose
-    forecast was no forecast (gear bought under a pricing fault) are a section of their own with its own totals, left
-    out of the totals above it; its heading's hover says why (Accuracy, SDD 135).
+    values sits next to the comparison of profits it explains. No record is set apart as "bought under a pricing fault"
+    (the user, 2026-11-29, SDD 147a).
 
 23. A last-scan table (the Breakdown window's top, the Auction window's Buy tab, SDD 132): Seller | Price each | Units
     | Units up to here, cheapest first and sortable; the age of the scan in the heading ("Auction house  last scan 3
@@ -217,12 +215,13 @@ reply must say so.
 1. The heading says what it is, for which character and for which time.
 2. Labels at the left; amounts in one column flush with the right edge of the panel. The label column takes the
    spare width. Faint stripes or a highlight carry the eye across.
-3. A section is a heading row without an amount; its lines are indented one step; its total is at the heading's level.
-   Or a section is an inset of its own (the Arcane Salvager tab): its title band holds its name and its total, its
-   lines indented under it, other lines of that inset not indented.
-4. A thin line above a total's amount, a double line under the last total. Totals are bold. No "=" lines.
+3. A section is a heading row with its total in it (bold; no amount where it has no total); its lines are indented
+   one step under it; the heading opens and closes, a closed one keeps its total (the user, 2026-11-29, SDD 147f).
+   Or a section is an inset of its own (the Arcane Salvager tab, SDD 131f): its title band holds its name and its
+   total, its lines indented under it, other lines of that inset not indented.
+4. No separate total rows, no "=" lines.
 5. One sign rule in the whole statement: "+" comes in, "-" goes out, on every amount. Every total is the sum of the
-   lines above it since the last total.
+   lines under its heading.
 6. Every line reads without the pointer; the hover says how it is computed.
 7. A comparison with another time is a second amount column at the right, with the same rows.
 
@@ -244,9 +243,12 @@ reply must say so.
    An average is never shown without saying it is one (the user, 2026-11-27: "never show average numbers without
    reflecting that they are averages"): its title or label says "average" or "avg", and its help says it is the
    average over many pieces while one disenchant gives one of the outcomes; a sum of averages is an average too. A
-   quantity is whole units; an average of units says "Avg quantity". "Expected" is not used (a spec scans for it).
+   quantity is whole units; an average of units says "Avg quantity". "Expected" is used only with "average" (the
+   Reports' Accuracy: EDV, EL, EP, the user's names of 2026-11-29); a spec scans for it.
    Their abbreviations: EV (Average value), DV (Disenchant value), SV (Sold value), EP (Average profit),
-   AP (Actual profit). A column that compares two values is named for them, with the abbreviations:
+   AP (Actual profit); in the Reports' Accuracy (SDD 147c): APP (Average purchase price), EDV (Expected disenchant
+   value), EL and AL (expected and actual loss), EP and AP (expected and actual profit), its comparisons named
+   expected first ("EDV/DV %"). A column that compares two values is named for them, with the abbreviations:
    "SV/DV %" (percent), "SV - DV" (coins), never "Diff" or a nickname. A value title shows its abbreviation in
    parentheses ("Sold value (SV)") where a comparison column of the same table uses it, and only there. The
    help on a comparison title says it in full and names both terms.

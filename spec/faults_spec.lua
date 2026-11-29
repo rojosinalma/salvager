@@ -63,7 +63,7 @@ describe("Faults found by the scenarios (0.4.4)", function()
         round("the Charts' Materials", ns.Market.ShowView, function() return ns.Market.tabs end, "material", "value",
             function() return ns.Market.list end)
         ns.Reports.Show()
-        round("the Reports' Materials", ns.Reports.ShowView, function() return ns.Reports.tabs end, "materials", "camp",
+        round("the Reports' Materials", ns.Reports.ShowView, function() return ns.Reports.tabs end, "materials", "odds",
             function() return ns.Reports.list end)
     end)
 
