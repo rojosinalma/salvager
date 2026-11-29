@@ -73,7 +73,6 @@ describe("The Ledger's numbers (findings 6, 10, 20, 27, 30)", function()
     it("draws a sale's countdown white, not in the titles' gold, also in a reused cell and when it ticks", function()
         ns.db.ledger.sales = { { id = DUST, count = 2, gross = 1000, net = 950, cost = 400, profit = 550, t = env.clock,
             unpaid = 950, due = env.clock + 3000 } }
-        local row = ns.LedgerWindow.SoldRows(false)[1]
         -- Drawn in the Sales view after the cells held gold text: the countdown cell has its own colour code.
         ns.LedgerWindow.Toggle()
         ns.LedgerWindow.view = "sales"

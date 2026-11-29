@@ -377,12 +377,12 @@ local TITLE_FONT, CELL_FONT, BOLD_FONT = Widgets.TITLE_FONT, Widgets.CELL_FONT, 
 
 --- A cell's text with its own colour code (SDD 142c): a plain text (none at its start) gets white, so a font string
 --- that drew a coloured text before never draws it in that colour (the client's reused cells did, SDD 132h, 139c).
-local function own(text)
+local function ownColour(text)
     text = Widgets.CellText(text)
     if text == "" or text:find("^|c") then return text end
     return "|cffffffff" .. text .. "|r"
 end
-Widgets.OwnColour = own
+Widgets.OwnColour = ownColour
 function Widgets.List(parent, opts)
     opts = opts or {}
     local ROW_H = opts.rowHeight or 22
@@ -869,7 +869,7 @@ function Widgets.List(parent, opts)
                         fs:SetJustifyH(col[3] or "LEFT")
                         fs.measureFont = data.bold and BOLD_FONT or CELL_FONT
                         fs:SetFontObject(fs.measureFont)
-                        fs:SetText(own(data.cells[i]))
+                        fs:SetText(ownColour(data.cells[i]))
                         fs:Show()
                     else
                         fs:Hide()
@@ -893,7 +893,7 @@ function Widgets.List(parent, opts)
                     if fs and fs:IsShown() then
                         local text, left = fn()
                         if left and left <= 0 then ended = true end
-                        fs:SetText(own(text))
+                        fs:SetText(ownColour(text))
                     end
                 end
             end
@@ -1350,7 +1350,7 @@ function Widgets.CardList(parent)
                         local fs = row.cells[i]
                         if cols[i] and stack.colShown[i] then
                             place(fs, row, i, nil, extra)
-                            fs:SetText(own(rowData.cells[i]))
+                            fs:SetText(ownColour(rowData.cells[i]))
                             fs.measureFont = CELL_FONT
                             fs:Show()
                         else
