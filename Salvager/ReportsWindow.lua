@@ -1312,9 +1312,6 @@ local function build(host)
     -- The table's Collapse all / Expand all at the row's right end (UI.md Controls 6, SDD 149).
     bars.groupAll = W.GroupAllButton(filterRow)
     filterRow:AddRight(bars.groupAll, bars.groupAll:GetWidth())
-    local SEARCH_HELP = "Shows the rows whose name has this text, in any case: the gear's name (Gear), the material's "
-        .. "(Materials), the competitor's and the material's (Competition), what changed your gold (All gold changes). "
-        .. "Each view keeps its own."
     local SEARCH_HELP = "Shows the rows whose name has this text, in any case: the gear's name (Purchases), the "
         .. "material's (Sales, Materials), the competitor's and the material's (Sales, Competition), what changed your "
         .. "gold (Gold, All). Each view keeps its own."
