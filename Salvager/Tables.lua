@@ -391,6 +391,9 @@ local function ownColour(text)
     return "|cffffffff" .. text .. "|r"
 end
 Widgets.OwnColour = ownColour
+--- Rows that fit a height: the height may come back this much short (the client's rounding at a UI scale).
+Widgets.FIT_SLACK = 0.5
+
 function Widgets.List(parent, opts)
     opts = opts or {}
     local ROW_H = opts.rowHeight or 22
@@ -706,7 +709,10 @@ function Widgets.List(parent, opts)
         local chooser = rawget(self, "chooser")
         if chooser then chooser:SetShown(setId ~= nil) end
         -- (Its height as its anchors give it, Widgets.SettledHeight: GetHeight() is 0 before the client places it.)
-        local fit = math.max(1, math.min(MAX_ROWS, math.floor((Widgets.SettledHeight(self) - HEAD_H) / ROW_H)))
+        -- (+ FIT_SLACK: the client gives sizes back a little short at a UI scale like 0.7, 625.9999 for 626; floored
+        -- as they are, a window sized to its rows lost its last row to the scroll bar.)
+        local fit = math.max(1, math.min(MAX_ROWS,
+            math.floor((Widgets.SettledHeight(self) - HEAD_H + Widgets.FIT_SLACK) / ROW_H)))
         self.offset = math.max(0, math.min(self.offset, self.count - fit))
         self.atBottom = self.offset >= self.count - fit   -- (a log follows its last line while this is true)
         bar:Update(self.offset, self.count - fit)

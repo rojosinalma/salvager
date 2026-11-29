@@ -422,7 +422,7 @@ function draw()
     list.pickView, list.pickKey = Market.view, picked
     if rawget(list, "reveal") or changed then
         list.reveal = nil
-        local fit = math.max(1, math.floor(((tonumber((list:GetHeight())) or 0) - 24) / 22))
+        local fit = math.max(1, math.floor(((tonumber((list:GetHeight())) or 0) - 24 + W.FIT_SLACK) / 22))
         for i, row in ipairs(rows) do
             if row.picked then
                 if i <= list.offset or i > list.offset + fit then

@@ -2884,7 +2884,13 @@ kind from all bands (118).
        the totals (its share of the profit lost too; the Reports' summary still counts every undercut seen), the
        totals are the first row, pinned. The Reports' Competition summary has a bar under it like the other tables
        (`compSumSplit`; right-click: as tall as its rows up to 45% again).
-    - h. Dates in the Ledger's Sales and Competition: YYYY-MM-DD HH:MM through `ns.Date` (stream E's central date
-       function may replace the local `stamp`).
+    - h. Dates in the Ledger's Sales and Competition: YYYY-MM-DD HH:MM through `Util.FormatDateTime` (143g).
     - i. The Ledger's least height adds a subtab row: the Sales view's first subtab has subtabs and a filter row.
        `spec/sales_spec.lua`.
+
+148. **Rows that fit a height allow the client's rounding** (0.4.18, the user, 2026-11-29: "The materials popped out
+    window is not sized to fit all items without scrolling"). The Materials window sets its height to its rows
+    exactly (title + 24 px per row); the client gives that height back a little short at a UI scale like 0.7 (his:
+    0.7, 625.9999 for 626), and `Widgets.List` floored its rows from it, so the last row went to the scroll bar.
+    The list (and the Market's own list) now counts its rows with `Widgets.FIT_SLACK` (0.5 px) added: a row is
+    never 0.5 px short of fitting, so no list shows a row less. `spec/materialsfit_spec.lua`.

@@ -1,5 +1,12 @@
 # Changelog
 
+## Salvager 0.4.18
+
+A /reload is enough for this update.
+
+- The Materials window is as tall as its rows again: at some UI scales its last row needed the scroll bar. Every
+  table that is sized to its rows had the same rounding.
+
 ## Salvager 0.4.17
 
 A /reload is enough for this update.
