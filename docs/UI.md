@@ -14,7 +14,7 @@ reply must say so.
    a chat line, the moment it can, and that click buys. Never a silent wait. Buy Top, made for fast clicks, says
    "..." with the reason while the auction house is busy and is back the moment it is ready.
 3. A control that cannot do anything is disabled, with the reason in its tooltip. It does not
-   print an error when clicked.
+   print an error when clicked. A table row's button too (`action.reason`, SDD 142a).
 4. Background work (scans, refreshes) never removes, moves or empties what the player is looking
    at. A list is emptied only by a click that asks for new content.
 5. Cancel is the last button of its group. The main action comes before it.
@@ -31,7 +31,8 @@ reply must say so.
    Choices (the user, 2026-11-28): a check box is only (a) a row of a dropdown of many choices (Gear, Quality, Bands,
    the Options' Disenchant filter) or (b) a lone on/off setting outside a dropdown ("Only materials with my data",
    "Cautious", "Arcane Salvager", the Options' check boxes). Picking one of several values is a one-choice dropdown
-   (`Widgets.Dropdown` with `single`): a plain list, the current value tinted with a gold marker, a click picks it
+   (`Widgets.Dropdown` with `single`; every list opens inside its window, leftwards from the field's right end where
+   the right has no room, SDD 142b): a plain list, the current value tinted with a gold marker, a click picks it
    and closes the list (Period, Show, Lines, Time, Times shown in, Salvager all/with/without, Material, the Post's
    Duration). Never a row of check boxes where one is on, never an on/off setting as a dropdown of two. A spec opens
    every dropdown and checks both.
@@ -109,7 +110,8 @@ reply must say so.
    `ns.PriceMark` in every table (Materials tab and window, Arcane Salvager tab); a statement line that uses such a
    price says it in its label ("at the price now (from the other essence form)"), its amount has no mark. A price is
    no signed number: white, never red (the Profit next to it is red with its "-"); an age is white, orange only when
-   older than twice the rescan setting, grey "-" when not known. Every cell carries its own colour code (SDD 139c).
+   older than twice the rescan setting, grey "-" when not known. Every cell carries its own colour code (SDD 139c): a
+   plain one gets white where every table draws it (SDD 142c).
    Three gates hold this, and the numbers are ratcheted (they may only get better, `spec/ratchet.json`, `make
    ratchet`): `spec/tight_spec.lua` (typical data, every window, view and size, in `make check`, the addon's own
    self-check silent too; `spec/textwidth_spec.lua`: the stand-in and the width authority against widths the client

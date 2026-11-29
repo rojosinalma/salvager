@@ -793,7 +793,29 @@ function Widgets.Dropdown(parent, width, options, get, set, tooltip, title, summ
         for i = #options + 1, #checks do checks[i]:Hide() end
     end
     b:SetOptions(options)
-    b:SetScript("OnClick", function() list:SetShown(not list:IsShown()) end)
+    -- The list opens inside its window (the frame under UIParent): from the field's left end, or leftwards from its
+    -- right end when there is no room at the right (a dropdown at a row's right end, a list wider than the field).
+    local function place()
+        local win = b
+        while true do
+            local p = win:GetParent()
+            if type(p) ~= "table" or p == UIParent or not p.GetParent then break end
+            win = p
+        end
+        local left, right, wr = b:GetLeft(), b:GetRight(), win:GetRight()
+        list:ClearAllPoints()
+        if left and right and wr and left + list:GetWidth() > wr + 0.5 then
+            local wl = win:GetLeft() or right - list:GetWidth()
+            -- (Wider than the room left of the field's right end too: at the window's left edge.)
+            list:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", math.max(0, wl - (right - list:GetWidth())), -2)
+        else
+            list:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2)
+        end
+    end
+    b:SetScript("OnClick", function()
+        if not list:IsShown() then place() end
+        list:SetShown(not list:IsShown())
+    end)
     b:HookScript("OnHide", function() list:Hide() end)
     function b.Close() list:Hide() end
     -- A click anywhere else closes the list. The click still does what it was aimed at.

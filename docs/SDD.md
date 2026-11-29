@@ -2533,3 +2533,22 @@ kind from all bands (118).
        changes (the client may resolve it a pass later).
     - i. Specs: `spec/polish_spec.lua` (each case failed on 0.4.7), and the changed expectations in
        `addon_spec`, `reports_spec`, `camp_spec`, `disenchant_spec`, `util_spec`, `cache_spec`.
+
+142. **The last small open items** (0.4.13, branch final, 2026-11-29).
+    - a. BUG-08, its last part: a table row's action button (`Widgets.List` with `actionWidth`) carries the row's
+       `action.reason` while it is off and shows it on hover (`Widgets.ReasonTip`), with the row's `action.tip`; the
+       Materials window's AH "..." while its price loads says why (UI.md Actions 3). The random player's check is a
+       pass (`spec/monkey_spec.lua`), `spec/offreason_spec.lua` reads the button's own reason.
+    - b. `Widgets.Dropdown`: the list opens inside its window (the frame under UIParent): from the field's left end
+       where it fits, else leftwards from its right end, at the window's left edge when it is wider than that room.
+       The Ledger's Show list had its own fix (0.4.11): out. `spec/dropdownplace_spec.lua`.
+    - c. Every plain table cell (a list's, a live cell's, a card's) gets its own white colour code in Tables.lua
+       (`Widgets.OwnColour`): a reused font string never draws it in the colour of the text before (SDD 132h, 139c).
+       Kept where they add something: a grey "-" (`Materials.OwnColours`), a value after a coloured label (the Odds'
+       facts), the last-scan tables' gold "You". Out: the Ledger's white countdowns and Accuracy values, Gear Details'
+       Loss chance and auction state. `spec/owncolour_spec.lua`.
+    - d. Options, Scanning: "Play, Live: deals wait before the next look (seconds)" (`findLife`, 10 to 120 s by 5,
+       default 30 in DEFAULTS; Live.lua read 30 when it was nil). `spec/options_spec.lua`.
+    - e. The Log's load line as a sentence: "Salvager <version> loaded; buys count the Arcane Salvager: yes." (UI.md
+       Tables 18). `ns.LoseText` stays (the Gear list and Gear Details use it). `spec/loadline_spec.lua`.
+    - f. Depth, Camp, Fault and TsmGear use no game API (TsmGear gets TSM's API passed in): pure modules.

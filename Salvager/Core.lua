@@ -38,6 +38,7 @@ local DEFAULTS = {
         maxLevel = 0,
         autoInterval = 20,         -- seconds between Play's full gear rounds (when the Live scan fell back, SDD 122)
         liveInterval = 8,          -- seconds Play's Live scan rests between rounds (SDD 122)
+        findLife = 30,             -- seconds the deals of a Live round wait before the next look (SDD 137, 142d)
         maxChecks = 60,            -- item searches per gear scan (best candidates first)
         autoOpen = true,           -- open the window with the auction house
         restoreWindows = true,     -- and with it the Ledger, Log and Materials windows that were open last time
@@ -1183,7 +1184,9 @@ ns.On("ADDON_LOADED", function(name)
     local w = ns.db.windows
     if w.results then w.ledger, w.results = w.ledger or w.results, nil end
     if w.activity then w.log, w.activity = w.log or w.activity, nil end
-    ns.Log("INFO", "session", string.format("loaded %s, salvager for buys: %s", ns.VERSION, tostring(ns.SalvagerForBuy())),
+    -- (A sentence in the player's words, UI.md Tables 18.)
+    ns.Log("INFO", "session", string.format("Salvager %s loaded; buys count the Arcane Salvager: %s.", ns.VERSION,
+        ns.SalvagerForBuy() and "yes" or "no"),
         { version = ns.VERSION, salvager = ns.SalvagerForBuy() })
     ns.Fire("SALVAGER_READY")
 end)

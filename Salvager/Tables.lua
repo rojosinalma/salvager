@@ -374,6 +374,15 @@ end
 --- Unless `plain`, the list is drawn as a sunken table: dark panel, title band, every second row shaded.
 -- The fonts a table draws in, and measures in (Widgets.TextWidth): titles, cells, a total's texts (12 pt).
 local TITLE_FONT, CELL_FONT, BOLD_FONT = Widgets.TITLE_FONT, Widgets.CELL_FONT, Widgets.BOLD_FONT
+
+--- A cell's text with its own colour code (SDD 142c): a plain text (none at its start) gets white, so a font string
+--- that drew a coloured text before never draws it in that colour (the client's reused cells did, SDD 132h, 139c).
+local function ownColour(text)
+    text = Widgets.CellText(text)
+    if text == "" or text:find("^|c") then return text end
+    return "|cffffffff" .. text .. "|r"
+end
+Widgets.OwnColour = ownColour
 function Widgets.List(parent, opts)
     opts = opts or {}
     local ROW_H = opts.rowHeight or 22
@@ -551,6 +560,17 @@ function Widgets.List(parent, opts)
                 if a and a.onClick then a.onClick() end
             end)
             row.action:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+            -- (Its hover: the row's `action.tip` (title, text) and, while it is off, `action.reason`, UI.md Actions 3.)
+            row.action:SetScript("OnEnter", function(self)
+                local a = row.data and row.data.action
+                if not a or not (a.tip or self.reason) then return end
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(self:GetText() or "", 1, 1, 1)
+                if a.tip then GameTooltip:AddLine(a.tip, 1, 0.82, 0, true) end
+                GameTooltip:Show()
+            end)
+            row.action:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            Widgets.ReasonTip(row.action)
             row.action:Hide()
             row.warn = CreateFrame("Frame", nil, row)
             row.warn:SetSize(18, 18)
@@ -793,6 +813,8 @@ function Widgets.List(parent, opts)
                 if a then
                     row.action:SetText(a.text)
                     row.action:SetEnabled(a.enabled and true or false)
+                    -- (Off: its reason on hover; a row's `action.reason`, UI.md Actions 3.)
+                    row.action.reason = not a.enabled and a.reason or nil
                 end
                 row.warn:SetShown(data ~= nil and data.warn ~= nil)
                 if actionX then
@@ -847,7 +869,7 @@ function Widgets.List(parent, opts)
                         fs:SetJustifyH(col[3] or "LEFT")
                         fs.measureFont = data.bold and BOLD_FONT or CELL_FONT
                         fs:SetFontObject(fs.measureFont)
-                        fs:SetText(Widgets.CellText(data.cells[i]))
+                        fs:SetText(ownColour(data.cells[i]))
                         fs:Show()
                     else
                         fs:Hide()
@@ -871,7 +893,7 @@ function Widgets.List(parent, opts)
                     if fs and fs:IsShown() then
                         local text, left = fn()
                         if left and left <= 0 then ended = true end
-                        fs:SetText(Widgets.CellText(text))
+                        fs:SetText(ownColour(text))
                     end
                 end
             end
@@ -1328,7 +1350,7 @@ function Widgets.CardList(parent)
                         local fs = row.cells[i]
                         if cols[i] and stack.colShown[i] then
                             place(fs, row, i, nil, extra)
-                            fs:SetText(rowData.cells[i] or "")
+                            fs:SetText(ownColour(rowData.cells[i]))
                             fs.measureFont = CELL_FONT
                             fs:Show()
                         else

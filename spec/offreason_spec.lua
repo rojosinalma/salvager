@@ -24,19 +24,16 @@ describe("Off controls say why (BUG-08, SDD 139e)", function()
         assert.is_true(walk(_G.SalvagerFrame) == true, name)
     end
 
-    --- The buttons that are off with no reason, in `frame` (a list row's button: the reason in its row's data).
+    --- The buttons that are off with no reason of their own, in `frame` (a table row's action too, SDD 142a).
     local function silent(frame)
         local out = {}
-        local function walk(x, row)
+        local function walk(x)
             for _, c in ipairs(x._children or {}) do
-                local r = (rawget(c, "cells") and rawget(c, "data") ~= nil or rawget(c, "item") ~= nil) and c or row
                 if c.IsEnabled and rawget(c, "text") ~= nil and c:IsVisible() and not c:IsEnabled() then
                     local why = rawget(c, "reason")
-                    local d = r and (rawget(r, "data") or rawget(r, "item"))
-                    if not why and d and type(d.action) == "table" and rawget(r, "action") == c then why = d.action.reason end
                     if not why or why == "" then out[#out + 1] = tostring(c.text) end
                 end
-                walk(c, r)
+                walk(c)
             end
         end
         walk(frame)
@@ -89,5 +86,37 @@ describe("Off controls say why (BUG-08, SDD 139e)", function()
         on, _, _, reason = ns.Materials.AhState(D.RUNED_GOLDEN_ROD)
         assert.is_false(on)
         assert.truthy(reason:find("binds when picked up", 1, true))
+    end)
+
+    it("the Materials window's \"...\" says why on hover (a table row's action, SDD 142a)", function()
+        ns.Queue.open = true
+        for _, m in ipairs(D.MATERIALS) do ns.db.prices[m.id] = { p = 500, t = env.clock - 60 } end
+        ns.Post.loading[D.DUST.soul] = true
+        ns.UI.Show()
+        ns.Materials.PopOut()
+        ns.Materials.Refresh()
+        local hit
+        local function walk(x)
+            for _, c in ipairs(x._children or {}) do
+                if rawget(c, "text") == "..." and c:IsVisible() then hit = c end
+                walk(c)
+            end
+        end
+        walk(_G.SalvagerMaterialsFrame)
+        assert.is_table(hit, "no \"...\" in the Materials window")
+        assert.is_false(hit:IsEnabled())
+        local tip = _G.GameTooltip
+        local addLine, setText, isOwned = tip.AddLine, tip.SetText, tip.IsOwned
+        tip.lines = {}
+        tip.AddLine = function(self, t) table.insert(self.lines, t) end
+        tip.SetText = function(self, t) self.lines = { t } end
+        tip.IsOwned = function() return true end
+        hit.scripts.OnEnter(hit)
+        local text = table.concat(tip.lines, "\n")
+        tip.AddLine, tip.SetText, tip.IsOwned = addLine, setText, isOwned
+        assert.truthy(text:find("being searched", 1, true), text)
+        ns.Post.loading[D.DUST.soul] = nil
+        ns.Materials.PutBack()
+        ns.Queue.open = false
     end)
 end)

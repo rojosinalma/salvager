@@ -31,7 +31,8 @@ local function tab(panel, key) panel.tabs[key]:Click() return panel.pages[key] e
 
 -- The settings each tab has, by the names of their rows (the brief of 2026-11-28).
 local ROWS = {
-    scanning = { "Required level", "Rest between Live rounds", "Full round every", "Scan prices again after",
+    scanning = { "Required level", "Rest between Live rounds", "Play, Live: deals wait before the next look (seconds)",
+        "Full round every", "Scan prices again after",
         "Price from the cheapest", "Check and fill material prices with TSM", "TSM prices from" },
     buying = { "Starting chance", "Highlight returns from", "Macros" },
     disenchant = { "Quality", "Gear", "Item level", "Open by itself" },
@@ -149,6 +150,22 @@ describe("The Options (SDD 133)", function()
         assert.are.equal(page.sliders.units.StepOf(25), page.sliders.units:GetValue())
         ns.db.settings.priceUnits = 20
         ns.Options.Refresh()
+    end)
+
+    it("sets how long the deals of a Live round wait before the next look (findLife, SDD 142d)", function()
+        assert.are.equal(30, ns.db.settings.findLife)
+        local page = tab(win, "scanning")
+        local life = page.sliders.life
+        assert.are.same({ 10, 120 }, { life.values[1], life.values[#life.values] })
+        assert.are.equal("30 s", life.valueText.text)
+        assert.is_true(has(texts(page), "While a round's deals wait in the Gear list, no new looks go out this long or "
+            .. "until you buy them."))
+        life:Pick(#life.values)
+        assert.are.equal(120, ns.db.settings.findLife)
+        life:Pick(1)
+        assert.are.equal(10, ns.db.settings.findLife)
+        life:Pick(life.StepOf(30))
+        assert.are.equal(30, ns.db.settings.findLife)
     end)
 
     it("keeps the log at Log lines kept, and all of it at Unlimited", function()

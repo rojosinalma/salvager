@@ -3517,7 +3517,7 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         assert.is_truthy(hist[2].cells[1]:find("Its band: ", 1, true))
         local others = g.OtherRows(d)
         assert.are.equal(1, #others)                                         -- the other Alpha Boots, 3c
-        assert.are.same({ "|cffffffffFor sale|r", ns.MoneyColumn(3) }, { others[1].cells[1], others[1].cells[2] })
+        assert.are.same({ "For sale", ns.MoneyColumn(3) }, { others[1].cells[1], others[1].cells[2] })
         -- The window draws every part, with its tables under their titles.
         for _, key in ipairs({ "deal", "measures", "build", "history", "others" }) do
             assert.is_true(g.parts[key].list:IsShown(), key)
