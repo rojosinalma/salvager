@@ -24,9 +24,10 @@ local ROWS = {
     { { "Salvager", function() ns.UI.Show() end, nil, "Opens the main window: at the auction house the Gear and "
         .. "Materials tabs with the scans; elsewhere what it can show (the lists of the last scan, your settings)." },
       { "Reports", function() ns.Reports.Toggle() end, "SalvagerReportsFrame", "Opens or closes the reports: your "
-        .. "gold, the profit of your gear, your materials, your competitors and the odds (on the tab you saw last)." } },
+        .. "gold, the profit of your gear, your materials, your competitors, the odds and the accuracy of the values "
+        .. "when you bought (on the tab you saw last)." } },
     { { "Ledger", function() ns.LedgerWindow.Toggle() end, "SalvagerLedgerFrame", "Opens or closes the ledger: your "
-        .. "sales, purchases and competition, and the accuracy of the forecasts." },
+        .. "sales, purchases and competition." },
       { "Charts", function() ns.Market.Toggle() end, "SalvagerMarketFrame", "Opens or closes the charts: the price of "
         .. "each material over time, from your scans, your profit by day, the bands and the time of day." } },
     { { "Materials", materials, "SalvagerMaterialsFrame", "Opens or closes the materials list in a window of its own: "

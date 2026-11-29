@@ -1,9 +1,8 @@
--- Salvager: the Ledger window. A window of its own (move it, resize it), with three views:
+-- Salvager: the Ledger window. A window of its own (move it, resize it), with two views:
 --   Sales:     your auctions, every material sale with its profit against what the materials cost you, and who
 --              undercuts you.
 --   Purchases: every item bought, and under it what it was disenchanted into; what waits in the mail; the batch.
---   Accuracy:  what the Gear tab expected against what the disenchants gave and the materials sold for.
--- (The Odds moved to the Reports in 0.3.148: OddsWindow.lua.)
+-- (The Odds moved to the Reports in 0.3.148: OddsWindow.lua; the Accuracy on 2026-11-29, SDD 143.)
 local _, ns = ...
 
 local Ledger, Data, W = ns.Ledger, ns.Data, ns.Widgets
@@ -83,53 +82,6 @@ local COLUMNS = {
         { "Value now", 84, "RIGHT", help = { "Value now", "The materials not posted yet (real units, not an average) at "
             .. "what one unit is worth to the forecast now: price × sell price ratio, after the cut, less the deposits "
             .. "lost." } } },
-    -- The Accuracy view is two tables: by band, and by material.
-    accBands = { { "Band", 170 }, { "Disenchanted", 70, "CENTER", help = { "Disenchanted", "How many disenchants with a recorded "
-            .. "purchase are in the row. Grey = fewer than 20: too few to judge, one lucky shard moves it a lot." } },
-        { "Paid", 70, "RIGHT" },
-        { "Average value (EV)", 70, "RIGHT", help = { "Average value (EV)", "The average value the Gear tab showed "
-            .. "when you bought: the average disenchant value over many pieces at the material prices of that moment, "
-            .. "after the auction house cut; summed over the row's pieces." } },
-        { "Disenchant value (DV)", 70, "RIGHT", help = { "Disenchant value (DV)", "The market value of the materials you "
-            .. "got, at the prices of the moment you disenchanted, after the auction house cut." } },
-        { "DV/EV %", 46, "RIGHT", help = { "DV/EV %",
-            "The difference between Disenchant value (DV) and Average value (EV), in percent of the Average value. The "
-            .. "gap comes from luck in the results, or from result rates that are not what the addon assumes."
-            .. " Grey: a gap from a forecast, not gold you gained or lost." } },
-        { "Sold value (SV)", 70, "RIGHT", help = { "Sold value (SV)", "The same materials at the average price each one "
-            .. "really sold for, after the auction house cut. Materials you have not sold yet count at their disenchant "
-            .. "value." } },
-        { "SV/DV %", 46, "RIGHT", help = { "SV/DV %",
-            "The difference between Sold value (SV) and Disenchant value (DV), in percent of the Disenchant value. The "
-            .. "gap comes from prices that moved, and from undercutting. * = more than half of the row's materials are "
-            .. "not sold yet, so most of it is still the disenchant value."
-            .. " Grey: a gap from a forecast, not gold you gained or lost." } },
-        { "Average profit (EP)", 70, "RIGHT", help = { "Average profit (EP)", "Average value minus Paid: the average "
-            .. "profit the Gear tab showed, over many pieces." } },
-        { "Actual profit (AP)", 70, "RIGHT", help = { "Actual profit (AP)", "Sold value minus Paid." } },
-        { "AP/EP %", 46, "RIGHT", help = { "AP/EP %",
-            "The difference between Actual profit (AP) and Average profit (EP), in percent of the Average profit: how "
-            .. "much more (+) or less (-) the gear made than the Gear tab said when you bought it. "
-            .. "- = no average profit to compare with."
-            .. " Grey: a gap from a forecast, not gold you gained or lost." } },
-        { "SV/EV %", 46, "RIGHT", help = { "SV/EV %",
-            "The difference between Sold value (SV) and Average value (EV), in percent of the Average value: how far "
-            .. "what the materials really sold for is from the average value the Gear tab showed when you bought.",
-            "It compares values, not profits. The profit is a small part of the value, so a small gap here is a large "
-            .. "one in AP/EP %: 3 % less value can be 15 % less profit.",
-            "Grey with * = fewer than 20 disenchants, or more than half of the row's materials not sold yet: too few "
-            .. "to judge." } } },
-    accMats = { { "Material", 170 }, { "Units", 44, "CENTER" },
-        { "Disenchant value each (DV)", 80, "RIGHT", help = { "Disenchant value each (DV)", "The average market price of "
-            .. "one unit at the moment you disenchanted, after the auction house cut." } },
-        { "Sold value each (SV)", 80, "RIGHT", help = { "Sold value each (SV)", "The average of what one unit really "
-            .. "brought in your sales, after the auction house cut." } },
-        { "SV - DV", 80, "RIGHT", help = { "SV - DV",
-            "The difference between Sold value each (SV) and Disenchant value each (DV), in coins: SV minus DV." } },
-        { "SV/DV %", 46, "RIGHT", help = { "SV/DV %",
-            "The difference between Sold value each (SV) and Disenchant value each (DV), in percent of the Disenchant "
-            .. "value each. The gap comes from prices that moved, and from undercutting." } },
-        { "Units sold", 70, "CENTER" } },
     -- The Sales view is two tables: your auctions, and the sales already paid.
     listed = { { "Material", 150 }, { "Status", 110 },
         { "Time left", 62, "RIGHT", sample = COUNTDOWN_MAX, key = "Time", help = { "Time left",
@@ -171,7 +123,6 @@ local f, list, summary, tabs = nil, nil, nil, {}
 local checkButton, cancelButton, autoButton
 local salesParts = {}   -- title, table, title, table of the Sales view
 local purchaseControls = {} -- the Purchases view's search box and filters
-local accuracyControls = {} -- the Accuracy view's filters
 local salesTabs = {}    -- the Sales view's subtabs: open and sold, history
 local purchaseTabs = {} -- the Purchases view's subtabs: all purchases, not picked up
 local bagLabel, bagArea -- the Purchases view's bag space, in the footer
@@ -934,159 +885,6 @@ function Window.CompetitionRows()
     return rows
 end
 
---- AP/EP %: how far the actual profit is from the expected one, in percent of the expected one
---- (which can be a loss, so its size). "-" where nothing was expected.
-local function profitShare(actual, expected)
-    if not expected or expected == 0 then return GREY .. "-|r" end
-    local pct = math.floor((actual - expected) / math.abs(expected) * 100 + 0.5)
-    return toned(pct, (pct > 0 and "+" or "") .. pct .. "%")
-end
-
---- SV/EV %: how far the Sold value is from the Average value when bought, in percent of it (item 10 of 2026-11-28).
---- Grey with "*" where it rests on few data: under 20 disenchants, or most of the materials not sold yet.
-local function valueShare(b)
-    if not b.promised or b.promised == 0 then return GREY .. "-|r" end
-    local pct = math.floor((b.sold - b.promised) / b.promised * 100 + 0.5)
-    local text = (pct > 0 and "+" or "") .. pct .. "%"
-    if b.n < 20 or (b.units > 0 and b.soldUnits < b.units / 2) then return GREY .. text .. "*|r" end
-    return toned(pct, text)
-end
-
---- Accuracy, by band: what was promised, what the disenchants gave, what the sales brought.
---- The Accuracy view's filters and closed headings (saved).
-local function accuracyFilter()
-    ns.db.windows.ledger = ns.db.windows.ledger or {}
-    local saved = ns.db.windows.ledger
-    saved.accuracyFilter = filterSet(saved.accuracyFilter or {})
-    return saved.accuracyFilter
-end
-Window.AccuracyFilter = accuracyFilter
-
---- The Accuracy filter as a test of one disenchant (the filter read once, not per record). With `faults`
---- (ns.Fault.Find): only the records under a pricing fault (`want` true) or only the others (false).
-local function accuracyKeep(faults, want)
-    local x = accuracyFilter()
-    return function(r)
-        if faults and (faults[r] ~= nil) ~= want then return false end
-        return filterPasses(x, r.classID, r.quality, r.ilvl or r.band, r.salvager and true or false)
-    end
-end
-
---- The disenchants bought under a pricing fault (ns.Fault, SDD 135), found once per refresh.
-function Window.Faults() return ns.Fault.Find(ns.db.ledger.disenchants) end
-
-local FAULT_LABEL = "Bought under a pricing fault"
-local FAULT_HELP = { FAULT_LABEL, "Gear the scan valued as something it was not when you bought it: its Average value "
-    .. "(EV) was the value of other gear, so it is no forecast of what this gear gives (SDD 66: late pages of one "
-    .. "quality's browse were judged as the next quality's).",
-    "Left out of All bands and of the bands above, so the forecast's errors there are its own.",
-    "Found by its record: the judgment kept at the purchase names other gear, or (gear bought before that was kept) its "
-    .. "Average value when bought is nearer to another quality's than to its own band's. Point at a piece for which." }
-
---- Why one piece is under a pricing fault, for its hover.
-local function faultWhy(r, x)
-    local band = ns.QualityText(r.quality) .. " " .. (ns.CLASS_LABEL[r.classID] or "?") .. " "
-        .. ns.BandRange(r.quality, r.band)
-    if x.why == "marked" then return band .. ": marked by a repair as bought under a pricing fault." end
-    if x.why == "judged" then
-        local j = r.judged
-        return string.format("%s: valued as %s %s %s when you bought it.", band, ns.QualityText(j.q),
-            ns.CLASS_LABEL[j.cls] or "?", ns.BandRange(j.q, j.band))
-    end
-    return string.format("%s: Average value when bought %s, as %s gear of its band (valued at %s, the median), not "
-        .. "as its own (%s).", band, ns.Money(r.evAtBuy), ns.QualityText(x.as), ns.Money(math.floor(x.other + 0.5)),
-        ns.Money(math.floor(x.own + 0.5)))
-end
-
-function Window.AccuracyBandRows()
-    local faults = Window.Faults()
-    local acc = Ledger.Accuracy(ns.db.ledger, accuracyKeep(faults, false))
-    local faulty = ns.Fault.Count(faults) > 0 and Ledger.Accuracy(ns.db.ledger, accuracyKeep(faults, true)) or nil
-    local rows = {}
-    local function row(b, name, group)
-        local few = b.n < 20
-        rows[#rows + 1] = { group = group, cells = { name, (few and GREY or "") .. b.n .. (few and "|r" or ""),
-            ns.Money(b.paid), ns.Money(b.promised), ns.Money(b.got), share(b.got, b.promised), ns.Money(b.sold),
-            share(b.sold, b.got) .. ((b.units > 0 and b.soldUnits < b.units / 2) and (GREY .. "*|r") or ""),
-            gap(b.promised - b.paid), signed(math.floor(b.sold + 0.5) - b.paid),
-            profitShare(math.floor(b.sold + 0.5) - b.paid, b.promised - b.paid), valueShare(b) } }
-    end
-    local faultN = faulty and faulty.total.n or 0
-    if acc.total.n == 0 and faultN == 0 then
-        rows[1] = note("Nothing to compare yet, or nothing under these filters: it needs gear you bought and then "
-            .. "disenchanted.")
-        return rows
-    end
-    if acc.total.n == 0 then
-        rows[1] = note("Nothing to compare under these filters but the gear bought under a pricing fault, below.")
-    else
-        row(acc.total, GOLD .. "All bands|r", true)
-        if faultN > 0 then
-            rows[#rows].tip = { "All bands", string.format("%s bought under a pricing fault left out: the last "
-                .. "section.", pieces(faultN)) }
-        end
-    end
-    -- Grouped the one way (ns.GroupedRows): gear type, quality, then each band by its range, with totals.
-    local FIELDS = { "n", "paid", "promised", "got", "sold", "units", "soldUnits" }
-    local function sum(bands)
-        local t = {}
-        for _, field in ipairs(FIELDS) do t[field] = 0 end
-        for _, b in ipairs(bands) do for _, field in ipairs(FIELDS) do t[field] = t[field] + b[field] end end
-        return t
-    end
-    local function made(b, name, group)
-        row(b, name, group)
-        local r = rows[#rows]
-        rows[#rows] = nil
-        return r
-    end
-    local opts = { collapsed = accuracyFilter().collapsed, changed = function() Window.Refresh() end }
-    for _, r in ipairs(ns.GroupedRows(acc.bands, function(b) return made(b, "") end,
-        function(of, label) return made(sum(of), label, true) end, INDENT, opts)) do
-        rows[#rows + 1] = r
-    end
-    -- The gear bought under a pricing fault (item 11 of 2026-11-28): a section of its own, with its totals, one row
-    -- per piece under it (UI.md Tables 3, 15).
-    if faultN > 0 then
-        local head = made(faulty.total, GOLD .. FAULT_LABEL .. "|r" .. GREY .. "  " .. pieces(faultN) .. "|r", true)
-        head.tip = FAULT_HELP
-        rows[#rows + 1] = head
-        if ns.HeadingToggle(head, opts.collapsed, "fault", opts.changed) then
-            local shown, keep = {}, accuracyKeep()
-            for r in pairs(faults) do
-                if keep(r) then shown[#shown + 1] = r end
-            end
-            table.sort(shown, function(a, b) return (a.t or 0) > (b.t or 0) end)
-            for _, r in ipairs(shown) do
-                local one = Ledger.Accuracy(ns.db.ledger, function(x) return x == r end).total
-                local p = made(one, itemName(r.itemID, r.link))
-                p.indent, p.link, p.itemID = INDENT, r.link, r.itemID
-                p.tip = { itemName(r.itemID, r.link), faultWhy(r, faults[r]), "Bought " .. when(r.boughtAt or r.t) .. "." }
-                rows[#rows + 1] = p
-            end
-        end
-    end
-    return rows
-end
-
---- Accuracy, by material: the price it was valued at when disenchanted against what it really sold for.
-function Window.AccuracyMaterialRows()
-    local rows = {}
-    -- (In the materials' order, as every material list: Data.SortMaterials.)
-    for _, m in ipairs(Data.SortMaterials(Ledger.Accuracy(ns.db.ledger, accuracyKeep()).mats, function(x) return x.id end)) do
-        local valued = m.units > 0 and m.valued / m.units or nil
-        local sold = m.soldUnits > 0 and m.soldNet / m.soldUnits or nil
-        rows[#rows + 1] = { itemID = m.id, cells = { ns.MaterialName(m.id), tostring(m.units),
-            valued and ns.Money(valued) or (GREY .. "-|r"), sold and ns.Money(sold) or (GREY .. "not sold yet|r"),
-            -- (From the values as shown, rounded to the copper: the cells subtract as the player reads them.)
-            (valued and sold) and gap(math.floor(sold + 0.5) - math.floor(valued + 0.5)) or "",
-            (valued and sold) and share(math.floor(sold + 0.5), math.floor(valued + 0.5)) or "",
-            m.soldUnits > 0 and tostring(m.soldUnits) or (GREY .. "0|r") } }
-    end
-    if #rows == 0 then rows[1] = note("No disenchant with a recorded purchase yet.") end
-    return rows
-end
-
 --- The two lines above the list.
 function Window.Summary()
     local bought, spent, done, got, waiting, waitingCost = 0, 0, 0, 0, 0, 0
@@ -1136,7 +934,7 @@ function Window.Summary()
     return short, lines
 end
 
-local VIEWS = { sales = true, purchases = true, accuracy = true }
+local VIEWS = { sales = true, purchases = true }
 
 ------------------------------------------------------------------ the window
 
@@ -1145,12 +943,9 @@ local SPLIT_DEFAULT = 0.45
 -- From the top (UI.md Controls 1): the tabs (24 to 54 px), the view's subtabs, its filter row, the tables; the
 -- footer (FOOT px) has two lines: the totals (one line of the whole width), and under them the view's actions.
 local TABS_TOP, FOOT = 24, 70
-local bars = {}          -- the rows: tabs, sales and purchases (subtabs), purchaseFilters, accuracyFilters, totals, footer
+local bars = {}          -- the rows: tabs, sales and purchases (subtabs), purchaseFilters, totals, footer
 local contentTop = 86    -- where the tables of the view on show start (set by Window.Refresh)
--- A view with no actions of its own (Accuracy) has no actions line: its totals are the bottom line (UI.md Controls 1).
-local function footH()
-    return Window.view == "accuracy" and (FOOT - W.BAR_H.footer - 4) or FOOT
-end
+local function footH() return FOOT end
 local function salesRoom()
     return (f:GetHeight() or 0) - contentTop - footH() - 44   -- (the titles: the upper one 20 px, the lower one 24)
 end
@@ -1166,15 +961,13 @@ local popTab, ownView
 local inst = W.Instances(function(t)
     t.f, t.list, t.summary, t.tabs, t.checkButton, t.cancelButton, t.autoButton = f, list, summary, tabs, checkButton,
         cancelButton, autoButton
-    t.salesParts, t.purchaseControls, t.accuracyControls, t.salesTabs, t.purchaseTabs = salesParts, purchaseControls,
-        accuracyControls, salesTabs, purchaseTabs
+    t.salesParts, t.purchaseControls, t.salesTabs, t.purchaseTabs = salesParts, purchaseControls, salesTabs, purchaseTabs
     t.bagLabel, t.bagArea, t.bars, t.contentTop = bagLabel, bagArea, bars, contentTop
     if not t.tab then ownView = Window.view end
 end, function(t)
     f, list, summary, tabs, checkButton, cancelButton, autoButton = t.f, t.list, t.summary, t.tabs, t.checkButton,
         t.cancelButton, t.autoButton
-    salesParts, purchaseControls, accuracyControls, salesTabs, purchaseTabs = t.salesParts, t.purchaseControls,
-        t.accuracyControls, t.salesTabs, t.purchaseTabs
+    salesParts, purchaseControls, salesTabs, purchaseTabs = t.salesParts, t.purchaseControls, t.salesTabs, t.purchaseTabs
     bagLabel, bagArea, bars, contentTop = t.bagLabel, t.bagArea, t.bars, t.contentTop or 86
     popTab = t.tab
     Window.view = t.tab or ownView or Window.view
@@ -1207,7 +1000,7 @@ end
 
 local WIDTH = 890   -- the width it opens with, before its content is measured (Widgets.FitTables sets it)
 -- The least height (SDD 113): the rows above the tables (the tabs, a subtab row or a filter row), two titles, two
--- tables of TABLE_MIN each and the footer, so the Sales and Accuracy tables never overlap.
+-- tables of TABLE_MIN each and the footer, so the Sales tables never overlap.
 local MIN_H = TABS_TOP + W.BAR_H.tabs + 4 + W.BAR_H.filters + 4 + 44 + 2 * W.TABLE_MIN + FOOT
 
 local draw
@@ -1223,29 +1016,26 @@ function draw()
         Window.pops.Dim(tabs)
     end
     restore()
-    -- Sales (its first subtab) and Accuracy are two tables, each in its own panel; the other views are one.
-    local accuracy = Window.view == "accuracy"
+    -- Sales (its first subtab) is two tables, each in its own panel; the other views are one.
     local sales = Window.view == "sales"
     local history = sales and saved().salesTab == "history"
     local competition = sales and saved().salesTab == "competition"
-    local split = (sales and not history and not competition) or accuracy
+    local split = sales and not history and not competition
     list:SetShown(not split)
     -- The Sales view has a row of subtabs, the Purchases view its search and filters; the tables start under.
     local purchases = Window.view == "purchases"
     local purchaseTab = Window.PurchaseTab()
     local mailTab = purchases and purchaseTab == "mail"
     local batchTab = purchases and purchaseTab == "batch"
-    -- Under the tabs: the view's subtabs (Sales, Purchases), then its filter row (Purchases' first subtab,
-    -- Accuracy), then its tables.
+    -- Under the tabs: the view's subtabs (Sales, Purchases), then its filter row (Purchases' first subtab), then its
+    -- tables.
     local top = top0()
     bars.sales:SetShown(sales)
     bars.purchases:SetShown(purchases)
     if sales or purchases then top = top + W.BAR_H.subtabs + 4 end
-    local filterBar = (purchases and purchaseTab == "all" and bars.purchaseFilters) or (accuracy and bars.accuracyFilters)
-        or nil
-    for _, b in ipairs({ bars.purchaseFilters, bars.accuracyFilters }) do b:SetShown(b == filterBar) end
-    for _, c in ipairs((filterBar == bars.purchaseFilters and purchaseControls)
-        or (filterBar == bars.accuracyFilters and accuracyControls) or {}) do
+    local filterBar = (purchases and purchaseTab == "all" and bars.purchaseFilters) or nil
+    bars.purchaseFilters:SetShown(filterBar ~= nil)
+    for _, c in ipairs(filterBar and purchaseControls or {}) do
         if c.Update then c:Update() end
     end
     if filterBar then
@@ -1281,17 +1071,7 @@ function draw()
         -- The upper table takes the share of the room that the bar between the tables was dragged to.
         salesParts[2]:SetHeight(W.SplitHeight(salesRoom(), saved().salesSplit or SPLIT_DEFAULT))
     end
-    if accuracy then
-        salesParts[1]:SetText(GOLD .. "By band|r" .. GREY .. "  average value, disenchant value, sold value|r")
-        salesParts[3]:SetText(GOLD .. "By material|r" .. GREY .. "  disenchant value against sold value, per unit|r")
-        local bands, mats = Window.AccuracyBandRows(), Window.AccuracyMaterialRows()
-        salesParts[2]:SetColumns(COLUMNS.accBands, "accBands")
-        salesParts[2]:SetSource(#bands, function(i) return bands[i] end)
-        salesParts[2]:Refresh()
-        salesParts[4]:SetColumns(COLUMNS.accMats, "accMats")
-        salesParts[4]:SetSource(#mats, function(i) return mats[i] end)
-        salesParts[4]:Refresh()
-    elseif split then
+    if split then
         local l = ns.db.listings
         salesParts[1]:SetText(GOLD .. "Open auctions|r" .. (l.t and (GREY .. "  as of " .. ns.Date("%H:%M", l.t) .. "|r") or "")
             .. GREY .. "  click one to see where it stands|r")
@@ -1379,7 +1159,7 @@ end
 
 -- Builds the window (host nil) or the pop-out of one tab (host: Widgets.PopOuts), with fresh widgets.
 local function build(host)
-    tabs, salesParts, purchaseControls, accuracyControls, salesTabs, purchaseTabs, bars = {}, {}, {}, {}, {}, {}, {}
+    tabs, salesParts, purchaseControls, salesTabs, purchaseTabs, bars = {}, {}, {}, {}, {}, {}
     popTab = host and host.tab or nil
     contentTop = top0() + W.BAR_H.subtabs + 4
     local me = inst.Current()
@@ -1409,7 +1189,7 @@ local function build(host)
     summary:SetJustifyH("LEFT")
     summary:SetWordWrap(false)
     bars.tabs = W.Bar(f, "tabs"):Place(TABS_TOP, 12, 12)
-    for _, t in ipairs({ { "sales", "Sales" }, { "purchases", "Purchases" }, { "accuracy", "Accuracy" } }) do
+    for _, t in ipairs({ { "sales", "Sales" }, { "purchases", "Purchases" } }) do
         local b = W.Tab(bars.tabs, t[2], on(function()
             keep()
             Window.view = t[1]
@@ -1421,8 +1201,6 @@ local function build(host)
     end
     -- (A pop-out has no tabs: its view starts under the title bar.)
     if host then bars.tabs:Hide() end
-    W.Tooltip(tabs.accuracy, "Accuracy", "The average value when you bought, against the disenchant value of what you got, "
-        .. "against the sold value. By band and by material.")
     W.Tooltip(tabs.purchases, "Purchases", "All gear you bought, by day (newest first), then not disenchanted and "
         .. "disenchanted. Under each one: what it was disenchanted into and what it was worth then. The Mail "
         .. "subtab has what still waits in the mail, with your bag space; Pending what you bought and have not "
@@ -1595,15 +1373,6 @@ local function build(host)
         purchaseControls[#purchaseControls + 1] = show
         fbar:Hide()
     end
-    -- The Accuracy view: the filter row, Salvager too.
-    do
-        bars.accuracyFilters = W.Bar(f, "filters")
-        accuracyControls = filterRow(bars.accuracyFilters, accuracyFilter(), on(function()
-            salesParts[2].offset, salesParts[4].offset = 0, 0
-            Window.Refresh()
-        end), true)
-        bars.accuracyFilters:Hide()
-    end
     f.onResize = on(function() draw() end)
     f:HookScript("OnShow", Window.Refresh)
     f:HookScript("OnHide", on(keep))
@@ -1615,7 +1384,7 @@ end
 
 -- Every tab pops out into a window of its own (SDD 138).
 Window.pops = W.PopOuts({ name = "Ledger", key = "ledger",
-    tabs = { { "sales", "Sales" }, { "purchases", "Purchases" }, { "accuracy", "Accuracy" } },
+    tabs = { { "sales", "Sales" }, { "purchases", "Purchases" } },
     build = function(h) return inst.New({ tab = h.tab }, function() build(h) end).f end,
     show = function(tab) Window.ShowView(tab) end,
     current = function() return inst.main and inst.With(inst.main, function() return Window.view end) or nil end,

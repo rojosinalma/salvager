@@ -270,7 +270,7 @@ flipping is out of scope for now.
     with the last known price of each material, against the buy limit now), Profit (sales with a known cost,
     added up, and per day), Essences (3 lesser against 1 greater), By hour (average price per hour of the day; "Time of day" since 81).
     The history is filled once from older data (`Prices.SeedHistory`): last scans, log, disenchants, posts.
-61. **Accuracy view** (Ledger, `Ledger.Accuracy`): per band and in total, over disenchants with a recorded
+61. **Accuracy view** (Ledger, `Ledger.Accuracy`; since 143 a Reports tab with other columns): per band and in total, over disenchants with a recorded
     purchase: Paid, Promised (value shown when bought), Got (value at the disenchant), Sold for (the same
     materials at the average price each really sold for; at the disenchant's price where none sold yet), and
     the planned and real profit. A second table per material: valued each against sold each. Sales are not
@@ -1480,6 +1480,50 @@ flipping is out of scope for now.
        Market's Profit chart draws one segment per sale (5000 at the caps: 91-152 ms in the stand-in, most of it the
        stand-in's own anchor check, about 11 ms the addon's); not changed, as it is drawing code.
 
+143. **Reports of 2026-11-29: Accuracy in the Reports, no pricing fault, totals in the title rows** (stream B; the
+    user's brief of 2026-11-29).
+    - a. No "Bought under a pricing fault" (replaces 135c, d): `Fault.lua` is gone; every disenchant counts like every
+       other one in every report, its materials too. Old saved data loads unchanged: `pricingFault` and a `judged`
+       that names other gear are read by nothing (`Gold.Losses` has no `misjudged`, the `/salv gold` lines no "valued
+       wrong"); the Ledger's saved `accuracyFilter` is left unread.
+    - b. Accuracy moves from the Ledger to the Reports' sixth tab (the Ledger keeps Sales and Purchases; a saved view
+       "accuracy" opens on Sales). The bug of 2026-11-29 ("average value of a 26-30 item shows 88g 57s"): the old
+       By band table showed in "Average value (EV)", Paid, DV and SV the sums of the row's pieces (`Ledger.Accuracy`
+       returns sums; its help said "summed over the row's pieces"), so a band of 30 pieces showed 30 pieces' value
+       under an "average" title. Now every value is the sum divided by the row's pieces: the average of one piece; the
+       headings and the totals likewise over their section.
+    - c. Columns (`Reports.COLUMNS.accuracy`): `Band | Disenchanted | APP | Avg EDV: low - avg - high | Avg DV | EDV/DV
+       % | Avg EL | Avg AL | EL/AL % | Avg EP: low - avg - high | Avg AP | EP/AP %`. APP = paid ÷ pieces. EDV = the
+       value when bought (`evAtBuy`), the range from `judged.lo`/`hi` (the pessimistic and optimistic value of the
+       purchase, 116); a piece without them (before 0.3.152, rolled up) counts its average in all three parts. DV =
+       the results at what each material's units really sold for on average after the cut, at the disenchant's value
+       where none sold yet (61's Sold value). EP = EDV − APP part by part; AP = DV − APP. X/Y % = (Y − X) ÷ |X|, green
+       where good, red where bad (EL/AL %: more loss than expected is red), grey with "*" under 20 pieces or (DV, AP)
+       when more than half of the row's units are not sold yet. The two range columns sort by their average.
+    - d. Loss, defined: a piece's actual loss = APP − DV of that piece when its DV is under its price, else 0; Avg AL =
+       the sum over the row ÷ all its pieces (comparable with the expected one; the row's hover says how many lost). A
+       rolled-up day (126) has only sums: it counts as losing when its sums lost, all its pieces. Expected loss of a
+       piece = Σ chance × max(0, price − value) over the outcomes of one disenchant of its band as the forecast counts
+       them now (`ns.Outcomes` with the piece's Salvager state, `ns.Spread`), each value scaled by the piece's
+       `evAtBuy` ÷ the spread's average (the distribution of then is not kept; its shape now, its level then). Cached
+       per band and Salvager state per refresh. `Ledger.Accuracy(state, keep, { lossOf })` keeps `lo`, `hi`, `el`,
+       `loss`, `losers` with the old sums.
+    - e. Filters: the Period (by the disenchant's time; a rolled-up day by its average time) and a "Salvager" check box
+       (UI.md Controls 2b; `Reports.filter.accSalvager`, false = off): ticked, the disenchants with the Arcane
+       Salvager's bonus count too; unticked, only those without. No search. The old By material table is gone (DV
+       holds what the materials sold for).
+    - f. Totals: the Gold statement's sections carry their total in the heading row (bold, no total row; UI.md
+       Statements 3, 4), the Competition summary likewise; every heading opens and closes (`ns.GroupState`
+       "reports.statement", "reports.compSummary"). All gold changes: a heading per year, month and day (`ns.Date`
+       "%Y", "%Y-%m", "%Y-%m-%d"), each with the sum and count of its changes, open at first ("reports.goldLog"); a
+       change shows its time of day. Gear Bands and History (History's new totals: pieces, the average paid and sold value each, the profit), Materials,
+       Competition per competitor and Accuracy: the totals row
+       first, pinned under the titles with a line under it (UI.md Tables 13).
+    - g. The Camp tab is gone (`Camp.lua`, `CampView.lua`, `spec/camp_spec.lua`; reverses 135e). A saved view "camp"
+       opens on Gold.
+    - h. Specs: `spec/accuracy_spec.lua` (b-f), the gates click the Accuracy tab and its pop-out
+       (`SalvagerReportsAccuracyPopOut`).
+
 ## Files
 
 The TOC's order: pure modules first (no game API, the specs load them alone: `Util`, `Data`, `NoDisenchant`,
@@ -2263,7 +2307,7 @@ kind from all bands (118).
        materials are not sold yet; "-" with no Average value. Why: the profit is a small part of the value, so 3 %
        less value reads as about 15 % less profit in AP/EP %; the two side by side tell a value error from a
        profit error.
-    - c. Gear bought under a pricing fault (`Fault.lua`, pure; `Fault.Find(disenchants)`), a disenchant with a known
+    - c. (Removed by 143a, 2026-11-29: no pricing fault apart.) Gear bought under a pricing fault (`Fault.lua`, pure; `Fault.Find(disenchants)`), a disenchant with a known
        cost that is (1) marked `pricingFault` (a one-time repair may set it: none does yet), or (2) judged at the
        purchase as other gear (`judged` q/cls/band not the record's own: the fault of 66, the test of
        `Gold.Losses`), or (3) without `judged` (bought before it was kept, or a restored or mail purchase), its
@@ -2273,13 +2317,13 @@ kind from all bands (118).
        (2026-11-28 03:55): 871 disenchants, 712 with `judged`, none judged wrong; rule (3) finds exactly the two Red
        Mageweave Headbands of 2026-11-26 02:22 UTC (Uncommon Armor 46-50, valued at 2g 23s 28c each, the Rare 46-50
        median 2g 17s 53c, their own band's 84s 94c). No name or item is written in the code.
-    - d. The Accuracy view: they leave All bands and the bands (their own `keep` on `Ledger.Accuracy`), and come last
+    - d. (Removed by 143a.) The Accuracy view: they leave All bands and the bands (their own `keep` on `Ledger.Accuracy`), and come last
        as a section "Bought under a pricing fault  N pieces" with its own totals (a heading that opens and closes,
        `fault` in the view's closed headings), one row per piece under it, newest first, its hover says why (the
        band it was valued as, or the two medians). All bands' hover says how many are left out. By material keeps
        them: their materials were valued at the right prices. Rolled-up days (126) are not told apart: after 30 days
        the pieces are in the archive's sums with the others.
-    - e. The camp planner, the Reports' sixth tab "Camp" (`Camp.lua` pure, `CampView.lua` the rows, `ReportsWindow`
+    - e. (Removed by 143g, 2026-11-29: the Camp tab is gone.) The camp planner, the Reports' sixth tab "Camp" (`Camp.lua` pure, `CampView.lua` the rows, `ReportsWindow`
        the layout; no filter row: it is for now, not a period). `Camp.Plan`: room for gear to buy = the least of
        the free bag slots less the pieces still in the mail, and the pieces a camp can disenchant
        (`Camp.MINUTES` 15, 76, ÷ the pace) less the pieces bought in the bags and in the mail; the listings on offer
@@ -2452,8 +2496,8 @@ kind from all bands (118).
        opens the remembered ones again (`Restore`, from `UI.RestoreWindows`). A pop-out is a second instance of its
        window, locked to the tab, without its row of tabs (its view 30 px higher); the Materials tab's is the
        Materials window (its W.List view, its name and place from before, `ns.Materials.Build`).
-    - b. Windows: main (Gear, Materials, Arcane Salvager), Ledger (Sales, Purchases, Accuracy), Reports (Gold, Gear,
-       Materials, Competition, Odds, Camp), Charts (Profit, Materials, Bands, Time of day). Names: "Salvager<Window>
+    - b. Windows: main (Gear, Materials, Arcane Salvager), Ledger (Sales, Purchases; Accuracy until 143), Reports (Gold,
+       Gear, Materials, Competition, Odds, Accuracy; Camp until 143), Charts (Profit, Materials, Bands, Time of day). Names: "Salvager<Window>
        <Tab>PopOut" (`SalvagerLedgerSalesPopOut`, `SalvagerChartsHourPopOut`; the Gear's `SalvagerGearPopOut`, the
        Arcane Salvager's `SalvagerSalvagerPopOut`); the Odds' keeps `SalvagerOddsFrame` and its saved key `odds`, the
        Materials' `SalvagerMaterialsFrame` and `materials`; the others' saved keys "<window>.<tab>" (`main.deals`,
@@ -2640,7 +2684,7 @@ kind from all bands (118).
        default 30 in DEFAULTS; Live.lua read 30 when it was nil). `spec/options_spec.lua`.
     - e. The Log's load line as a sentence: "Salvager <version> loaded; buys count the Arcane Salvager: yes." (UI.md
        Tables 18). `ns.LoseText` stays (the Gear list and Gear Details use it). `spec/loadline_spec.lua`.
-    - f. Depth, Camp, Fault and TsmGear use no game API (TsmGear gets TSM's API passed in): pure modules.
+    - f. Depth and TsmGear use no game API (Camp and Fault went with 143) (TsmGear gets TSM's API passed in): pure modules.
     - g. 2026-11-29 (0.4.14; the real client's self-check in the user's saved data of 04:45, which the stand-in and
        the sim missed): "materials/materials cut text: Material", "... cut text: Price: the average of the cheapest
        20 un", "main/deals column gaps over 16 px: Gear>Type 26", "main/salvager cut text: One Arcane Salvager, at the

@@ -396,7 +396,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         local cases = {
             { "SalvagerBreakdownFrame", function() ns.Breakdown.Open(mat) end },
             { "SalvagerDisenchantFrame", function() ns.DisenchantPanel.Show() end },
-            { "SalvagerLedgerFrame", function() ns.LedgerWindow.Show() ns.LedgerWindow.view = "accuracy" ns.LedgerWindow.Refresh() end },
+            { "SalvagerLedgerFrame", function() ns.LedgerWindow.Show() ns.LedgerWindow.view = "sales" ns.LedgerWindow.Refresh() end },
             { "SalvagerReportsFrame", function() ns.Reports.Show() ns.Reports.view = "competition" ns.Reports.Refresh() end },
         }
         local seen = {}

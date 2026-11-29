@@ -181,7 +181,7 @@ describe("Competition in a simulated client", function()
         assert.is_truthy(text:find("Reposted after an undercut | 1 of 1", 1, true))
         assert.is_truthy(text:find("Profit lost to competitors", 1, true))
         local comp = ns.Reports.CompetitorRows()
-        assert.is_truthy(comp[#comp].cells[12]:find(ns.MoneyColumn(lost.total), 1, true))
+        assert.is_truthy(comp[1].cells[12]:find(ns.MoneyColumn(lost.total), 1, true))   -- the totals first
     end)
 
     it("clears with Clear history", function()

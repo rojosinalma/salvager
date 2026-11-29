@@ -1806,8 +1806,15 @@ end
 ---   total = the same fields over all bands,
 ---   mats = { { id, units (from these disenchants), valued (their value at the disenchants, after the cut),
 ---              soldUnits, soldNet (all your sales of it) }, ... } }
+--- Every money field is a sum over the row's pieces (n): divide by n for the average of one piece (SDD 143b).
+--- Each band and the total also have (SDD 143c, d): `lo`, `hi` (the pessimistic and optimistic value of one
+--- disenchant when bought, `judged.lo`/`hi`; the Average value where the record has none: before 0.3.152, rolled up),
+--- `loss` (what the pieces whose sold value was under their price lost: paid - sold where sold < paid; a rolled-up day
+--- by its sums, all its pieces when they lost together), `losers` (those pieces), `el` (the expected loss: `opts.lossOf(record, paid each,
+--- average value each)` per piece, 0 without it).
 --- `keep(record)` (optional): only the disenchants it says yes to count.
-function Ledger.Accuracy(state, keep)
+function Ledger.Accuracy(state, keep, opts)
+    opts = opts or {}
     -- What one unit of each material really sold for, after the cut.
     local sold = {}
     for _, list in ipairs({ state.sales, archived(state, "s") }) do
@@ -1822,12 +1829,13 @@ function Ledger.Accuracy(state, keep)
     local function blank(extra)
         local b = extra or {}
         b.n, b.paid, b.promised, b.got, b.sold, b.units, b.soldUnits = 0, 0, 0, 0, 0, 0, 0
+        b.lo, b.hi, b.loss, b.losers, b.el = 0, 0, 0, 0, 0
         return b
     end
     local out = { bands = {}, total = blank(), mats = {} }
     local byBand, byMat = {}, {}
     -- (A disenchant with a known cost, or the known part of a rolled-up day: its materials as { [id] = { qty, at } }.)
-    local function add(r, n, paid, promised, got, gave)
+    local function add(r, n, paid, promised, got, gave, lo, hi)
         local key = Ledger.BandKey(r.quality, r.classID, r.band)
         local b = byBand[key]
         if not b then
@@ -1854,6 +1862,8 @@ function Ledger.Accuracy(state, keep)
                 soldValue = soldValue + at
             end
         end
+        local short = paid - soldValue
+        local el = opts.lossOf and n > 0 and n * (opts.lossOf(r, paid / n, promised / n) or 0) or 0
         for _, x in ipairs({ b, out.total }) do
             x.n = x.n + n
             x.paid = x.paid + paid
@@ -1861,13 +1871,16 @@ function Ledger.Accuracy(state, keep)
             x.got = x.got + got
             x.sold = x.sold + soldValue
             x.units, x.soldUnits = x.units + units, x.soldUnits + soldUnits
+            x.lo, x.hi, x.el = x.lo + (lo or promised), x.hi + (hi or promised), x.el + el
+            if short > 0 then x.loss, x.losers = x.loss + short, x.losers + n end
         end
     end
     for _, r in ipairs(state.disenchants) do
         if r.costKnown and (not keep or keep(r)) then
             local gave = {}
             for id, qty in pairs(r.got or {}) do gave[id] = { qty, r.vals and r.vals[id] or 0 } end
-            add(r, 1, r.cost or 0, r.evAtBuy or r.planned or 0, r.value or 0, gave)
+            local j, ev = r.judged, r.evAtBuy or r.planned or 0
+            add(r, 1, r.cost or 0, ev, r.value or 0, gave, j and j.lo and j.hi and j.lo, j and j.lo and j.hi and j.hi)
         end
     end
     for _, a in ipairs(archived(state, "d")) do

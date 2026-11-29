@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Reports has an Accuracy tab (it was in the Ledger): per item level band, the average price paid, the disenchant
+  value, loss and profit expected when you bought, against what the disenchants really made, each as the average of
+  one piece of gear, with the difference in percent. Its averages were sums of the band's pieces before.
+  A "Salvager" check box leaves out the disenchants with the Arcane Salvager's bonus when unticked.
+- No "Bought under a pricing fault" section any more: those purchases count like all others.
+- The Camp tab is gone.
+- The Gold statement shows each total in its section's title row; every section opens and closes.
+- All gold changes are grouped by year, month and day, each with its sum, and open and close.
+- The totals of Gear, Materials, Competition and Accuracy are the first row.
+
 ## Salvager 0.4.16
 
 A /reload is enough for this update.
