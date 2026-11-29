@@ -1,14 +1,13 @@
 # Changelog
 
-## Salvager 0.4.19
+## Salvager 0.4.21
 
 A /reload is enough for this update.
 
-- Every table with headings that open and close has a Collapse all / Expand all button above it, at its right end:
-  the Scan window's Gear and Arcane Salvager tabs, the Ledger, the Reports (Odds too), Limits, Charts (Bands),
-  Breakdown and Disenchant. It says "Collapse all" while any heading is open, else "Expand all". Expand all opens
-  the headings that start closed too (History's days, the competitors) and those under them. A click on one heading
-  still opens or closes it alone, and Salvager remembers it all.
+- Options, Windows: "Tooltips show" picks where Salvager's tooltips open. Window edge (the default): beside the
+  window you point at, level with the row. Free floating: always at one place; "Set place" shows a sample tooltip to
+  drag there. At mouse: at the mouse pointer. The game's tooltips and other addons' stay where they are.
+
 ## Salvager 0.4.20
 
 This update adds a new file: restart the game (a /reload is not enough).
@@ -20,13 +19,16 @@ This update adds a new file: restart the game (a /reload is not enough).
   the time until the next and the last money arrive. Click its table's title row to see each sold material with its
   units, gold and time left, and each sale under it. It remembers whether the table is open, and it opens again
   with your other windows if you left it open. Also `/salv tracker`.
-## Salvager 0.4.21
+
+## Salvager 0.4.19
 
 A /reload is enough for this update.
 
-- Options, Windows: "Tooltips show" picks where Salvager's tooltips open. Window edge (the default): beside the
-  window you point at, level with the row. Free floating: always at one place; "Set place" shows a sample tooltip to
-  drag there. At mouse: at the mouse pointer. The game's tooltips and other addons' stay where they are.
+- Every table with headings that open and close has a Collapse all / Expand all button above it, at its right end:
+  the Scan window's Gear and Arcane Salvager tabs, the Ledger, the Reports (Odds too), Limits, Charts (Bands),
+  Breakdown and Disenchant. It says "Collapse all" while any heading is open, else "Expand all". Expand all opens
+  the headings that start closed too (History's days, the competitors) and those under them. A click on one heading
+  still opens or closes it alone, and Salvager remembers it all.
 
 ## Salvager 0.4.18
 

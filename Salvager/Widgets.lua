@@ -291,7 +291,7 @@ function Widgets.GroupAllButton(parent)
     b.groupAll = true
     b:SetScript("OnClick", function(self) self:Apply() end)
     b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        Widgets.TipOwner(self, "ANCHOR_RIGHT")
         Widgets.AddHelp(GameTooltip, self:GetText() or "", {
             self.anyOpen and "Closes every heading of this table: only the headings with their totals stay."
                 or "Opens every heading of this table, and the headings under them.",
