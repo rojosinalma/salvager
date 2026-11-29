@@ -36,7 +36,7 @@ local ROWS = {
         "Price from the cheapest" },
     buying = { "Starting odds", "Highlight returns from" },
     disenchant = { "Quality", "Gear", "Item level", "Open by itself" },
-    windows = { "Times shown in", "Open with the auction house", "Reopen windows", "Minimap button", "Mini panel" },
+    windows = { "Times shown in", "Tooltips show", "Open with the auction house", "Reopen windows", "Minimap button", "Mini panel" },
     macros = { "Macros" },
     integrations = { "TradeSkillMaster", "Material prices from TSM" },
     data = { "Log lines kept", "Days kept in full", "Size", "Backup", "History" },

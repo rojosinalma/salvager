@@ -633,7 +633,7 @@ end
 
 --- The tooltip of a deal's profit cell: the gear, then its deal lines (the outcomes first of all).
 function UI.RangeTooltip(owner, d)
-    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    W.TipOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:SetText(d.link or dealName(d), 1, 1, 1)
     UI.AddDealLines(GameTooltip, d)
     GameTooltip:Show()
@@ -645,7 +645,7 @@ local function topItemTooltip(self)
     local d, _, skipped = topDeal()
     d = d or self.deal
     if not d then return end
-    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    W.TipOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText(d.link or dealName(d), 1, 1, 1)
     W.AddHelp(GameTooltip, nil, "Buy Top buys this one: the auction with the highest " .. (byReturn() and "average return"
         or "average profit") .. " in the Gear tab (the sort), from any row. Each click buys the next best one.")
@@ -664,7 +664,7 @@ end
 local function buyTopTooltip(self)
     local reason = rawget(self, "reason")
     if self:IsEnabled() or not reason or rawget(self, "quiet") then GameTooltip:Hide() return end
-    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    W.TipOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText("Buy Top", 1, 1, 1)
     GameTooltip:AddLine(reason, 1, 0.3, 0.3, true)
     GameTooltip:Show()
@@ -1086,7 +1086,7 @@ local function rowTooltip(self)
     local item = self.item
     local link = item and (item.link or (item.itemID and ("item:" .. item.itemID)))
     if not link then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    W.TipOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetHyperlink(link)
     local hint = UI.view == "materials" and ns.RowHint(item)
     if hint then GameTooltip:AddLine(hint, 0.5, 0.8, 1) end
@@ -1499,7 +1499,7 @@ local function build(host)
     end))
     playButton:SetMotionScriptsWhileDisabled(true)
     playButton:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        W.TipOwner(self, "ANCHOR_RIGHT")
         if UI.Running() then
             GameTooltip:SetText("Stop", 1, 1, 1)
             W.AddHelp(GameTooltip, nil, "Ends auto scanning and cancels the scan that is running. The gear found so far stays "
@@ -1771,7 +1771,7 @@ local function build(host)
         area:SetScript("OnEnter", function(self)
             local help, col = rawget(self, "help"), rawget(self, "sortCol")
             if not (help or col) then return end
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            W.TipOwner(self, "ANCHOR_TOP")
             W.AddHelp(GameTooltip, help and help[1] or tostring(rawget(self, "title") or ""), help and help[2])
             if col then W.AddHelp(GameTooltip, nil, W.SORT_HINT, 0.5, 0.8, 1) end
             GameTooltip:Show()
@@ -1863,7 +1863,7 @@ local function build(host)
         end)
         row.buyoutArea = cellArea(4, function(self, item)
             if not (itemDeal(item) and item.high) then return false end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            W.TipOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText("Unusually high return", 1, 0.5, 0.25)
             W.AddHelp(GameTooltip, nil, highHelp())
             GameTooltip:Show()
@@ -1885,7 +1885,7 @@ local function build(host)
             local tip = row.item and row.item.ah and self.tip or nil   -- (Sell or Buy: which tab it opens)
             local reason = not rawget(self, "quiet") and self.reason or nil   -- (on its way: no red line, UI.BuyLook)
             if not (reason or tip) then return end
-            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            W.TipOwner(self, "ANCHOR_LEFT")
             GameTooltip:SetText(self:GetText() or "", 1, 1, 1)
             if tip then GameTooltip:AddLine(tip, 1, 0.82, 0, true) end
             if reason then GameTooltip:AddLine(reason, 1, 0.3, 0.3, true) end
@@ -1902,7 +1902,7 @@ local function build(host)
         row.warn:SetScript("OnEnter", function(self)
             local sug = row.item and row.item.suggest
             if not sug then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            W.TipOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText("Below your break-even", 1, 0.3, 0.3)
             W.AddHelp(GameTooltip, nil, ns.Materials.WarnText(sug))
             GameTooltip:Show()

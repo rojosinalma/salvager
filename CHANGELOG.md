@@ -20,6 +20,13 @@ This update adds a new file: restart the game (a /reload is not enough).
   the time until the next and the last money arrive. Click its table's title row to see each sold material with its
   units, gold and time left, and each sale under it. It remembers whether the table is open, and it opens again
   with your other windows if you left it open. Also `/salv tracker`.
+## Salvager 0.4.21
+
+A /reload is enough for this update.
+
+- Options, Windows: "Tooltips show" picks where Salvager's tooltips open. Window edge (the default): beside the
+  window you point at, level with the row. Free floating: always at one place; "Set place" shows a sample tooltip to
+  drag there. At mouse: at the mouse pointer. The game's tooltips and other addons' stay where they are.
 
 ## Salvager 0.4.18
 

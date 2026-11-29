@@ -662,7 +662,7 @@ function Post.BuildPanel(w, top)
     d.post:SetMotionScriptsWhileDisabled(true)
     d.post:SetScript("OnEnter", function(self)
         if not self.reason then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        W.TipOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Post", 1, 1, 1)
         GameTooltip:AddLine(self.reason, 1, 0.82, 0, true)
         GameTooltip:Show()

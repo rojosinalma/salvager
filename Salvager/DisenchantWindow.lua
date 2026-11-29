@@ -240,7 +240,7 @@ local function buildButton(parent)
     button:SetScript("OnEnter", function(self)
         local reason = rawget(self, "reason")
         if not reason or rawget(self, "quiet") then return end
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        W.TipOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(reason, 1, 0.3, 0.3, 1, true)
         GameTooltip:Show()
     end)

@@ -223,7 +223,7 @@ function Auction.BuildBuy(win, top)
     d.qty:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     d.qty:SetScript("OnEnter", function(self)
         if not self.reason then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        W.TipOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Quantity", 1, 1, 1)
         GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true)
         GameTooltip:Show()
@@ -314,7 +314,7 @@ function Auction.BuildBuy(win, top)
     d.buy:SetScript("OnEnter", function(self)
         -- The mouse on Buy: a Blueprint search that is not current is made again now, so the click buys (SDD 128e).
         if d.itemID and ns.Queue.open and not ns.Prices.IsCommodity(d.itemID) then ns.Buy.Prefetch(d.itemID) end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        W.TipOwner(self, "ANCHOR_RIGHT")
         W.AddHelp(GameTooltip, self:GetText() or "Buy", { "Buys at once: the cheapest units the others list, in this "
             .. "click. The auction house says the price first: Salvager confirms it only when it is at most "
             .. math.floor(ns.Buy.CEILING * 100 + 0.5) .. "% over the total shown, within "

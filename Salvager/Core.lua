@@ -54,6 +54,7 @@ local DEFAULTS = {
         logLines = 5000,           -- log records kept (Log.lua; 0 = unlimited), Options, Data (SDD 133)
         fullDays = 30,             -- days the records are kept in full before the roll-up (Ledger.Archive; 0 = never
                                    -- rolled up), Options, Data (SDD 133)
+        tipPlace = "edge",         -- where the addon's tooltips show: "edge" | "free" (at tipSpot) | "mouse" (SDD 151)
     },
     prices = {},                   -- [matID] = { p = copper each, units, listings, t }
     history = {},                  -- [matID] = { { t, p, lo, n }, ... }: the price at each scan (History.lua)
