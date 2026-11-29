@@ -148,11 +148,10 @@ local function white(t) return WHITE .. t .. "|r" end
 --- `opts.yours`: your units at a price in a column of their own, "Yours" (the Buy tab, UI.md Tables 1); else they
 --- show as "+N yours" after the Units (the Breakdown window).
 function LastScan.Columns(opts)
-    -- (The seller first: the row's label, the column that takes the spare width, Tables 2.)
+    -- (The Buy tab has no Seller (the user, 2026-11-29: a buyer does not care who sells): Price each is its first
+    -- column, the one that takes the spare width, right-aligned as money, Tables 2. Elsewhere the seller is first.)
     if opts and opts.yours then
         return {
-            { "Seller", 100, help = { "Seller", "Who lists it, as the auction house names them: Unknown seller where "
-                .. "it gave no name. You = your own auctions." } },
             { "Price each", 90, "RIGHT", help = { "Price each", "One price line of the last scan: the game shows the "
                 .. "auctions of one price as one line." } },
             { "Yours", 50, "RIGHT", help = { "Yours", "Your own units at that price: you cannot buy them." } },
@@ -208,9 +207,9 @@ function LastScan.Rows(itemID, scanHint, opts)
         local plainSeller = (seller:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
         if yours then
             rows[#rows + 1] = { upTo = l.upTo,
-                cells = { seller, white(ns.Money(l.p)), l.mine > 0 and white(tostring(l.mine)) or "",
+                cells = { white(ns.Money(l.p)), l.mine > 0 and white(tostring(l.mine)) or "",
                     white(tostring(l.q)), white(tostring(l.upTo)) },
-                sort = { plainSeller, l.p, l.mine, l.q, l.upTo },
+                sort = { l.p, l.mine, l.q, l.upTo },
             }
         else
             rows[#rows + 1] = { upTo = l.upTo,

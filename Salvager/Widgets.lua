@@ -95,7 +95,11 @@ function Widgets.HelpButton(parent, title, getLines, opts)
         local lines = Widgets.Explanations(getLines())
         head:SetText(type(title) == "function" and title() or title)
         body:SetText(table.concat(lines, "\n\n"))
-        panel:SetHeight((tonumber(body:GetStringHeight()) or (#lines * 32)) + 44)
+        -- (The text's box as tall as its lines: with no height of its own the client keeps the box one line high
+        -- and says the text is cut, the Materials help of 2026-11-29: "Price: the average of the cheapest 20 un".)
+        local h = math.ceil(tonumber((body:GetStringHeight())) or (#lines * 32)) + 2
+        body:SetHeight(h)
+        panel:SetHeight(h + 44)
     end
     b:SetScript("OnClick", function()
         if panel:IsShown() then panel:Hide() return end
@@ -1290,11 +1294,12 @@ end
 ---   tabs: { { key, title }, ... } in the tabs' order,
 ---   build(host): builds the tab's window (host.global, host.title, host.key, host.tab) and returns its frame,
 ---   show(tab): shows the tab in the window again (put back), current(): the tab the window shows,
----   refresh(): draws every instance }.
+---   refresh(): draws every instance,
+---   fixed: { [tab] = reason } the tabs that never pop out (the main window's Gear: the main window's own tab) }.
 --- Popped = its window shows (Escape hides it: the tab is back in the window until the windows come back).
 function Widgets.PopOuts(o)
     local P = { frames = {}, buttons = {} }
-    local titles = {}
+    local titles, fixed = {}, o.fixed or {}
     for _, t in ipairs(o.tabs) do titles[t[1]] = t[2] end
     local function host(tab)
         local short = (tab:gsub("^%l", string.upper))
@@ -1334,7 +1339,7 @@ function Widgets.PopOuts(o)
     P.FrameOf = frameOf
     --- Moves the tab to its own window. The last tab stays in the window (its button is off then).
     function P.PopOut(tab)
-        if not titles[tab] or P.IsOut(tab) then return end
+        if not titles[tab] or fixed[tab] or P.IsOut(tab) then return end
         if P.Left() <= 1 then return end
         local f = frameOf(tab)
         if o.before then o.before(tab, f) end
@@ -1349,12 +1354,29 @@ function Widgets.PopOuts(o)
         end
         if not stay then o.show(tab) end
     end
+    --- A tab that never pops out but was saved out (0.4.12, 0.4.13: Gear) is put back, with one log line (at load).
+    function P.Settle()
+        for tab, why in pairs(fixed) do
+            local s = ns.db.windows[host(tab).key]
+            if type(s) == "table" and s.open then
+                s.open = nil
+                ns.Log("INFO", "ui", string.format("%s put back: %s", host(tab).title, why), { tab = tab })
+            end
+        end
+    end
     --- Opens the pop-outs that were open the last time.
     function P.Restore()
+        P.Settle()
         for _, t in ipairs(o.tabs) do
             local s = ns.db.windows[host(t[1]).key]
             if type(s) == "table" and s.open and not P.IsOut(t[1]) and P.Left() > 1 then frameOf(t[1]):Show() end
         end
+    end
+    --- Can this tab pop out? @return boolean, string|nil the reason it cannot
+    function P.CanPop(tab)
+        if fixed[tab] then return false, fixed[tab] end
+        if P.Left() <= 1 then return false, "The last tab stays in this window: close the window instead." end
+        return true
     end
     --- The window's tabs (buttons by key) as the pop-outs leave them: a popped one dimmed, "(popped out)" on its
     --- hover; a click on it puts it back. Call on each refresh of the window; it updates the title bar's button too.
@@ -1386,9 +1408,9 @@ function Widgets.PopOuts(o)
         local b = P.buttons.main
         if b then
             local cur = o.current()
-            local left = P.Left()
-            b:SetEnabled(cur ~= nil and left > 1)
-            b.reason = left <= 1 and "The last tab stays in this window: close the window instead." or nil
+            local can, why = P.CanPop(cur)
+            b:SetEnabled(cur ~= nil and can)
+            b.reason = why
         end
     end
     --- The pop-out button in a window's title bar, left of `rightOf` (the close button by default): in the window it
@@ -1424,6 +1446,40 @@ function Widgets.PopOuts(o)
         return b
     end
     return P
+end
+
+--- A frame's width as its anchors give it, from its window's width (the window's own size, set with SetWidth, is
+--- current at once): the client resolves anchors on the next frame, so a list's GetWidth() lags its window for a
+--- frame after the window is sized (a pop-out, a tab change, Widgets.FitTables). A layout read from the lagging width
+--- drew the first column too narrow ("Material" cut) or too wide (a 26 px gap) until the next frame, when the
+--- self-check had already read it (the client's log of 2026-11-29). Falls back to GetWidth() where an edge is not
+--- anchored to the left or right edge of a frame it can follow up to the window (a frame with a width of its own).
+local function edgeX(fr, side, depth)
+    if depth > 8 or not fr then return nil end
+    local parent = fr.GetParent and fr:GetParent()
+    if parent == nil or parent == UIParent then
+        -- (The window: its left edge is 0, its right edge its own width.)
+        return side == "LEFT" and 0 or tonumber((fr:GetWidth())), fr
+    end
+    local n = tonumber((fr.GetNumPoints and fr:GetNumPoints())) or 0
+    for i = 1, n do
+        local point, rel, relPoint, x = fr:GetPoint(i)
+        rel = rel or parent
+        if type(point) == "string" and type(relPoint) == "string" and point:find(side) then
+            local rs = relPoint:find("LEFT") and "LEFT" or (relPoint:find("RIGHT") and "RIGHT") or nil
+            if rs then
+                local base, win = edgeX(rel, rs, depth + 1)
+                if base then return base + (x or 0), win end
+            end
+        end
+    end
+    return nil
+end
+function Widgets.SettledWidth(fr)
+    local l, lw = edgeX(fr, "LEFT", 0)
+    local r, rw = edgeX(fr, "RIGHT", 0)
+    if l and r and lw == rw and r > l then return r - l end
+    return tonumber((fr:GetWidth())) or 0
 end
 
 --- The screen's width in the UI's units: no window fits its tables wider than this (SDD 91, 107).

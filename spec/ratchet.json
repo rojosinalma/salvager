@@ -4,13 +4,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 712
+      "width": 669
     },
     "auction/Buy/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 712
+      "width": 669
     },
     "auction/Sell/default": {
       "cut": 0,
@@ -172,13 +172,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 648
+      "width": 618
     },
     "main/Arcane Salvager/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 648
+      "width": 618
     },
     "main/Gear/default": {
       "cut": 0,
@@ -196,13 +196,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1195
+      "width": 994
     },
     "main/Materials/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1195
+      "width": 994
     },
     "market/Bands/default": {
       "cut": 0,
@@ -256,13 +256,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1197
+      "width": 996
     },
     "materials/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1197
+      "width": 996
     },
     "odds/-/default": {
       "cut": 0,
@@ -432,29 +432,17 @@
       "overlap": 0,
       "width": 678
     },
-    "pop.main.deals/-/default": {
-      "cut": 0,
-      "gap": 17,
-      "overlap": 0,
-      "width": 801
-    },
-    "pop.main.deals/-/smallest": {
-      "cut": 0,
-      "gap": 17,
-      "overlap": 0,
-      "width": 801
-    },
     "pop.main.salvager/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 648
+      "width": 618
     },
     "pop.main.salvager/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 648
+      "width": 618
     },
     "pop.reports.camp/-/default": {
       "cut": 0,
@@ -688,11 +676,11 @@
   "layout-extreme": {
     " / Arcane Salvager/default": {
       "cut": 0,
-      "width": 648
+      "width": 626
     },
     " / Arcane Salvager/smallest": {
       "cut": 0,
-      "width": 648
+      "width": 626
     },
     " / Gear/default": {
       "cut": 0,
@@ -704,15 +692,15 @@
     },
     " / Materials/default": {
       "cut": 0,
-      "width": 1285
+      "width": 1084
     },
     " / Materials/smallest": {
       "cut": 0,
-      "width": 1285
+      "width": 1084
     },
     "/default": {
       "cut": 0,
-      "width": 648
+      "width": 626
     },
     "/smallest": {
       "cut": 0,
@@ -720,11 +708,11 @@
     },
     "Auction / Buy/default": {
       "cut": 0,
-      "width": 781
+      "width": 687
     },
     "Auction / Buy/smallest": {
       "cut": 0,
-      "width": 781
+      "width": 687
     },
     "Auction / Sell/default": {
       "cut": 0,
@@ -736,7 +724,7 @@
     },
     "Auction/default": {
       "cut": 0,
-      "width": 781
+      "width": 687
     },
     "Auction/smallest": {
       "cut": 0,
@@ -797,14 +785,6 @@
     "Gear/smallest": {
       "cut": 0,
       "width": 745
-    },
-    "GearPopOut/default": {
-      "cut": 0,
-      "width": 1088
-    },
-    "GearPopOut/smallest": {
-      "cut": 0,
-      "width": 1088
     },
     "Ledger / Accuracy/default": {
       "cut": 0,
@@ -1016,11 +996,11 @@
     },
     "Materials/default": {
       "cut": 0,
-      "width": 1287
+      "width": 1086
     },
     "Materials/smallest": {
       "cut": 0,
-      "width": 1287
+      "width": 1086
     },
     "Mini/default": {
       "cut": 0,
@@ -1064,11 +1044,11 @@
     },
     "Options / Scanning/default": {
       "cut": 0,
-      "width": 490
+      "width": 554
     },
     "Options / Scanning/smallest": {
       "cut": 0,
-      "width": 490
+      "width": 554
     },
     "Options / Windows/default": {
       "cut": 0,
@@ -1084,7 +1064,7 @@
     },
     "Options/smallest": {
       "cut": 0,
-      "width": 490
+      "width": 554
     },
     "Reports / Camp/default": {
       "cut": 0,
@@ -1248,11 +1228,11 @@
     },
     "SalvagerPopOut/default": {
       "cut": 0,
-      "width": 648
+      "width": 626
     },
     "SalvagerPopOut/smallest": {
       "cut": 0,
-      "width": 648
+      "width": 626
     },
     "Stand/default": {
       "cut": 0,
@@ -1268,13 +1248,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 763
+      "width": 669
     },
     "auction/Buy/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 763
+      "width": 669
     },
     "auction/Sell/default": {
       "cut": 0,
@@ -1448,13 +1428,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 648
+      "width": 618
     },
     "main/Arcane Salvager/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 648
+      "width": 618
     },
     "main/Gear/default": {
       "cut": 0,
@@ -1472,13 +1452,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1251
+      "width": 1050
     },
     "main/Materials/smallest": {
       "cut": 0,
       "gap": 18,
       "overlap": 0,
-      "width": 1251
+      "width": 1050
     },
     "market/Bands/default": {
       "cut": 0,
@@ -1532,13 +1512,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1253
+      "width": 1052
     },
     "materials/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1253
+      "width": 1052
     },
     "odds/-/default": {
       "cut": 0,
@@ -1708,29 +1688,17 @@
       "overlap": 0,
       "width": 888
     },
-    "pop.main.deals/-/default": {
-      "cut": 0,
-      "gap": 17,
-      "overlap": 0,
-      "width": 801
-    },
-    "pop.main.deals/-/smallest": {
-      "cut": 0,
-      "gap": 17,
-      "overlap": 0,
-      "width": 801
-    },
     "pop.main.salvager/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 648
+      "width": 618
     },
     "pop.main.salvager/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 648
+      "width": 618
     },
     "pop.reports.camp/-/default": {
       "cut": 0,
@@ -2020,12 +1988,13 @@
     "2026-11-28 looser (layout-empty:breakdown/-/smallest:width, layout-extreme:Post/default, layout-extreme:Post/smallest, layout-typical:post/-/default, layout-typical:post/-/smallest): SDD 132: the Post window became the Auction window's Sell tab; the Breakdown's never-scanned note is never cut",
     "2026-11-28 looser (layout-empty:main/Arcane Salvager/default:width, layout-empty:main/Arcane Salvager/smallest:width, layout-typical:main/Arcane Salvager/default:width, layout-typical:main/Arcane Salvager/smallest:width): SDD 132g: the AH button column on the Arcane Salvager tab",
     "2026-11-28 looser (layout-empty:auction/Buy/default:width, layout-empty:auction/Buy/smallest:width, layout-empty:auction/Sell/default:width, layout-empty:auction/Sell/smallest:width, layout-empty:breakdown/-/default:width, layout-empty:main/Materials/default:width, layout-empty:main/Materials/smallest:width, layout-empty:materials/-/default:width, layout-empty:materials/-/smallest:width, layout-typical:auction/Buy/default:width, layout-typical:auction/Buy/smallest:width, layout-typical:auction/Sell/default:width, layout-typical:auction/Sell/smallest:width, layout-typical:breakdown/-/default:width, layout-typical:main/Materials/default:width, layout-typical:main/Materials/smallest:width, layout-typical:materials/-/default:width, layout-typical:materials/-/smallest:width): 0.4.10: Auction window review fixes (Buy's Yours column, the Sell marks' price with its name, counts in price lines; SDD 132i); market depth columns (+201) and the Breakdown's Disenchants/Results split (+44; SDD 139)",
-    "2026-11-28 looser (layout-empty:ledger/Purchases/All purchases/default:width, layout-empty:ledger/Purchases/All purchases/smallest:width, layout-empty:ledger/Purchases/default:width, layout-empty:ledger/Sales/Open and sold/default:width, layout-empty:ledger/Sales/Open and sold/smallest:width, layout-empty:ledger/Sales/default:width, layout-empty:odds/-/default:width, layout-empty:odds/-/smallest:width, layout-empty:reports/Gear/Bands/default:width, layout-empty:reports/Gear/Bands/smallest:width, layout-empty:reports/Gear/History/default:width, layout-empty:reports/Gear/History/smallest:width, layout-empty:reports/Gear/default:width, layout-empty:reports/Gear/smallest:width, layout-empty:reports/Odds/default:width, layout-empty:reports/Odds/smallest:width, layout-typical:market/Bands/default:gap, layout-typical:market/Bands/smallest:gap, layout-typical:market/Bands/smallest:width, layout-typical:market/Materials/smallest:width, layout-typical:market/Time of day/smallest:width, layout-typical:odds/-/default:width, layout-typical:odds/-/smallest:width, layout-typical:reports/Gear/Bands/default:width, layout-typical:reports/Gear/Bands/smallest:width, layout-typical:reports/Gear/History/default:width, layout-typical:reports/Gear/History/smallest:width, layout-typical:reports/Gear/default:width, layout-typical:reports/Gear/smallest:width, layout-typical:reports/Odds/default:width, layout-typical:reports/Odds/smallest:width): 0.4.12: pop-out for every tab (the Odds pop-out a fixed width as Reports, SDD 138), filter labels end with a colon (UI.md Controls 5), titles that say what they hold (Time left, Price/Value change), Odds facts name the Salvager count (SDD 141)"
+    "2026-11-28 looser (layout-empty:ledger/Purchases/All purchases/default:width, layout-empty:ledger/Purchases/All purchases/smallest:width, layout-empty:ledger/Purchases/default:width, layout-empty:ledger/Sales/Open and sold/default:width, layout-empty:ledger/Sales/Open and sold/smallest:width, layout-empty:ledger/Sales/default:width, layout-empty:odds/-/default:width, layout-empty:odds/-/smallest:width, layout-empty:reports/Gear/Bands/default:width, layout-empty:reports/Gear/Bands/smallest:width, layout-empty:reports/Gear/History/default:width, layout-empty:reports/Gear/History/smallest:width, layout-empty:reports/Gear/default:width, layout-empty:reports/Gear/smallest:width, layout-empty:reports/Odds/default:width, layout-empty:reports/Odds/smallest:width, layout-typical:market/Bands/default:gap, layout-typical:market/Bands/smallest:gap, layout-typical:market/Bands/smallest:width, layout-typical:market/Materials/smallest:width, layout-typical:market/Time of day/smallest:width, layout-typical:odds/-/default:width, layout-typical:odds/-/smallest:width, layout-typical:reports/Gear/Bands/default:width, layout-typical:reports/Gear/Bands/smallest:width, layout-typical:reports/Gear/History/default:width, layout-typical:reports/Gear/History/smallest:width, layout-typical:reports/Gear/default:width, layout-typical:reports/Gear/smallest:width, layout-typical:reports/Odds/default:width, layout-typical:reports/Odds/smallest:width): 0.4.12: pop-out for every tab (the Odds pop-out a fixed width as Reports, SDD 138), filter labels end with a colon (UI.md Controls 5), titles that say what they hold (Time left, Price/Value change), Odds facts name the Salvager count (SDD 141)",
+    "2026-11-29 looser (layout-empty:pop.main.deals/-/default, layout-empty:pop.main.deals/-/smallest, layout-extreme:GearPopOut/default, layout-extreme:GearPopOut/smallest, layout-typical:pop.main.deals/-/default, layout-typical:pop.main.deals/-/smallest): 0.4.15: the Gear tab never pops out (the user, 2026-11-29): its pop-out window and its numbers are gone"
   ],
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 593
+      "specs": 688
     }
   }
 }

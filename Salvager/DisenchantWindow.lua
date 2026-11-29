@@ -82,7 +82,40 @@ function Panel.Pieces()
             end
         end
     end
-    return out, batch
+    return Panel.Order(out), batch
+end
+
+--- A piece's name: its group in In your bags (the user, 2026-11-29: "group items in that window by name").
+function Panel.NameOf(piece)
+    local link = piece.link or (piece.p and piece.p.link)
+    return (link and link:match("%[(.-)%]")) or ns.GetItemInfo(piece.itemID) or ("item " .. tostring(piece.itemID))
+end
+
+--- The pieces in the panel's order: grouped by name, the groups in bag order (the first piece of each), each group's
+--- pieces in bag order; the open groups first, so the next piece (the first) is always one whose row shows. With
+--- every group closed, the first group's first piece (the footer names it, its heading has the band).
+function Panel.Order(pieces)
+    local closed = ns.GroupState("disenchant.bags")
+    local groups, byName = {}, {}
+    for _, piece in ipairs(pieces) do
+        local name = Panel.NameOf(piece)
+        local g = byName[name]
+        if not g then
+            g = { name = name, pieces = {} }
+            byName[name] = g
+            groups[#groups + 1] = g
+        end
+        g.pieces[#g.pieces + 1] = piece
+    end
+    local out = {}
+    for pass = 1, 2 do
+        for _, g in ipairs(groups) do
+            if (pass == 1) == not closed[g.name] then
+                for _, piece in ipairs(g.pieces) do out[#out + 1] = piece end
+            end
+        end
+    end
+    return out
 end
 
 --- Why the Disenchant button is off now, or nil when it casts on the next piece; and the same in a few words, for
@@ -218,23 +251,70 @@ local function note(text, n)
     return { cells = cells, span = true }
 end
 
---- The rows of the two tables: In your bags (the next piece first), and Results (the disenchants of the batch, the
---- newest first, with their totals last). Built with the Ledger's batch row builders, so both always agree.
+local INDENT = 22   -- a piece under its name's heading
+local function bagText(piece)
+    if not (piece.bag and piece.slot) then return "in your bags" end
+    return (piece.bag == 0 and "Backpack" or ("Bag " .. piece.bag)) .. ", slot " .. piece.slot
+end
+
+--- The rows of the two tables: In your bags, a heading per name (the user, 2026-11-29: its count and totals, it opens
+--- and closes, UI.md Tables 15) with its pieces under it (where each is in the bags), the next piece's row with the
+--- band; and Results (the disenchants of the batch, the newest first, their totals the first row, pinned under the
+--- titles: the user, 2026-11-29). Built with the Ledger's batch row builders, so both always agree.
 function Panel.Rows(pieces, batch)
     local LW = ns.LedgerWindow
     if not pieces then pieces, batch = Panel.Pieces() end
     local top = {}
+    local closed = ns.GroupState("disenchant.bags")
+    local groups, byName = {}, {}
     for i, piece in ipairs(pieces) do
+        local name = Panel.NameOf(piece)
+        local g = byName[name]
+        if not g then
+            g = { name = name, pieces = {}, rows = {}, paid = 0, ev = 0, first = piece }
+            byName[name] = g
+            groups[#groups + 1] = g
+        end
         local row = LW.BatchWaitingRow(piece.p)
-        row.indent, row.link = nil, piece.link
+        row.indent, row.link, row.itemID = INDENT, piece.link, nil
         row.cells = pick(row.cells, BAG_KEYS)
+        row.cells[1] = bagText(piece)
         if i == 1 then row.picked = true end   -- (the next piece: the highlight band, not a heading)
-        top[#top + 1] = row
+        g.paid, g.ev = g.paid + row.paid, g.ev + row.ev
+        g.pieces[#g.pieces + 1] = piece
+        g.rows[#g.rows + 1] = row
+    end
+    -- (The groups shown in bag order, by the first piece of each: a heading never moves when it opens or closes.)
+    table.sort(groups, function(a, b)
+        local ab, bb = a.first.bag or 0, b.first.bag or 0
+        if ab ~= bb then return ab < bb end
+        return (a.first.slot or 0) < (b.first.slot or 0)
+    end)
+    local function refresh() Panel.Refresh() end
+    for _, g in ipairs(groups) do
+        local n = #g.pieces
+        local cells = pick(LW.BatchTotals(g.name .. GREY .. "  " .. n .. (n == 1 and " piece" or " pieces") .. "|r",
+            { paid = g.paid, ev = g.ev }, { n = 0, paid = 0, ev = 0, got = 0 }), BAG_KEYS)
+        -- (A value the same for every piece goes in the heading, UI.md Tables 3: the item level, when it is.)
+        local ilvl = g.rows[1].cells[2]
+        for _, r in ipairs(g.rows) do if r.cells[2] ~= ilvl then ilvl = nil break end end
+        cells[2] = ilvl or ""
+        -- (`item`: a heading that sorts with the others by its totals, its pieces inside it, Widgets.SortRows.)
+        local head = { group = true, item = true, itemID = g.first.itemID, link = g.first.link, cells = cells,
+            picked = g.pieces[1] == pieces[1] and closed[g.name] and true or nil,
+            sort = { g.name:lower() } }
+        top[#top + 1] = head
+        if ns.HeadingToggle(head, closed, g.name, refresh) then
+            for _, r in ipairs(g.rows) do
+                if ilvl then r.cells[2] = "" end
+                top[#top + 1] = r
+            end
+        end
     end
     if #top == 0 then
         top[1] = note("No gear you bought is in your bags. Take its \"Auction won\" mail: it shows here.", #BAG_COLS)
     end
-    local bottom = {}
+    local bottom = { false }   -- (the totals first: set below)
     local d = { n = 0, paid = 0, ev = 0, got = 0 }
     for _, x in ipairs(batch.done) do
         local row = LW.BatchDoneRow(x)
@@ -243,15 +323,17 @@ function Panel.Rows(pieces, batch)
         row.cells = pick(row.cells, RESULT_KEYS)
         bottom[#bottom + 1] = row
     end
-    if #bottom == 0 then
+    if #bottom == 1 then
         bottom[1] = note("No disenchant in this batch yet: each one shows here, the last one first.", #RESULT_COLS)
     else
+        -- The totals: the first row, pinned under the titles, a line under it (the user, 2026-11-29: "keep the
+        -- bottom line totals of the results as the first line fixed"; UI.md Tables 13's exception).
         local cells = pick(LW.BatchTotals("Total: " .. d.n .. (d.n == 1 and " piece" or " pieces"),
             { paid = 0, ev = 0 }, d), RESULT_KEYS)
         cells[2] = ns.Money(d.paid)
-        bottom[#bottom + 1] = { bold = true, rule = "total", cells = cells, tip = { "Results", "The disenchants of the "
-            .. "pending purchases (their materials not all posted yet): Paid, Disenchant value, Profit so far and DV/EV % "
-            .. "of all of them. The Ledger's Purchases, Pending has the rest." } }
+        bottom[1] = { bold = true, rule = "under", pinned = true, cells = cells, tip = { "Results", "The disenchants "
+            .. "of the pending purchases (their materials not all posted yet): Paid, Disenchant value, Profit so far and "
+            .. "DV/EV % of all of them. The Ledger's Purchases, Pending has the rest." } }
     end
     return top, bottom, pieces
 end

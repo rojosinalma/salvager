@@ -486,7 +486,7 @@ describe("Salvager in a simulated client", function()
             if info.columns[10] == "Actual profit (AP)\t70" then bandList = info end
         end
         assert.is_table(bandList)
-        assert.are.equal(16, bandList.cells)          -- (Widgets.List makes 16 cells a row: the Materials' 15)
+        assert.are.equal(14, bandList.cells)          -- (Widgets.List makes 14 cells a row again: the Materials have 13)
         assert.are.equal("AP/EP %\tS", bandList.headers[11]:match("^[^\t]*\t[^\t]*"))
         assert.is_true(layout.entries <= 2000 and layout.size <= 600 * 1024)
         ns.Widgets.TextWidth = realWidth
@@ -867,7 +867,7 @@ describe("Salvager window and options", function()
         frame.SetWidth = function(_, w) width = w end
         ns.db.columns = ns.db.columns or {}
         ns.db.columns.materials = { ["Sell price ratio"] = false, ["Time to sell"] = false, ["Highest at"] = false,
-            ["Lowest at"] = false, ["Units within 5%"] = false, ["Units within 10%"] = false }
+            ["Lowest at"] = false }
         ns.Materials.Refresh()
         assert.is_number(width)
         assert.is_true(width < 800)                               -- narrower than before, as wide as it needs
@@ -1781,25 +1781,26 @@ describe("Salvager posting", function()
         ns.UI.Refresh()
         assert.are.equal("deals", ns.UI.view)              -- the main window gave up the list
         assert.is_true(ns.Scanner.auto)
-        -- The window's row for the dust has an AH button (the Auction window on Sell: some in the bags, SDD 132).
+        -- The window's row for the dust has a Sell button (the Auction window on its Sell tab, SDD 132g).
         local posted
         for _, fr in ipairs(env.frames) do
             local data = rawget(fr, "data")
             if data and data.itemID == DUST and data.action then posted = data.action end
         end
         assert.is_table(posted)
-        assert.are.equal("AH", posted.text)
+        assert.are.equal("Sell", posted.text)
         assert.is_true(posted.enabled)
-        assert.is_truthy(posted.tip:find("on Sell", 1, true))
-        -- A material you have none of: its AH button opens the Auction window on Buy.
+        assert.is_truthy(posted.tip:find("on its Sell tab", 1, true))
+        -- A material you have none of: its Sell is off, with the reason (0.4.14, "like it used to be").
         local none
         for _, fr in ipairs(env.frames) do
             local data = rawget(fr, "data")
             if data and data.itemID == 11137 and data.action then none = data.action end
         end
         assert.is_table(none)
-        assert.is_true(none.enabled)
-        assert.is_truthy(none.tip:find("on Buy", 1, true))
+        assert.is_false(none.enabled)
+        assert.are.equal("Sell", none.text)
+        assert.is_truthy(none.reason:find("nothing to sell", 1, true))
         _G.SalvagerMaterialsFrame:Hide()                   -- closed with its X
         _G.SalvagerMaterialsFrame.scripts.OnHide()
         assert.is_false(ns.Materials.IsPoppedOut())
@@ -2610,8 +2611,8 @@ describe("Salvager column chooser", function()
         assert.is_table(mats)
         assert.is_true(mats.chooser:IsShown())
         mats.chooser:Click()
-        assert.is_truthy(check(mats.chooser, "AH"))                 -- the buttons' column, greyed
-        assert.is_false(check(mats.chooser, "AH"):IsEnabled())
+        assert.is_truthy(check(mats.chooser, "Auction"))            -- the buttons' column, greyed
+        assert.is_false(check(mats.chooser, "Auction"):IsEnabled())
         mats.chooser:Click()
         ns.Materials.PutBack()
         -- The Ledger's tables, each view.

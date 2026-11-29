@@ -59,32 +59,32 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
 5. Take your "Auction won" mail, disenchant, and sell the materials as usual. Salvager books each step.
    The **Disenchant** panel opens by itself once when a batch of gear you bought lands in your bags: each click on
    its Disenchant button disenchants the next piece (only gear you bought with Salvager, never your own). Bind a key
-   to it in Key Bindings, AddOns, Salvager, "Disenchant next piece": each press is one cast. Below, what each
-   disenchant gave. Close it and it stays closed until that batch is done. Open it any time from the mini panel or
+   to it in Key Bindings, AddOns, Salvager, "Disenchant next piece": each press is one cast. The pieces are grouped
+   by name; click a name to close or open its group (the button takes the next piece of an open group). Below, what
+   each disenchant gave, its totals on the first line. Close it and it stays closed until that batch is done. Open it any time from the mini panel or
    with `/salv disenchant`; Options, Disenchant, "Open by itself", turns the opening by itself off.
    Two macros are made at the first login: **Salvager Buy** (clicks Buy Top) and **Salvager DE** (clicks the
    Disenchant button). Drag them from `/macro` to your bars or bind them to keys; Options, Buying, "Create the macros again",
    makes a deleted one again and gives the macros their icons back if they have none.
-6. **Materials** shows price, stock, average cost and break-even. **AH** (the last column of the Materials tab,
-   the Materials window and the Arcane Salvager tab) opens the **Salvager Auction** window: on its **Sell** tab when
-   you hold some (it posts at 1 copper under the lowest listing; a warning sign shows when that is below your
-   break-even), else on **Buy**. Its **Buy** tab buys the cheapest units of the item at the price lines of the last scan: type how many, one click on "Buy cheapest N" buys them (it says why
-   when it cannot: the auction house is busy, another purchase is on its way). What you buy goes into your stock at
+6. **Materials** shows price, stock, average cost and break-even. **Sell** (the last column of the Materials tab and
+   the Materials window; off for a material you hold none of) opens the **Salvager Auction** window on its **Sell** tab (it posts at 1 copper under the
+   lowest listing; a warning sign shows when that is below your break-even); **Buy** in the Arcane Salvager tab opens
+   it on **Buy**. Its **Buy** tab buys the cheapest units of the item at the price lines of the last scan (price,
+   your units, units, units up to here): it starts at 1, type how many or click a price line, one click on "Buy
+   cheapest N" buys them (it says why when it cannot: the auction house is busy, another purchase is on its way). What you buy goes into your stock at
    what it cost. A click on a material opens its **Breakdown**: at its top the last auction house scan of it (each
    price line, its sellers, yours marked, how old the scan is); **Scan <material>** searches it again, **Auction**
    opens the Salvager Auction window for it. Crafting an Arcane Salvager takes its Vision Dust and Lesser Nether
    Essence out of your stock at their cost; the Reports' books check shows it.
-   **Units within 5%** and **Units within 10%** (Materials): how many units other sellers list at most 5% and 10%
-   over the cheapest listing, from the last scan of it (grey with * when the scan is older than a day or has few
-   price lines): how many you can buy before the price rises that much, or how many sit ahead of a post at that
-   price. The Breakdown shows the same under its last-scan table.
+   The Breakdown shows under its last-scan table how many units other sellers list at most 5% and 10% over the
+   cheapest listing (* when the scan is older than a day or has few price lines).
    **Pop out** (the icon in the title bar) moves the materials list to a window of its own; close it to put the list
    back.
    **Highest at** and **Lowest at**: the 3 hours of the day when a material's price is highest (sell then) and
    lowest (buy then), from its prices of the last 14 days; hover the row for how much higher or lower than the day's
    average. Grey "few data" or "no clear time" where the prices do not show one.
-   **Arcane Salvager** (the third tab): the Blueprint, the Arcane Salvager, Vision Dust, Lesser Nether Essence and the
-   Runed Golden Rod with their price now, its age and their best times; under it one craft in money: whether you
+   **Arcane Salvager** (the third tab): the Blueprint, the Arcane Salvager, Vision Dust and Lesser Nether Essence
+   with their price now, its age and their best times; under it one craft in money: whether you
    know the recipe, the cost to craft one (at your average cost when you hold the reagents), craft or buy, the profit
    of crafting and selling one and a stack of 20, and without the recipe how many crafts pay the Blueprint back.
    Its **Scan** searches these items at the auction house.
@@ -122,8 +122,8 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    **Search** (first on the filter row of Reports, Charts and the Ledger's Purchases) shows the rows whose name has
    the text you type; the X in the box or Escape clears it. Every list of materials is in the Materials window's
    order: dust, essences, shards, each from the lowest level up.
-   **Pop out**: every tab of every window (Gear, Materials, Arcane Salvager; the Ledger's, the Reports', the
-   Charts') can go to a window of its own: the pop-out icon in the title bar, left of the X. The tab stays dimmed in
+   **Pop out**: every tab of every window but Gear (Materials, Arcane Salvager; the Ledger's, the Reports', the
+   Charts') can go to a window of its own (Gear is the main window's own tab and stays there): the pop-out icon in the title bar, left of the X. The tab stays dimmed in
    its window; click it, or the pop-out's X or its icon, to put it back. Several can be out at once, and they stay
    out after a /reload; filters, sort and scroll are the same in both places. `/salv popout ledger sales` does it
    from the chat.

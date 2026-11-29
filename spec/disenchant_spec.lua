@@ -150,23 +150,30 @@ describe("The Disenchant panel", function()
         env.clock = env.clock + 60
         disenchant(3, 5)
         local top, bottom, pieces = P.Rows()
-        assert.are.equal(#pieces, #top)
+        assert.are.equal(#pieces + 1, #top)                        -- (the name's heading, then its piece)
         assert.are.equal(1, #pieces)                               -- (bag 1, slot 4)
-        -- The same cells as the Ledger's Current batch (one builder).
+        -- The same cells as the Ledger's Current batch (one builder); the name in the heading, the piece's place in
+        -- its row, the item level in the heading (the same for every piece, UI.md Tables 3).
         local LW = ns.LedgerWindow
         local batch = LW.Batch()
         local ledgerRow = LW.BatchWaitingRow(pieces[1].p)
-        for i, key in ipairs({ "gear", "ilvl", "paid", "ev", "ep" }) do
-            assert.are.equal(ledgerRow.cells[LW.BATCH[key]], top[1].cells[i], key)
+        assert.truthy(top[1].cells[1]:find("Test Bracers", 1, true) and top[1].cells[1]:find("1 piece", 1, true))
+        assert.are.equal(ledgerRow.cells[LW.BATCH.ilvl], top[1].cells[2])
+        assert.are.equal("Bag 1, slot 4", top[2].cells[1])
+        assert.are.equal("", top[2].cells[2])
+        for i, key in ipairs({ "paid", "ev", "ep" }) do
+            assert.are.equal(ledgerRow.cells[LW.BATCH[key]], top[2].cells[i + 2], key)
         end
-        -- Results: the last disenchant first (5 dust), then the one before (3), then the totals.
+        -- Results: the totals first (pinned under the titles, a line under them, 0.4.14), then the last disenchant
+        -- (5 dust), then the one before (3).
         assert.are.equal(3, #bottom)
-        assert.truthy(bottom[1].cells[3]:find("5x", 1, true))
-        assert.truthy(bottom[2].cells[3]:find("3x", 1, true))
-        assert.are.equal("total", bottom[3].rule)
-        assert.truthy(bottom[3].cells[1]:find("2 pieces", 1, true))
-        assert.are.equal(ns.Money(1000), bottom[3].cells[2])       -- paid: 2 x 500
-        assert.are.equal(LW.BatchDoneRow(batch.done[1]).cells[LW.BATCH.dv], bottom[1].cells[4])
+        assert.is_true(bottom[1].pinned)
+        assert.are.equal("under", bottom[1].rule)
+        assert.truthy(bottom[1].cells[1]:find("2 pieces", 1, true))
+        assert.are.equal(ns.Money(1000), bottom[1].cells[2])       -- paid: 2 x 500
+        assert.truthy(bottom[2].cells[3]:find("5x", 1, true))
+        assert.truthy(bottom[3].cells[3]:find("3x", 1, true))
+        assert.are.equal(LW.BatchDoneRow(batch.done[1]).cells[LW.BATCH.dv], bottom[2].cells[4])
         -- The Auto Loot note shows only while it is off.
         env.cvars.autoLootDefault = false
         P.Refresh()

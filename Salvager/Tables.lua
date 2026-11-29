@@ -365,7 +365,10 @@ end
 ---   list:Refresh()
 --- row = { cells = { text, ... }, itemID = icon and tooltip, link = tooltip, indent = pixels,
 ---         tip = { title, line, ... } (hover help of the row, instead of an item tooltip),
----         rule = "total" (a line over the amounts: a subtotal) or "final" (that line and a double one under),
+---         rule = "total" (a line over the amounts: a subtotal) or "final" (that line and a double one under), or
+---         "under" (a line under the amounts: a totals row at the top, over the rows it sums),
+---         pinned = true (on the first row only: it stays right under the titles while the rows under it scroll;
+---         the Disenchant panel's Results totals, the user 2026-11-29; give it `bold` so a sort keeps it first),
 ---         bold = true (a total: its texts in the larger font, BOLD_FONT),
 ---         span = true (a note, an empty table's why: its first cell spans the row; it sets no column's width) }
 --- row.group = true marks the first row of a group (an item with its materials under it): it gets a band, and the
@@ -389,7 +392,7 @@ function Widgets.List(parent, opts)
     local TOGGLE = math.min(ROW_H, 18)   -- the open / close sign
     local HEAD_H = opts.header == false and 0 or ROW_H
     -- MAX_COLS: the cells made per row; a table with more columns is refused (SetColumns), not cut.
-    local MAX_ROWS, MAX_COLS, BAR_W = 60, 16, 18
+    local MAX_ROWS, MAX_COLS, BAR_W = 60, 14, 18
     local MIN_FIRST = 90       -- the first column never gets narrower than this
     -- The buttons' column (opts.actionWidth set): the warning sign (22) and the button (64), right after the last
     -- column, then 4 px. Its width is the button's: a true constant.
@@ -681,7 +684,9 @@ function Widgets.List(parent, opts)
         bar:Update(self.offset, self.count - fit)
         -- Column positions. The first column takes what is left of the width and shrinks with the
         -- window; a column that still does not fit is left out, from the right.
-        local width = tonumber((self:GetWidth())) or 0
+        -- (Its width as its anchors give it now: GetWidth() lags its window for a frame, Widgets.SettledWidth; where
+        -- its anchors do not reach the window and the client has not placed it, 0: see below.)
+        local width = Widgets.SettledWidth(self)
         local avail = width - BAR_W - 8 - ACTION_W
         local spanW = avail - 4   -- (a note's width: the whole row up to the scroll bar)
         -- Every column but the first is as wide as its widest text (title or cell), and no wider; the first
@@ -811,9 +816,14 @@ function Widgets.List(parent, opts)
             helpText[i] = on and col.help or nil
             helps[i]:SetShown(on and (helpText[i] ~= nil or self:Sortable(i)) or false)
         end
+        -- A pinned first row (row.pinned) stays in the first line; the rows under it scroll (its count is the same:
+        -- row r shows row r + offset, the first line row 1).
+        local top = self.count > 0 and self.getRow(1) or nil
+        local pinned = top ~= nil and top.pinned == true
         for r = 1, MAX_ROWS do
             local row = rows[r]
-            local data = r <= fit and (r + self.offset) <= self.count and self.getRow(r + self.offset) or nil
+            local idx = (pinned and r == 1) and 1 or (r + self.offset)
+            local data = r <= fit and idx <= self.count and self.getRow(idx) or nil
             row.data = data
             if SKIN then row.groupBand:SetShown(data ~= nil and (data.group == true or data.picked == true)) end
             if ACTION_W > 0 then
@@ -835,8 +845,12 @@ function Widgets.List(parent, opts)
             end
             local rule = data and ruleL and data.rule
             for i, t in ipairs(row.rules) do
-                local on = rule == "final" or (rule == "total" and i == 1)
-                if on then
+                local on = rule == "final" or ((rule == "total" or rule == "under") and i == 1)
+                if on and rule == "under" then
+                    t:ClearAllPoints()
+                    t:SetPoint("TOPLEFT", row, "BOTTOMLEFT", ruleL, 1)
+                    t:SetWidth(ruleR - ruleL)
+                elseif on then
                     t:ClearAllPoints()
                     t:SetPoint("TOPLEFT", row, i == 1 and "TOPLEFT" or "BOTTOMLEFT", ruleL, i == 1 and -1 or (i == 2 and 4 or 2))
                     t:SetWidth(ruleR - ruleL)

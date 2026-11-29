@@ -1,6 +1,5 @@
--- Market depth in the windows (SDD 139b): the Materials tab's and window's columns "Units within 5%" and "Units within
--- 10%" from the last scan (sortable, help on the titles, the scan's age on the row's hover), and the line under the
--- Breakdown window's last-scan table. A search answer of the auction house (Soul Dust's lines, game prices) fills them.
+-- Market depth in the windows (SDD 139b): the line under the Breakdown window's last-scan table. The Materials tab's
+-- and window's columns "Units within 5%" and "Units within 10%" are gone (0.4.14, the user).
 local wow = require("spec.wow")
 
 describe("Market depth in Materials and the Breakdown (SDD 139b)", function()
@@ -17,40 +16,42 @@ describe("Market depth in Materials and the Breakdown (SDD 139b)", function()
         ns.db.settings.materialsDataOnly = false
     end)
 
-    it("has the two columns after Lowest at, in the tab and the window, with help on their titles", function()
-        local cols = ns.Materials.COLUMNS
-        assert.are.same({ "Units within 5%", "Units within 10%" }, { cols[14][1], cols[15][1] })
-        assert.are.same({ "RIGHT", "RIGHT" }, { cols[14][3], cols[15][3] })
-        for _, i in ipairs({ 14, 15 }) do
-            local lines = ns.Widgets.Explanations(cols[i].help[2])
-            assert.is_true(#lines >= 4, cols[i][1])
-            assert.truthy(cols[i].help[2]:find("last scan", 1, true))
-        end
+    -- (0.4.14, the user: "We dont need the units within 5% and units within 10% columns either, remove them.")
+    it("has no depth columns in the tab or the window, nor the depth on the row's hover", function()
+        local titles = {}
+        for i, c in ipairs(ns.Materials.COLUMNS) do titles[i] = c[1] end
+        assert.are.equal("Lowest at", titles[#titles])
+        assert.are.equal(13, #titles)
+        for _, t in ipairs(titles) do assert.is_nil(t:find("within", 1, true), t) end
+        ns.LastScan.Put(DUST, { { p = 437, q = 20, mine = 0 }, { p = 445, q = 300, mine = 0 } }, env.clock - 60)
+        local row = rowOf(DUST)
+        assert.are.equal(13, #row.cells)
+        assert.is_nil(row.sort[14])
+        assert.is_nil(table.concat(row.notes, " "):find("units listed by others", 1, true))
+        assert.is_nil(table.concat(row.notes, " "):find("no scan of it yet", 1, true))
         ns.UI.Show()
         ns.UI.view = "materials"
         ns.UI.Refresh()
-        assert.are.equal(15, #ns.UI.Rows("materials")[1].cells)
-    end)
-
-    it("shows '-' before a scan, then the counts from a search answer, sorted by them", function()
+        assert.are.equal(13, #ns.UI.Rows("materials")[1].cells)
+        -- A saved sort or column choice on a removed column: the default order, no stale chooser entry.
+        ns.db.sorts = ns.db.sorts or {}
+        ns.db.sorts.materials = { key = "Units within 5%", desc = true }
+        ns.db.columns = ns.db.columns or {}
+        ns.db.columns.materials = { ["Units within 10%"] = false }
+        assert.is_nil(ns.Widgets.SortColumn(ns.Materials.COLUMNS, ns.db.sorts.materials))
+        ns.UI.Refresh()
+        ns.Materials.PopOut()
+        ns.Materials.Refresh()
+        local list
+        for _, c in ipairs(_G.SalvagerMaterialsFrame._children) do
+            if rawget(c, "columnSet") == "materials" then list = c end
+        end
+        assert.is_table(list)
+        assert.is_nil(rawget(list, "sortedBy"))
+        assert.are.equal(13, #list.columns)
+        ns.Materials.PutBack()
+        ns.db.sorts.materials, ns.db.columns.materials = nil, nil
         ns.db.lastScan = {}
-        local row = rowOf(DUST)
-        assert.are.same({ "-", "-", false }, { plain(row.cells[14]), plain(row.cells[15]), row.sort[14] })
-        assert.truthy(table.concat(row.notes, " "):find("no scan of it yet", 1, true))
-        env.ah.commodities[DUST] = { { unitPrice = 437, quantity = 20 }, { unitPrice = 445, quantity = 300 },
-            { unitPrice = 458, quantity = 260 }, { unitPrice = 470, quantity = 150 }, { unitPrice = 482, quantity = 100 } }
-        wow.fire(ns, "COMMODITY_SEARCH_RESULTS_UPDATED", DUST)
-        row = rowOf(DUST)
-        assert.are.same({ "580", "730", 580, 730 }, { plain(row.cells[14]), plain(row.cells[15]), row.sort[14],
-            row.sort[15] })
-        assert.truthy(table.concat(row.notes, " "):find("580 / 730 units listed by others", 1, true))
-        assert.truthy(table.concat(row.notes, " "):find("at the last scan, now (5 price lines)", 1, true))
-        local sorted = ns.Widgets.SortRows(ns.Materials.Rows(), 14, true)
-        assert.are.equal(DUST, sorted[1].itemID)
-        -- A day later: grey with *.
-        ns.db.lastScan[DUST].t = env.clock - 25 * 3600
-        assert.are.equal("580*", plain(rowOf(DUST).cells[14]))
-        env.ah.commodities[DUST] = nil
     end)
 
     it("writes the depth under the Breakdown's last-scan table, and '-' before a scan", function()

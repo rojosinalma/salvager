@@ -7,7 +7,7 @@ local UI = { view = "deals", offset = 0 }   -- (view "deals": the Gear tab)
 ns.UI = UI
 
 local MAX_ROWS, ROW_H = 40, 24
-local MAX_COLS = 15
+local MAX_COLS = 13
 -- (940: the footer's row holds the window buttons, the gold, the bag space, Play, Stop and Buy Top, SDD 101a.)
 local WIDTH, HEIGHT = 940, 560
 local MIN_W, MIN_H = 940, 470
@@ -56,19 +56,21 @@ local VIEWS = {
     materials = {
         id = "materials",   -- (the same set as the Materials window's list: one choice for both)
         icon = true,
-        actionTitle = "AH",   -- (the Salvager Auction window, SDD 132; it replaced Post)
+        actionTitle = "Auction",   -- (its Sell buttons, the Salvager Auction window, SDD 132g; as Materials.ACTION_TITLE)
+        ahTab = "sell",
         header = { "Material", "Price", "Age", "Bags", "Listed", "Sold", "Avg cost", "Break-even", "Profit",
-            "Sell price ratio", "Time to sell", "Highest at", "Lowest at", "Units within 5%", "Units within 10%" },
+            "Sell price ratio", "Time to sell", "Highest at", "Lowest at" },
         cols = { { 160, "LEFT" }, { 80, "RIGHT" }, { 36, "CENTER" }, { 40, "CENTER" }, { 46, "CENTER" }, { 46, "CENTER" },
             { 85, "RIGHT" }, { 85, "RIGHT" }, { 85, "RIGHT" }, { 90, "RIGHT" }, { 80, "RIGHT" }, { 80, "RIGHT" },
-            { 80, "RIGHT" }, { 90, "RIGHT" }, { 96, "RIGHT" } },   -- (as Materials.COLUMNS)
+            { 80, "RIGHT" } },   -- (as Materials.COLUMNS)
         help = "materials",                        -- (the titles' help is Materials.HELP)
     },
     -- The Arcane Salvager tab (SalvagerTab.lua, SDD 131c): its items' table here, its statement under it.
     salvager = {
         id = "salvager",
         icon = true,
-        actionTitle = "AH",   -- (the Salvager Auction window, SDD 132)
+        actionTitle = "Auction",   -- (its Buy buttons, the Salvager Auction window, SDD 132g)
+        ahTab = "buy",
         header = ns.SalvagerTab.HEADER,
         cols = ns.SalvagerTab.COLS,
         samples = ns.SalvagerTab.SAMPLES,
@@ -420,7 +422,8 @@ local function widths(view, data)
         local used = view.indent or (view.icon and 30 or 4)
         for i = 1, #view.cols do if colShown(view, i) then used = used + w[i] + gapAfter(view, i) end end
         if view.actionTitle then used = used + 22 + 64 end   -- (the warning sign and the button, as `layout` puts them)
-        local room = tonumber((UI.list and UI.list:GetWidth())) or 0
+        -- (Its width as its anchors give it now: GetWidth() lags the window for a frame, Widgets.SettledWidth.)
+        local room = UI.list and W.SettledWidth(UI.list) or 0
         UI.tableNeed = used   -- (the list's width that shows every column in full: the window widens to it)
         if room > used + 4 then
             w[1] = w[1] + math.floor(room - used - 4)
@@ -693,7 +696,7 @@ function UI.reflowFooter()
     if layoutFooter() ~= (UI.listBottom or LIST_BOTTOM) then UI.RequestRefresh() end
 end
 
--- The window and the pop-outs of its Gear and Arcane Salvager tabs (SDD 138): each an instance of the widgets above
+-- The window and the pop-out of its Arcane Salvager tab (SDD 138): each an instance of the widgets above
 -- (Widgets.Instances; the Materials tab pops out into the Materials window, MaterialsWindow.lua). `popTab`: the tab
 -- of the pop-out whose widgets are loaded (nil: the window itself). A pop-out has no tabs: its view starts 30 px
 -- higher, right under the title bar.
@@ -784,7 +787,7 @@ function draw()
     P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -insetTop)
     if salvager then
         -- The items' table as tall as its rows; the statement under it takes the rest (it scrolls when short).
-        local n = #ns.Data.SALVAGER_ITEMS
+        local n = #ns.SalvagerTab.Items()
         local h = ROW_H * (n + 1) + 6
         P.inset:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -10, -(insetTop + h))
         P.statement:ClearAllPoints()
@@ -899,8 +902,8 @@ function draw()
         local s = item and item.suggest
         row.warn:SetShown((item and item.ah and s and s.below) and true or false)
         if item and item.ah then
-            -- AH: the Salvager Auction window, on Sell when you hold some, else on Buy (SDD 132).
-            local on, text, tip, reason = ns.Materials.AhState(item.itemID)   -- (off with the reason, BUG-08)
+            -- Sell (Materials) or Buy (Arcane Salvager): the Salvager Auction window on that tab (SDD 132g).
+            local on, text, tip, reason = ns.Materials.AhState(item.itemID, view.ahTab)   -- (off with the reason, BUG-08)
             row.buy:Show()
             row.buy:SetEnabled(on)
             row.buy:SetText(text)
@@ -1397,7 +1400,7 @@ local function buildSettings()
 
 end
 
--- Builds the window (host nil) or the pop-out of its Gear or Arcane Salvager tab (host: Widgets.PopOuts), with
+-- Builds the window (host nil) or the pop-out of its Arcane Salvager tab (host: Widgets.PopOuts), with
 -- fresh widgets; a pop-out is the window on that tab, without the tabs and the title bar's own buttons.
 local function build(host)
     rows, headers, headerHelp, tabs, P, groupTitles, dividers, ROWS = {}, {}, {}, {}, {}, {}, {}, 15
@@ -1780,14 +1783,14 @@ local function build(host)
         row.buy = W.Button(row, "Buy", 64, function()
             local item = row.item
             if not item then return end
-            if item.ah then ns.Auction.Open(item.itemID) return end
+            if item.ah then ns.Auction.Open(item.itemID, VIEWS[UI.view] and VIEWS[UI.view].ahTab) return end
             local deal = item.deal or (item.group and ns.Scanner.Cheapest(item.group.deals))
             if deal then ns.Scanner.Buy(deal) end
         end)
         -- Off, the reason shows on hover.
         row.buy:SetMotionScriptsWhileDisabled(true)
         row.buy:HookScript("OnEnter", function(self)
-            local tip = row.item and row.item.ah and self.tip or nil   -- (AH: which tab it opens)
+            local tip = row.item and row.item.ah and self.tip or nil   -- (Sell or Buy: which tab it opens)
             if not (self.reason or tip) then return end
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
             GameTooltip:SetText(self:GetText() or "", 1, 1, 1)
@@ -1971,10 +1974,13 @@ local function ensure()
     end
 end
 
--- Every tab pops out into a window of its own (SDD 138): Gear and Arcane Salvager into an instance of this window,
--- Materials into the Materials window (MaterialsWindow.lua; its name and place from before).
+-- Every tab but Gear pops out into a window of its own (SDD 138): Arcane Salvager into an instance of this window,
+-- Materials into the Materials window (MaterialsWindow.lua; its name and place from before). Gear is the main window's
+-- own tab (the user, 2026-11-29): its pop-out icon is off with the reason (UI.md Actions 3; the icon keeps its place).
+UI.GEAR_STAYS = "Gear is the main window's own tab: it stays here."
 UI.pops = W.PopOuts({ name = "", key = "main", keys = { materials = "materials" },
-    globals = { deals = "SalvagerGearPopOut", materials = "SalvagerMaterialsFrame", salvager = "SalvagerSalvagerPopOut" },
+    globals = { materials = "SalvagerMaterialsFrame", salvager = "SalvagerSalvagerPopOut" },
+    fixed = { deals = UI.GEAR_STAYS },
     tabs = { { "deals", "Gear" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } },
     build = function(h)
         if h.tab == "materials" then return ns.Materials.Build(h) end
@@ -2043,7 +2049,7 @@ ns.On("AUCTION_HOUSE_SHOW", function()
     UI.Refresh()
 end)
 ns.On("AUCTION_HOUSE_CLOSED", function() UI.Refresh() end)
--- Bag counts (the Bags column, the AH buttons' tooltips) follow the bags.
+-- Bag counts (the Bags column, the Sell and Buy buttons' tooltips) follow the bags.
 ns.On("BAG_UPDATE_DELAYED", function() UI.RequestRefresh() end)
 ns.On("PLAYER_MONEY", function() UI.RequestRefresh() end)
 

@@ -145,7 +145,10 @@ reply must say so.
     price ladders). The Gear list's profit range sorts by its average. One implementation: `Widgets.SortRows`.
 11. Rows are told apart by space and a highlight under the pointer, faint stripes in wide tables. No grid.
 12. The titles stay in view when the table scrolls. Titles and rows have one height in every table.
-13. A totals row is the last row, with a line above it; it does not sort.
+13. A totals row is the last row, with a line above it; it does not sort. One exception (the user, 2026-11-29: "In the
+    disenchant window keep the bottom line totals of the results as the first line fixed"): the Disenchant panel's
+    Results has its totals as the first row, right under the titles, fixed while the rows scroll, with a line under
+    it in place of the line above (`row.pinned`, `rule = "under"`).
 14. A column computed from others is at their right. While a table loads it says so, not "nothing".
 15. A group heading opens and closes; its arrow shows the state; the state is remembered. The arrow is at the left
     of the heading and points right while closed, down while open (`Widgets.GroupArrow`); the whole heading row is
@@ -165,7 +168,8 @@ reply must say so.
     per line. Its smallest width is its filter row's, measured. A message is one short sentence in the player's words:
     names, never IDs (the IDs are in its data).
 19. The main window's Arcane Salvager tab (SDD 131c): the items' table (Item | Price now | Age of the price | Highest
-    at | Lowest at) as tall as its rows, the statement of one craft under it taking the rest of the height (the window is
+    at | Lowest at; the four items the auction house sells, no Runed Golden Rod: the user, 2026-11-29) as tall as its
+    rows, the statement of one craft under it taking the rest of the height (the window is
     at least as tall as the whole statement on this tab); its Scan at the right end of the tab's filter row, off away from the auction house and
     while a material scan runs, with the reason. A value from the stock's average cost says "Avg" in its label.
 20. Highest at / Lowest at (Materials tab and window, Arcane Salvager tab): the window's hours ("18:00-21:00") on the
@@ -181,13 +185,15 @@ reply must say so.
 
 23. A last-scan table (the Breakdown window's top, the Auction window's Buy tab, SDD 132): Seller | Price each | Units
     | Units up to here, cheapest first and sortable; the age of the scan in the heading ("Auction house  last scan 3
-    min ago", live); your units at a price as "+N yours" and "You" among its sellers (the Buy tab: a column "Yours"
-    after Price each). Never scanned: "No scan of <material> yet: click Scan <material> at the auction house." Under it in the Breakdown window, the market depth
+    min ago", live); your units at a price as "+N yours" and "You" among its sellers. The Buy tab has no Seller (the
+    user, 2026-11-29: a buyer does not care who sells): Price each | Yours | Units | Units up to here, Price each first
+    (right-aligned money; it takes the spare width) and your units in "Yours". Never scanned: "No scan of <material> yet: click Scan <material> at the auction house." Under it in the Breakdown window, the market depth
     of that scan: "Units within 5% 920   Within 10% 1288   of the cheapest 4s 37c" (SDD 139b).
-24. Market depth (SDD 139b): the Materials tab's and window's "Units within 5%" and "Units within 10%" (after Lowest
-    at): the other sellers' units at most that much over the cheapest of their listings at the last scan; grey with
-    "*" when the scan is older than a day or has fewer than 3 price lines, "N+" when the scan kept only its cheapest
-    lines and all are within, "-" with no scan; sortable; the row's hover says the cheapest price and the scan's age.
+24. Market depth (SDD 139b): a line under the Breakdown window's last-scan table, "Units within 5% 920   Within 10%
+    1288   of the cheapest 4s 37c": the other sellers' units at most that much over the cheapest of their listings at
+    the last scan; "*" when the scan is older than a day or has fewer than 3 price lines, "N+" when the scan kept only
+    its cheapest lines and all are within, "-" with no scan. No columns in the Materials tab or window (the user,
+    2026-11-29: "We dont need the units within 5% and units within 10% columns").
 
 ## Statements
 
@@ -266,7 +272,9 @@ reply must say so.
 13. Every main tab of every window pops out into a window of its own (SDD 138, the user 2026-11-28), one mechanism
     (`Widgets.PopOuts`): the pop-out icon in the window's title bar, left of its close button (and of the main
     window's Options), pops out the tab on show ("Pop out <Tab>"); the last tab stays, its button off with the reason.
-    The popped window is titled "Salvager <Window> – <Tab>" ("Salvager – Gear" for the main window's), has the tab's
+    One exception (the user, 2026-11-29): the main window's Gear is the main window's own tab and never pops out;
+    on Gear the icon is off with "Gear is the main window's own tab: it stays here."
+    The popped window is titled "Salvager <Window> – <Tab>" ("Salvager – Materials" for the main window's), has the tab's
     subtabs, filters and content and no tabs, its own place and size, and its parent's width rules (fixed width where
     the parent has one). In the parent the tab is dimmed, "(popped out)" on its hover; a click on it, the pop-out's X
     or its Put back icon (the same place) puts the tab back. Several are out at once; each stays out after a /reload.

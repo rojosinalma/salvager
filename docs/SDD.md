@@ -1190,6 +1190,19 @@ flipping is out of scope for now.
        gear type stay ticked. The panel (and so its auto-open and its button) offers only the bought gear that
        passes (`DisenchantPanel.Passes`: the link's quality, type and item level, else the purchase's judgment);
        it still never offers gear you did not buy. The Current batch in the Ledger is not filtered.
+    - k. 2026-11-29 (0.4.14, the user: "group items in that window by name and make them collapsible"; "In the
+       disenchant window keep the bottom line totals of the results as the first line fixed"). In your bags (the
+       pieces to disenchant; Results lists disenchants done, not grouped): a heading per name, "Test Bracers  3
+       pieces", with Paid, Avg value and Avg profit summed and the item level when every piece has the same (UI.md
+       Tables 3), a heading for one piece too (one look, and every name opens and closes the same way); under it each
+       piece by where it is ("Backpack, slot 2", "Bag 1, slot 4"). Headings open and close (`ns.HeadingToggle`,
+       `ns.GroupState("disenchant.bags")`, by name, saved), the whole row the click target; a closed one keeps its
+       totals. The groups show in bag order (the first piece of each); a sort sorts the headings by their totals and
+       the pieces inside each (`item` headings, `Widgets.SortRows`). The next piece (`Panel.Order`): the first piece
+       of the first open group in bag order, so its row shows, with the band; with every group closed, the first
+       group's first piece, its heading banded and the footer naming it. Results: the totals are the first row,
+       pinned under the titles while the rows scroll (`row.pinned`, `Widgets.List`), a line under them
+       (`rule = "under"`), never sorted (bold: fixed). `spec/disenchantgroups_spec.lua`.
 
 113. **Window widths and heights per view** (0.3.147, the user, 2026-11-27: the Ledger was too wide on the Odds tab).
     - a. A window is as wide as the widest table of the view on show needs, at least its smallest width, up to the
@@ -2009,6 +2022,11 @@ kind from all bands (118).
        statement takes the rest; on this tab the window is at least as tall as the whole statement needs (its
        least height, up to the screen), so no line is scrolled away. The window's width: the table's, the
        statement's or the controls', the widest.
+       2026-11-29 (0.4.14, the user: "Remove the runed golden rod from the list of arcane salvager"): the table has
+       four rows (`SalvagerTab.Items()`: the items the auction house sells), no Rod row, no "a tool: not used up", no
+       Rod sentence in the Price now help. The Rod stays in `Data` as the recipe's tool (`auction = false`); the
+       statement keeps what it said before (the recipe's tooltip names the tool, Craft one's says it is not used up):
+       no new line for it.
     - d. Its Scan is at the right end of the tab's filter row (no filter there): `Prices.ScanSalvager()`, the four
        items the auction house sells; off with the reason away from the auction house, and while a material scan runs
        (it searches them too). `SPELLS_CHANGED` / `LEARNED_SPELL_IN_TAB` redraw "You know the recipe".
@@ -2017,6 +2035,7 @@ kind from all bands (118).
        (`SimDeals.lua`, `salvtab-<prices|none>-<known|unknown>`). `spec/salvagertab_spec.lua`: the tab order, the rows
        with and without prices, the statement's lines from Craft.Summary (known, not known, stock costs as Avg, a
        losing craft in red), Scan off away from the auction house and its four items.
+       2026-11-29: also that the Rod has no row and Scan does not search it.
 132. **The last scan per material, the Salvager Auction window (Sell, Buy), crafting booked** (0.4.2, the user's briefs
     of 2026-11-28: brief-salvager-tab 2, brief-popout 4; open requests 4 and 5).
     - a. `LastScan.lua`: every commodity search answer (`COMMODITY_SEARCH_RESULTS_UPDATED` / `_ADDED`: the material
@@ -2061,9 +2080,29 @@ kind from all bands (118).
     - g. The AH button (0.4.5): a last column "AH" in the Materials tab, the Materials window (it replaced Post) and the
        Arcane Salvager tab, `ns.Auction.Open(itemID)` (Sell when you hold some, else Buy; its tooltip says which), off
        for Runed Golden Rod with the reason (`Auction.ButtonState`). `spec/ahbutton_spec.lua`.
+       2026-11-29 (0.4.14, the user: "Replace the AH button with buy or sell correspondingly", then "In materials the
+       default tab that opens in the window is sell, in arcane salvager is buy"): the place decides, not the bags. The
+       Materials tab and window say "Sell" and open the Sell tab; the Arcane Salvager tab says "Buy" and opens Buy (`ns.Auction.Open(id, "sell"|"buy")`,
+       `Materials.AhState(id, tab)`, the text is the tab that opens). The tooltip names the tab and says how many you
+       hold. "..." while the price loads, with its reason; Runed Golden Rod reads "Bound", off with "binds when picked
+       up" (no action word on a button that can never act). The column title is "Auction" (`Materials.ACTION_TITLE`):
+       UI.md Words 3 wants a noun that says what the column holds, no verb; it does not sort (Tables 10).
+       `spec/ahbutton_spec.lua` (text and tab agree in each place, before and after the bags change).
+       2026-11-29, later (the user: "The button for sell should be disabled for materials we dont have and enabled
+       for the ones we do, like it used to be"): Sell is off with none in the bags, "You hold no <material>: nothing
+       to sell." (`Auction.ButtonState`), on with some; it follows the bags at the next refresh (BAG_UPDATE_DELAYED).
+       This replaces "with none held too" above. Buy (Arcane Salvager tab) is on whatever the bags hold.
     - h. Every cell of a last-scan table has its own colour code: the client's reused font string drew a plain cell in
        the colour of the text it had before (the grey empty note), so the first row read grey. Unknown seller grey,
        names and numbers white, You gold. `spec/scancolour_spec.lua` (the note first, then lines, and back).
+       2026-11-29 (0.4.14, the user: "In the buy tab we dont care about the seller name, remove that column"): the Buy
+       tab's table is Price each | Yours | Units | Units up to here (`LastScan.Columns({ yours = true })`); Price each
+       is its first column, right-aligned money, the one that takes the spare width (Tables 2); a saved sort on Seller
+       falls back to Price each, cheapest first. Yours stays: you cannot buy your own. The Breakdown's table keeps its
+       Seller column. The Buy tab opens with a quantity of 1 (the user: "The default amount to buy is 1.") from a row's
+       Buy, the Breakdown's Auction and a tab change to Buy (`Auction.Select(key, fresh)`); typing or a click on a
+       price line changes it. "Avg price each of these N" follows the quantity; "Price now (avg of the cheapest 20)"
+       stays the stored price of the material scan. `spec/buyquantity_spec.lua`, `spec/auctionfix_spec.lua`.
     - i. After the picture review (0.4.8): the Sell tab's listings and its "Lowest listing" line come from one search
        (`Post.ShownMarket`): the client's when it holds one ("now"); else the last scan's lines or the stored price,
        whichever is newer, "at the last scan, <age>"; with neither, "Not searched: open the auction house." (never
@@ -2438,6 +2477,14 @@ kind from all bands (118).
     - g. The main window's pop-outs (Gear, Arcane Salvager) have the window's footer (status, gold, bags, Play, Buy
        Top); the pop-out's Buy Top has no global name: the "Salvager Buy" macro clicks the window's.
     - h. `/salv popout <main|ledger|reports|charts> <tab>` toggles one (the sim's views use it).
+    - k. 2026-11-29 (0.4.14, the user: "The only tab that cant be popped out is gear, thats the main window and
+       tab"): the main window's Gear never pops out (`Widgets.PopOuts` `fixed`, `UI.GEAR_STAYS`). Its pop-out icon
+       stays in its place, off with the reason "Gear is the main window's own tab: it stays here." (UI.md Actions 3: a
+       control that cannot act is off with its reason; Layout 13: the icon does not jump). `/salv popout main deals`
+       prints that reason. A Gear pop-out saved open by 0.4.12 or 0.4.13 is put back at load (`PopOuts.Settle`, one
+       INFO `ui` line). The `SalvagerGearPopOut` window is gone; the Arcane Salvager pop-out keeps its copy of the
+       footer and its Buy Top without a global name (g). The last-tab rule stays for the other windows (in the main
+       window Gear is always the one left). `spec/popout_spec.lua`, `spec/popouts.lua`, the sim's view list.
     - i. Specs: `spec/popout_spec.lua` (every tab pops out and back with its title, the dimmed tab and its click, the
        X, the state one object, several at once, the last tab, Restore; the Gear pop-out's settings, list, footer and
        Buy Top); the gates (`spec/tight_spec.lua`, `spec/fit_spec.lua`) open every pop-out with its subtabs
@@ -2478,6 +2525,11 @@ kind from all bands (118).
        `spec/depth_spec.lua` (price lines shaped as the scans of 2026-11-28: Soul Dust from 4.37s, Small Radiant
        Shard 6 + 6 + 8, Large Glimmering Shard 308 in one line), `spec/depthui_spec.lua`; the sim state `depth`
        (every material scanned: deep, thin, a day old, cut) in the main window, the Materials and Breakdown windows.
+       2026-11-29 (0.4.14, the user: "We dont need the units within 5% and units within 10% columns either, remove
+       them"): (1) is gone: the Materials tab and window end with Lowest at, the row's hover has no depth line; a
+       saved sort on a removed column falls back to the default order, a saved column choice of one is ignored
+       (the chooser lists the columns there are). `Widgets.List` makes 14 cells a row again, the main window 13.
+       (2), the Breakdown's line, and `Depth.lua` stay (the user named the columns). `spec/depthui_spec.lua`.
     - c. The review's cell faults: every cell of the Materials rows and the Arcane Salvager rows has its own colour
        code (`Materials.OwnColours`: "-" grey, a text without one white): the client's reused font string drew a 10
        minute age and an unknown "-" in the orange of the stale age it drew before (review 18). Profit is "+" green,
@@ -2589,3 +2641,14 @@ kind from all bands (118).
     - e. The Log's load line as a sentence: "Salvager <version> loaded; buys count the Arcane Salvager: yes." (UI.md
        Tables 18). `ns.LoseText` stays (the Gear list and Gear Details use it). `spec/loadline_spec.lua`.
     - f. Depth, Camp, Fault and TsmGear use no game API (TsmGear gets TSM's API passed in): pure modules.
+    - g. 2026-11-29 (0.4.14; the real client's self-check in the user's saved data of 04:45, which the stand-in and
+       the sim missed): "materials/materials cut text: Material", "... cut text: Price: the average of the cheapest
+       20 un", "main/deals column gaps over 16 px: Gear>Type 26", "main/salvager cut text: One Arcane Salvager, at the
+       prices now, ". Causes: (1) the client resolves anchors on the next frame, so a list's GetWidth() lags its window
+       for a frame after the window is sized (0 at a pop-out's first show, the old width after a tab change); the
+       layout and the self-check read that width (the first column 40 px: the title cut; or the old room: a 26 px gap;
+       the statement's title cut). `Widgets.SettledWidth` follows the list's left and right anchors up to its window,
+       whose own width is current at once; `Widgets.List` and the main window's table lay out from it. (2) The "?"
+       box's text had no height of its own: the client keeps such a box one line high and calls the rest cut; it gets
+       the height of its lines (`Widgets.HelpButton`). `spec/settledwidth_spec.lua` (a stand-in that lags as the client
+       does: each case fails on the old code).

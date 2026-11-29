@@ -1,6 +1,6 @@
 -- BUG-08 (the scenario stream): a control that is off says why in its tooltip (UI.md Actions 3). Every button on show
 -- in the Materials tab and window, the Arcane Salvager tab and the Breakdown window, in each state: the auction house
--- open and closed, a material scan running, no price, a price search on its way (the AH button's "...").
+-- open and closed, a material scan running, no price, a price search on its way (the Sell and Buy buttons' "...").
 local wow = require("spec.wow")
 
 describe("Off controls say why (BUG-08, SDD 139e)", function()
@@ -12,6 +12,9 @@ describe("Off controls say why (BUG-08, SDD 139e)", function()
         wow.fire(ns, "ADDON_LOADED", "Salvager")
         D = ns.Data
         ns.db.settings.materialsDataOnly = false
+        -- (Soul Dust in the bags: its Sell is on, and "..." while its price loads; the other materials' Sell is off.)
+        env.bags[D.DUST.soul] = 3
+        env.bagSlots = { [2] = D.DUST.soul }
     end)
 
     local function tabClick(name)
@@ -77,15 +80,30 @@ describe("Off controls say why (BUG-08, SDD 139e)", function()
         ns.Queue.open = false
     end)
 
-    it("gives the AH button a reason while its price loads, and the Rod's reason", function()
+    it("gives the Sell and Buy buttons a reason while the price loads, and why one is off", function()
         ns.Post.loading[D.DUST.soul] = true
-        local on, text, _, reason = ns.Materials.AhState(D.DUST.soul)
-        assert.are.same({ false, "..." }, { on, text })
-        assert.truthy(reason and reason:find("searched", 1, true))
+        for _, tab in ipairs({ "sell", "buy" }) do
+            local on, text, _, reason = ns.Materials.AhState(D.DUST.soul, tab)
+            assert.are.same({ false, "..." }, { on, text })
+            assert.truthy(reason and reason:find("searched", 1, true))
+        end
         ns.Post.loading[D.DUST.soul] = nil
-        on, _, _, reason = ns.Materials.AhState(D.RUNED_GOLDEN_ROD)
+        local onS, textS = ns.Materials.AhState(D.DUST.soul, "sell")
+        local onB, textB = ns.Materials.AhState(D.DUST.soul, "buy")
+        assert.are.same({ true, "Sell", true, "Buy" }, { onS, textS, onB, textB })
+        -- (An item the auction house does not sell, the Runed Golden Rod: off with the reason; no row shows it since
+        -- 0.4.14.)
+        local on, text, _, reason = ns.Materials.AhState(D.RUNED_GOLDEN_ROD, "buy")
         assert.is_false(on)
-        assert.truthy(reason:find("binds when picked up", 1, true))
+        assert.are.equal("Buy", text)
+        assert.truthy(reason:find("not sold at the auction house", 1, true))
+        -- None in the bags: Sell off with its own reason, also while a price loads (Buy stays on).
+        ns.Post.loading[D.DUST.vision] = true
+        on, text, _, reason = ns.Materials.AhState(D.DUST.vision, "sell")
+        assert.are.same({ false, "Sell" }, { on, text })
+        assert.are.equal("You hold no Vision Dust: nothing to sell.", reason)
+        ns.Post.loading[D.DUST.vision] = nil
+        assert.is_true((ns.Materials.AhState(D.DUST.vision, "buy")))
     end)
 
     it("the Materials window's \"...\" says why on hover (a table row's action, SDD 142a)", function()
