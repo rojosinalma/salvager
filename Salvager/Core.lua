@@ -1184,7 +1184,9 @@ ns.On("ADDON_LOADED", function(name)
     local w = ns.db.windows
     if w.results then w.ledger, w.results = w.ledger or w.results, nil end
     if w.activity then w.log, w.activity = w.log or w.activity, nil end
-    ns.Log("INFO", "session", string.format("loaded %s, salvager for buys: %s", ns.VERSION, tostring(ns.SalvagerForBuy())),
+    -- (A sentence in the player's words, UI.md Tables 18.)
+    ns.Log("INFO", "session", string.format("Salvager %s loaded; buys count the Arcane Salvager: %s.", ns.VERSION,
+        ns.SalvagerForBuy() and "yes" or "no"),
         { version = ns.VERSION, salvager = ns.SalvagerForBuy() })
     ns.Fire("SALVAGER_READY")
 end)
