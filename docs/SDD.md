@@ -2733,3 +2733,25 @@ kind from all bands (118).
        of day, day keys). `spec/times_spec.lua` fails on any other `Date("<format>")` in the addon. The stand-in
        (`spec/wow.lua`) sets the clock CVars to local, 24 hours. Not changed: the "Highest at" hour windows
        ("18:00-21:00", History.lua) stay 24 hours.
+
+144. **"Arcane Salvager Check" in the Disenchant panel** (stream F, the user, 2026-11-29: "add a checkbox to check
+    for salvager bonus ... When checked it checks for the boost before disenchanting; if the boost is not there it
+    doesn't allow to disenchant, and only in this case the disenchant button shows a tooltip").
+    - a. A check box at the left end of the panel's footer, before "Next: ...": `settings.disenchantSalvagerCheck`,
+       off by default (the panel works as before until the player turns it on), saved with the other panel
+       settings (account-wide `SalvagerDB.settings`). A toggle logs one INFO line.
+    - b. The boost is the Salvager's buff Boosted Disenchanting, spell 1283701 (`Data.SALVAGER_AURA`, 74b), read with
+       `C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")` through `Disenchant.SalvagerActive` (by ID, by its
+       name, or a name with "Salvager"). Proven on the real client: the user's saved data has `auraSeen[1283701] =
+       "Boosted Disenchanting"` and 30 aura snapshots with it.
+    - c. On and no boost: `Panel.Reason` gives the reason last (after combat, a cast, the loot window, nothing
+       left), so the button is off and not aimed (the secure attributes cleared, out of combat only as before); the
+       footer says "No Salvager boost". `UNIT_AURA` for the player updates the button when the boost comes or goes
+       (only on a change: the event fires often); the PreClick reads the boost again and lets go of the aim, so a
+       click right after the boost ended does not cast. After a fight, `PLAYER_REGEN_ENABLED` sets it as usual.
+    - d. The button's only tooltip is that reason: "The Arcane Salvager's boost (Boosted Disenchanting) is not
+       active. Untick "Arcane Salvager Check" to disenchant without it." Every other reason stays with the button
+       (`b.reason`) with `b.quiet` and shows in the footer only (142j's "off, its reason" went: the user's "only in
+       this case"). `spec/salvagercheck_spec.lua`.
+    - e. With no piece left the count is hidden and "Next" ends at Disenchant: the footer's need no longer counts
+       the empty count's gap (the footer is now the panel's widest row when empty).

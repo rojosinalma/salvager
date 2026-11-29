@@ -1,7 +1,7 @@
 -- The Disenchant panel after the user's asks of 2026-11-29 (0.4.16): "showing this weird 'Backpack slot X' instead of
 -- items" (each piece's row the item itself, its bag place on its hover only), "if there's just one of a particular
 -- item it just doesn't expand" (a name of one piece is a plain row, no heading) and "remove the tooltip from the
--- disenchant button, not needed" (none while it casts; off, its reason only).
+-- disenchant button, not needed" (none, on or off; SDD 144 has its one exception).
 local wow = require("spec.wow")
 
 describe("The Disenchant panel's piece rows and its button (the user, 2026-11-29)", function()
@@ -110,16 +110,16 @@ describe("The Disenchant panel's piece rows and its button (the user, 2026-11-29
         end
     end)
 
-    it("has no tooltip on its Disenchant button while it casts; off, its reason only", function()
+    -- (Off for any reason but the missing boost of "Arcane Salvager Check" too: the footer says why, SDD 144.)
+    it("has no tooltip on its Disenchant button, on or off", function()
         local b = P.button
         P.Update()
         assert.is_nil(rawget(b, "reason"))
         assert.is_false(hover(b).shown)
         P.state.loot = true                                             -- (off: the loot window is open)
         P.Update()
-        local t = hover(b)
-        assert.is_true(t.shown)
-        assert.are.same({ "The loot window is open: take the loot first." }, t.lines)
+        assert.are.equal("The loot window is open: take the loot first.", b.reason)
+        assert.is_false(hover(b).shown)
         P.state.loot = false
         P.Update()
     end)

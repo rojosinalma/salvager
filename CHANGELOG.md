@@ -21,6 +21,10 @@ A /reload is enough for this update.
   the title of a second table, "Craft Profit". No extra row repeats them.
 - Click a table's title to close or open it. Salvager remembers which ones you closed.
 - The profit per craft and the profit per stack have the same font size.
+### Disenchant panel
+- New "Arcane Salvager Check" box in the footer. When it is on, Disenchant works only while you have the Arcane
+  Salvager's boost (Boosted Disenchanting); without it the button is off and its tooltip says so. Off by default.
+- The Disenchant button has no tooltip in any other case; the footer says why it is off.
 
 ## Salvager 0.4.16
 
