@@ -20,7 +20,7 @@ local LAYOUT_EVERY = tonumber(os.getenv("MONKEY_LAYOUT_EVERY") or "") or 50
 -- Windows that open only from a click (a button, a row, a command): never on a tick or a game event.
 local CLICK_ONLY = { SalvagerLedgerFrame = true, SalvagerOddsFrame = true, SalvagerMaterialsFrame = true,
     SalvagerMarketFrame = true, SalvagerReportsFrame = true, SalvagerLogFrame = true, SalvagerLimitsFrame = true,
-    SalvagerOptionsFrame = true, SalvagerGearFrame = true, SalvagerBreakdownFrame = true }
+    SalvagerOptionsFrame = true, SalvagerGearFrame = true, SalvagerBreakdownFrame = true, SalvagerTrackerFrame = true }
 -- Windows a click opens a moment later (after the price of the material comes): Post, Stand.
 local LATE = { SalvagerPostFrame = true, SalvagerStandFrame = true }
 
@@ -267,6 +267,7 @@ local function play(seed, steps)
     for i = 1, steps do
         local kind
         local was = w:shown()
+        local startedAt = w.env.now   -- (a tick's opening counts from its start: a timer the event before set)
         local problems = w:step(nil, function() kind = act() end)
         -- f. A window the player closed (its X, its button) stays closed: no tick, typing or game event opens it (the
         -- main window may open with the auction house; the Disenchant panel on a new batch, never on a tick). A window
@@ -276,9 +277,10 @@ local function play(seed, steps)
             for name in pairs(w:shown()) do
                 if not was[name] then
                     -- (The Disenchant panel opens on a new batch from its bag check, 0.2 s after the event that
-                    -- brought it (DisenchantWindow's REFRESH_GAP): within 0.5 s of that event's step it is the event's.)
+                    -- brought it (DisenchantWindow's REFRESH_GAP): within 0.5 s of that event's step it is the event's;
+                    -- a long tick that starts right after it holds that timer too.)
                     local dePanel = name == "SalvagerDisenchantFrame"
-                    local deEvent = dePanel and (kind == "event" or w.env.now - lastEvent <= 0.5)
+                    local deEvent = dePanel and (kind == "event" or startedAt - lastEvent <= 0.5)
                     local late = LATE[name] and w.env.now - lastClick <= 15
                     if closed[name] and not late and not (opening and name == "SalvagerFrame")
                         and not deEvent then

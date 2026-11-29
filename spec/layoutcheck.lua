@@ -323,6 +323,9 @@ local function tablesOf(win, ns)
                                 -- (The first column's text sits after the row's indent, open sign and icon.)
                                 local extra = i == 1 and ((d.indent or 0) + (d.itemID and 22 or 0)
                                     + (d.open ~= nil and 22 or 0)) or 0
+                                -- (A title band that opens and closes starts its first title after its arrow: the
+                                -- rows start at the column's left, 22 px before that title.)
+                                if i == 1 and rawget(obj, "titleOpen") ~= nil then extra = extra - 22 end
                                 texts[#texts + 1] = { w = wow.textWidth(short(d.cells[i]), d.bold and 12 or 10) + extra }
                             end
                         end

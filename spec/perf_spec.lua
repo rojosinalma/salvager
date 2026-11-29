@@ -101,6 +101,9 @@ describe("Draw times at ten times a heavy ledger (the ratchet, SDD 121)", functi
         measure("limits", function() ns.LimitsWindow.Refresh() end)
         ns.LogWindow.Show()
         measure("log", function() ns.LogWindow.Refresh() end)
+        ns.Tracker.Show()
+        ns.Tracker.SetOpen(true)
+        measure("tracker", function() ns.Tracker.Refresh() end)
         -- The Ledger's countdowns: one tick at the second (their cells only).
         ns.LedgerWindow.Show()
         ns.LedgerWindow.tabs.sales:Click()

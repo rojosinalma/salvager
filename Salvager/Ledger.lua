@@ -509,12 +509,20 @@ end
 function Ledger.Waiting(state)
     local total, n = 0, 0
     for _, s in ipairs(state.sales) do
-        if (s.unpaid or 0) > 0 and not s.lost then
-            total = total + math.floor((s.net or 0) * s.unpaid / math.max(1, s.count or 1) + 0.5)
+        local share = Ledger.WaitingShare(s)
+        if share then
+            total = total + share
             n = n + 1
         end
     end
     return total, n
+end
+
+--- One sale's part of Ledger.Waiting: its unpaid units' share of the net, in copper; nil when it waits for nothing
+--- (collected, or an auction that expired or was cancelled). The Tracker window sums it per material (SDD 150).
+function Ledger.WaitingShare(s)
+    if (s.unpaid or 0) <= 0 or s.lost then return nil end
+    return math.floor((s.net or 0) * s.unpaid / math.max(1, s.count or 1) + 0.5)
 end
 
 Ledger.GONE_GRACE = 600   -- a sale's mail counts as late, not gone, this long after its money was due (SDD 146)

@@ -15,11 +15,12 @@ local popouts = require("spec.popouts")
 
 local WINDOWS = { "SalvagerFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
     "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLimitsFrame", "SalvagerAuctionFrame", "SalvagerGearFrame",
-    "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame" }
+    "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame", "SalvagerTrackerFrame" }
 local SHORT = { SalvagerFrame = "main", SalvagerLedgerFrame = "ledger", SalvagerOddsFrame = "odds",
     SalvagerMaterialsFrame = "materials", SalvagerMarketFrame = "market", SalvagerReportsFrame = "reports",
     SalvagerLimitsFrame = "limits", SalvagerAuctionFrame = "auction", SalvagerGearFrame = "gear",
-    SalvagerBreakdownFrame = "breakdown", SalvagerStandFrame = "stand", SalvagerDisenchantFrame = "disenchant" }
+    SalvagerBreakdownFrame = "breakdown", SalvagerStandFrame = "stand", SalvagerDisenchantFrame = "disenchant",
+    SalvagerTrackerFrame = "tracker" }
 -- Every tab's pop-out (SDD 138): a window of its own, with its subtabs.
 popouts.Add(nil, WINDOWS, SHORT)
 
@@ -163,6 +164,8 @@ local function openers(ns)
         SalvagerAuctionFrame = function() ns.Post.Open(mat) answer() end,
         SalvagerBreakdownFrame = function() ns.Breakdown.Open(mat) end,
         SalvagerDisenchantFrame = function() ns.DisenchantPanel.Show() end,
+        -- (Its table open: the widest it gets; tracker_spec checks it closed too.)
+        SalvagerTrackerFrame = function() ns.Tracker.Show() ns.Tracker.SetOpen(true) end,
         SalvagerStandFrame = function()
             local row
             for _, r in ipairs(ns.db.listings.rows) do if not r.sold and r.commodity then row = r end end

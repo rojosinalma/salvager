@@ -1,6 +1,6 @@
 -- Salvager: the mini panel (UI.md Layout 5, Controls 13). A small window of buttons, one per Salvager window, in two
--- columns: Scan, Materials, Salvager, Ledger at the left; Charts, Reports, Log, Options at the right; Disenchant
--- across both under them (SDD 108d, 114, 127; the order of the user, 2026-11-29). It is where the other windows open
+-- columns: Scan, Materials, Salvager, Ledger, Auctions at the left; Charts, Reports, Log, Options, Tracker at the right;
+-- Disenchant across both under them (SDD 108d, 114, 127, 150; the order of the user, 2026-11-29). It is where the other windows open
 -- from (the main window's footer has no window buttons since 0.4.0): always on, at the auction house and away from
 -- it, with the main window or without, shown or hidden as the player left it (its X, Shift + left click on the
 -- minimap button), remembered across sessions. The windows it opens stay on their own: closing the main window does
@@ -44,6 +44,11 @@ local ROWS = {
     { { "Ledger", function() ns.LedgerWindow.Toggle() end, "SalvagerLedgerFrame", "Opens or closes the ledger: your "
         .. "sales, purchases and competition." },
       { "Options", function() ns.Options.Open() end, nil, "Opens the addon's options." } },
+    { { "Auctions", function() ns.LedgerWindow.ToggleOpenAndSold() end, "SalvagerLedgerFrame", "Opens or closes "
+        .. "your auctions: the Ledger's Sales tab on Open and sold (in its own window while that tab is popped out): "
+        .. "what is listed, and what is sold with its money still to collect." },
+      { "Tracker", function() ns.Tracker.Toggle() end, "SalvagerTrackerFrame", "Opens or closes the tracker: the gold "
+        .. "on its way in the mail and the time until it is there; open its table for the materials sold." } },
     { { "Disenchant", function() ns.DisenchantPanel.Toggle() end, "SalvagerDisenchantFrame", "Opens or closes the "
         .. "Disenchant panel: the gear of your purchases in your bags, and a button that disenchants the next piece." } },
 }

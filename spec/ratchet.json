@@ -647,6 +647,18 @@
       "gap": 28,
       "overlap": 0,
       "width": 954
+    },
+    "tracker/-/default": {
+      "cut": 0,
+      "gap": 0,
+      "overlap": 0,
+      "width": 294
+    },
+    "tracker/-/smallest": {
+      "cut": 0,
+      "gap": 0,
+      "overlap": 0,
+      "width": 294
     }
   },
   "layout-extreme": {
@@ -1217,6 +1229,14 @@
     "Stand/smallest": {
       "cut": 0,
       "width": 394
+    },
+    "Tracker/default": {
+      "cut": 0,
+      "width": 494
+    },
+    "Tracker/smallest": {
+      "cut": 0,
+      "width": 494
     }
   },
   "layout-typical": {
@@ -1891,6 +1911,18 @@
       "gap": 17,
       "overlap": 0,
       "width": 336
+    },
+    "tracker/-/default": {
+      "cut": 0,
+      "gap": 16,
+      "overlap": 0,
+      "width": 432
+    },
+    "tracker/-/smallest": {
+      "cut": 0,
+      "gap": 16,
+      "overlap": 0,
+      "width": 432
     }
   },
   "perf": {
@@ -1924,7 +1956,8 @@
     "reports/Gold/Statement": 0.923,
     "reports/Materials": 9.805,
     "reports/Odds": 13.900,
-    "tick: Ledger Sales countdown": 0.002
+    "tick: Ledger Sales countdown": 0.002,
+    "tracker": 0.661
   },
   "reasons": [
     "2026-11-28 looser (layout-empty:ledger/Purchases/All purchases/default:gap, layout-empty:ledger/Purchases/All purchases/smallest:gap, layout-empty:ledger/Purchases/default:gap, layout-empty:ledger/Sales/History/default:gap, layout-empty:ledger/Sales/History/smallest:gap, layout-empty:limits/-/default:gap, layout-empty:limits/-/default:width, layout-empty:limits/-/smallest:gap, layout-empty:limits/-/smallest:width, layout-empty:main/Gear/default:gap, layout-empty:main/Gear/smallest:gap, layout-empty:reports/Gear/Bands/default:gap, layout-empty:reports/Gear/Bands/smallest:gap, layout-empty:reports/Gear/default:gap, layout-empty:reports/Gold/Statement/smallest:width, layout-empty:reports/Materials/smallest:gap, layout-empty:reports/Materials/smallest:width, layout-typical:breakdown/-/smallest:gap, layout-typical:limits/-/default:gap, layout-typical:limits/-/default:width, layout-typical:limits/-/smallest:gap, layout-typical:limits/-/smallest:width, layout-typical:main/Gear/default:gap, layout-typical:main/Gear/smallest:gap, layout-typical:main/Materials/default:gap, layout-typical:main/Materials/smallest:gap, layout-typical:reports/Gear/History/default:gap, layout-typical:reports/Gear/History/smallest:gap, layout-typical:reports/Gear/smallest:gap, layout-typical:reports/Gold/Statement/smallest:width, layout-typical:reports/Materials/smallest:gap, layout-typical:reports/Materials/smallest:width): 0.4.0: the stand-in's text widths are calibrated per font size to the client's layout dump of 2026-11-28 (SDD 123: digits wider, capitals narrower than the old one-share model), and a total is measured in its own 12 pt font instead of 10 pt x 1.2: the same layout measures differently, and the client agrees with the new numbers",
@@ -1950,7 +1983,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 726
+      "specs": 736
     }
   }
 }
