@@ -59,8 +59,9 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
 5. Take your "Auction won" mail, disenchant, and sell the materials as usual. Salvager books each step.
    The **Disenchant** panel opens by itself once when a batch of gear you bought lands in your bags: each click on
    its Disenchant button disenchants the next piece (only gear you bought with Salvager, never your own). Bind a key
-   to it in Key Bindings, AddOns, Salvager, "Disenchant next piece": each press is one cast. Below, what each
-   disenchant gave. Close it and it stays closed until that batch is done. Open it any time from the mini panel or
+   to it in Key Bindings, AddOns, Salvager, "Disenchant next piece": each press is one cast. The pieces are grouped
+   by name; click a name to close or open its group (the button takes the next piece of an open group). Below, what
+   each disenchant gave, its totals on the first line. Close it and it stays closed until that batch is done. Open it any time from the mini panel or
    with `/salv disenchant`; Options, Disenchant, "Open by itself", turns the opening by itself off.
    Two macros are made at the first login: **Salvager Buy** (clicks Buy Top) and **Salvager DE** (clicks the
    Disenchant button). Drag them from `/macro` to your bars or bind them to keys; Options, Buying, "Create the macros again",

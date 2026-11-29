@@ -1190,6 +1190,19 @@ flipping is out of scope for now.
        gear type stay ticked. The panel (and so its auto-open and its button) offers only the bought gear that
        passes (`DisenchantPanel.Passes`: the link's quality, type and item level, else the purchase's judgment);
        it still never offers gear you did not buy. The Current batch in the Ledger is not filtered.
+    - k. 2026-11-29 (0.4.14, the user: "group items in that window by name and make them collapsible"; "In the
+       disenchant window keep the bottom line totals of the results as the first line fixed"). In your bags (the
+       pieces to disenchant; Results lists disenchants done, not grouped): a heading per name, "Test Bracers  3
+       pieces", with Paid, Avg value and Avg profit summed and the item level when every piece has the same (UI.md
+       Tables 3), a heading for one piece too (one look, and every name opens and closes the same way); under it each
+       piece by where it is ("Backpack, slot 2", "Bag 1, slot 4"). Headings open and close (`ns.HeadingToggle`,
+       `ns.GroupState("disenchant.bags")`, by name, saved), the whole row the click target; a closed one keeps its
+       totals. The groups show in bag order (the first piece of each); a sort sorts the headings by their totals and
+       the pieces inside each (`item` headings, `Widgets.SortRows`). The next piece (`Panel.Order`): the first piece
+       of the first open group in bag order, so its row shows, with the band; with every group closed, the first
+       group's first piece, its heading banded and the footer naming it. Results: the totals are the first row,
+       pinned under the titles while the rows scroll (`row.pinned`, `Widgets.List`), a line under them
+       (`rule = "under"`), never sorted (bold: fixed). `spec/disenchantgroups_spec.lua`.
 
 113. **Window widths and heights per view** (0.3.147, the user, 2026-11-27: the Ledger was too wide on the Odds tab).
     - a. A window is as wide as the widest table of the view on show needs, at least its smallest width, up to the

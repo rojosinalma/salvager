@@ -31,9 +31,12 @@ describe("Picked rows", function()
         local p = { itemID = 6001, link = "[Test Bracers]", each = 500, ev = 600, t = env.clock }
         local top = ns.DisenchantPanel.Rows({ { p = p, link = p.link }, { p = p, link = p.link } },
             { done = {}, mail = {} })
-        assert.is_true(top[1].picked)
-        assert.is_falsy(top[1].group)
-        assert.is_falsy(top[2].picked)
+        -- (Under the heading of their name since 0.4.14: the heading, then the two pieces.)
+        assert.is_true(top[1].group and top[1].item)
+        assert.is_falsy(top[1].picked)
+        assert.is_true(top[2].picked)
+        assert.is_falsy(top[2].group)
+        assert.is_falsy(top[3].picked)
     end)
 
     it("the Charts' picked row: a click never changes the order, in every view and sort", function()
