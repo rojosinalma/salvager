@@ -332,6 +332,18 @@ function Queue.Add(task, urgent)
             end
         end
     end
+    -- One read of your auctions at a time: a second one joins the read on its way (its answer is the list now),
+    -- unless the list changed after that one was sent (`fresh`: a post created, a cancel asked); then it waits in
+    -- line, where every later one joins it (SDD 137: 51 reads for 8 posts in 8 minutes, 2026-11-29).
+    if task.owned and not task.fresh then
+        for _, t in ipairs(Queue.flying) do
+            if t.owned then
+                t.others = t.others or {}
+                t.others[#t.others + 1] = task
+                return
+            end
+        end
+    end
     if task.kind == "search" or task.kind == "owned" then
         for i, t in ipairs(Queue.items) do
             if (task.owned and t.owned) or (task.commodity and t.commodity == task.commodity)

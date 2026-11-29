@@ -732,7 +732,7 @@ function World:menus()
     return out
 end
 
-local CLICKABLE = { button = true, tab = true, subtab = true, dropdown = true, option = true, check = true, clear = true,
+local CLICKABLE = { button = true, tab = true, subtab = true, dropdown = true, option = true, check = true, radio = true, clear = true,
     minimize = true, titlebutton = true, close = true }
 
 --- What the player can act on now: { kind, region, window, label }. kind = "click" (a button of any look, a row),
