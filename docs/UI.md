@@ -34,7 +34,7 @@ reply must say so.
    "Cautious", "Arcane Salvager", the Options' check boxes). Picking one of several values is a one-choice dropdown
    (`Widgets.Dropdown` with `single`; every list opens inside its window, leftwards from the field's right end where
    the right has no room, SDD 142b): a plain list, the current value tinted with a gold marker, a click picks it
-   and closes the list (Period, Show, Lines, Time, Times shown in, Salvager all/with/without, Material). The Sell
+   and closes the list (Period, Show, Lines, Time, Times shown in, Material prices from TSM, Salvager all/with/without, Material). The Sell
    tab's Duration is a row of radio buttons as in the game's auction house (`Widgets.Radio`, the user, 2026-11-29).
    Never a row of check boxes where one is on, never an on/off setting as a dropdown of two. A spec opens every
    dropdown and checks both.
@@ -53,15 +53,18 @@ reply must say so.
    destructive action stands apart from the frequent ones and is never the default.
 8. Tabs separate different content. A choice that only narrows or re-sorts the same content is a filter.
 9. The selected tab shows it in two ways (shape and text color). Tab titles are nouns, one or two words; six at most.
+   One exception (the user, 2026-11-29): the Options have seven (Scanning, Buying, Disenchant, Windows, Macros,
+   Integrations, Data).
 10. What belongs together is close and aligned; what does not is apart by a clearly larger gap; a group of settings
     sits in its own inset with a heading (the main window's Scan settings), apart from the tabs and the list.
 11. Text that cannot be clicked never looks like a control.
 12. Text contrast 4.5:1 or more; control edges 3:1; one color means one thing everywhere.
 13. Buttons that open other windows are one group, never where they read as tabs. The main window has none (the user,
     2026-11-28): they are on the mini panel, always on (shown or hidden as the player left it: its X, Shift + left
-    click on the minimap button), only such buttons, two columns (Salvager, Ledger, Materials, Limits; Reports,
-    Charts, Log, Options), Disenchant across both under them. The main window's Options is a gear icon in its title
-    bar, left of Minimize.
+    click on the minimap button), only such buttons, two columns (Scan, Materials, Salvager, Ledger; Charts,
+    Reports, Log, Options; the user, 2026-11-29), Disenchant across both under them. Scan opens the main window,
+    Salvager the Arcane Salvager tab in its own window (its pop-out); Limits has no button (/salv limits). The main
+    window's Options is a gear icon in its title bar, left of Minimize.
 14. Checked by the specs (rows of tabs hold tabs only; filters under the subtabs; every row fits the smallest width;
     `spec/fit_spec.lua`: no cut text, no overlap in a row, nothing outside its window, at the smallest and the
     default size, SDD 106; the self-check: every text of a window, cut or outside it, logged, SDD 127l; `spec/tight_spec.lua`: no window or column wider than its content, Tables 2, SDD 120)
@@ -79,7 +82,7 @@ reply must say so.
 ## Tables
 
 1. One value per cell. A number and its percentage, or a rate and a quantity, are two columns. One exception (the
-   user, 2026-11-27): the Gear list's profit is one range cell, "pessimistic - average - optimistic" (title "Profit:
+   user, 2026-11-27): the Scan List's profit is one range cell, "pessimistic - average - optimistic" (title "Profit:
    low - avg - high", its help in full), each part green or red by its sign; the column sorts by the average, and
    the cell's hover lists every outcome. A range is never a single number in disguise: its parts are real outcomes
    and the average, each named.
@@ -143,7 +146,7 @@ reply must say so.
     value, never the text (money in copper, percents as numbers, times in order; unknown last both ways; ties keep the
     order before); grouped tables sort inside each group, headings and totals stay in place, totals last. Not
     sortable: a statement, a column of controls or buttons, a list whose order is its meaning (the Post and Stand
-    price ladders). The Gear list's profit range sorts by its average. One implementation: `Widgets.SortRows`.
+    price ladders). The Scan List's profit range sorts by its average. One implementation: `Widgets.SortRows`.
 11. Rows are told apart by space and a highlight under the pointer, faint stripes in wide tables. No grid.
 12. The titles stay in view when the table scrolls. Titles and rows have one height in every table.
 13. A totals row is the last row, with a line above it; it does not sort. One exception (the user, 2026-11-29: "In the
@@ -260,7 +263,8 @@ reply must say so.
 8. Only a question about a destructive action blocks the game. Every other window leaves the game usable.
 9. Every window has the close button at its top right. Escape closes the windows (`UISpecialFrames`).
 10. A window's title is "Salvager <Name>", the name capitalized like a name, every word: "Salvager Ledger",
-    "Salvager Gear Details". The main window is "Salvager".
+    "Salvager Gear Details". The main window is "Salvager Scan" (its mini panel button "Scan", the user 2026-11-29);
+    the mini panel is "Salvager".
 11. A window opens by itself only on an event the player expects, once per event (the user, 2026-11-28: "The
     disenchant window opens seemingly random after I close it"). Closed by the player, it stays closed until that
     event is over (the Disenchant panel: until the batch is done, SDD 130); a /reload never opens it; an Options box
@@ -289,6 +293,9 @@ reply must say so.
 2. A number that rests on few samples says so. Learned numbers weigh recent results more (SDD 118): where the
    count matters, it shows as a weight ("Weighted 533.3", "12 sales (weight 11.6)"), and "few results" or "few
    sales" compares the weight with the floor.
-3. Times follow the Times option (Options, "Times shown in": local or server time, SDD 110): every shown time and day
-   goes through `ns.Date`, and where the clock matters (a time column's help, a statement's period line) it says
-   which one.
+3. Times follow the Times option (Options, "Times shown in": Follow clock settings (the default: the game clock's
+   local or server time and its 12 or 24 hours), local or server time, SDD 110, 143): every shown time and day goes
+   through `ns.Date`, and where the clock matters (a time column's help, a statement's period line) it says which one.
+   A date is always YYYY-MM-DD ("2026-11-29"), from one formatter, `Util.FormatDate(t)`; a time of day `ns.Clock(t)`
+   ("14:05", "2:05 PM" on a 12-hour game clock), both `Util.FormatDateTime(t)`. No weekday, no month name, no "11-29"
+   (the user, 2026-11-29; `spec/times_spec.lua` fails on any other date format).

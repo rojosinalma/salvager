@@ -306,7 +306,7 @@ local function topDeal()
     if not ns.Queue.open then return nil, "Open the auction house first." end
     if #ns.Scanner.deals == 0 then
         if not ns.Scanner.summary then return nil, "No gear scan yet: click Play, or Scan once: Gear." end
-        return nil, "The Gear list is empty: the next scan fills it."
+        return nil, "The Scan List is empty: the next scan fills it."
     end
     local money = GetMoney() or 0
     local best, affordable
@@ -1084,7 +1084,7 @@ local function placeMain()
         title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         title:SetPoint("TOP", f, "TOP", 0, -5)
     end
-    title:SetText("Salvager")
+    title:SetText("Salvager Scan")
     W.TitleVersion(f, title, MIN_W)
     tinsert(UISpecialFrames, "SalvagerFrame")
 end
@@ -1364,7 +1364,7 @@ local function buildSettings()
     local checksLabel = W.Label(box, "Show top", "GameFontHighlightSmall")
     checksLabel:SetPoint("RIGHT", maxChecks, "LEFT", -8, 0)
         W.HelpArea(box, checksLabel, "Show top", "How many of the best gear candidates each scan searches and shows (the best "
-        .. "by the sort first). Each one is one auction house search (about 0.7 s), and the Gear list holds at most this many.")
+        .. "by the sort first). Each one is one auction house search (about 0.7 s), and the Scan List holds at most this many.")
         -- Left of Show top (the row with room): the Arcane Salvager's bonus in the buy prices, a setting of the scan
     -- (UI.md Controls 10; it left the Options, Layout 1, and replaced the footer's "Arcane Salvager bonus included",
     -- 0.4.0).

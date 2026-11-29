@@ -260,6 +260,42 @@ function Util.Date(fmt, t, offset)
     return dateOf("!" .. fmt, t + offset)
 end
 
+-- The clock every shown date and time follows (the Times option, SDD 110): Core sets both. Until then (the pure
+-- modules in the tests) local time, 24 hours.
+Util.ClockOffset = function() return nil end   -- nil = local time; else seconds from UTC
+Util.Clock12 = function() return false end     -- true = 12-hour times ("2:05 PM")
+
+local function nowOf(t) return t or (time or os.time)() end
+
+local function dateText(c) return string.format("%04d-%02d-%02d", c.year, c.month, c.day) end
+-- A 12-hour time of a date table: "2:05 PM".
+local function timeText(c, seconds)
+    local tail = seconds and string.format(":%02d", c.sec) or ""
+    local h = c.hour % 12
+    return string.format("%d:%02d", h == 0 and 12 or h, c.min) .. tail .. (c.hour < 12 and " AM" or " PM")
+end
+
+--- THE date as shown everywhere: "2026-11-29" (YYYY-MM-DD) on the Times option's clock. `t` defaults to now.
+function Util.FormatDate(t)
+    return Util.Date("%Y-%m-%d", nowOf(t), Util.ClockOffset())
+end
+
+--- A time of day as shown: "14:05" ("14:05:09" with `seconds`), or "2:05 PM" where the clock is 12-hour.
+function Util.FormatTime(t, seconds)
+    if not Util.Clock12() then return Util.Date(seconds and "%H:%M:%S" or "%H:%M", nowOf(t), Util.ClockOffset()) end
+    return timeText(Util.Date("*t", nowOf(t), Util.ClockOffset()), seconds)
+end
+
+--- A date and its time: "2026-11-29 14:05" (one reading of the clock).
+function Util.FormatDateTime(t, seconds)
+    -- (One call of the game's date where the clock is 24 hours: the Ledger draws thousands of these.)
+    if not Util.Clock12() then
+        return Util.Date(seconds and "%Y-%m-%d %H:%M:%S" or "%Y-%m-%d %H:%M", nowOf(t), Util.ClockOffset())
+    end
+    local c = Util.Date("*t", nowOf(t), Util.ClockOffset())
+    return dateText(c) .. " " .. timeText(c, seconds)
+end
+
 -- Days from 1970-01-01 to a calendar date (proleptic Gregorian; H. Hinnant's days_from_civil).
 local function daysFromCivil(year, month, day)
     local y = month <= 2 and year - 1 or year

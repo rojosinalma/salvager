@@ -166,7 +166,7 @@ end
 --- One record as the chat and the specs read it: "HH:MM:SS LEVEL cat: message" (the shown clock).
 function ns.LogText(rec)
     if type(rec) ~= "table" then return tostring(rec) end
-    return string.format("%s %s %s: %s", ns.Date("%H:%M:%S", rec.t), rec.lvl, rec.cat, Log.Plain(rec.msg))
+    return string.format("%s %s %s: %s", ns.Clock(rec.t, true), rec.lvl, rec.cat, Log.Plain(rec.msg))
 end
 
 --- Every record as ns.LogText, oldest first.

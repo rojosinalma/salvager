@@ -10,7 +10,6 @@ ns.LogView = View
 
 local GOLD, GREY = "|cffffd100", "|cff808080"
 View.COLOR = { ERROR = "|cffff4040", WARN = "|cffff8040", INFO = "|cffffffff", DEBUG = GREY }
-local TIME_FORMAT = "%H:%M:%S"
 local CUT_MEMO_MAX = 4000   -- cut messages kept (emptied past it)
 
 View.COLUMNS = {
@@ -64,8 +63,10 @@ end
 --- The room the Message column has in `list` now, in px: the list's width less the other three columns (at their
 --- widest texts) and the gaps. nil where the client cannot measure text.
 function View.MessageRoom(list)
-    local digits = W.WidestDigits("00:00:00")
-    local time = digits and widest("Time", { digits })
+    -- (The widest time ns.Clock can give: "00:00:00", or with AM / PM on a 12-hour game clock.)
+    local samples = ns.Clock12() and { "00:00:00 AM", "00:00:00 PM" } or { "00:00:00" }
+    for i, x in ipairs(samples) do samples[i] = W.WidestDigits(x) end
+    local time = samples[1] and widest("Time", samples)
     local level = widest("Level", Book.LEVELS)
     local cat = widest("Category", Book.CATEGORIES)
     if not (time and level and cat) then return nil end
@@ -107,11 +108,11 @@ end
 function View.Row(rec, room)
     local color = View.COLOR[rec.lvl] or "|cffffffff"
     local msg = View.Cut(rec.msg, room)
-    local tip = { string.format("%s %s, %s", rec.lvl, rec.cat, ns.Date("%Y-%m-%d " .. TIME_FORMAT, rec.t)),
+    local tip = { string.format("%s %s, %s", rec.lvl, rec.cat, ns.Util.FormatDateTime(rec.t, true)),
         Book.Plain(rec.msg) }
     for _, line in ipairs(Book.Fields(rec)) do tip[#tip + 1] = line end
     return {
-        cells = { ns.Date(TIME_FORMAT, rec.t), color .. rec.lvl .. "|r", rec.cat,
+        cells = { ns.Clock(rec.t, true), color .. rec.lvl .. "|r", rec.cat,
             rec.lvl == "INFO" and msg or (color .. msg .. "|r") },
         tip = tip,
     }
@@ -140,7 +141,7 @@ end
 
 --- The row of one entry of View.Shown.
 function View.Entry(e, room)
-    if e.day then return { cells = { GOLD .. ns.Date("%A %d %B %Y", e.day) .. "|r" }, span = true } end
+    if e.day then return { cells = { GOLD .. ns.Util.FormatDate(e.day) .. "|r" }, span = true } end
     return View.Row(e, room)
 end
 

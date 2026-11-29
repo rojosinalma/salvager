@@ -1,4 +1,5 @@
--- Salvager: the options, in five tabs (SDD 133): Scanning, Buying, Disenchant, Windows, Data. Each setting is one row:
+-- Salvager: the options, in seven tabs (SDD 133, 143): Scanning, Buying, Disenchant, Windows, Macros, Integrations,
+-- Data. Each setting is one row:
 -- its name at the left (one column of names per tab), its control (one column of controls), and a grey line under it
 -- that says what it does; the help on hover says the rest. The same tabs are shown in two places:
 --   a window of its own (the Options button, the minimap button's right-click, /salv config), which
@@ -48,9 +49,13 @@ RESCAN_STEPS[#RESCAN_STEPS + 1] = 0
 local UNIT_STEPS = steps(10, 100, 5, { 1, 2, 3, 4, 5 })
 local HIGHLIGHT_STEPS = steps(0, 200, 10)
 
--- Where TSM's prices come from (settings.tsmRealm, SDD 134d).
-Options.TSM_REALMS = { { "auto", "Automatic" }, { "realm", "Your realm" }, { "alt", "TSM's other realm" },
-    { "region", "Region" } }
+-- What the material prices take from TSM (settings.tsmData, SDD 134h): one choice.
+Options.TSM_DATA = { { "none", "No data" }, { "missing", "Only missing data" },
+    { "all", "All data (override Salvager data)" } }
+
+-- The clock of every shown time (settings.timeZone, SDD 110): one choice.
+Options.TIME_ZONES = { { "clock", "Follow clock settings" }, { "local", "Local time (your computer)" },
+    { "server", "Server time (the realm)" } }
 
 --- Is TradeSkillMaster loaded? Its public API is what the prices read (Prices.lua, SDD 134).
 function Options.TsmLoaded() return rawget(_G, "TSM_API") ~= nil end
@@ -67,10 +72,12 @@ local function newPage(panel, top)
     page.items = {}
     page.controls = {}
 
-    function page.Heading(_, text)
+    --- A heading; `status` (optional): a small text right of it (TSM loaded or not), set by the caller.
+    function page.Heading(_, text, status)
         local h = W.Label(page, text, "GameFontNormal")
-        page.items[#page.items + 1] = { heading = h }
-        return h
+        local st = status and W.Label(page, "", LABEL_FONT) or nil
+        page.items[#page.items + 1] = { heading = h, status = st }
+        return h, st
     end
     --- A row: `name`, the `control` (`width` wide) and the grey `hint` lines under it (texts, or font strings the
     --- caller fills: `{ fs }`). `help`: the hover help of the name. `after`: a text right of the control (a slider's
@@ -106,6 +113,10 @@ local function newPage(panel, top)
                 y = y - (first and 0 or 6)
                 it.heading:ClearAllPoints()
                 it.heading:SetPoint("TOPLEFT", page, "TOPLEFT", 4, y)
+                if it.status then
+                    it.status:ClearAllPoints()
+                    it.status:SetPoint("LEFT", it.heading, "RIGHT", 8, 0)
+                end
                 y = y - HEAD_H
             else
                 local mid = y - ROW_H / 2
@@ -147,7 +158,8 @@ local function newPage(panel, top)
         local need = 0
         for _, it in ipairs(page.items) do
             if it.heading then
-                need = math.max(need, 4 + tw(it.heading:GetText(), "GameFontNormal"))
+                need = math.max(need, 4 + tw(it.heading:GetText(), "GameFontNormal")
+                    + (it.status and (8 + tw(it.status:GetText() or "", LABEL_FONT)) or 0))
             else
                 -- (The control as wide as the client made it: the game's dropdown fits its own text.)
                 local w = it.width
@@ -211,9 +223,11 @@ end
 
 local TABS = {
     { "scanning", "Scanning", "What Play and the scans look at, and how often." },
-    { "buying", "Buying", "How the deals are valued and marked, and the macros." },
+    { "buying", "Buying", "How the deals are valued and marked." },
     { "disenchant", "Disenchant", "Which gear the Disenchant panel offers, and when it opens." },
     { "windows", "Windows", "The clock of the times shown, and which windows and buttons show." },
+    { "macros", "Macros", "The macros Salvager Buy and Salvager DE." },
+    { "integrations", "Integrations", "Other addons Salvager reads: TradeSkillMaster's prices." },
     { "data", "Data", "How much the addon keeps, its size, and the history with its backups." },
 }
 Options.TABS = TABS
@@ -240,9 +254,9 @@ local function scanningTab(page, s, refit)
     local LIFE = "Play, Live: deals wait before the next look (seconds)"
     local life = W.Slider(page, SLIDER_W, steps(10, 120, 5), function() return s.findLife or 30 end,
         function(v) s.findLife = math.max(10, v) changed("findLife", s.findLife) end, seconds, refit,
-        "While the deals a Live round found wait in the Gear list, the Live scan sends no new looks for this long, or "
+        "While the deals a Live round found wait in the Scan List, the Live scan sends no new looks for this long, or "
             .. "until you buy them: their searches stay current, so a Buy click buys at once.", LIFE)
-    page:Row(LIFE, life, SLIDER_W, { "While a round's deals wait in the Gear list, no new looks go out this long or until you buy them." },
+    page:Row(LIFE, life, SLIDER_W, { "While a round's deals wait in the Scan List, no new looks go out this long or until you buy them." },
         "A longer wait leaves you more time to buy what a round found; a shorter one looks for new deals sooner.",
         life.valueText)
     local full = W.Slider(page, SLIDER_W, steps(5, 120, 5), function() return s.autoInterval end,
@@ -271,42 +285,6 @@ local function scanningTab(page, s, refit)
         "More units = a price that one cheap listing moves less.", units.valueText)
     page.sliders = { live = live, life = life, full = full, rescan = rescan, units = units }
     for _, sl in pairs(page.sliders) do page.controls[#page.controls + 1] = { refresh = sl.Update } end
-
-    -- TradeSkillMaster as a second source of material prices (SDD 133h, 134): both rows are off, with the reason,
-    -- while TSM is not loaded (UI.md Actions 3).
-    page:Heading("TradeSkillMaster")
-    local tsmCheck = checkBox(page, "Check and fill material prices with TSM",
-        "A material price over " .. ns.Tsm.GUARD .. " times TSM's market value uses the lower one, marked \"~\".\n\n"
-            .. "A price that is "
-            .. "missing or older than a day comes from TSM, marked \"TSM\". TSM's data is only read, never changed.",
-        function(on) s.tsmPrices = on changed("tsmPrices", on) end)
-    W.ReasonTip(tsmCheck)
-    page:Row("Check and fill material prices with TSM", tsmCheck, 24,
-        { "Too high or missing prices are checked against TSM's market value." })
-    local tsmFrom
-    tsmFrom = W.Dropdown(page, 200, Options.TSM_REALMS,
-        function(v) return (s.tsmRealm or "auto") == v end,
-        function(v)
-            tsmFrom:Close()
-            if (s.tsmRealm or "auto") == v then tsmFrom:Update() return end
-            s.tsmRealm = v
-            changed("tsmRealm", v)
-        end, "Automatic: your realm's values where TSM has them; else TSM's other realm's or the region's, whichever "
-            .. "lies closest to your last scans, checked again every few minutes.\n\nYour realm, TSM's other realm (set in "
-            .. "TSM's own settings) or Region: always that one.", "TSM prices from", nil, true)
-    W.ReasonTip(tsmFrom)
-    page:Row("TSM prices from", tsmFrom, 200, { "Which of TSM's market values the check above reads." })
-    page.tsmCheck, page.tsmFrom = tsmCheck, tsmFrom
-    page.controls[#page.controls + 1] = { refresh = function()
-        local on = Options.TsmLoaded()
-        local reason = not on and "TradeSkillMaster is not loaded." or nil
-        tsmCheck:SetChecked(s.tsmPrices ~= false)
-        tsmFrom:Update()
-        for _, c in ipairs({ tsmCheck, tsmFrom }) do
-            c:SetEnabled(on)
-            c.reason = reason
-        end
-    end }
 end
 
 local function buyingTab(page, s, refit)
@@ -314,23 +292,26 @@ local function buyingTab(page, s, refit)
     local chance = W.Slider(page, SLIDER_W, steps(0, 100, 5), function() return math.floor(s.salvagerChance * 100 + 0.5) end,
         function(v) s.salvagerChance = v / 100 changed("salvagerChance", s.salvagerChance) end,
         function(v) return v .. "%" end, refit,
-        "Where your results with the Salvager are few, the forecast starts from this chance (community data: 50%). "
+        "Where your results with the Salvager are few, the forecast starts from these odds (community data: 50%). "
             .. "Your own results take over as they grow. " .. ns.LEARNING_LINES[1] .. " " .. ns.LEARNING_LINES[2],
-        "Starting chance")
-    page:Row("Starting chance", chance, SLIDER_W, { "Of one extra dust or essence, while your own results are few." },
-        "The Salvager's extra unit: where your results with it are few, the forecast starts from this chance.",
+        "Starting odds")
+    page:Row("Starting odds", chance, SLIDER_W, { "Of one extra dust or essence, while your own results are few." },
+        "The Salvager's extra unit: where your results with it are few, the forecast starts from these odds.",
         chance.valueText)
-    page:Heading("Gear list")
+    page:Heading("Scan List")
     local high = W.Slider(page, SLIDER_W, HIGHLIGHT_STEPS, function() return s.highlightReturn end,
         function(v) s.highlightReturn = v changed("highlightReturn", v) end,
         function(v) return v == 0 and "Off" or (v .. "%") end, refit,
-        "The Gear list marks a deal whose average return is this or more (orange, with \"!\" after its buyout): "
+        "The Scan List marks a deal whose average return is this or more (orange, with \"!\" after its buyout): "
             .. "check it before you buy. Off: no mark.", "Highlight returns from")
     page:Row("Highlight returns from", high, SLIDER_W, { "Such a deal is orange with \"!\" after its buyout: check it first." },
         "An unusually high average return is often a mistake in the data: a price that is old, or an item level read "
             .. "wrong.", high.valueText)
     page.sliders = { chance = chance, high = high }
     for _, sl in pairs(page.sliders) do page.controls[#page.controls + 1] = { refresh = sl.Update } end
+end
+
+local function macrosTab(page)
     page:Heading("Macros")
     -- The two macros (SDD 127): made once at the first login; this makes a deleted one again.
     local macros = W.Button(page, "Create the macros again", 170, function() ns.Macros.Create(true) end,
@@ -340,6 +321,37 @@ local function buyingTab(page, s, refit)
             .. "piece it aimed at before the fight, or does nothing.")
     page:Row("Macros", macros, 170, { "Salvager Buy and Salvager DE, where one is missing (/macro)." },
         "Made once at your first login; this makes a deleted one again.")
+end
+
+-- Other addons (SDD 133h, 134): TradeSkillMaster as a second source of material prices. Its heading says whether TSM
+-- is loaded (green) or not (red), in words too (UI.md Tables 7); the row is off, with the reason, while it is not.
+local function integrationsTab(page, s)
+    local _, status = page:Heading("TradeSkillMaster", true)
+    page.tsmStatus = status
+    local tsmData
+    tsmData = W.Dropdown(page, 250, Options.TSM_DATA,
+        function(v) return (s.tsmData or "missing") == v end,
+        function(v)
+            tsmData:Close()
+            if (s.tsmData or "missing") == v then tsmData:Update() return end
+            s.tsmData = v
+            changed("tsmData", v)
+        end, "No data: TSM is not asked.\n\nOnly missing data: a material price missing or older than a day comes "
+            .. "from TSM, marked \"TSM\"; a price over " .. ns.Tsm.GUARD .. " times TSM's market value counts as wrong "
+            .. "and takes that value, marked \"~\".\n\nAll data: every material price TSM has comes from TSM, marked "
+            .. "\"TSM\"; your scans' prices only where TSM has none.\n\nTSM's values are your realm's (the region's "
+            .. "where your realm has none); TSM's lowest of minimum buyout, recent and market value. TSM's data is only "
+            .. "read, never changed.", "Material prices from TSM", nil, true)
+    W.ReasonTip(tsmData)
+    page:Row("Material prices from TSM", tsmData, 250, { "What the material prices take from TSM's data of your realm." })
+    page.tsmData = tsmData
+    page.controls[#page.controls + 1] = { refresh = function()
+        local on = Options.TsmLoaded()
+        status:SetText(on and "|cff1eff00Loaded|r" or "|cffff2020Not loaded|r")
+        tsmData:Update()
+        tsmData:SetEnabled(on)
+        tsmData.reason = not on and "TradeSkillMaster is not loaded." or nil
+    end }
 end
 
 local function disenchantTab(page, s)
@@ -393,10 +405,12 @@ end
 local function windowsTab(page, s)
     page:Heading("Times")
     -- The clock of every time shown (SDD 110): one choice.
-    local TIMES_HELP = "Local time: your computer's clock. Server time: the realm's clock, read at login and every "
-        .. "hour. Every time and day in the windows, the log and the chat follows it; what is saved does not change."
+    local TIMES_HELP = "Follow clock settings: as the game clock (the clock at the minimap) is set, local or server "
+        .. "time, 24 or 12 hours.\n\nLocal time: your computer's clock. Server time: the realm's clock, read at login "
+        .. "and every hour.\n\nEvery time and day in the windows, the log and the chat follows it; what is saved does "
+        .. "not change. Dates read 2026-11-29."
     local times
-    times = W.Dropdown(page, 220, { { "local", "Local time (your computer)" }, { "server", "Server time (the realm)" } },
+    times = W.Dropdown(page, 220, Options.TIME_ZONES,
         function(v) return s.timeZone == v end,
         function(v)
             times:Close()
@@ -574,14 +588,14 @@ local function dataTab(page, s, refit)
         local b = ns.Backup.Last()
         restoreButton:SetEnabled(b ~= nil)
         restoreButton.reason = not b and "No copy yet: Clear history makes one before it deletes anything." or nil
-        last:SetText(b and ("last copy: " .. ns.Date("%m-%d %H:%M", b.t)) or "no backup yet")
+        last:SetText(b and ("last copy: " .. ns.Util.FormatDateTime(b.t)) or "no backup yet")
         box:SetWidth(boxWidth())
     end }
     page.controls[#page.controls + 1] = { refresh = function() logSlider.Update() daySlider.Update() end }
 end
 
 local BUILD = { scanning = scanningTab, buying = buyingTab, disenchant = disenchantTab, windows = windowsTab,
-    data = dataTab }
+    macros = macrosTab, integrations = integrationsTab, data = dataTab }
 
 ------------------------------------------------------------------ the panel: tabs over the pages
 

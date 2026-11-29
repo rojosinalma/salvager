@@ -88,7 +88,7 @@ function Reports.Length(sec)
     if h < 24 then return string.format("%d h %02d min", h, m % 60) end
     return string.format("%d d %d h", math.floor(h / 24), h % 24)
 end
-local function when(t) return ns.Date("%m-%d %H:%M", t) end
+local function when(t) return ns.Util.FormatDateTime(t) end
 
 --- A session's name: its start and its length ("11-26 18:49, 1 h 10 min").
 function Reports.SessionName(s)
@@ -466,7 +466,7 @@ function Reports.ChangeRows()
     for i = #s.entries, 1, -1 do
         local e = s.entries[i]
         if e.k ~= "start" and matches(e.r) then
-            log[#log + 1] = { cells = { e.r or GREY .. "-|r", ns.Date("%m-%d %H:%M", e.t), real(e.d),
+            log[#log + 1] = { cells = { e.r or GREY .. "-|r", ns.Util.FormatDateTime(e.t), real(e.d),
                 ns.Journal.KIND_NAME[e.k] or e.k, ns.MoneyColumn(e.b) }, link = e.r and e.r:match("|Hitem:[^|]+|h") and e.r }
         end
     end

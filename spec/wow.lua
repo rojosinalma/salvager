@@ -497,7 +497,8 @@ function M.install(opts)
     opts = opts or {}
     local env = {
         now = 1000, clock = 1700000000, chat = {}, timers = {}, frames = {}, tooltipCalls = {},
-        items = {}, bags = {}, auras = {}, loot = {}, inbox = {}, money = 1000000, casts = {}, cvars = {},
+        items = {}, bags = {}, auras = {}, loot = {}, inbox = {}, money = 1000000, casts = {},
+        cvars = { timeMgrUseLocalTime = true, timeMgrUseMilitaryTime = true },
         ah = { browse = {}, fullBrowse = true, commodities = {}, itemResults = {}, sent = {}, bids = {},
             hasResults = {}, ready = true, posts = {}, owned = {}, cancels = {}, commodityBuys = {} },
     }
@@ -599,6 +600,7 @@ function M.install(opts)
     end }
     _G.IsPlayerSpell = function() return false end
     -- env.combat: in a fight (the client locks secure frames); env.cvars[name]: a game setting (true/false).
+    -- (The game clock as local time, 24 hours: the times every spec reads; spec/times_spec.lua sets others.)
     _G.InCombatLockdown = function() return env.combat or false end
     _G.GetCVarBool = function(name) return env.cvars[name] end
     _G.IsShiftKeyDown = function() return env.shift or false end

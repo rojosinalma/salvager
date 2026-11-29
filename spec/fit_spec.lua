@@ -664,7 +664,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         ns.MiniPanel.Show()
         local b = ns.MiniPanel.buttons
         local function r(n) return rect(b[n]) end
-        local LEFT, RIGHT = { "Salvager", "Ledger", "Materials", "Limits" }, { "Reports", "Charts", "Log", "Options" }
+        local LEFT, RIGHT = { "Scan", "Materials", "Salvager", "Ledger" }, { "Charts", "Reports", "Log", "Options" }
         for _, col in ipairs({ LEFT, RIGHT }) do
             for i = 2, #col do
                 assert.is_true(math.abs(r(col[i]).l - r(col[1]).l) < EPS, col[i] .. " under " .. col[1])
@@ -676,8 +676,9 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
             assert.is_true(math.abs(r(left).t - r(right).t) < EPS, left .. " and " .. right .. " on one row")
             assert.is_true(r(right).l > r(left).r, right .. " right of " .. left)
         end
-        assert.is_true(r("Disenchant").t <= r("Limits").b + EPS)
-        assert.is_true(math.abs(r("Disenchant").l - r("Limits").l) < EPS)
+        assert.is_true(r("Disenchant").t <= r("Ledger").b + EPS)
+        assert.is_true(math.abs(r("Disenchant").l - r("Ledger").l) < EPS)
+        assert.is_nil(b.Limits)   -- (the user, 2026-11-29: /salv limits opens it)
         assert.is_true(math.abs(r("Disenchant").r - r("Options").r) < EPS)
         -- The Reports button opens the Reports on the tab seen last (the Odds here).
         ns.Reports.ShowView("odds")

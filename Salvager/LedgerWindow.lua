@@ -276,7 +276,7 @@ local function filterRow(bar, x, changed, salvager)
 end
 Window.FilterRow = filterRow
 
-local function when(t) return (t and t > 0) and ns.Date("%m-%d %H:%M", t) or "-" end
+local function when(t) return (t and t > 0) and ns.Util.FormatDateTime(t) or "-" end
 local function money(c) return c and ns.Money(c) or "-" end
 --- One unit's share of `total` over `n` units, rounded to the copper.
 local function each(total, n) return math.floor(total / n + 0.5) end
@@ -452,7 +452,7 @@ function Window.PurchaseRows()
     for _, e in ipairs(all) do
         if passes(e, x, search) then
             local t = e.boughtAt or e.t or 0
-            local key = ns.Date("%Y-%m-%d", t)
+            local key = ns.Util.FormatDate(t)
             local d = days[key]
             if not d then
                 d = { key = key, t = t, all = {}, waiting = {}, done = {} }
@@ -468,10 +468,10 @@ function Window.PurchaseRows()
     local function refresh() Window.Refresh() end
     for _, d in ipairs(order) do
         local t = totalsOf(d.all)
-        local head = { group = true, cells = { GOLD .. ns.Date("%a %m-%d", d.t) .. "|r" .. GREY .. "  " .. pieces(t.n) .. "|r",
+        local head = { group = true, cells = { GOLD .. ns.Util.FormatDate(d.t) .. "|r" .. GREY .. "  " .. pieces(t.n) .. "|r",
             "", t.known > 0 and ns.Money(t.paid) or (GREY .. "not recorded|r"), money(t.expected),
             t.done > 0 and money(t.got) or "", t.resultKnown > 0 and signed(t.result) or "" },
-            tip = { ns.Date("%A %m-%d", d.t), "The gear you bought this day: how many pieces, what you paid and their average value; "
+            tip = { ns.Util.FormatDate(d.t), "The gear you bought this day: how many pieces, what you paid and their average value; "
                 .. "Disenchant value and Profit for the pieces disenchanted so far. Click to open or close. Days in "
                 .. ns.TimesName() .. "." } }
         rows[#rows + 1] = head
@@ -921,7 +921,7 @@ function Window.CompetitionRows()
                         ns.MaterialName(e.id) or tostring(e.id), gapText(e.g), gapPct(e.my > 0 and e.g / e.my * 100 or 0),
                         ns.Money(e.p), "" },
                         tip = { ns.MaterialName(e.id) or "", string.format("%s: %d units at %s each, under your %d at %s each "
-                            .. "(%s less).", ns.Date("%m-%d %H:%M", e.t), e.q, ns.Money(e.p), e.u, ns.Money(e.my), ns.Money(e.g)) } }
+                            .. "(%s less).", ns.Util.FormatDateTime(e.t), e.q, ns.Money(e.p), e.u, ns.Money(e.my), ns.Money(e.g)) } }
                 end
             end
             if shown > EVENTS_SHOWN then
@@ -1293,7 +1293,7 @@ function draw()
         salesParts[4]:Refresh()
     elseif split then
         local l = ns.db.listings
-        salesParts[1]:SetText(GOLD .. "Open auctions|r" .. (l.t and (GREY .. "  as of " .. ns.Date("%H:%M", l.t) .. "|r") or "")
+        salesParts[1]:SetText(GOLD .. "Open auctions|r" .. (l.t and (GREY .. "  as of " .. ns.Clock(l.t) .. "|r") or "")
             .. GREY .. "  click one to see where it stands|r")
         salesParts[3]:SetText(GOLD .. "Sold|r" .. GREY .. "  the money is on its way, or waits in your mail|r")
         local listed, paid = Window.ListingRows(), Window.SoldRows(false)

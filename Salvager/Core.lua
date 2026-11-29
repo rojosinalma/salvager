@@ -6,14 +6,14 @@ local Util, Data, Model, Ledger = ns.Util, ns.Data, ns.Model, ns.Ledger
 ns.NAME = ADDON
 ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
 
--- The Gear list highlights a deal whose average return is this or more (SDD 116, the user 2026-11-27: "show any
+-- The Scan List highlights a deal whose average return is this or more (SDD 116, the user 2026-11-27: "show any
 -- prices that are above 50% return or profit highlighted"): unusual, so check it before you buy.
 local HIGH_RETURN = 0.5
 ns.HIGH_RETURN = HIGH_RETURN
 
 local DEFAULTS = {
     settings = {
-        highlightReturn = HIGH_RETURN * 100,   -- percent: Gear list rows with this average return or more (0 = off)
+        highlightReturn = HIGH_RETURN * 100,   -- percent: Scan List rows with this average return or more (0 = off)
         minProfit = 1000,          -- copper; deals below this profit are hidden
         minReturn = 0,             -- percent of the price a deal must make as well (0 = off)
         dealSort = "profit",       -- Gear tab order: "profit" | "return"
@@ -28,8 +28,7 @@ local DEFAULTS = {
         salvagerChance = 0.5,      -- the prior of the Salvager shape: one extra dust or essence half of the time (SDD 118)
         cut = 0.05,                -- auction house cut on sales
         priceUnits = 20,           -- material price = average of the cheapest N units
-        tsmPrices = true,          -- TSM's values check and fill the material prices when TSM is installed (SDD 134)
-        tsmRealm = "auto",         -- whose TSM values: "auto" | "realm" (yours) | "alt" (TSM's other realm) | "region"
+        tsmData = "missing",       -- what the material prices take from TSM (SDD 134h): "none" | "missing" | "all"
         priceMaxAge = 6 * 3600,    -- seconds before a material price counts as old (when priceRescan is 0)
         priceRescan = 10,          -- minutes: Play scans the material prices again when they are older (0 = never)
         qualities = { [2] = true, [3] = false, [4] = false },
@@ -45,7 +44,8 @@ local DEFAULTS = {
         minimap = { hide = false, angle = 215 },
         postDuration = 2,          -- auction length for Post: 1, 2 or 3 (the game's three choices)
         limitOverride = {},        -- ["<quality>:<a|w>:<band>"] = copper: buy limits set by hand
-        timeZone = "local",        -- "local" | "server": the clock every shown time follows (SDD 110)
+        timeZone = "clock",        -- "clock" (the game clock's settings) | "local" | "server": every shown time (SDD 110)
+        timeClock = true,          -- the old default "local" became "clock" once (ns.MigrateSettings)
         -- The Disenchant panel's filter (Options, SDD 112b): which bought gear it offers. Item levels 0 = no limit.
         disenchantFilter = { qualities = { [2] = true, [3] = true, [4] = true },
             classes = { [2] = true, [4] = true }, minIlvl = 0, maxIlvl = 0 },
@@ -91,6 +91,7 @@ function ns.MoneyColumn(copper) return Util.FormatMoney(copper, true, true) end
 local SERVER_CHECK = 3600   -- s between two readings of the realm's clock
 local serverOffset          -- s: the realm's clock minus UTC (Util.ServerOffset); nil until read
 local serverTried = false
+local serverClockShown     -- (below)
 
 -- The realm's clock now: the game's calendar time (with the date), else GetGameTime (hours and minutes).
 local function serverClock()
@@ -116,29 +117,55 @@ function ns.MeasureServerTime(quiet)
     serverOffset = offset
     ns.Log("INFO", "session", "server time: " .. Util.OffsetName(offset) .. (was and (" (was " .. Util.OffsetName(was) .. ")")
         or ""), { offset = offset, was = was })
-    if not quiet and ns.db and ns.db.settings.timeZone == "server" then ns.Fire("SALVAGER_SETTINGS") end
+    if not quiet and serverClockShown() then ns.Fire("SALVAGER_SETTINGS") end
     return offset
+end
+
+-- "Follow clock settings" (timeZone "clock", the default, SDD 110): the game clock's own choices, the CVars its
+-- Time Manager sets (wow-ui-source forever, Blizzard_TimeManager, GameTimeUtil): timeMgrUseLocalTime (local or
+-- the realm's time) and timeMgrUseMilitaryTime (24 or 12 hours). Read each time a time is drawn.
+local function cvarOn(name)
+    local get = rawget(_G, "GetCVarBool")
+    if type(get) ~= "function" then return false end
+    return get(name) and true or false
+end
+
+--- Do the shown times follow the realm's clock now (Times option, or the game clock's own setting)?
+function serverClockShown()
+    local z = ns.db and ns.db.settings.timeZone
+    if z == "clock" then return not cvarOn("timeMgrUseLocalTime") end
+    return z == "server"
 end
 
 --- The offset ns.Date applies: nil = local time; else seconds from UTC (server time, once the realm's clock is known).
 function ns.TimeOffset()
-    if not (ns.db and ns.db.settings.timeZone == "server") then return nil end
+    if not serverClockShown() then return nil end
     if serverOffset == nil and not serverTried then ns.MeasureServerTime(true) end
     return serverOffset
 end
 
---- A shown time (`date` formats) on the clock the Times option picks. `t` defaults to now.
+--- 12-hour times: only where the times follow the game clock and it shows 12 hours.
+function ns.Clock12()
+    return ns.db ~= nil and ns.db.settings.timeZone == "clock" and not cvarOn("timeMgrUseMilitaryTime")
+end
+Util.ClockOffset = function() return ns.TimeOffset() end
+Util.Clock12 = function() return ns.Clock12() end
+
+--- A shown time (`date` formats) on the clock the Times option picks. `t` defaults to now. A date or a time of day
+--- for the player: Util.FormatDate, ns.Clock (Util.FormatTime), Util.FormatDateTime.
 function ns.Date(fmt, t) return Util.Date(fmt, t or time(), ns.TimeOffset()) end
---- "HH:MM" of a time on that clock.
-function ns.Clock(t) return ns.Date("%H:%M", t) end
+--- "14:05" (or "2:05 PM" on a 12-hour game clock) of a time on that clock; `seconds`: "14:05:09".
+function ns.Clock(t, seconds) return Util.FormatTime(t or time(), seconds) end
 --- "server time" or "local time": the clock the shown times follow now.
 function ns.TimesName() return ns.TimeOffset() ~= nil and "server time" or "local time" end
 --- The sentence the help on time titles ends with.
 function ns.TimesNote()
+    local by = ns.db and ns.db.settings.timeZone == "clock" and " as the game clock shows" or ""
     if ns.TimeOffset() ~= nil then
-        return "Times in server time (the realm's clock, " .. Util.OffsetName(serverOffset) .. "): Options, Times shown in."
+        return "Times in server time (the realm's clock, " .. Util.OffsetName(serverOffset) .. ")" .. by
+            .. ": Options, Times shown in."
     end
-    return "Times in local time (your computer's clock): Options, Times shown in."
+    return "Times in local time (your computer's clock)" .. by .. ": Options, Times shown in."
 end
 --- Help for a time column's title: `text`, then which clock (read when the help shows).
 function ns.TimeHelp(title, text)
@@ -347,7 +374,10 @@ local FRESH_AGE = 24 * 3600
 -- TSM's AppHelper hands its data to TSM after this file loads (the TOC's OptionalDeps): its download times are noted.
 ns.Tsm.Hook(_G)
 
-local function tsmOn() return ns.db and ns.db.settings.tsmPrices ~= false and rawget(_G, "TSM_API") ~= nil end
+-- What the material prices take from TSM (settings.tsmData, Options, Integrations; SDD 134h): "none", "missing"
+-- (a price missing or older than a day, or one far over TSM's market value), "all" (TSM's value over ours).
+local function tsmMode() return ns.db and ns.db.settings.tsmData or "missing" end
+local function tsmOn() return tsmMode() ~= "none" and rawget(_G, "TSM_API") ~= nil end
 
 local function tsmValues(id)
     if not tsmOn() then return nil end
@@ -366,27 +396,11 @@ local function ownPrice(id)
     return p, how, t, raw
 end
 
--- Whose TSM values are used (settings.tsmRealm, Tsm.Choose): worked out again every few minutes (`Tsm.chosen`,
--- forgotten by Tsm.Clear); a change is logged.
+-- Whose TSM values are used: always your realm's (TSM's realm is the one it is on; the region's where it has none,
+-- Tsm.Reference, Tsm.Fill). No choice of realm since the user's request of 2026-11-29.
 function ns.TsmKind()
     if not tsmOn() then return nil end
-    local now, want, c = time(), ns.db.settings.tsmRealm or "auto", ns.Tsm.chosen
-    if c and want == c.want and now >= c.at and now - c.at < ns.Tsm.CACHE_SECONDS then return c.kind, c.why end
-    local sample = {}
-    for _, m in ipairs(Data.MATERIALS) do
-        local e = ns.db.prices[m.id]
-        if e and e.p and e.t and now - e.t <= FRESH_AGE then
-            sample[#sample + 1] = { ours = e.p, v = tsmValues(m.id) }
-        end
-    end
-    local kind, why = ns.Tsm.Choose(want, sample)
-    if kind and kind ~= (ns.Tsm.said or {}).kind then
-        ns.Log("INFO", "scan", string.format("TSM prices: %s values (%s)", ns.TSM_KIND_NAME[kind], why),
-            { kind = kind, setting = want })
-    end
-    ns.Tsm.chosen = { at = now, kind = kind, why = why, want = want }
-    ns.Tsm.said = kind and ns.Tsm.chosen or ns.Tsm.said
-    return kind, why
+    return "realm"
 end
 --- TSM's gear prices for the Live scan's order of work (TsmGear.ValueOf, SDD 140): a function of a candidate, or nil
 --- without TSM, with it off, or with its data too old.
@@ -394,12 +408,12 @@ function ns.TsmGearValueOf()
     if not tsmOn() then return nil end
     return ns.TsmGear.ValueOf(rawget(_G, "TSM_API"), ns.TsmKind() or "realm", time())
 end
-ns.TSM_KIND_NAME = { realm = "your realm's", alt = "TSM's other realm's", region = "the region's" }
+ns.TSM_KIND_NAME = { realm = "your realm's", region = "the region's" }
 
 --- Where a material's price comes from (SDD 3, 67b, 134): { p, src, ours, tsm, tsmKind, t, age, pair } or nil.
 --- src: "scan" (a scan's), "last" (the last one seen, `*`), "pair" (the other essence form, `~`), "guard" (TSM's
 --- market value: ours was over 1.5 × it; `ours` = ours), "tsm" (TSM's pessimistic value filling a gap; `age` = the
---- seconds since TSM downloaded it, nil when not known). `tsm` = TSM's reference value, `tsmKind` "realm" | "alt" |
+--- seconds since TSM downloaded it, nil when not known). `tsm` = TSM's reference value, `tsmKind` "realm" |
 --- "region". `pair` = the other form's info for "pair".
 local function priceInfo(id, staleToo)
     local p, how, t, raw = ownPrice(id)
@@ -419,15 +433,19 @@ local function pairInfo(id, staleToo)
     return nil
 end
 
-function ns.PriceInfo(id)
-    local info = priceInfo(id) or pairInfo(id)
-    if info then return info end
+-- TSM's pessimistic value of a material as its price (src "tsm"), or nil.
+local function tsmInfo(id)
     local v = tsmValues(id)
     local fill, kind = ns.Tsm.Fill(v, v and ns.TsmKind())
-    if fill then
-        local _, _, t = ownPrice(id)
-        return { p = fill, src = "tsm", tsm = fill, tsmKind = kind, t = t, age = ns.Tsm.Age(kind, time()) }
-    end
+    if not fill then return nil end
+    local _, _, t = ownPrice(id)
+    return { p = fill, src = "tsm", tsm = fill, tsmKind = kind, t = t, age = ns.Tsm.Age(kind, time()) }
+end
+
+function ns.PriceInfo(id)
+    -- ("All data": TSM's value wherever TSM has one; ours only where it has none.)
+    local info = tsmMode() == "all" and tsmInfo(id) or priceInfo(id) or pairInfo(id) or tsmInfo(id)
+    if info then return info end
     return priceInfo(id, true) or pairInfo(id, true)
 end
 
@@ -458,14 +476,15 @@ end
 function ns.PriceNote(info)
     if not info then return nil end
     local function whose(kind)
-        return kind == "region" and "the region's " or kind == "alt" and "TSM's other realm's " or ""
+        return kind == "region" and "the region's " or ""
     end
     if info.src == "guard" then
         return string.format("TSM's %smarket value %s, yours %s: the lower is used", whose(info.tsmKind),
             ns.Money(info.tsm), ns.Money(info.ours))
     elseif info.src == "tsm" then
-        return string.format("%s: TSM's %slowest value (minimum buyout, recent or market value), as your price is "
-            .. "missing or older than a day", ns.PriceAgeText(info), whose(info.tsmKind))
+        return string.format("%s: TSM's %slowest value (minimum buyout, recent or market value), as %s",
+            ns.PriceAgeText(info), whose(info.tsmKind), tsmMode() == "all"
+                and "the options take all data from TSM (Options, Integrations)" or "your price is missing or older than a day")
     elseif info.src == "last" then
         return "The last price seen: the last scan found none listed"
     elseif info.src == "pair" then
@@ -886,7 +905,7 @@ function ns.Busy()
     return (ns.Prices and ns.Prices.scanning) or (ns.Scanner and ns.Scanner.state ~= "idle") or ns.scanBothPending or false
 end
 
---- Material prices first, then the gear scan. `clear` = asked for by a click: the Gear list starts empty.
+--- Material prices first, then the gear scan. `clear` = asked for by a click: the Scan List starts empty.
 function ns.ScanBoth(clear)
     if not ns.Queue.open then ns.Print("open the auction house first") return end
     -- A click while a scan runs is taken, and said (UI.md Actions 1; BUG-11): it runs when that scan is done.
@@ -988,7 +1007,7 @@ function ns.SignedShort(c)
     return (c >= 0 and SIGN_GREEN or SIGN_RED) .. Util.MoneyShort(c, true, true) .. "|r"
 end
 
---- The Gear list's range cell: "pessimistic - average - optimistic" profit, each part green or red by its sign;
+--- The Scan List's range cell: "pessimistic - average - optimistic" profit, each part green or red by its sign;
 --- a grey "?" after the optimistic one when it is not proven on Forever. Without a range: the average alone.
 function ns.RangeText(low, avg, high, unproven)
     if not (low and high) then return ns.SignedShort(avg) end
@@ -1083,7 +1102,7 @@ function ns.RollUp()
         maxFull = maxFull })
     if r.disenchants + r.sales + r.posts + r.merged == 0 then return r end
     ns.Log("INFO", "ledger", string.format("rolled up %d disenchants and %d sales from before %s into the archive, %d "
-        .. "posts from then dropped%s%s (totals and learning kept)", r.disenchants, r.sales, ns.Date("%m-%d %H:%M", r.upTo),
+        .. "posts from then dropped%s%s (totals and learning kept)", r.disenchants, r.sales, Util.FormatDateTime(r.upTo),
         r.posts, r.early and string.format(" (past %d records of one kind)", maxFull or 0) or "",
         r.merged > 0 and string.format(", %d older days merged per 30 days", r.merged) or ""),
         { disenchants = r.disenchants, sales = r.sales, posts = r.posts, merged = r.merged, upTo = r.upTo,
@@ -1099,11 +1118,39 @@ local function rollUpEveryHour()
 end
 ns.On("SALVAGER_READY", function() C_Timer.After(ROLL_UP_EVERY, rollUpEveryHour) end)
 
+--- The settings of older versions, once, before the defaults fill the rest (the user, 2026-11-29):
+---   tsmPrices (on/off) and tsmRealm -> tsmData: off "none", else "missing" (the same check and fill); TSM's values
+---   are your realm's now, whatever tsmRealm said;
+---   timeZone "local" (the old default) -> "clock" (Follow clock settings, the new default), once (timeClock).
+--- @return table the lines to log: { { message, data }, ... }
+function ns.MigrateSettings(s)
+    local out = {}
+    if type(s) ~= "table" then return out end
+    if s.tsmData == nil and (s.tsmPrices ~= nil or s.tsmRealm ~= nil) then
+        s.tsmData = s.tsmPrices == false and "none" or "missing"
+        out[#out + 1] = { string.format("TSM data: %s (from the old settings: check and fill %s, prices from %s)",
+            s.tsmData, s.tsmPrices == false and "off" or "on", tostring(s.tsmRealm or "auto")),
+            { tsmData = s.tsmData, tsmPrices = s.tsmPrices, tsmRealm = s.tsmRealm } }
+    end
+    s.tsmPrices, s.tsmRealm = nil, nil
+    if not s.timeClock then
+        if s.timeZone == "local" or s.timeZone == nil then
+            s.timeZone = "clock"
+            out[#out + 1] = { "Times shown in: Follow clock settings (the new default; was local time)",
+                { timeZone = "clock" } }
+        end
+        s.timeClock = true
+    end
+    return out
+end
+
 ns.On("ADDON_LOADED", function(name)
     if name ~= ADDON then return end
     SalvagerDB = SalvagerDB or {}
+    local migrated = ns.MigrateSettings(SalvagerDB.settings)
     Util.Defaults(SalvagerDB, DEFAULTS)
     ns.db = SalvagerDB
+    for _, m in ipairs(migrated) do ns.Log("INFO", "options", m[1], m[2]) end
     Ledger.Init(ns.db.ledger)
     ns.Competition.Init(ns.db.competition)
     local doubles = Ledger.DropDoubleSales(ns.db.ledger)
@@ -1129,7 +1176,7 @@ ns.On("ADDON_LOADED", function(name)
                 if n + missed > 0 then
                     ns.Log("INFO", "books", string.format("the cost sharing of 0.3.120 booked %s %s on %d sales of "
                         .. "units no record explains: repaired from the backup of %s%s", ns.Money(math.abs(moved)),
-                        moved < 0 and "too much" or "too little", n, ns.Date("%m-%d %H:%M", list[i].t),
+                        moved < 0 and "too much" or "too little", n, Util.FormatDateTime(list[i].t),
                         missed > 0 and string.format(" (%d sales changed since: not repaired)", missed) or ""),
                         { sales = n, moved = moved, missed = missed, backup = list[i].t })
                 end

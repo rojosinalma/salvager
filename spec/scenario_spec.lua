@@ -195,7 +195,7 @@ describe("Journey a: the scan settings, changed while Play runs, give what a fre
         roundTrip("Show top", { "type Show top 5", function() w:type(boxes.top, "5") end },
             { "type Show top 100", function() w:type(boxes.top, "100") end }, "BUG-02")
     end)
-    it("Play's list holds at most Show top gear, as a fresh scan's does (its help: 'the Gear list holds at most this many')", function()
+    it("Play's list holds at most Show top gear, as a fresh scan's does (its help: 'the Scan List holds at most this many')", function()
         step(w, "type Show top 20", function() w:type(boxes.top, "20") end)
         local played, fresh = playVsFresh(w, "Show top 20")
         step(w, "type Show top 100", function() w:type(boxes.top, "100") end)
@@ -269,7 +269,7 @@ local function pieces(w) return #w.ns.DisenchantPanel.Pieces() end
 
 -- The mini panel's buttons and the window each one opens.
 local PANEL = { { "Ledger", "SalvagerLedgerFrame" }, { "Materials", "SalvagerMaterialsFrame" },
-    { "Limits", "SalvagerLimitsFrame" }, { "Reports", "SalvagerReportsFrame" }, { "Charts", "SalvagerMarketFrame" },
+    { "Salvager", "SalvagerSalvagerPopOut" }, { "Reports", "SalvagerReportsFrame" }, { "Charts", "SalvagerMarketFrame" },
     { "Log", "SalvagerLogFrame" }, { "Options", "SalvagerOptionsFrame" }, { "Disenchant", "SalvagerDisenchantFrame" } }
 
 local function isShown(name) local f = rawget(_G, name) return f ~= nil and f:IsShown() end
@@ -290,14 +290,14 @@ local function panelButton(w, label)
     return b
 end
 
---- Opens window `x` ({ label, global name }) from the mini panel (the main window: "Salvager").
+--- Opens window `x` ({ label, global name }) from the mini panel (the main window: "Scan").
 local function open(w, x)
     if not isShown(x[2]) then step(w, "mini panel: " .. x[1], function() w:click(panelButton(w, x[1])) end) end
     assert.is_true(isShown(x[2]), x[1] .. " did not open")
     return _G[x[2]]
 end
 
-local ALL = { { "Salvager", "SalvagerFrame" } }
+local ALL = { { "Scan", "SalvagerFrame" } }
 for _, x in ipairs(PANEL) do ALL[#ALL + 1] = x end
 
 --- Every window, tab and subtab, clicked through; the layout check on each view.
@@ -853,7 +853,7 @@ describe("Journey d: every window opens and closes as the player says, and stays
         assert.is_false(isShown("SalvagerLedgerFrame"), "the Ledger the main window opened stays")
         assert.is_true(isShown("SalvagerLogFrame"), "the Log from the mini panel closed with the main window")
         assert.is_true(isShown("SalvagerMiniFrame"), "the mini panel closed with the main window")
-        step(w, "mini panel: Salvager", function() w:click(panelButton(w, "Salvager")) end)
+        step(w, "mini panel: Scan", function() w:click(panelButton(w, "Scan")) end)
         assert.is_true(isShown("SalvagerFrame"))
         assert.is_true(isShown("SalvagerLedgerFrame"), "the Ledger did not come back with the main window")
         step(w, "Log: X", function() w:closeX(_G.SalvagerLogFrame) end)
@@ -867,7 +867,7 @@ describe("Journey d: every window opens and closes as the player says, and stays
         step(w, "main window: Minimize", function() w:click(min) end)
         assert.is_false(isShown("SalvagerFrame"))
         assert.is_true(isShown("SalvagerMiniFrame"))
-        step(w, "mini panel: Salvager", function() w:click(panelButton(w, "Salvager")) end)
+        step(w, "mini panel: Scan", function() w:click(panelButton(w, "Scan")) end)
         assert.is_true(isShown("SalvagerFrame"))
     end)
 

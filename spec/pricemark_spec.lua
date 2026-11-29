@@ -41,7 +41,7 @@ describe("Materials price marks (SDD 139a)", function()
         ns.Tsm.Clear()
         ns.Tsm.loaded = {}
         _G.TSM_API = nil
-        ns.db.settings.tsmPrices, ns.db.settings.tsmRealm = true, "auto"
+        ns.db.settings.tsmData = "missing"
         for _, m in ipairs(ns.Data.MATERIALS) do ns.db.prices[m.id] = nil end
         -- Large Glimmering Shard at the ceiling (its jump to 92.20s), Greater Astral Essence scanned, Soul Dust's last
         -- price seen (the last scan found none).
@@ -97,7 +97,7 @@ describe("Materials price marks (SDD 139a)", function()
         end
         -- TSM installed but turned off in the options: the same.
         _G.TSM_API = tsm(NORMAL)
-        ns.db.settings.tsmPrices = false
+        ns.db.settings.tsmData = "none"
         assert.are.equal(plain(ns.Money(6239)), plain(rowOf(LGS).cells[2]))
         assert.are.equal("-", plain(rowOf(SRS).cells[2]))
     end)

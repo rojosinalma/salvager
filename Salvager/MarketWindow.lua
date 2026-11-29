@@ -167,7 +167,7 @@ end
 
 local Value = { title = "Bands", columns = { { "Band", 190 }, { "Avg value now", 76, "RIGHT", help = { "Avg value now",
     "What one disenchant of the band is worth on average over many pieces at today's prices, after the cut. One "
-        .. "disenchant gives one of its outcomes (the Gear list's profit shows them)." } },
+        .. "disenchant gives one of its outcomes (the Scan List's profit shows them)." } },
     { "Value change", 54, "RIGHT", key = "Change", help = { "Value change", "How much the value of one disenchant "
         .. "moved over the time picked (Time)." } } } }
 
@@ -261,7 +261,7 @@ end
 function Profit.Rows()
     local days, order = {}, {}
     for _, s in ipairs(sales(since())) do
-        local day = ns.Date("%Y-%m-%d", s.t)
+        local day = ns.Util.FormatDate(s.t)
         if not days[day] then
             days[day] = { n = 0, profit = 0 }
             order[#order + 1] = day

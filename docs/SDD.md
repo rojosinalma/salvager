@@ -11,7 +11,7 @@ flipping is out of scope for now.
    house's level filter uses required level, but every item key carries its item level, which picks the band.
 2. **Arcane Salvager rule:** 50% chance of one extra dust or essence; never on shards or single fixed
    results. Source: a community spreadsheet with 7000+ disenchants. Configurable (`salvagerChance`, Options
-   "Starting chance of one extra dust or essence (%)"). Since 0.4.0 it is the prior of the learned Salvager shape
+   "Starting odds of one extra dust or essence (%)"). Since 0.4.0 it is the prior of the learned Salvager shape
    (118), not the rule itself: your results with the Salvager take over as they grow.
    Applied to buy prices when the main window's "Arcane Salvager" box is checked (127b; until 0.4.0 when the player
    could use it, recipe spell 1263056 or item 279985, or by `/salv salvager on|off`, which now sets the box).
@@ -30,7 +30,7 @@ flipping is out of scope for now.
    (`SalvagerDB.posted[].val`, copied to the sale as `val`); older sales take the price history (57) at the
    post of that material at that price each made before the sale, else at the sale. Used in the Average value of
    gear (`Model.Value`, `ns.ValueOptions`; with the result rates of 99) and in each whole-unit outcome's value (116),
-   so in buy limits (`Model.MaxBuy`), the Gear list, Lose %, Odds, the
+   so in buy limits (`Model.MaxBuy`), the Scan List, Lose %, Odds, the
    Market's disenchant value, the `planned` value of a disenchant and the value of what is held and listed (Reports, Materials view; the
    statement's stock, 97b).
    Not in the Disenchant value (`vals`, `value` of a disenchant: the market at the disenchant), nor in the cost
@@ -176,9 +176,9 @@ flipping is out of scope for now.
     50 of yours), and the card's facts end with "Rates used from" (your disenchants the blend rests on, with or
     without the Salvager as buying counts it; the filters do not change it). Buy below and Loss chance use the
     blend. `Widgets.CardList` makes 10 cells a row (was 8).
-    The lose colors are in one place (`ns.LoseText`), shared with the Gear list.
+    The lose colors are in one place (`ns.LoseText`), shared with the Scan List.
     (Replaced: the columns and facts of 114d-e (0.3.148) and the average names of 116g (0.3.152).)
-32. **The Gear list empties only for a scan started by a click** (Play, Scan gear, Scan both), and is then
+32. **The Scan List empties only for a scan started by a click** (Play, Scan gear, Scan both), and is then
     filled again. A round that Play starts by itself keeps the list: when the round has read the gear, rows of
     items no longer under their limit go, and the others are replaced as they are checked. (0.3.16 cleared at
     every round; the user meant clicks only, 2026-11-26.)
@@ -285,7 +285,7 @@ flipping is out of scope for now.
     Expected profit and SV - DV too; Actual profit stays green or red). SV - DV is in coins, with a plain hyphen: the game
     font's minus sign (U+2212) is not confirmed. The help on each comparison names both values in full. Purchases
     (Expected value, Disenchant value, Profit) has no comparison column, so it keeps its titles without
-    abbreviations; so does the Gear list. From 0.3.122 the Expected value of a purchase counts each unit at its price
+    abbreviations; so does the Scan List. From 0.3.122 the Expected value of a purchase counts each unit at its price
     × sell price ratio, less the deposits lost per unit sold (3, 96); purchases from before keep the value they were
     shown with. Disenchant value stays at the market price, so SV/DV % still shows the sell price ratio and the
     price moves between the disenchant and the sale.
@@ -506,7 +506,7 @@ flipping is out of scope for now.
 84. **The Materials window fits its list** (0.3.100): as wide as its columns need, the Post column ending
     with its button (`list.neededWidth` from `Widgets.List`), at least 620 for the row above the list (help
     and check box from the right, the status cut before them).
-85. **Main window list** (0.3.102): the column the Gear list is sorted by has the arrow icon (as in the
+85. **Main window list** (0.3.102): the column the Scan List is sorted by has the arrow icon (as in the
     Market and the Ledger), not "v"; the "?" help is the first thing on the row of column titles, and its
     first line says what the list is sorted by and how to change it. Limits' and the Gear tab's help say the column
     names in use (Recommended / Override price threshold; Expected value, Expected profit, Return; since 0.3.152 "Profit:
@@ -571,7 +571,7 @@ flipping is out of scope for now.
     end of its title bar (`f.TitleBg`), small and dim (`GameFontDisableSmall`). Where it would come within
     12 px of the centered title at the window's smallest width, it is left out (`Widgets.TitleVersion`).
 93. **Buy Top** (0.3.111, the user; 0.3.112; "Buy Top" since 0.3.129): a button at the bottom right of the main
-    window, left of the resize grip, on every tab. One click buys the single best auction of the Gear list by the
+    window, left of the resize grip, on every tab. One click buys the single best auction of the Scan List by the
     active sort, from any row
     (`UI.TopDeal`): of every auction not being bought, the one with the highest Average profit (profit sort) or
     Avg return (return sort; named Expected profit and Return until 0.3.152, 116), each auction's own (`d.profit`, `Scanner.Return`); ties go to the other number, then the
@@ -839,7 +839,7 @@ flipping is out of scope for now.
     for a game item in general and in "item level"; what a disenchant gives is "materials". Window titles are
     "Salvager <Name>", the name capitalized (UI.md Layout 10): Salvager Ledger, Reports, Materials, Market, Log, Odds,
     Options, Breakdown, Limits, Post, Stand, Gear Details. The log keeps "item <ID>" in its lines (the Log window
-    shows the name in its place). Expected profit and Return in the Gear list (the profit range and Avg return since
+    shows the name in its place). Expected profit and Return in the Scan List (the profit range and Avg return since
     0.3.152, 116e): the one the list is sorted by
     (it drives Buy Top and the order) is green when it gains, red when it loses; since 0.3.133 the other too (0.3.132, the
     user: 0.3.129 made both grey). The same in the row's and Buy Top's tooltips. A click on the gear above Buy Top
@@ -871,7 +871,7 @@ flipping is out of scope for now.
     - a. Every browse, ours or another window's (`SendBrowseQuery` hooked), adds one to `Scanner.browseEpoch`;
        each deal keeps the count of its search (`epoch`).
     - b. Where the mouse is holds nothing (0.3.142, the user: "Don't stop the scan while my mouse is over it").
-       0.3.134–0.3.141 held every request while the mouse was over the Gear list, Buy Top or Gear Details
+       0.3.134–0.3.141 held every request while the mouse was over the Scan List, Buy Top or Gear Details
        (`Scanner.Aim`, 1 s after it left); measured in his log of 2026-11-27: Uncommon Armor 45 s (was 36),
        Uncommon Weapons 33 s (was 4.5), Epic Armor, one page, 29 s and 19 s, a browse of 658 listings 87 s, the 20
        gear checks 81 s (were 27–29). Now a new pass (`nextPass`), the next page, the stall watcher's resends,
@@ -1077,7 +1077,8 @@ flipping is out of scope for now.
 110. **Times in local or server time** (0.3.139, the user, 2026-11-27; `Util.Date` and `Util.ServerOffset` pure,
     glue in `Core.lua`: `ns.Date`, `ns.Clock`, `ns.TimesName`, `ns.TimesNote`, `ns.TimeHelp`).
     - a. Options, "Prices and window": "Times shown in" (a one-choice dropdown: Local time (your computer), Server
-       time (the realm)), `settings.timeZone` = "local" (default) | "server". A change fires `SALVAGER_SETTINGS`, so
+       time (the realm)), `settings.timeZone` = "local" (default) | "server". (Since 143: a third choice, "clock",
+       Follow clock settings, the default.) A change fires `SALVAGER_SETTINGS`, so
        the open windows draw again.
     - b. Every shown time goes through `ns.Date(fmt, t)`: the windows' times and day headings, the Purchases days,
        the Market's Profit days and its Time of day view, the charts' times, the Competition's Active hours, the
@@ -1347,7 +1348,7 @@ flipping is out of scope for now.
        Salvager state buying uses: the blend's K), inferred (the rule is marked `inferred` in `Data.lua` and yours are
        fewer: Epic 56+, Classic's Nexus Crystal rule, not measured on Forever), else documented (the table). Where
        the rule is inferred and you never got the optimistic outcome, it is "not proven on Forever" (`unproven`):
-       a grey "?" after it in the Gear list, a grey note in the tooltip, Gear Details and the Odds' "?". The user's
+       a grey "?" after it in the Scan List, a grey note in the tooltip, Gear Details and the Odds' "?". The user's
        Ironfeather Leggings disenchant (Epic Armor 61, 1 Nexus Crystal, with the Salvager) is in the blend and marks
        1 Nexus Crystal seen; 2 is not.
     - d. Buy limits (`ns.LimitBasis(v, outcomes)`): the rule of 73 on the average, but for an inferred band on the
@@ -1355,7 +1356,7 @@ flipping is out of scope for now.
        "Limit set by" adds "(low value)". A hand-set limit is capped at that value too (67d). On the saved data of
        2026-11-27: Epic Armor 61+ recommended 49g 72s (1 Nexus Crystal 59g 66s, min return 20%) where the average
        was 88g 91s.
-    - e. Gear list (the user's decision): one profit column "Profit: low - avg - high" (help in full), each cell one
+    - e. Scan List (the user's decision): one profit column "Profit: low - avg - high" (help in full), each cell one
        text "-4g 33s - +24g 92s - +55g 33s" (`ns.RangeText`, short money `Util.MoneyShort`: gold and silver from 1g,
        else silver and copper), each part green or red by its sign. Columns: Gear, Type, Item level, Buyout, Profit
        range, Loss chance, Avg return, Buy (0.4.0, the user, 2026-11-28: Loss chance next to the range; until then
@@ -1372,7 +1373,7 @@ flipping is out of scope for now.
        one disenchant gives" (Outcome, Chance, Value, Profit; the pessimistic and optimistic rows say so; the
        average the last row); the deal statement says Average value and Average profit. Its default height is 780
        (was 700) so the outcomes show.
-    - g. Every average says so (UI.md Words 2): Gear list, tooltips, Gear Details, Odds (Avg quantity, Avg quantity
+    - g. Every average says so (UI.md Words 2): Scan List, tooltips, Gear Details, Odds (Avg quantity, Avg quantity
        with Salvager, Avg value now, the range and the rule in the "?"), Market (Avg value now), Ledger (Purchases
        and Not picked up: Avg value; Current batch: Avg value (EV), and "Profit: low - avg - high", the range kept
        with the purchase, `j.lo`, `j.hi`, else the average; Accuracy: Average value (EV), Average profit (EP)),
@@ -1431,7 +1432,7 @@ flipping is out of scope for now.
        Strange Dust 1-2 with 5 of its own takes the thirds learned on Soul and Vision Dust). Without the Salvager:
        the table as before (min..max equally likely). The whole-unit outcomes, the range, Loss chance and the
        averages (116) read the blend, so they use the learned shape.
-    - d. Options: `salvagerChance` stays, as the prior's chance ("Starting chance of one extra dust or essence
+    - d. Options: `salvagerChance` stays, as the prior's chance ("Starting odds of one extra dust or essence
        (%)", 50), its help says that your results take over. Decision: kept rather than removed, so the prior can
        be set where the community data changes; the shape itself is learned.
     - e. Confidence (UI.md Data 2): the Odds cards have a fact "Weighted" (the weight the band's rates rest on, in
@@ -1461,7 +1462,7 @@ flipping is out of scope for now.
     - a. `Ledger.Batch` walked each material's disenchants from the first for every post and sale (quadratic): the
        used-up ones are always first (first in, first out), so each material keeps its next one; a sale's post is
        looked up among that material's posts only (`postsByItem`, also in `Ledger.TimesToSell`).
-    - b. A settings change checked each deal of the Gear list against `ns.Limits()` made anew per deal; one table
+    - b. A settings change checked each deal of the Scan List against `ns.Limits()` made anew per deal; one table
        for all of them now. The Options' saved data size (`Util.SavedSize` of the whole saved data, 88) is measured
        when the options show, not on every settings change.
     - c. The Ledger's summary line built and sorted `Ledger.History` (every record, with the cost shares) on every
@@ -1526,7 +1527,7 @@ kind from all bands (118).
     controlling the size of columns so damn hard, I've told you many times to keep windows tight and it keeps getting
     bigger. Are you even testing?"; "set up guardrails in code and don't rely on prose"). Measured in his layout dump of
     0.3.151: the empty Current batch spread its 11 titles over 940 px (gaps of 53 to 80 px), the Materials window was
-    1092 px with 170 px of spare in its first column, the main window's empty Gear list 986 px. The causes found in the
+    1092 px with 170 px of spare in its first column, the main window's empty Scan List 986 px. The causes found in the
     code: every window held a raised constant as its smallest width (Reports 1050, Ledger 890, main 940, Odds 760,
     Breakdown 720, Gear Details 620, Disenchant 520, Market 900 with its list at 370, Materials 520), sized for the fit
     spec's extreme data or its longest filter row with every filter shown; the gold readout kept room for the gold cap;
@@ -1617,7 +1618,7 @@ kind from all bands (118).
     - d. Search only what changed: `Live.seen[keyString] = { minPrice, quantity, t }` from the look the key was last
        searched after; a key under its limit is searched when new, cheaper, with more quantity, or its search is older
        than 60 s (`SEEN_MAX_AGE`); the others' rows stay. A look that shows a listed key dearer drops its rows under that
-       price (they are sold). The best first, at most the item checks setting. Emptying the Gear list and any settings
+       price (they are sold). The best first, at most the item checks setting. Emptying the Scan List and any settings
        change forget `seen` (since 137: a settings change resets only the keys it concerns). The searches do not wait
        for each other: when the lock opens the next one goes, up to 3 in flight (`Queue.MAX_IN_FLIGHT`), each on its
        own 3 s clock; a late answer is used; on a drop only the newest is sent again, at most twice, and not when a
@@ -1790,8 +1791,8 @@ kind from all bands (118).
        then): "on" checked, "off" unchecked, "auto" checked when the recipe is known or one is in the bags; then
        `settings.salvager` goes. `/salv salvager on|off` sets the box. A disenchant counts as with the Salvager by its
        effect (Boosted Disenchanting, by ID) or a result over the table only: the setting "on" no longer marks every
-       disenchant (the box is about buy prices). The Options keep "Starting chance" (the learning's prior).
-    - c. The mini panel (108d, 114g) is where the other windows open from: always on (at the auction house and away,
+       disenchant (the box is about buy prices). The Options keep "Starting odds" (the learning's prior).
+    - c. (Order and buttons since 143a.) The mini panel (108d, 114g) is where the other windows open from: always on (at the auction house and away,
        with the main window or without; the main window no longer hides it), shown or hidden as the player left it
        (`windows.mini.open`, its X; Shift + left click on the minimap button), restored at login. Its buttons:
        Salvager, Ledger, Materials, Limits | Reports, Charts, Log, Options, Disenchant across. The minimap button:
@@ -2144,10 +2145,10 @@ kind from all bands (118).
     brief-options.md, branch options). Was: one long panel under a line "Disenchant trading: what gear to buy, and what
     your materials cost you." (gone, in the window and in the game's panel), number boxes for every number, the
     log's bound (5000) and the full records' 30 days fixed.
-    - a. Five tabs (`Widgets.Tab`, the tab seen last remembered, `windows.options.tab`): Scanning (Required level,
+    - a. (Since 143 seven tabs: Macros and Integrations added, the TSM rows and the macros moved there.) Five tabs (`Widgets.Tab`, the tab seen last remembered, `windows.options.tab`): Scanning (Required level,
        Rest between Live rounds, Full round every, Scan prices again after, Price from the cheapest, the two TSM rows
        of h), Buying
-       (Starting chance, Highlight returns from, Macros), Disenchant (Quality, Gear, Item level, Open by itself: the
+       (Starting odds, Highlight returns from, Macros), Disenchant (Quality, Gear, Item level, Open by itself: the
        Disenchant panel's filter, 112b, 130), Windows (Times shown in, Open with the auction house, Reopen windows,
        Minimap button, Mini panel), Data (Log lines kept, Days kept in full, Size, Backup: Restore backup, History:
        Clear history, on a row of its own under it, apart from the frequent action, UI.md Controls 7). Counts are
@@ -2188,7 +2189,7 @@ kind from all bands (118).
        same tabs; the TSM rows off with the reason without TSM, their defaults, the one-choice list; the macros
        button. The fit, tight and sim gates walk each tab at both sizes (the sim's `check.sh` adds the Options where
        the source has `Slider.lua`; Scanning 465 px, Buying, Disenchant and Windows 399, Data 480; nothing cut).
-    - h. TradeSkillMaster rows on the Scanning tab, the settings of the price sanity (134d, 134h, which reads them):
+    - h. (Replaced by 143c: one row "Material prices from TSM" on the Integrations tab.) TradeSkillMaster rows on the Scanning tab, the settings of the price sanity (134d, 134h, which reads them):
        "Check and fill material prices with TSM" (check box, `settings.tsmPrices`, on by default) and "TSM prices from" (one-choice dropdown, `settings.tsmRealm`: `auto` Automatic (nil), `realm`
        Your realm, `alt` TSM's other realm, `region` Region; `Options.TSM_REALMS`). Both are off, with "TradeSkillMaster
        is not loaded." on hover (UI.md Actions 3), unless `TSM_API` exists (what 134 reads; `Options.TsmLoaded`,
@@ -2226,7 +2227,8 @@ kind from all bands (118).
        Facts read from TSM 4.15 (no code taken): on Forever TSM names its realm from the game rules (PvP rules →
        "PvP", else "Normal", plus the faction: "PvP-Horde"), as `GetRealmName` gives nothing (75b); it loads that
        realm's data, its alt realm's and the region's, and no other realm's.
-    - d. The realm (`settings.tsmRealm`): "auto" (default): TSM's realm, that is the player's, when TSM has values of
+    - d. (Replaced by 143d: always your realm, the region's where it has none; `tsmRealm` and `Tsm.Choose` gone.)
+       The realm (`settings.tsmRealm`): "auto" (default): TSM's realm, that is the player's, when TSM has values of
        it; else of the alt realm and the region the one whose market values lie closest to the last scans (the
        median of |ln(TSM ÷ ours)| over the materials scanned in the last day, `Tsm.Choose`, `Tsm.Gap`); worked out
        again every 5 minutes, a change logged as INFO `scan` "TSM prices: your realm's values (...)". "realm", "alt",
@@ -2248,7 +2250,7 @@ kind from all bands (118).
        `TSM_APPHELPER_LOAD_DATA(tag, realm, text)`: `Tsm.Hook` wraps it once, notes the text's `downloadTime` (its
        first 64 characters only) and passes every call on unchanged. Age = now − the newest
        `AUCTIONDB_NON_COMMODITY_DATA` (realm, alt) or `AUCTIONDB_REGION_STAT` (region) download; not known → "TSM".
-    - h. `settings.tsmPrices` (on): off = TSM is not asked. Its Options box (133h), and the marks in the tables
+    - h. (Replaced by 143c: `settings.tsmData`.) `settings.tsmPrices` (on): off = TSM is not asked. Its Options box (133h), and the marks in the tables
        (`ns.PriceMark(ns.PriceInfo(id))` before the price, `ns.PriceAgeText` in the age cell, `ns.PriceNote` on the
        row's hover), are wired at the merge: the window files are not in this branch. `spec/prices_spec.lua` (the
        scans of 2026-11-28 as fixtures: game prices only).
@@ -2326,7 +2328,7 @@ kind from all bands (118).
     user, 2026-11-28: "I wanna make requests the same way they do, theirs actually work, ours is just shit"; first,
     "I was searching with 0% return and I got some results at 16 and 17, now I switched it to 15% and I get 0
     results, explain"). His log of 20:20–21:01:
-    min return 0 % filled the Gear list (633 deals); 20 % at 20:56:58 deleted all 633 ("left out, they are over their
+    min return 0 % filled the Scan List (633 deals); 20 % at 20:56:58 deleted all 633 ("left out, they are over their
     buy limit now"), the 16–17 % ones too; 15 % at 21:01:10 brought nothing back: the deleted auctions were gone,
     `seen` was wiped but a key is searched only when a look reaches it, and from 20:58:55 every Live round sat on one
     look that got no page ("1 looks of 16 targets, 0 pages, 40.1s (took over 40s, ended)", rounds 258 and 259; the
@@ -2339,7 +2341,7 @@ kind from all bands (118).
     `.agents/handoff/brief-requests.md`.
     - a. Hidden, not deleted (`Scanner.Refilter`, on `SALVAGER_SETTINGS`: min profit, min return, max price, bands,
        qualities, gear type, the Arcane Salvager box, limit overrides, the item-level filter). `Scanner.deals` holds
-       only the deals the filter shows now (every reader, the Gear list, Gear Details, Buy Top, takes that list, so
+       only the deals the filter shows now (every reader, the Scan List, Gear Details, Buy Top, takes that list, so
        the windows did not change); the others move to `Scanner.hidden` with their numbers (`d.hidden`), kept 15 min
        from their search (`HIDDEN_KEEP`). A looser filter shows a hidden deal again at once when its search is current
        (no browse since, 105a); a stale one is searched first (c), then shown. A search answered after a settings
@@ -2391,7 +2393,7 @@ kind from all bands (118).
        "requests: browse 4 sent, 4 answered; search 10 sent, ..." (and as fields), and closing the auction house logs
        the session's counts.
     - g. Deals waiting, no new looks (FFA's find life): a Live round that found new deals (shown now, not when it
-       started) holds the next look while the Gear list shows deals, for the find life (`settings.findLife`, 30 s;
+       started) holds the next look while the Scan List shows deals, for the find life (`settings.findLife`, 30 s;
        `Live.Waiting`); no look and no search goes out then, so their searches stay current and a click buys at once.
        The status says "Live: 12 deals waiting, next look in 24 s" (live, twice a second). When the list is empty
        (bought) the plain rest starts from then. A settings change still starts a round at once. Where the mouse is
@@ -2639,7 +2641,7 @@ kind from all bands (118).
     - d. Options, Scanning: "Play, Live: deals wait before the next look (seconds)" (`findLife`, 10 to 120 s by 5,
        default 30 in DEFAULTS; Live.lua read 30 when it was nil). `spec/options_spec.lua`.
     - e. The Log's load line as a sentence: "Salvager <version> loaded; buys count the Arcane Salvager: yes." (UI.md
-       Tables 18). `ns.LoseText` stays (the Gear list and Gear Details use it). `spec/loadline_spec.lua`.
+       Tables 18). `ns.LoseText` stays (the Scan List and Gear Details use it). `spec/loadline_spec.lua`.
     - f. Depth, Camp, Fault and TsmGear use no game API (TsmGear gets TSM's API passed in): pure modules.
     - g. 2026-11-29 (0.4.14; the real client's self-check in the user's saved data of 04:45, which the stand-in and
        the sim missed): "materials/materials cut text: Material", "... cut text: Price: the average of the cheapest
@@ -2673,3 +2675,41 @@ kind from all bands (118).
     - k. 2026-11-29 (0.4.16, the client's self-check at 06:29: "auction/sell cut text: Better: combine 3 into 1
        Greater Nether "): the Sell tab's form lines and its convert hint get the height of their wrapped lines (as
        the Buy tab's form); the client kept the hint one line high and cut it. `spec/converthint_spec.lua`.
+143. **Mini panel order, Options tabs Macros and Integrations, TSM data, renames, the game clock, one date format**
+    (the user's requests of 2026-11-29, stream E, branch r1129-options).
+    - a. Mini panel (`MiniPanel.lua`): left Scan, Materials, Salvager, Ledger; right Charts, Reports, Log, Options;
+       Disenchant across both. "Scan" is the old "Salvager" button (the main window, `ns.UI.Show`); the main window's
+       title is "Salvager Scan". "Salvager" toggles the main window's Arcane Salvager tab in its own window (its
+       pop-out, `ns.UI.pops` "salvager", `SalvagerSalvagerPopOut`), as Materials does with its tab. Limits has no
+       button (the user's list has none): `/salv limits`, and the window is restored as before. The auction house
+       button keeps "Salvager" (it names the addon on another window). The pop-outs keep "Salvager – <Tab>".
+    - b. Options tabs (`Options.TABS`): Scanning, Buying, Disenchant, Windows, Macros (Create the macros again),
+       Integrations, Data: seven, an exception to UI.md Controls 9 by the user's request. `page:Heading(text, true)`
+       gives a heading a status text at its right, measured with it.
+    - c. Integrations: heading "TradeSkillMaster" with "Loaded" (green) or "Not loaded" (red), from `TSM_API`
+       (`Options.TsmLoaded`), read each time the Options draw. One row, "Material prices from TSM" (one-choice
+       dropdown, `settings.tsmData`, `Options.TSM_DATA`): "none" No data (TSM not asked, gear hints of 140 off too);
+       "missing" Only missing data (default; what `tsmPrices` on did: a price missing or older than a day takes TSM's
+       lowest value, "TSM"; a price over 1.5 × TSM's market value counts as wrong and takes it, "~"); "all" All data
+       (override Salvager data): every material price TSM has is TSM's lowest value (src "tsm", mark "TSM", its note
+       says the options take all data), ours only where TSM has none. Off with "TradeSkillMaster is not loaded."
+       without TSM. Migration once at load (`ns.MigrateSettings`, before the defaults): `tsmPrices` false → "none",
+       else "missing"; `tsmPrices` and `tsmRealm` removed; logged INFO `options`.
+    - d. No "TSM prices from": `ns.TsmKind()` is "realm" while TSM is on; `Tsm.Reference` and `Tsm.Fill` fall back to
+       the region's values. `Tsm.Choose`, `Tsm.Gap` and the DBAlt sources are gone (fewer TSM calls).
+    - e. Renames in the UI, help and docs (no saved key changes): "Starting chance" → "Starting odds"
+       (`salvagerChance`); "Gear list" → "Scan List" (texts the player reads; code comments in other files left).
+    - f. Times shown in (`Options.TIME_ZONES`): "clock" Follow clock settings (default), "local", "server". "clock"
+       reads the game clock's CVars each time a time is drawn, as the game's own clock does (wow-ui-source `forever`,
+       `Blizzard_FrameXMLUtil/GameTimeUtil.lua`, `Blizzard_TimeManager`): `GetCVarBool("timeMgrUseLocalTime")`
+       (local, else the realm's time, 110c) and `GetCVarBool("timeMgrUseMilitaryTime")` (24 hours, else 12: "2:05
+       PM"). 12 hours only under "clock". No `GetCVarBool`: local, 24 hours. Migration once (`settings.timeClock`):
+       "local", the old default, → "clock"; "server" stays. `ns.TimesNote` adds "as the game clock shows".
+    - g. One date format (the user: "Dates everywhere are YYYY-MM-DD"): `Util.FormatDate(t)` → "2026-11-29" on the
+       Times option's clock (`Util.ClockOffset`, `Util.Clock12`, set by Core; pure modules in the tests: local, 24 h);
+       `Util.FormatTime(t, seconds)` (= `ns.Clock`) and `Util.FormatDateTime(t, seconds)`. Every shown date uses them:
+       the Ledger's times and day headings (no weekday now), the Log's lines, day headings and hover, the Reports'
+       times and session names, the charts' ends and hover, backups, chat lines. `ns.Date` stays for counting (hour
+       of day, day keys). `spec/times_spec.lua` fails on any other `Date("<format>")` in the addon. The stand-in
+       (`spec/wow.lua`) sets the clock CVars to local, 24 hours. Not changed: the "Highest at" hour windows
+       ("18:00-21:00", History.lua) stay 24 hours.

@@ -666,7 +666,7 @@ describe("The Live scan", function()
         local L = limit(30)
         for i = 1, 4 do add(500000 + i, 28, math.floor(L / 2) + i) end   -- best margin first: 1, 2, 3, 4
         ns.db.settings.maxChecks = 2
-        ns.db.settings.tsmPrices = true
+        ns.db.settings.tsmData = "missing"
         _G.TSM_API = withTsm and { GetCustomPriceValue = function(source, itemString)
             local id = tonumber(itemString:match("^i:(%d+)$"))
             if source == "DBMarket" and (id == 500001 or id == 500002) then return L * 10 end

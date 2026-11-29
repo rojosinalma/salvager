@@ -2346,7 +2346,7 @@ describe("Salvager Buy Top", function()
         assert.are.equal(0, #ns.Scanner.deals)
         ns.UI.Refresh()
         assert.is_false(ns.UI.buyTop:IsEnabled())
-        assert.is_truthy(reason():find("Gear list is empty", 1, true))
+        assert.is_truthy(reason():find("Scan List is empty", 1, true))
         wow.fire(ns, "AUCTION_HOUSE_CLOSED")
         assert.is_false(ns.UI.buyTop:IsEnabled())
         assert.is_truthy(reason():find("Open the auction house first", 1, true))
@@ -3016,7 +3016,7 @@ describe("Sessions and the statement in a simulated client", function()
         end
         -- The heading says what it is, for which character and which time.
         assert.are.equal("Gold statement of Tester-Realm", rows[1].cells[1])
-        assert.is_truthy(rows[2].cells[1]:find("This session: %d%d%-%d%d %d%d:%d%d to now %(%d+ min%)"), rows[2].cells[1])
+        assert.is_truthy(rows[2].cells[1]:find("This session: %d%d%d%d%-%d%d%-%d%d %d%d:%d%d to now %(%d+ min%)"), rows[2].cells[1])
         -- A statement: the amount column as wide as its widest text (the stand-in measures 6 px a character) and
         -- flush with the table's right edge; the label column takes the rest.
         local real = ns.Widgets.TextWidth
@@ -3102,7 +3102,7 @@ describe("Sessions and the statement in a simulated client", function()
         -- No Sessions subtab: the Gold view has Statement and All gold changes; a session is a choice of the period.
         for _, fr in ipairs(env.frames) do assert.are_not.equal("Sessions", rawget(fr, "text")) end
         local name = ns.Reports.SessionName(ns.db.sessions.list[1])
-        assert.is_truthy(name:match("^%d%d%-%d%d %d%d:%d%d, %d+ min$"), name)
+        assert.is_truthy(name:match("^%d%d%d%d%-%d%d%-%d%d %d%d:%d%d, %d+ min$"), name)
         local keys = {}
         for _, o in ipairs(ns.Reports.PeriodOptions()) do keys[#keys + 1] = o[1] end
         assert.are.same({ "session", "s:1700000000", "24h", "7d", "30d", "all" }, keys)
@@ -3545,7 +3545,7 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", 301)
         g.Refresh()
         assert.are.equal(301, g.deal.auctionID)
-        assert.is_truthy(g.BuyReason(nil):find("no longer in the Gear list", 1, true))
+        assert.is_truthy(g.BuyReason(nil):find("no longer in the Scan List", 1, true))
         assert.is_false(g.buyButton:IsEnabled())
         local names = {}
         for _, n in ipairs(_G.UISpecialFrames) do names[n] = true end

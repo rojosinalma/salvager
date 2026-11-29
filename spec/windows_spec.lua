@@ -53,11 +53,11 @@ describe("Salvager windows (0.3.137)", function()
         assert.is_true(panel:IsShown())
         env.shift = nil
         assert.is_falsy(_G.SalvagerFrame and _G.SalvagerFrame:IsShown())
-        for _, name in ipairs({ "Ledger", "Reports", "Charts", "Materials", "Log", "Limits", "Salvager" }) do
+        for _, name in ipairs({ "Ledger", "Reports", "Charts", "Materials", "Log", "Salvager", "Scan" }) do
             ns.MiniPanel.buttons[name]:Click()
         end
         for _, global in ipairs({ "SalvagerLedgerFrame", "SalvagerReportsFrame", "SalvagerMarketFrame", "SalvagerMaterialsFrame",
-            "SalvagerLogFrame", "SalvagerLimitsFrame" }) do
+            "SalvagerLogFrame", "SalvagerSalvagerPopOut" }) do
             local win = _G[global]
             assert.is_true(win:IsShown(), global)
             assert.are.equal("panel", rawget(win, "owner"), global)

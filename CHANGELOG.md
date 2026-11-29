@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+A /reload is enough for this update.
+
+- Mini panel: Scan, Materials, Salvager, Ledger at the left; Charts, Reports, Log, Options at the right; Disenchant
+  under them. Scan opens the main window (now titled Salvager Scan); Salvager opens the Arcane Salvager tab in its
+  own window. Limits has no button any more: type /salv limits.
+- Options: two new tabs, Macros and Integrations. Integrations holds the TradeSkillMaster setting, with "Loaded"
+  (green) or "Not loaded" (red) next to its heading.
+- "Material prices from TSM" replaces "Check and fill material prices with TSM": No data, Only missing data (the
+  default, as before), or All data (override Salvager data). Your old choice carries over.
+- "TSM prices from" is gone: TSM's values are always your own realm's (the region's where your realm has none).
+- "Starting chance" is now "Starting odds", and the "Gear list" is the "Scan List".
+- Times shown in: a new choice, Follow clock settings (the default): the game clock's local or server time and its
+  12 or 24 hours. If you had Local time (the old default), it moves to this once; Server time stays.
+- Every date reads YYYY-MM-DD, everywhere (log, ledger, reports, charts, backups).
+
 ## Salvager 0.4.16
 
 A /reload is enough for this update.

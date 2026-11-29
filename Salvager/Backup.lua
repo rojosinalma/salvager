@@ -40,7 +40,7 @@ function Backup.Restore()
     if not b then return false end
     local list = store()
     table.remove(list)
-    Backup.Save("before restoring the backup of " .. ns.Date("%m-%d %H:%M", b.t))
+    Backup.Save("before restoring the backup of " .. ns.Util.FormatDateTime(b.t))
     ns.db.ledger = Ledger.Init(Util.Copy(b.ledger))
     -- A copy from before 0.3.120 has its costs shared per band once (what it replaces is kept above).
     if Ledger.NeedsRecost(ns.db.ledger) then
@@ -49,8 +49,8 @@ function Backup.Restore()
             .. "again)", n, sold), { disenchants = n, sales = sold })
     end
     Ledger.OpenBooks(ns.db.ledger)
-    ns.Log("INFO", "ledger", "backup: the ledger of " .. ns.Date("%m-%d %H:%M", b.t) .. " restored", { backup = b.t })
-    ns.Print("the ledger of %s is back", ns.Date("%m-%d %H:%M", b.t))
+    ns.Log("INFO", "ledger", "backup: the ledger of " .. ns.Util.FormatDateTime(b.t) .. " restored", { backup = b.t })
+    ns.Print("the ledger of %s is back", ns.Util.FormatDateTime(b.t))
     ns.Fire("SALVAGER_LEDGER")
     return true
 end
@@ -101,5 +101,5 @@ StaticPopupDialogs["SALVAGER_RESTORE_LEDGER"] = {
 function Backup.AskRestore()
     local b = Backup.Last()
     if not b then ns.Print("there is no backup yet") return end
-    StaticPopup_Show("SALVAGER_RESTORE_LEDGER", ns.Date("%Y-%m-%d %H:%M", b.t) .. " (" .. tostring(b.reason) .. ")")
+    StaticPopup_Show("SALVAGER_RESTORE_LEDGER", ns.Util.FormatDateTime(b.t) .. " (" .. tostring(b.reason) .. ")")
 end

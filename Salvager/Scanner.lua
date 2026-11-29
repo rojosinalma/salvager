@@ -574,7 +574,7 @@ function Scanner.Scan(clear)
     -- asked for; another one runs when it is done.
     if Scanner.state ~= "idle" then
         if Scanner.state == "browsing" or Scanner.state == "checking" then
-            ns.Print("the gear scan is running already: its deals come into the Gear list")
+            ns.Print("the gear scan is running already: its deals come into the Scan List")
             ns.Log("INFO", "ui", "Scan once: Gear clicked while the gear scan runs: that scan goes on", { action = "gear" })
             return
         end

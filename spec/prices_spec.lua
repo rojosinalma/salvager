@@ -60,7 +60,7 @@ describe("Material price sanity", function()
     before_each(function()
         ns.Tsm.Clear()
         _G.TSM_API = nil
-        ns.db.settings.tsmPrices, ns.db.settings.tsmRealm = true, "auto"
+        ns.db.settings.tsmData = "missing"
         for _, m in ipairs(ns.Data.MATERIALS) do ns.db.prices[m.id], ns.db.history[m.id] = nil, nil end
     end)
 
@@ -182,7 +182,8 @@ describe("Material price sanity", function()
             function()
             local api = fakeTsm({ DBMinBuyout = { ["i:11084"] = 3197 }, DBMarket = { ["i:11084"] = 3998 },
                 DBRegionMarketAvg = { ["i:11084"] = 5792 }, DBAltMarket = { ["i:11084"] = 5659 } })
-            assert.are.same({ min = 3197, market = 3998, region = 5792, altMarket = 5659 }, Tsm.Values(api, LGS, 100))
+            -- (TSM's other realm, the DBAlt sources, is not read: your realm only, SDD 134d.)
+            assert.are.same({ min = 3197, market = 3998, region = 5792 }, Tsm.Values(api, LGS, 100))
             local calls = api.calls
             Tsm.Values(api, LGS, 200)
             assert.are.equal(calls, api.calls)                -- cached
@@ -201,38 +202,12 @@ describe("Material price sanity", function()
         end)
 
         it("guards with the kind's market value, else the region's, and fills with the kind's lowest value", function()
-            local v = { min = 3197, recent = 3797, market = 3998, altMin = 5000, altRecent = 5366, altMarket = 5659,
-                region = 5792 }
+            local v = { min = 3197, recent = 3797, market = 3998, region = 5792 }
             assert.are.same({ 3998, true, 3998, "realm" }, { Tsm.Guard(6248, v, "realm") })
-            assert.are.same({ 6248, false, 5659, "alt" }, { Tsm.Guard(6248, v, "alt") })
             assert.are.same({ 5792, true, 5792, "region" }, { Tsm.Guard(9833, { region = 5792 }, "realm") })
             assert.are.same({ 3197, "realm" }, { Tsm.Fill(v, "realm") })
-            assert.are.same({ 5000, "alt" }, { Tsm.Fill(v, "alt") })
             assert.are.same({ 5792, "region" }, { Tsm.Fill(v, "region") })
             assert.are.same({ 5792, "region" }, { Tsm.Fill({ region = 5792 }, "realm") })
-        end)
-
-        it("chooses your realm when TSM has it, else the source closest to your last scans; a setting is kept",
-            function()
-            local function sample(realm, alt, region)
-                local out = {}
-                for id, ours in pairs({ [DUST] = 437, [LGS] = 4900, [SRS] = 8699 }) do
-                    local v = {}
-                    if realm then v.min, v.recent, v.market = realm[id][1], realm[id][2], realm[id][3] end
-                    if alt then v.altMin, v.altRecent, v.altMarket = alt[id][1], alt[id][2], alt[id][3] end
-                    if region then v.region = region[id] end
-                    out[#out + 1] = { ours = ours, v = v }
-                end
-                return out
-            end
-            assert.are.equal("realm", (Tsm.Choose("auto", sample(PVP, NORMAL, REGION))))
-            -- No realm data: Normal-Horde as the alt realm lies 15 % off (median), the region 18 %.
-            local kind, why = Tsm.Choose("auto", sample(nil, NORMAL, REGION))
-            assert.are.equal("alt", kind)
-            assert.truthy(why:find("15%", 1, true))
-            assert.are.equal("region", (Tsm.Choose("auto", sample(nil, nil, REGION))))
-            assert.are.equal("region", (Tsm.Choose("region", sample(PVP, NORMAL, REGION))))
-            assert.is_nil((Tsm.Choose("auto", {})))
         end)
 
         it("notes the age of TSM's data from the AppHelper's calls, and TSM still gets each call", function()
@@ -263,7 +238,7 @@ describe("Material price sanity", function()
             assert.are.same({ 3998, "guard", 6239, 3998, "realm" }, { info.p, info.src, info.ours, info.tsm, info.tsmKind })
             assert.are.equal(string.format("TSM's market value %s, yours %s: the lower is used", ns.Money(3998),
                 ns.Money(6239)), ns.PriceNote(info))
-            ns.db.settings.tsmPrices = false
+            ns.db.settings.tsmData = "none"
             assert.are.equal(6239, ns.PriceOf(LGS))
         end)
 
@@ -290,17 +265,34 @@ describe("Material price sanity", function()
             assert.are.same({ 573, "pair", "~" }, { info.p, info.src, ns.PriceMark(info) })
         end)
 
-        it("takes the values the tsmRealm setting names, and logs the source chosen", function()
+        it("reads your realm's values only; All data takes TSM's value over a fresh price of ours", function()
             ns.db.prices[LGS] = { p = 6248, units = 20, t = env.clock }
             _G.TSM_API = tsmWith(PVP, NORMAL, REGION)
-            assert.are.equal(6248, ns.PriceOf(LGS))           -- auto: your realm (PvP-Horde 56.59s)
-            assert.truthy(logged("TSM prices: your realm's values"))
-            ns.db.settings.tsmRealm = "alt"
-            assert.are.equal(3998, ns.PriceOf(LGS))           -- Normal-Horde as TSM's other realm
-            assert.are.equal("alt", ns.PriceInfo(LGS).tsmKind)
-            assert.truthy(ns.PriceNote(ns.PriceInfo(LGS)):find("TSM's other realm's market value", 1, true))
-            ns.db.settings.tsmRealm = "region"
-            assert.are.equal(6248, ns.PriceOf(LGS))           -- 1.5 x 57.92s is over it
+            assert.are.equal(6248, ns.PriceOf(LGS))           -- your realm (PvP-Horde 56.59s): under 1.5 x it
+            assert.are.equal("realm", ns.TsmKind())
+            ns.db.settings.tsmData = "all"
+            local info = ns.PriceInfo(LGS)
+            assert.are.same({ "tsm", "realm", "TSM" }, { info.src, info.tsmKind, ns.PriceMark(info) })
+            assert.are.equal(math.min(PVP[LGS][1], PVP[LGS][2], PVP[LGS][3]), info.p)   -- TSM's lowest value
+            assert.truthy(ns.PriceNote(info):find("take all data from TSM", 1, true))
+            ns.db.settings.tsmData = "none"
+            assert.are.equal(6248, ns.PriceOf(LGS))
+            assert.is_nil(ns.TsmKind())
+            ns.db.settings.tsmData = "missing"
+        end)
+
+        it("moves the old settings once: check and fill off -> No data, on -> Only missing data", function()
+            local s = { tsmPrices = false, tsmRealm = "alt" }
+            local lines = ns.MigrateSettings(s)
+            assert.are.same({ "none", nil, nil }, { s.tsmData, s.tsmPrices, s.tsmRealm })
+            assert.truthy(lines[1][1]:find("TSM data: none", 1, true))
+            s = { tsmPrices = true, tsmRealm = "region" }
+            ns.MigrateSettings(s)
+            assert.are.equal("missing", s.tsmData)
+            s = { tsmData = "all", tsmPrices = false }
+            ns.MigrateSettings(s)
+            assert.are.equal("all", s.tsmData)                -- (moved already: kept)
+            assert.is_nil(s.tsmPrices)
         end)
 
         it("logs the guard at the scan", function()

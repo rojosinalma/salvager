@@ -1,10 +1,10 @@
 -- Salvager: the mini panel (UI.md Layout 5, Controls 13). A small window of buttons, one per Salvager window, in two
--- columns: Salvager, Ledger, Materials, Limits at the left; Reports, Charts, Log, Options at the right; Disenchant
--- across both under them (SDD 108d, 114, 127). It is where the other windows open from (the main window's footer has
--- no window buttons since 0.4.0): always on, at the auction house and away from it, with the main window or without,
--- shown or hidden as the player left it (its X, Shift + left click on the minimap button), remembered across
--- sessions. The windows it opens stay on their own: closing the main window does not close them. Escape leaves it:
--- it is a launcher, like the minimap button.
+-- columns: Scan, Materials, Salvager, Ledger at the left; Charts, Reports, Log, Options at the right; Disenchant
+-- across both under them (SDD 108d, 114, 127; the order of the user, 2026-11-29). It is where the other windows open
+-- from (the main window's footer has no window buttons since 0.4.0): always on, at the auction house and away from
+-- it, with the main window or without, shown or hidden as the player left it (its X, Shift + left click on the
+-- minimap button), remembered across sessions. The windows it opens stay on their own: closing the main window does
+-- not close them. Escape leaves it: it is a launcher, like the minimap button.
 local _, ns = ...
 
 local W = ns.Widgets
@@ -18,23 +18,30 @@ local function materials()
     if ns.Materials.IsPoppedOut() then ns.Materials.PutBack() else ns.Materials.PopOut() end
 end
 
+-- The main window's Arcane Salvager tab in a window of its own (its pop-out, SDD 138), or back.
+local function salvager()
+    local pops = ns.UI.pops
+    if pops.IsOut("salvager") then pops.PutBack("salvager", true) else pops.PopOut("salvager") end
+end
+
 -- The buttons: label, what a click does, the window it opens (its owner is "panel"), and the help. In rows of two
 -- (left, right); a row of one is as wide as both.
 local ROWS = {
-    { { "Salvager", function() ns.UI.Show() end, nil, "Opens the main window: at the auction house the Gear and "
-        .. "Materials tabs with the scans; elsewhere what it can show (the lists of the last scan, your settings)." },
-      { "Reports", function() ns.Reports.Toggle() end, "SalvagerReportsFrame", "Opens or closes the reports: your "
-        .. "gold, the profit of your gear, your materials, your competitors and the odds (on the tab you saw last)." } },
-    { { "Ledger", function() ns.LedgerWindow.Toggle() end, "SalvagerLedgerFrame", "Opens or closes the ledger: your "
-        .. "sales, purchases and competition, and the accuracy of the forecasts." },
+    { { "Scan", function() ns.UI.Show() end, nil, "Opens the main window, Salvager Scan: at the auction house the "
+        .. "Gear and Materials tabs with the scans; elsewhere what it can show (the lists of the last scan, your "
+        .. "settings)." },
       { "Charts", function() ns.Market.Toggle() end, "SalvagerMarketFrame", "Opens or closes the charts: the price of "
         .. "each material over time, from your scans, your profit by day, the bands and the time of day." } },
     { { "Materials", materials, "SalvagerMaterialsFrame", "Opens or closes the materials list in a window of its own: "
         .. "price, stock, average cost, break-even, and Post." },
+      { "Reports", function() ns.Reports.Toggle() end, "SalvagerReportsFrame", "Opens or closes the reports: your "
+        .. "gold, the profit of your gear, your materials, your competitors and the odds (on the tab you saw last)." } },
+    { { "Salvager", salvager, "SalvagerSalvagerPopOut", "Opens or closes the Arcane Salvager tab in a window of its "
+        .. "own: the prices of the craft's items and what one craft costs and gives." },
       { "Log", function() ns.LogWindow.Toggle() end, "SalvagerLogFrame", "Opens or closes the log: what the addon "
         .. "did, and any error." } },
-    { { "Limits", function() ns.LimitsWindow.Toggle() end, "SalvagerLimitsFrame", "Opens or closes the buy limits: "
-        .. "the most the addon lets you pay per item level band, for armor and for weapons. You can set your own." },
+    { { "Ledger", function() ns.LedgerWindow.Toggle() end, "SalvagerLedgerFrame", "Opens or closes the ledger: your "
+        .. "sales, purchases and competition, and the accuracy of the forecasts." },
       { "Options", function() ns.Options.Open() end, nil, "Opens the addon's options." } },
     { { "Disenchant", function() ns.DisenchantPanel.Toggle() end, "SalvagerDisenchantFrame", "Opens or closes the "
         .. "Disenchant panel: the gear of your purchases in your bags, and a button that disenchants the next piece." } },
