@@ -2025,11 +2025,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-<<<<<<< HEAD
-      "specs": 627
-=======
       "specs": 593
->>>>>>> 1f8e7ac
     }
   }
 }
