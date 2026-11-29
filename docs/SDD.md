@@ -2082,13 +2082,16 @@ kind from all bands (118).
        for Runed Golden Rod with the reason (`Auction.ButtonState`). `spec/ahbutton_spec.lua`.
        2026-11-29 (0.4.14, the user: "Replace the AH button with buy or sell correspondingly", then "In materials the
        default tab that opens in the window is sell, in arcane salvager is buy"): the place decides, not the bags. The
-       Materials tab and window say "Sell" and open the Sell tab (with none held too: Post is off there with its
-       reason); the Arcane Salvager tab says "Buy" and opens Buy (`ns.Auction.Open(id, "sell"|"buy")`,
+       Materials tab and window say "Sell" and open the Sell tab; the Arcane Salvager tab says "Buy" and opens Buy (`ns.Auction.Open(id, "sell"|"buy")`,
        `Materials.AhState(id, tab)`, the text is the tab that opens). The tooltip names the tab and says how many you
        hold. "..." while the price loads, with its reason; Runed Golden Rod reads "Bound", off with "binds when picked
        up" (no action word on a button that can never act). The column title is "Auction" (`Materials.ACTION_TITLE`):
        UI.md Words 3 wants a noun that says what the column holds, no verb; it does not sort (Tables 10).
        `spec/ahbutton_spec.lua` (text and tab agree in each place, before and after the bags change).
+       2026-11-29, later (the user: "The button for sell should be disabled for materials we dont have and enabled
+       for the ones we do, like it used to be"): Sell is off with none in the bags, "You hold no <material>: nothing
+       to sell." (`Auction.ButtonState`), on with some; it follows the bags at the next refresh (BAG_UPDATE_DELAYED).
+       This replaces "with none held too" above. Buy (Arcane Salvager tab) is on whatever the bags hold.
     - h. Every cell of a last-scan table has its own colour code: the client's reused font string drew a plain cell in
        the colour of the text it had before (the grey empty note), so the first row read grey. Unknown seller grey,
        names and numbers white, You gold. `spec/scancolour_spec.lua` (the note first, then lines, and back).

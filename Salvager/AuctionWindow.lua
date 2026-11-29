@@ -103,7 +103,8 @@ function Auction.Frame()
 end
 
 --- The Sell or Buy button of a row: the Materials tab and window open the Sell tab, the Arcane Salvager tab the Buy
---- tab (the user, 2026-11-29: by the place, not by the bags). On where the auction house sells the item.
+--- tab (the user, 2026-11-29: by the place, not by the bags). On where the auction house sells the item; Sell only
+--- with some in the bags.
 --- @return boolean enabled, string tooltip (which tab it opens), string|nil reason (off)
 function Auction.ButtonState(itemID, tab)
     if not Auction.Is(itemID) then
@@ -113,6 +114,10 @@ function Auction.ButtonState(itemID, tab)
     local bags = ns.Post.BagCount(itemID)
     local held = bags > 0 and string.format("You hold %d.", bags) or "You hold none."
     if tab == "sell" then
+        -- Off with none in the bags (the user, 2026-11-29: "like it used to be", the Post button before 0.4.7).
+        if bags == 0 then
+            return false, nil, string.format("You hold no %s: nothing to sell.", ns.MaterialName(itemID))
+        end
         return true, "Opens the Salvager Auction window on its Sell tab. " .. held .. " Its Buy tab buys more."
     end
     return true, "Opens the Salvager Auction window on its Buy tab. " .. held .. " Its Sell tab posts what you hold."

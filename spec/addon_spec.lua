@@ -1791,16 +1791,16 @@ describe("Salvager posting", function()
         assert.are.equal("Sell", posted.text)
         assert.is_true(posted.enabled)
         assert.is_truthy(posted.tip:find("on its Sell tab", 1, true))
-        -- A material you have none of: its button says Sell too and opens the Sell tab (the place decides, 0.4.14).
+        -- A material you have none of: its Sell is off, with the reason (0.4.14, "like it used to be").
         local none
         for _, fr in ipairs(env.frames) do
             local data = rawget(fr, "data")
             if data and data.itemID == 11137 and data.action then none = data.action end
         end
         assert.is_table(none)
-        assert.is_true(none.enabled)
+        assert.is_false(none.enabled)
         assert.are.equal("Sell", none.text)
-        assert.is_truthy(none.tip:find("on its Sell tab", 1, true))
+        assert.is_truthy(none.reason:find("nothing to sell", 1, true))
         _G.SalvagerMaterialsFrame:Hide()                   -- closed with its X
         _G.SalvagerMaterialsFrame.scripts.OnHide()
         assert.is_false(ns.Materials.IsPoppedOut())

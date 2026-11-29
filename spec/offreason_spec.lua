@@ -12,6 +12,9 @@ describe("Off controls say why (BUG-08, SDD 139e)", function()
         wow.fire(ns, "ADDON_LOADED", "Salvager")
         D = ns.Data
         ns.db.settings.materialsDataOnly = false
+        -- (Soul Dust in the bags: its Sell is on, and "..." while its price loads; the other materials' Sell is off.)
+        env.bags[D.DUST.soul] = 3
+        env.bagSlots = { [2] = D.DUST.soul }
     end)
 
     local function tabClick(name)
@@ -94,6 +97,13 @@ describe("Off controls say why (BUG-08, SDD 139e)", function()
         assert.is_false(on)
         assert.are.equal("Buy", text)
         assert.truthy(reason:find("not sold at the auction house", 1, true))
+        -- None in the bags: Sell off with its own reason, also while a price loads (Buy stays on).
+        ns.Post.loading[D.DUST.vision] = true
+        on, text, _, reason = ns.Materials.AhState(D.DUST.vision, "sell")
+        assert.are.same({ false, "Sell" }, { on, text })
+        assert.are.equal("You hold no Vision Dust: nothing to sell.", reason)
+        ns.Post.loading[D.DUST.vision] = nil
+        assert.is_true((ns.Materials.AhState(D.DUST.vision, "buy")))
     end)
 
     it("the Materials window's \"...\" says why on hover (a table row's action, SDD 142a)", function()

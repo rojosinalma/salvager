@@ -67,7 +67,7 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    Disenchant button). Drag them from `/macro` to your bars or bind them to keys; Options, Buying, "Create the macros again",
    makes a deleted one again and gives the macros their icons back if they have none.
 6. **Materials** shows price, stock, average cost and break-even. **Sell** (the last column of the Materials tab and
-   the Materials window) opens the **Salvager Auction** window on its **Sell** tab (it posts at 1 copper under the
+   the Materials window; off for a material you hold none of) opens the **Salvager Auction** window on its **Sell** tab (it posts at 1 copper under the
    lowest listing; a warning sign shows when that is below your break-even); **Buy** in the Arcane Salvager tab opens
    it on **Buy**. Its **Buy** tab buys the cheapest units of the item at the price lines of the last scan (price,
    your units, units, units up to here): it starts at 1, type how many or click a price line, one click on "Buy
