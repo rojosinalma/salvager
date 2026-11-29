@@ -694,6 +694,37 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         assert.is_true(#bottom >= 3)
         assert.is_true(ns.DisenchantPanel.lootNote:IsShown())
     end)
+    it("draws the Disenchant panel with a group closed at both sizes: nothing cut, the self-check silent", function()
+        local P, W = ns.DisenchantPanel, ns.Widgets
+        P.Show()
+        local win = _G.SalvagerDisenchantFrame
+        local _, _, pieces = P.Rows()
+        local name = P.NameOf(pieces[#pieces])
+        ns.GroupState("disenchant.bags")[name] = true
+        local out = {}
+        for _, size in ipairs({ "smallest", "default" }) do
+            for k in pairs(W.layoutLogged) do W.layoutLogged[k] = nil end
+            for k in pairs(W.cutChecked) do W.cutChecked[k] = nil end
+            local before = #ns.db.log
+            if size == "smallest" then smallest(win) else default(win) end
+            P.Refresh()
+            local heads, shut = 0, 0
+            for _, r in ipairs((P.Rows())) do
+                if r.group then heads, shut = heads + 1, shut + (r.open == false and 1 or 0) end
+            end
+            assert.is_true(heads >= 2 and shut == 1)
+            local where = "SalvagerDisenchantFrame grouped " .. size
+            problems(win, where, out, size == "default")
+            for _, t in ipairs(W.CutTexts(win)) do out[#out + 1] = where .. " cut: " .. t end
+            for i = before + 1, #ns.db.log do
+                local line = ns.LogText(ns.db.log[i])
+                if line:find("layout: ", 1, true) then out[#out + 1] = where .. " self-check: " .. line end
+            end
+        end
+        ns.GroupState("disenchant.bags")[name] = nil
+        P.Refresh()
+        assert.are.equal("", table.concat(out, "\n"))
+    end)
     it("shows the columns a table leaves out for want of room unticked in its chooser, and fits them where it can", function()
         local W = ns.Widgets
         local parent = CreateFrame("Frame", nil, UIParent)

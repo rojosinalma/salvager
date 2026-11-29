@@ -737,6 +737,25 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         lookAt("panel empty")
         env.bagItems = bags
         wow.fire(ns, "BAG_UPDATE_DELAYED")
+        -- The Disenchant panel with pieces of two names, one group closed (the sim's pictures of 0.4.16).
+        local grouped = {}
+        for k, v in pairs(bags) do grouped[k] = v end
+        grouped["3:13"], grouped["3:14"] = bags["4:9"], bags["4:10"]
+        env.bagItems = grouped
+        local held1, held2 = env.bags[bags["4:9"]], env.bags[bags["4:10"]]
+        env.bags[bags["4:9"]], env.bags[bags["4:10"]] = 2, 2
+        ns.GroupState("disenchant.bags")[NAMES[2]] = true
+        wow.fire(ns, "BAG_UPDATE_DELAYED")
+        local heads, shut = 0, 0
+        for _, r in ipairs((ns.DisenchantPanel.Rows())) do
+            if r.group then heads, shut = heads + 1, shut + (r.open == false and 1 or 0) end
+        end
+        assert.are.same({ 2, 1 }, { heads, shut })
+        lookAt("panel grouped")
+        ns.GroupState("disenchant.bags")[NAMES[2]] = nil
+        env.bags[bags["4:9"]], env.bags[bags["4:10"]] = held1, held2
+        env.bagItems = bags
+        wow.fire(ns, "BAG_UPDATE_DELAYED")
         wow.fire(ns, "AUCTION_HOUSE_SHOW")
         lookAt("open")
         assert.are.equal("", table.concat(found, "\n"))

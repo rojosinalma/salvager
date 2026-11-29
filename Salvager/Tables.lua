@@ -9,7 +9,9 @@ local FIRST_REASON = "The first column names the row: it always shows."
 local ACTION_REASON = "This column holds the rows' buttons: it always shows."
 Widgets.FIRST_COLUMN_REASON, Widgets.ACTION_COLUMN_REASON = FIRST_REASON, ACTION_REASON
 -- Why a column is unticked that the player did not hide: no room for it (the only sign of a column left out).
-Widgets.LEFT_OUT_REASON = "Left out: the window is as wide as the screen, and this column has no room. Hide another "
+-- (The window may be as wide as the screen, or the player made it narrower: UI.md Tables 2. Up to 0.4.16 it said
+-- "as wide as the screen" at a window's smallest size too.)
+Widgets.LEFT_OUT_REASON = "Left out: the window is too narrow for this column. Make the window wider, or hide another "
     .. "column to make room for it."
 
 --- The column's name in the chooser and in the saved choice: its title without a sort arrow (`col.key`).
@@ -197,7 +199,7 @@ function Widgets.ColumnChooser(parent, getColumns, changed)
         local out = {}
         for _, col in ipairs(cols or {}) do if col.leftOut then out[#out + 1] = col.key end end
         if #out > 0 then
-            GameTooltip:AddLine("Left out, the window is as wide as the screen: " .. table.concat(out, ", ") .. ".",
+            GameTooltip:AddLine("Left out, the window is too narrow: " .. table.concat(out, ", ") .. ".",
                 1, 0.3, 0.3, true)
         end
         GameTooltip:Show()
