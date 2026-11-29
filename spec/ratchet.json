@@ -1896,30 +1896,6 @@
       "overlap": 0,
       "width": 1403
     },
-    "reports/Gear/default": {
-      "cut": 0,
-      "gap": 17,
-      "overlap": 0,
-      "width": 945
-    },
-    "reports/Gear/smallest": {
-      "cut": 0,
-      "gap": 17,
-      "overlap": 0,
-      "width": 840
-    },
-    "reports/Gold/All gold changes/default": {
-      "cut": 0,
-      "gap": 16,
-      "overlap": 0,
-      "width": 481
-    },
-    "reports/Gold/All gold changes/smallest": {
-      "cut": 0,
-      "gap": 16,
-      "overlap": 0,
-      "width": 481
-    },
     "reports/Gold/All/default": {
       "cut": 0,
       "gap": 16,
