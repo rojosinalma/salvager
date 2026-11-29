@@ -1,5 +1,20 @@
 # Changelog
 
+## Salvager 0.4.24
+
+Restart the game for this update: it adds a file (a /reload does not load it).
+
+- Reports (Period), Ledger, Sales, History (Period) and Charts (Time) have a calendar in their list. All time is
+  first, then the presets, then the month. A gold number on a day is how many sessions (Reports, Ledger) or material
+  scans (Charts) it has.
+- Click a day with one entry to pick that day. A day with more opens its entries at the right: Whole day, or one
+  session or scan.
+- Tick "Range (from - to)", then click the first and the last day to pick the days between them.
+- The 15 past sessions are no longer rows of the Reports' Period list: find each one on its day. A session you
+  picked before stays picked.
+- In Charts, a day, a range or a scan shows only that time. The presets still go from then to now.
+- "All" is now "All time" in the Ledger and in Charts.
+
 ## Salvager 0.4.18
 
 A /reload is enough for this update.

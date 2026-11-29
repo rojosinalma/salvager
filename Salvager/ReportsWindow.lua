@@ -22,14 +22,15 @@ local GREY, GOLD, GREEN, RED, WARN = "|cff808080", "|cffffd100", "|cff40ff40", "
 local INDENT = 22
 local FEW = 20   -- fewer disenchants than this: the numbers rest on few samples (grey)
 
+-- All time first, then the presets; a day, a past session or a range of days is picked on the calendar (SDD 154).
 local RANGES = {
+    { "all", "All time", nil },
     { "session", "This session" },
     { "24h", "Last 24 hours", 86400 },
     { "7d", "Last 7 days", 7 * 86400 },
     { "30d", "Last 30 days", 30 * 86400 },
-    { "all", "All time", nil },
 }
-Reports.MENU_SESSIONS = 15   -- past sessions in the Period menu (older ones: the Sessions part of All time)
+Reports.PERIOD_W = 250   -- the Period field at most: a session on a 12-hour clock ("2026-11-26 10:49 PM, 12 h 10 min")
 local ORDER = { "gold", "gear", "materials", "competition", "odds", "accuracy" }
 local TITLES = { gold = "Gold", gear = "Gear", materials = "Materials", competition = "Competition", odds = "Odds",
     accuracy = "Accuracy" }
@@ -96,6 +97,31 @@ function Reports.SessionName(s)
     return when(s.start) .. ", " .. Reports.Length((s.stop or time()) - s.start)
 end
 
+--- The sessions of this character that started from `from` to `to`, oldest first, as the Period's calendar shows
+--- them (SDD 154): { key ("s:<start>"; the one on now: "session"), t, text ("18:49, 1 h 10 min"), note (its Total) }.
+function Reports.SessionEntries(from, to)
+    local out = {}
+    for _, s in ipairs(ns.Statement.Sessions(sessions(), ns.Gold.Char(true))) do
+        if s.start >= from and s.start <= to then
+            local total = ns.Gold.SessionSums(s).total
+            local c = math.floor((total or 0) + 0.5)
+            table.insert(out, 1, { key = s.stop and ("s:" .. s.start) or "session", t = s.start,
+                text = ns.Clock(s.start) .. ", " .. Reports.Length((s.stop or time()) - s.start) .. (s.stop and "" or " (now)"),
+                note = (c > 0 and (GREEN .. "+") or c < 0 and RED or "") .. ns.MoneyColumn(c) .. (c ~= 0 and "|r" or "") })
+        end
+    end
+    return out
+end
+
+--- The start of the session a Period value picks (this session, "s:<start>"), or nil.
+function Reports.SessionTime(key)
+    if key == "session" then
+        local s = ns.Gold.Session()
+        return s and s.start or nil
+    end
+    return tonumber(tostring(key):match("^s:(%d+)$"))
+end
+
 --- The time picked: its start (nil = all), its name, and its end (nil = now).
 function Reports.From()
     if Reports.range == "session" then
@@ -104,24 +130,20 @@ function Reports.From()
     end
     local s = picked()
     if s then return s.start, "Session " .. Reports.SessionName(s), s.stop end
+    -- A day or a range of days (SDD 154): from its first 00:00 to its last second (now, while that is to come).
+    local dFrom, dTo, dText = ns.Util.DaySpan(Reports.range)
+    if dFrom then return dFrom, dText, (dTo < time()) and dTo or nil end
     for _, r in ipairs(RANGES) do
         if r[1] == Reports.range then return r[3] and (time() - r[3]) or nil, r[2], nil end
     end
     return nil, "All time", nil
 end
 
---- The choices of the Period filter: this session, the past sessions kept (the newest MENU_SESSIONS), the last
---- 24 hours, 7 days, 30 days, and all time.
+--- The rows of the Period filter's list: all time, this session, the last 24 hours, 7 days, 30 days. Days, past
+--- sessions and ranges are on its calendar (Widgets.DatePicker, SDD 154).
 function Reports.PeriodOptions()
-    local out = { { "session", "This session" } }
-    local n = 0
-    for _, s in ipairs(ns.Statement.Sessions(sessions(), ns.Gold.Char(true))) do
-        if s.stop and n < Reports.MENU_SESSIONS then
-            n = n + 1
-            out[#out + 1] = { "s:" .. s.start, Reports.SessionName(s) }
-        end
-    end
-    for i = 2, #RANGES do out[#out + 1] = { RANGES[i][1], RANGES[i][2] } end
+    local out = {}
+    for _, r in ipairs(RANGES) do out[#out + 1] = { r[1], r[2] } end
     return out
 end
 
@@ -357,7 +379,8 @@ function Reports.StatementRows()
     local rows, lines = {}
     -- What it is, for whom, for which time.
     local span = from and (when(from) .. " to " .. (to and when(to) or "now") .. " ("
-        .. Reports.Length((to or time()) - from) .. "), times in " .. ns.TimesName()) or "every record kept"
+        .. Reports.Length((to or time()) - from + ((to and ns.Util.DaySpan(Reports.range)) and 1 or 0))   -- (a whole day)
+        .. "), times in " .. ns.TimesName()) or "every record kept"
     rows[1] = { cells = { "Gold statement of " .. ns.Gold.Char(true), "" }, bold = true, tip = { "Gold statement",
         "What your trading made and how much richer you are, for this character, checked against your gold." } }
     rows[2] = { cells = { GREY .. name .. ": " .. span .. "|r", "" } }
@@ -1181,7 +1204,6 @@ function draw()
     if competition then comp.drop:Update() end
     for key, b in pairs(tabs) do b:SetSelected(key == Reports.view) end
     if popTab then ns.Odds.out = popTab == "odds" and oddsView or ns.Odds.out end
-    rangeDrop:SetOptions(Reports.PeriodOptions(), 190)
     rangeDrop:Update()
 end
 
@@ -1196,7 +1218,7 @@ local function loadState()
     if TITLES[s.view] then Reports.view, ownView = s.view, s.view end
     for _, t in ipairs(GEAR_TABS) do if t[1] == s.gearTab then Reports.gearTab = t[1] end end
     for _, r in ipairs(RANGES) do if r[1] == s.range then Reports.range = r[1] end end
-    if tostring(s.range):match("^s:%d+$") then Reports.range = s.range end
+    if tostring(s.range):match("^s:%d+$") or ns.Util.DaySpan(s.range) then Reports.range = s.range end
     for _, t in ipairs(GOLD_TABS) do if t[1] == s.goldTab then Reports.goldTab = t[1] end end
     if type(s.search) == "table" then Reports.search = s.search end
     s.search = Reports.search
@@ -1258,21 +1280,24 @@ local function build(host)
     local searchLabel, searchArea = filterRow:AddFilter("Search", searchBox, SEARCH_W, SEARCH_HELP)
     searchParts = { searchLabel, searchArea, searchBox }
     if not host then Reports.searchBox = searchBox end   -- (the specs type in it)
-    rangeDrop = W.Dropdown(filterRow, 140, Reports.PeriodOptions(), function(key) return key == Reports.range end,
-        on(function(key)
+    local presets = Reports.PeriodOptions()
+    table.remove(presets, 1)   -- (All time: the picker's first row)
+    rangeDrop = W.DatePicker(filterRow, Reports.PERIOD_W, { title = "Period", presets = presets, noun = "sessions",
+        tooltip = "The period every report covers: all time, this session (from login to logout; a /reload keeps "
+            .. "it), the last 24 hours, 7 or 30 days, or on the calendar a day, one past session or a range of days.",
+        get = function() return Reports.range end,
+        set = on(function(key)
             Reports.range = key
             Reports.Save()
-            rangeDrop:Close()
             list.offset = 0
             Reports.Refresh()
-        end), "The period every report covers: this session (from login to logout; a /reload keeps it), a past "
-            .. "session (its start and length), the last 24 hours, 7 or 30 days, or all time.", "Period",
-        function(names)
-            if #names > 0 then return names[1] end
-            local s = picked()
-                        return s and Reports.SessionName(s) or "All time"
-        end, true)
-    periodLabel = filterRow:AddFilter("Period", rangeDrop, 140, "The time the reports cover.")
+        end), entries = Reports.SessionEntries, entryTime = Reports.SessionTime,
+        entryName = function(key)
+            local start = tonumber(tostring(key):match("^s:(%d+)$"))
+            local s = start and ns.Statement.Find(sessions(), ns.Gold.Char(true), start)
+            return s and Reports.SessionName(s) or nil
+        end })
+    periodLabel = filterRow:AddFilter("Period", rangeDrop, Reports.PERIOD_W, "The time the reports cover.")
     local flt = Reports.filter
     local changed = on(function()
         list.offset = 0

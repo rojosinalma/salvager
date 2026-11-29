@@ -59,11 +59,11 @@ function History.Merge(state, points)
     return #points
 end
 
---- The points of a material from `since` on (all when nil).
-function History.Points(state, matID, since)
+--- The points of a material from `since` on (all when nil), up to `till` (included; nil: now).
+function History.Points(state, matID, since, till)
     local out = {}
     for _, pt in ipairs(state[matID] or {}) do
-        if not since or pt.t >= since then out[#out + 1] = pt end
+        if (not since or pt.t >= since) and (not till or pt.t <= till) then out[#out + 1] = pt end
     end
     return out
 end
@@ -78,18 +78,43 @@ function History.At(state, matID, t)
     return p
 end
 
---- Every moment at which one of these materials has a point, from `since` on, oldest first.
-function History.Times(state, ids, since)
+--- Every moment at which one of these materials has a point, from `since` on (up to `till`), oldest first.
+function History.Times(state, ids, since, till)
     local seen, out = {}, {}
     for _, id in ipairs(ids) do
         for _, pt in ipairs(state[id] or {}) do
-            if (not since or pt.t >= since) and not seen[pt.t] then
+            if (not since or pt.t >= since) and (not till or pt.t <= till) and not seen[pt.t] then
                 seen[pt.t] = true
                 out[#out + 1] = pt.t
             end
         end
     end
     table.sort(out)
+    return out
+end
+
+History.SCAN_GAP = 300   -- seconds: points of materials closer together than this are one material scan
+
+--- The material scans between `since` and `till` (SDD 154): the moments with a point of these materials, those less
+--- than SCAN_GAP apart joined into one scan. Oldest first: { { from, to, n = materials with a point }, ... }.
+function History.Scans(state, ids, since, till)
+    local pts = {}
+    for _, id in ipairs(ids) do
+        for _, pt in ipairs(state[id] or {}) do
+            if (not since or pt.t >= since) and (not till or pt.t <= till) then pts[#pts + 1] = { pt.t, id } end
+        end
+    end
+    table.sort(pts, function(a, b) return a[1] < b[1] end)
+    local out, cur = {}, nil
+    for _, p in ipairs(pts) do
+        if not cur or p[1] - cur.to >= History.SCAN_GAP then
+            cur = { from = p[1], to = p[1], n = 0, seen = {} }
+            out[#out + 1] = cur
+        end
+        cur.to = p[1]
+        if not cur.seen[p[2]] then cur.seen[p[2]], cur.n = true, cur.n + 1 end
+    end
+    for _, s in ipairs(out) do s.seen = nil end
     return out
 end
 

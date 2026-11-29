@@ -112,13 +112,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 557
+      "width": 568
     },
     "ledger/Sales/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 557
+      "width": 568
     },
     "ledger/Sales/Open and sold/default": {
       "cut": 0,
@@ -376,13 +376,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 557
+      "width": 568
     },
     "pop.ledger.sales/-/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 557
+      "width": 568
     },
     "pop.ledger.sales/-/Open and sold/default": {
       "cut": 0,
@@ -1945,12 +1945,13 @@
     "2026-11-29 looser (layout-empty:disenchant/-/default:width, layout-empty:disenchant/-/smallest:width, layout-typical:disenchant/-/smallest:width): The Disenchant footer holds the new \u0022Arcane Salvager Check\u0022 box before \u0022Next\u0022 (SDD 144)",
     "2026-11-29 looser (layout-typical:ledger/Sales/History/default:width, layout-typical:ledger/Sales/History/smallest:width, layout-typical:pop.ledger.sales/-/History/default:width, layout-typical:pop.ledger.sales/-/History/smallest:width): History: group headings, totals first, full dates, search and filters (SDD 146)",
     "2026-11-29 looser (layout-empty:pop.reports.gold/-/Statement/default:width, layout-empty:pop.reports.gold/-/Statement/smallest:width, layout-empty:reports/Gold/All gold changes/default:width, layout-empty:reports/Gold/All gold changes/smallest:width, layout-empty:reports/Gold/Statement/default:width, layout-empty:reports/Gold/Statement/smallest:width, layout-empty:reports/Gold/default:width, layout-empty:reports/Gold/smallest:width, layout-typical:pop.reports.gold/-/Statement/default:width, layout-typical:pop.reports.gold/-/Statement/smallest:width, layout-typical:reports/Gold/All gold changes/default:width, layout-typical:reports/Gold/All gold changes/smallest:width, layout-typical:reports/Gold/Statement/default:width, layout-typical:reports/Gold/Statement/smallest:width, layout-typical:reports/Gold/default:width, layout-typical:reports/Gold/smallest:width): Gold statement: totals in bold heading rows with an open/close arrow; All gold changes grouped by year, month, day (SDD 147f)",
-    "2026-11-29 removed (ledger/Accuracy, pop.ledger.accuracy, reports/Camp, pop.reports.camp): the Accuracy moved to the Reports and the Camp tab is gone (SDD 147)"
+    "2026-11-29 removed (ledger/Accuracy, pop.ledger.accuracy, reports/Camp, pop.reports.camp): the Accuracy moved to the Reports and the Camp tab is gone (SDD 147)",
+    "2026-11-29 looser (layout-empty:ledger/Sales/History/default:width, layout-empty:ledger/Sales/History/smallest:width, layout-empty:pop.ledger.sales/-/History/default:width, layout-empty:pop.ledger.sales/-/History/smallest:width): 0.4.24 (SDD 154): the History's Period says All time, not All (the user, 2026-11-29): its filter row is 11 px wider"
   ],
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 726
+      "specs": 741
     }
   }
 }
