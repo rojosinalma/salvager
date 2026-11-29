@@ -1,5 +1,16 @@
 # Changelog
 
+## Salvager 0.4.13
+
+A /reload is enough for this update.
+
+- New option on the Scanning tab: how long Live waits on the deals it found before it looks again (10 to 120
+  seconds, 30 by default).
+- A table row's button that is off now says why when you point at it (the Materials "..." while its price loads).
+- Dropdown lists always open inside their window.
+- Table cells no longer take the colour of the text that was there before.
+- The Log's load line reads as a sentence.
+
 ## Salvager 0.4.12
 
 A /reload is enough for this update.
