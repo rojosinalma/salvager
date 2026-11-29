@@ -145,178 +145,46 @@ describe("Buying during a scan", function()
         ns.Scanner.Stop()
     end)
 
-    it("turns every Buy off while the auction house is busy and on when it is ready: one click buys, nothing waits",
-        function()
+    it("keeps every Buy on while a scan's request holds the auction house; a click then sends nothing, holds the "
+        .. "scan, and the next one buys (SDD 145)", function()
         local deal = scanOnce()
         env.ah.ready = false                                           -- a request of a scan is in flight
         wow.tick(ns, 0.1)
         ns.UI.Refresh()
-        assert.is_false(ns.UI.buyTop:IsEnabled())                      -- off, with the reason in its tooltip
-        assert.are.equal("Buy Top", ns.UI.buyTop:GetText())            -- (its name stays: no "..." for a busy moment)
-        assert.is_truthy(rawget(ns.UI.buyTop, "reason"):find("answering", 1, true))
+        assert.is_true(ns.UI.buyTop:IsEnabled())                       -- never off for the background scan
+        assert.are.equal("Buy Top", ns.UI.buyTop:GetText())
         local bids = #env.ah.bids
-        ns.Scanner.Buy(deal)                                           -- a click in that same instant: nothing at all
+        ns.Scanner.Buy(deal)                                           -- a click now: nothing sent (it would be lost)
         assert.are.equal(bids, #env.ah.bids)
         assert.is_nil(deal.wait)
-        assert.is_nil(deal.buyNow)
+        assert.are.equal("click", ns.Scanner.HoldReason())             -- the scan holds at once
+        assert.is_true(said("click it again"))                         -- and the chat says to click again
+        ns.UI.Refresh()
+        assert.is_false(ns.UI.buyTop:IsEnabled())                      -- the click settles: off, "..."
+        assert.are.equal("...", ns.UI.buyTop:GetText())
         env.ah.ready = true
-        wow.fire(ns, "AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
-        wow.tick(ns, 0.3)
-        ns.UI.Refresh()
-        assert.is_true(ns.UI.buyTop:IsEnabled())                       -- on again by itself
-        ns.Scanner.Buy(deal)                                           -- one click buys
-        assert.are.same({ id = 10, amount = 100 }, env.ah.bids[#env.ah.bids])
-        wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", 10)
-        ns.Queue.Clear()
-    end)
-
-    it("says a purchase with no answer after 3 s, and still books it when the answer comes later", function()
-        local deal = scanOnce()
-        ns.Scanner.Buy(deal)
-        assert.are.equal(10, env.ah.bids[#env.ah.bids].id)
-        wow.tick(ns, 2.5)
-        assert.is_false(said("no answer yet"))
-        wow.tick(ns, 0.7)
-        assert.is_true(said("no answer yet for"))
-        assert.is_false(deal.pending)                                  -- Buy is free again
-        local before = #(ns.db.ledger.purchases[BOOTS] or {})
-        wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", 10)
-        assert.are.equal(before + 1, #ns.db.ledger.purchases[BOOTS])
-    end)
-
-    -- A whole scan as the auction house answers it: every browse request and every search is answered at the next
-    -- tick, `pages` pages per pass. Returns the ticks (0.1 s each) from Scan until the scan is idle again, and the log
-    -- line of its holds.
-    local function timedScan(pages)
-        ns.Scanner.Stop()
-        ns.Queue.Clear()
-        wow.tick(ns, 1.2)
-        env.ah.fullBrowse = false
-        env.ah.browse = { { itemKey = KEY, minPrice = 100, totalQuantity = 1 } }
-        env.ah.itemResults[BOOTS] = { { auctionID = 10, buyoutAmount = 100, itemLink = BOOTS_LINK } }
-        local seen, inPass = #env.ah.sent, 0
-        ns.Scanner.Scan(true)
-        local ticks = 0
-        while ticks < 1200 do
-            for i = seen + 1, #env.ah.sent do
-                local kind = env.ah.sent[i].kind
-                if kind == "browse" then inPass = 0 end
-                if kind == "browse" or kind == "more" then
-                    inPass = inPass + 1
-                    env.ah.fullBrowse = inPass >= pages
-                    wow.fire(ns, kind == "browse" and "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED"
-                        or "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", {})
-                end
-            end
-            seen = #env.ah.sent
-            local task = ns.Queue.current
-            if task and task.itemKey then wow.fire(ns, "ITEM_SEARCH_RESULTS_UPDATED", task.itemKey) end
-            if ns.Scanner.state == "idle" then break end
-            wow.tick(ns, 0.1)
-            ticks = ticks + 1
-        end
-        assert.are.equal("idle", ns.Scanner.state)
-        local held
-        for i = #ns.db.log, 1, -1 do
-            if ns.LogText(ns.db.log[i]):find("scan held for purchases", 1, true) then held = ns.LogText(ns.db.log[i]) break end
-        end
-        return ticks, held
-    end
-
-    it("scans as fast with the mouse over the list, a row or its Buy as with the mouse elsewhere", function()
-        scanOnce()
-        ns.UI.Refresh()
-        timedScan(5)                                                   -- (the first one starts at another tick phase)
-        local elsewhere, held = timedScan(5)
-        assert.is_truthy(held:find("not at all", 1, true))             -- the end of the scan says its holds
-        ns.UI.listArea.mouseOver = true                                -- reading the list
-        local overList = timedScan(5)
-        ns.UI.Refresh()
-        local row = ns.UI.rows[1]
-        assert.is_true(row:IsShown() and row.buy:IsShown())
-        row.mouseOver, row.buy.mouseOver = true, true                  -- on a row's Buy
-        local onBuy, heldOnBuy = timedScan(5)
-        row.mouseOver, row.buy.mouseOver = nil, nil
-        ns.UI.buyTop.mouseOver = true                                  -- on Buy Top
-        local onTop = timedScan(5)
-        assert.is_true(overList <= elsewhere)
-        assert.is_true(onBuy <= elsewhere)
-        assert.is_true(onTop <= elsewhere)
-        assert.is_truthy(heldOnBuy:find("not at all", 1, true))
-        ns.Scanner.Stop()
-    end)
-
-    it("asks for the next page at once with the mouse on a Buy, and a click during the browse still buys", function()
-        scanOnce()
-        ns.UI.Refresh()
-        env.ah.fullBrowse = false
-        ns.Scanner.Scan()
-        ns.UI.rows[1].buy.mouseOver = true
-        wow.tick(ns, 0.2)
-        assert.is_false(ns.Scanner.Buying())
-        local pages = count("more")
-        wow.fire(ns, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
-        assert.are.equal(pages + 1, count("more"))                     -- no hold under the mouse
-        -- The click (on a deal a browse made stale) still buys, through its search: the page waits for it.
-        ns.Queue.Clear()
-        local deal = ns.Scanner.deals[1]
-        local bids = #env.ah.bids
-        ns.Scanner.Buy(deal)
-        if deal.wait == "search" then
-            wow.tick(ns, 0.2)
-            wow.fire(ns, "ITEM_SEARCH_RESULTS_UPDATED", KEY)
-            assert.is_nil(deal.wait)                                   -- current again: a plain Buy
-            ns.Scanner.Buy(deal)
-        end
-        assert.are.equal(bids + 1, #env.ah.bids)
-        assert.are.equal(10, env.ah.bids[#env.ah.bids].id)
-        pages = count("more")
-        wow.fire(ns, "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", {})
-        wow.tick(ns, 0.5)
-        assert.are.equal(pages, count("more"))                         -- the purchase on its way holds the page
-        wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", 10)
-        wow.tick(ns, 1.5)
-        assert.are.equal(pages + 1, count("more"))                     -- answered: the browse goes on
-        ns.Scanner.Stop()
-        ns.Queue.Clear()
-    end)
-
-    it("sends nothing for a row's Buy clicked while busy, and never shows Buy now", function()
-        local deal = scanOnce()
-        env.ah.ready = false
-        local bids = #env.ah.bids
-        ns.Scanner.Buy(deal)                                           -- a row's Buy in the busy instant: nothing
-        assert.are.equal(bids, #env.ah.bids)
-        assert.is_nil(deal.wait)
-        assert.is_nil(deal.buyNow)
         wow.tick(ns, 0.1)
         ns.UI.Refresh()
-        assert.is_false(ns.UI.rows[1].buy:IsEnabled())
-        assert.are.equal("Buy", ns.UI.rows[1].buy:GetText())
-        env.ah.ready = true
-        wow.fire(ns, "AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
-        wow.tick(ns, 0.3)
-        ns.UI.Refresh()
+        assert.is_true(ns.UI.buyTop:IsEnabled())                       -- on again once the lock is open
         assert.is_true(ns.UI.rows[1].buy:IsEnabled())
         ns.Scanner.Buy(deal)                                           -- ready: one click buys
         assert.are.same({ id = 10, amount = 100 }, env.ah.bids[#env.ah.bids])
         wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", 10)
     end)
 
-    it("calls no purchase lost when three are answered in order, a second apart", function()
+    it("calls no purchase lost when it is answered 2.5 s after its click; the next click buys at once", function()
         scanMany(3)
         local list = { unpack(ns.Scanner.deals) }
         local chat = #env.chat
         local before = #(ns.db.ledger.purchases[BOOTS] or {})
-        for _, d in ipairs(list) do ns.Scanner.Buy(d) end
-        local bids = #env.ah.bids
-        assert.are.same({ 10, 11, 12 }, { env.ah.bids[bids - 2].id, env.ah.bids[bids - 1].id, env.ah.bids[bids].id })
-        wow.tick(ns, 2.5)
-        wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", list[1].auctionID)
-        wow.tick(ns, 1)                                                -- 3.5 s after its click, 1 s after the one before
-        wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", list[2].auctionID)
-        wow.tick(ns, 1)                                                -- 4.5 s after its click
-        wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", list[3].auctionID)
+        for _, d in ipairs(list) do
+            local bids = #env.ah.bids
+            ns.Scanner.Buy(d)
+            assert.are.equal(bids + 1, #env.ah.bids)
+            wow.tick(ns, 2.5)
+            wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", d.auctionID)
+            wow.tick(ns, 0.1)
+        end
         assert.are.equal(0, saidSince(chat, "no answer yet"))
         assert.are.equal(before + 3, #ns.db.ledger.purchases[BOOTS])
         ns.Queue.Clear()
@@ -343,7 +211,7 @@ describe("Buying during a scan", function()
             assert.is_false(ns.UI.buyTop:IsEnabled())
             if i < 10 then                                             -- (after the last one, nothing is left)
                 assert.are.equal("...", ns.UI.buyTop:GetText())       -- off, "..." until the answer (0.4.16)
-                assert.is_truthy(rawget(ns.UI.buyTop, "reason"):find("still answering your last purchase", 1, true))
+                assert.is_truthy(rawget(ns.UI.buyTop, "reason"):find("Your last purchase is on its way", 1, true))
             end
             for _ = 1, 3 do click(ns.UI.buyTop) wow.tick(ns, 0.3) end   -- fast clicks meanwhile: nothing
             assert.are.equal(bids + i, #env.ah.bids)

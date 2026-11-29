@@ -25,6 +25,15 @@ A /reload is enough for this update.
 - New "Arcane Salvager Check" box in the footer. When it is on, Disenchant works only while you have the Arcane
   Salvager's boost (Boosted Disenchanting); without it the button is off and its tooltip says so. Off by default.
 - The Disenchant button has no tooltip in any other case; the footer says why it is off.
+- Buy and Buy Top stay on while Play scans. After a click Buy Top shows "..." once and comes back once, when your
+  purchase is done: no more flicker. A click in the very moment the scan talks to the auction house buys nothing;
+  the chat says so and the next click buys.
+- Clicking a gear's row (or the gear above Buy Top) stops the auto scan and searches that gear again. Play continues.
+- While Play runs, the status says how many auctions are ready to buy. The status is now at the left of the footer.
+- Play shows only on the Gear tab.
+- Buy Top has no tooltip any more; hover the gear above it for its numbers.
+- The Materials tab looks like the Materials window: "?" at the right of its filter row, Scan owned and Scan
+  materials at the bottom right.
 
 ## Salvager 0.4.16
 
