@@ -517,9 +517,11 @@ local function layout(view, data)
     return w
 end
 
---- Rows that fit in the list now.
+--- Rows that fit in the list now. (Its height as its anchors give it: GetHeight() is 0 before the client first
+--- places the list, and lags its new anchors for a frame after a tab change: the first view showed one row until a
+--- scroll drew it again, the user 2026-11-29; Widgets.SettledHeight.)
 local function fitRows()
-    local h = (UI.list and UI.list:GetHeight() or 0) - topOf(VIEWS[UI.view] or {})
+    local h = (UI.list and W.SettledHeight(UI.list) or 0) - topOf(VIEWS[UI.view] or {})
     return math.max(1, math.min(MAX_ROWS, math.floor(h / ROW_H) - 1))
 end
 

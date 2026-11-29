@@ -1454,32 +1454,47 @@ end
 --- drew the first column too narrow ("Material" cut) or too wide (a 26 px gap) until the next frame, when the
 --- self-check had already read it (the client's log of 2026-11-29). Falls back to GetWidth() where an edge is not
 --- anchored to the left or right edge of a frame it can follow up to the window (a frame with a width of its own).
-local function edgeX(fr, side, depth)
+-- (The same for the height, Widgets.SettledHeight: a list's GetHeight() is 0 before the client first places it, and
+-- lags its new anchors for a frame after a tab change; the main window drew one row on its first show, 0.4.15.)
+local AXIS = { LEFT = { "LEFT", "RIGHT", 4 }, RIGHT = { "LEFT", "RIGHT", 4 }, TOP = { "TOP", "BOTTOM", 5 },
+    BOTTOM = { "TOP", "BOTTOM", 5 } }
+local function edge(fr, side, depth)
     if depth > 8 or not fr then return nil end
     local parent = fr.GetParent and fr:GetParent()
+    local a, b, off = AXIS[side][1], AXIS[side][2], AXIS[side][3]
     if parent == nil or parent == UIParent then
-        -- (The window: its left edge is 0, its right edge its own width.)
-        return side == "LEFT" and 0 or tonumber((fr:GetWidth())), fr
+        -- (The window: its left edge is 0, its right edge its own width; its top 0, its bottom its height down.)
+        if side == "LEFT" or side == "TOP" then return 0, fr end
+        if side == "RIGHT" then return tonumber((fr:GetWidth())), fr end
+        local h = tonumber((fr:GetHeight()))
+        return h and -h, fr
     end
     local n = tonumber((fr.GetNumPoints and fr:GetNumPoints())) or 0
     for i = 1, n do
-        local point, rel, relPoint, x = fr:GetPoint(i)
-        rel = rel or parent
+        local p = { fr:GetPoint(i) }
+        local point, rel, relPoint = p[1], p[2] or parent, p[3]
         if type(point) == "string" and type(relPoint) == "string" and point:find(side) then
-            local rs = relPoint:find("LEFT") and "LEFT" or (relPoint:find("RIGHT") and "RIGHT") or nil
+            local rs = relPoint:find(a) and a or (relPoint:find(b) and b) or nil
             if rs then
-                local base, win = edgeX(rel, rs, depth + 1)
-                if base then return base + (x or 0), win end
+                local base, win = edge(rel, rs, depth + 1)
+                if base then return base + (tonumber(p[off]) or 0), win end
             end
         end
     end
     return nil
 end
 function Widgets.SettledWidth(fr)
-    local l, lw = edgeX(fr, "LEFT", 0)
-    local r, rw = edgeX(fr, "RIGHT", 0)
+    local l, lw = edge(fr, "LEFT", 0)
+    local r, rw = edge(fr, "RIGHT", 0)
     if l and r and lw == rw and r > l then return r - l end
     return tonumber((fr:GetWidth())) or 0
+end
+--- A frame's height as its anchors give it (as Widgets.SettledWidth, up and down).
+function Widgets.SettledHeight(fr)
+    local t, tw = edge(fr, "TOP", 0)
+    local b, bw = edge(fr, "BOTTOM", 0)
+    if t and b and tw == bw and t > b then return t - b end
+    return tonumber((fr:GetHeight())) or 0
 end
 
 --- The screen's width in the UI's units: no window fits its tables wider than this (SDD 91, 107).

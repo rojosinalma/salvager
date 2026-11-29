@@ -678,7 +678,8 @@ function Widgets.List(parent, opts)
         for i, col in ipairs(cols) do shown[i] = i == 1 or Widgets.ColumnShown(setId, Widgets.ColumnKey(col)) end
         local chooser = rawget(self, "chooser")
         if chooser then chooser:SetShown(setId ~= nil) end
-        local fit = math.max(1, math.min(MAX_ROWS, math.floor(((self:GetHeight() or 0) - HEAD_H) / ROW_H)))
+        -- (Its height as its anchors give it, Widgets.SettledHeight: GetHeight() is 0 before the client places it.)
+        local fit = math.max(1, math.min(MAX_ROWS, math.floor((Widgets.SettledHeight(self) - HEAD_H) / ROW_H)))
         self.offset = math.max(0, math.min(self.offset, self.count - fit))
         self.atBottom = self.offset >= self.count - fit   -- (a log follows its last line while this is true)
         bar:Update(self.offset, self.count - fit)
