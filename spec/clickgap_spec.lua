@@ -1,5 +1,6 @@
--- The player's click window in the request gate (SDD 137k, BUG-12, BUG-04): the scan's messages wait a moment after
--- the lock opens while the Gear list shows a deal that can be bought, so Buy Top lights and one click buys; with no
+-- The player's click window in the request gate (SDD 137k, BUG-12, BUG-04; Buy Top stays lit through the scan since
+-- SDD 143): the scan's messages wait a moment after the lock opens while the Gear list shows a deal that can be
+-- bought, so a click finds the lock open most of the time; with no
 -- deal shown the gate keeps its pace. Played on spec/player.lua's auction house (the lock shuts 0.7 s at each
 -- message, an answer comes 0.2 s after it, THROTTLED_SYSTEM_READY when the lock opens).
 local P = require("spec.player")
@@ -42,10 +43,15 @@ describe("The click window during scans (SDD 137k)", function()
         w:click(ns.UI.playButton)
         assert.is_true(w:rounds(1, 200))
         local searched, worstLook, worstSearch = 0, 0, 0
+        -- (Buy Top stays lit through the scan, SDD 143: a click in the moment the lock is shut, or on a search a look
+        -- made stale, sends nothing and settles; the click after it buys. At most three clicks.)
         local function buy(what)
             local bids = #w.env.ah.bids
-            w:click(ns.UI.buyTop)
-            assert.are.equal(bids + 1, #w.env.ah.bids, "the lit Buy Top " .. what .. " sent no PlaceBid")
+            for _ = 1, 3 do
+                w:clickWhenOn(ns.UI.buyTop, 3)
+                if #w.env.ah.bids > bids then break end
+            end
+            assert.are.equal(bids + 1, #w.env.ah.bids, "three lit Buy Top clicks " .. what .. " sent no PlaceBid")
         end
         for n = 1, 4 do
             for _ = 1, 3000 do
@@ -88,7 +94,10 @@ describe("The click window during scans (SDD 137k)", function()
         local at = lights(1.5)
         assert.is_number(at, "Buy Top stayed off during the checks")
         local bids = #w.env.ah.bids
-        w:click(ns.UI.buyTop)
+        for _ = 1, 3 do   -- (a click in the moment the lock is shut settles; the next one buys, SDD 143b)
+            w:clickWhenOn(ns.UI.buyTop, 3)
+            if #w.env.ah.bids > bids then break end
+        end
         assert.are.equal(bids + 1, #w.env.ah.bids)
     end)
 

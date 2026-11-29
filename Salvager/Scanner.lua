@@ -990,6 +990,14 @@ function Scanner.Buy(deal, top)
                     .. "click it again", deal.link or "the gear")
             end
         end
+        -- A look made its search stale too: searched again while the click settles (first in line), so the click
+        -- after it buys (one click lost, not two).
+        if not own and deal.task and deal.epoch ~= nil and deal.epoch < Scanner.browseEpoch then
+            forget(deal)
+            deal.wait, deal.waitAt = "search", GetTime()
+            waiting[deal.auctionID] = deal
+            Scanner.Recheck(deal, true)
+        end
         ns.Fire("SALVAGER_DEALS")
         return
     end

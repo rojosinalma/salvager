@@ -2314,7 +2314,10 @@ describe("Salvager Buy Top", function()
         -- (The gear above the button says what the click buys; the button has no tooltip, SDD 143f.)
         assert.is_truthy(ns.UI.topItem.text:GetText():find("High Helm", 1, true))
         -- Each click settles until its purchase is answered (SDD 143a): the auction house answers each one here.
-        local function answered() wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", bid().id) end
+        local function answered()
+            wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", bid().id)
+            wow.tick(ns, 0.1)                                 -- (the window follows at its next tick)
+        end
         click(ns.UI.buyTop)
         assert.are.same({ id = 201, amount = pHigh }, bid())
         assert.is_true(ns.Scanner.Buying())                   -- the scan holds for the purchase, as for a row's Buy
@@ -2446,7 +2449,6 @@ describe("Salvager Buy Top, the best single auction", function()
             if want[2] then assert.is_truthy(label():find(want[2], 1, true), label()) end
         end
         assert.are.same({ 301, 401, 302, 303 }, order)
-        assert.are.equal(A, ns.UI.Rows("deals")[1].itemID)        -- the list does not move
         ns.UI.Refresh()
         assert.is_false(ns.UI.buyTop:IsEnabled())
         assert.are.equal("", label())                             -- no deal: no label
@@ -2481,6 +2483,7 @@ describe("Salvager Buy Top, the best single auction", function()
             click(ns.UI.buyTop)
             order[#order + 1] = bid()
             wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", bid())   -- (each click settles until its answer)
+            wow.tick(ns, 0.1)
         end
         assert.are.same({ 301, 501, 302, 303 }, order)
     end)

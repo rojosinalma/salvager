@@ -713,6 +713,9 @@ local function layoutFooter()
         fs:SetHeight(math.max(1, fh))
         h = h + fh
     end
+    -- (The status is on the row of buttons now: the list ends right over it, as the Materials window's, unless the
+    -- gear Buy Top buys or the texts need the room.)
+    if UI.view == "materials" and h == 0 then return 40 end
     return math.max(LIST_BOTTOM, 36 + h + 4)
 end
 
@@ -2125,7 +2128,8 @@ ns.OnTick(function()
 
     -- Every Buy follows the player's own last click (SDD 143): off once while it settles, on again once.
     local busy = ns.Scanner.BuyBusy() ~= nil
-    if busy ~= wasBusy then
+    -- (Also a Buy Top still off from a click that settled before any tick saw it: its answer came at once.)
+    if busy ~= wasBusy or (not busy and buyTop and rawget(buyTop, "quiet") and not ns.Scanner.PurchaseOut()) then
         if buyTop and f and f:IsVisible() then updateBuyTop() UI.RequestRefresh() end
         if ns.GearWindow and ns.GearWindow.Frame() and ns.GearWindow.Frame():IsVisible() then ns.GearWindow.Refresh() end
     end
