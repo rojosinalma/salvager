@@ -486,7 +486,7 @@ describe("Salvager in a simulated client", function()
             if info.columns[10] == "Actual profit (AP)\t70" then bandList = info end
         end
         assert.is_table(bandList)
-        assert.are.equal(16, bandList.cells)          -- (Widgets.List makes 16 cells a row: the Materials' 15)
+        assert.are.equal(14, bandList.cells)          -- (Widgets.List makes 14 cells a row again: the Materials have 13)
         assert.are.equal("AP/EP %\tS", bandList.headers[11]:match("^[^\t]*\t[^\t]*"))
         assert.is_true(layout.entries <= 2000 and layout.size <= 600 * 1024)
         ns.Widgets.TextWidth = realWidth
