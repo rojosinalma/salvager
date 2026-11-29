@@ -1,5 +1,20 @@
 # Changelog
 
+## Salvager 0.4.14
+
+Restart the game after this update (a /reload does not load the new file).
+
+### Sell tab
+- Duration is a row of radio buttons, as in the game's auction house.
+- A material that nobody else lists starts at a known price: the last price seen, Salvager's price for it, or your
+  break-even plus the 5 % cut, with where it comes from. With none known, the boxes are empty and Post says "Set a
+  price". Break-even works whenever your break-even is known, and Post works as soon as a price is typed.
+- The "Price each" title of the price table is no longer cut.
+
+### Requests
+- Far fewer reads of your auctions while you post: one after each post, and one after a run of sales, never more
+  than one at a time. Your last posting session asked 51 times for 8 posts.
+
 ## Salvager 0.4.13
 
 A /reload is enough for this update.
