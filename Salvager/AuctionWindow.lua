@@ -107,7 +107,7 @@ end
 --- @return boolean enabled, string tooltip (which tab it opens), string|nil reason (off)
 function Auction.ButtonState(itemID, tab)
     if not Auction.Is(itemID) then
-        return false, nil, string.format("%s binds when picked up: it is not sold at the auction house.",
+        return false, nil, string.format("%s is not sold at the auction house.",
             ns.MaterialName(itemID))
     end
     local bags = ns.Post.BagCount(itemID)

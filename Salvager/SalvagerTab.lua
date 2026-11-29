@@ -1,5 +1,5 @@
 -- Salvager: the main window's Arcane Salvager tab (SDD 131c). A table of the recipe's items (the Blueprint, the
--- Arcane Salvager, its two reagents, the tool) with their price now, its age and the best times, and under it a
+-- Arcane Salvager, its two reagents; not the tool, which binds when picked up) with their price now, its age and the best times, and under it a
 -- statement of one craft in money (Craft.Summary through Prices.Salvager: nothing is computed here again). Its Scan
 -- searches these items only (Prices.ScanSalvager). UI.lua draws the table like its other tabs and places the statement.
 local _, ns = ...
@@ -24,45 +24,42 @@ Tab.HELP = {
         .. "commodities: the average of the cheapest units (20 by default, Options), without your own listings, as in "
         .. "the Materials tab. The Blueprint is sold as single auctions: the cheapest buyout.\n\n* = none listed now: "
         .. "the last price seen.\n\n~ = worked out from the other essence form, or TSM's market value: yours was over "
-        .. "1.5 times it.\n\nGrey TSM = TSM's lowest value, as your price is missing or older than a day.\n\n"
-        .. "Runed Golden Rod binds when picked "
-        .. "up: it is never on the auction house, and a craft does not use it up." },
+        .. "1.5 times it.\n\nGrey TSM = TSM's lowest value, as your price is missing or older than a day." },
     [3] = { "Age of the price", "How long ago this price was scanned. Orange = older than twice your rescan setting.\n\n"
         .. "Grey \"TSM, 3 h old\": the price is TSM's, downloaded that long ago.\n\n"
         .. "Scan (above the table) searches these items again." },
     [4] = ns.Materials.HELP[12],
     [5] = ns.Materials.HELP[13],
 }
-Tab.TOOL_NOTE = "a tool: not used up"
+--- The tab's items: Data.SALVAGER_ITEMS that the auction house sells, in its order (the user, 2026-11-29: the Runed
+--- Golden Rod, a tool that binds when picked up, is not in the list).
+function Tab.Items()
+    local out = {}
+    for _, x in ipairs(Data.SALVAGER_ITEMS) do if x.auction ~= false then out[#out + 1] = x end end
+    return out
+end
 
---- One row per item of Data.SALVAGER_ITEMS, in its order: { cells, itemID, sort, notes }.
+--- One row per item of Tab.Items, in its order: { cells, itemID, sort, notes }.
 function Tab.Rows()
     local out, maxAge = {}, ns.PriceOldAfter()
-    for _, x in ipairs(Data.SALVAGER_ITEMS) do
+    for _, x in ipairs(Tab.Items()) do
         local row = { itemID = x.id, notes = {}, ah = true }   -- (ah: its Buy button, the Auction window, SDD 132g)
         local name = ns.MaterialName(x.id)
-        if x.auction == false then
-            row.cells = ns.Materials.OwnColours({ name, grey(Tab.TOOL_NOTE), grey("-"), grey("-"), grey("-") })
-            row.sort = { nil, false, false, false, false }
-            row.notes[1] = string.format("%s binds when picked up: it is never on the auction house. The recipe needs it "
-                .. "in your bags as a tool; a craft does not use it up.", name)
-        else
-            local e = ns.db.prices[x.id]
-            local info = ns.PriceInfo(x.id)
-            local price = info and info.p
-            local age = e and e.t and (time() - e.t)
-            -- (As the Materials' cells, SDD 139: the one mark of ns.PriceMark, each cell its own colour code.)
-            local priceText = ns.Materials.PriceCell(info, e and "none listed" or "not scanned")
-            local ageText = ns.Materials.AgeCell(info, age, maxAge)
-            local highText, highAt, highNote = ns.Materials.BestCell(x.id, "high")
-            local lowText, lowAt, lowNote = ns.Materials.BestCell(x.id, "low")
-            row.cells = ns.Materials.OwnColours({ name, priceText, ageText, highText, lowText })
-            row.sort = { nil, price or false, (info and info.src == "tsm") and (info.age or false) or (age or false),
-                highAt or false, lowAt or false }
-            row.notes[#row.notes + 1] = ns.PriceNote(info)
-            row.notes[#row.notes + 1] = highNote
-            row.notes[#row.notes + 1] = lowNote
-        end
+        local e = ns.db.prices[x.id]
+        local info = ns.PriceInfo(x.id)
+        local price = info and info.p
+        local age = e and e.t and (time() - e.t)
+        -- (As the Materials' cells, SDD 139: the one mark of ns.PriceMark, each cell its own colour code.)
+        local priceText = ns.Materials.PriceCell(info, e and "none listed" or "not scanned")
+        local ageText = ns.Materials.AgeCell(info, age, maxAge)
+        local highText, highAt, highNote = ns.Materials.BestCell(x.id, "high")
+        local lowText, lowAt, lowNote = ns.Materials.BestCell(x.id, "low")
+        row.cells = ns.Materials.OwnColours({ name, priceText, ageText, highText, lowText })
+        row.sort = { nil, price or false, (info and info.src == "tsm") and (info.age or false) or (age or false),
+            highAt or false, lowAt or false }
+        row.notes[#row.notes + 1] = ns.PriceNote(info)
+        row.notes[#row.notes + 1] = highNote
+        row.notes[#row.notes + 1] = lowNote
         out[#out + 1] = row
     end
     return out

@@ -50,17 +50,6 @@ Materials.HELP = {
         .. "than 3 days, or fewer than 12 hours of the day, with a price. Grey \"no clear time\": no 3 hours stand out "
         .. "by 3% or more.\n\nHover the row for how much lower than the day's average, and on how many prices.\n\n"
         .. ns.TimesNote() end },
-    -- Market depth (SDD 139b, Depth.lua): from the last scan of each material.
-    [14] = { "Units within 5%", "How many units the other sellers list at most 5% over the cheapest of their listings, "
-        .. "at the last scan of it (any search of it: the material scan, Post, the Breakdown's Scan).\n\n"
-        .. "Buying that many costs at most 5% over the cheapest each. A post of yours at 5% over the cheapest waits "
-        .. "behind that many units.\n\nGrey with * = the scan is older than a day, or has fewer than 3 price lines. "
-        .. "\"+\" = the scan kept only its cheapest lines, all within 5%: at least that many. - = no scan yet.\n\n"
-        .. "Hover the row for the cheapest price and how old the scan is." },
-    [15] = { "Units within 10%", "How many units the other sellers list at most 10% over the cheapest of their "
-        .. "listings, at the last scan of it.\n\nBuying that many costs at most 10% over the cheapest each.\n\n"
-        .. "Grey with * = the scan is older than a day, or has fewer than 3 price lines. \"+\" = at least that many. "
-        .. "- = no scan yet.\n\nHover the row for the cheapest price and how old the scan is." },
 }
 
 -- (Age grows while it shows: its column is as wide as "00m" with the widest digit, so it does not change width.)
@@ -69,7 +58,6 @@ Materials.COLUMNS = {
     { "Listed", 46, "CENTER" }, { "Sold", 46, "CENTER" }, { "Avg cost", 85, "RIGHT" }, { "Break-even", 85, "RIGHT" },
     { "Profit", 85, "RIGHT" }, { "Sell price ratio", 90, "RIGHT" }, { "Time to sell", 80, "RIGHT" },
     { "Highest at", 80, "RIGHT" }, { "Lowest at", 80, "RIGHT" },
-    { "Units within 5%", 90, "RIGHT" }, { "Units within 10%", 96, "RIGHT" },
 }
 for i, help in pairs(Materials.HELP) do Materials.COLUMNS[i].help = help end
 
@@ -206,11 +194,6 @@ function Materials.Rows()
         if ns.SellRatio(m.id).few or ns.TimeToSell(m.id).few then table.insert(notes, 1, ns.FEW_SALES_NOTE) end
         local priceNote = ns.PriceNote(info)
         if priceNote then table.insert(notes, 1, priceNote) end
-        -- Market depth from the last scan (SDD 139b).
-        local depth = ns.Depth.Of(ns.LastScan.Get(m.id), time())
-        local d5, d5v = ns.Depth.Cell(depth, 5)
-        local d10, d10v = ns.Depth.Cell(depth, 10)
-        notes[#notes + 1] = ns.Depth.Note(depth, depth and ns.LastScan.AgoText(depth.age) or "never", ns.Money)
         if not only or mine then out[#out + 1] = {
             cells = Materials.OwnColours({ ns.MaterialName(m.id), priceText, ageText, bags > 0 and tostring(bags) or "-",
                 listed[m.id] and tostring(listed[m.id]) or "-",
@@ -219,11 +202,11 @@ function Materials.Rows()
                     or (unknown > 0 and "|cff808080unknown|r" or "-"),
                 be and ns.Money(be) or "-",
                 (price and avg) and Materials.ProfitCell(gain) or "-",
-                ratio, ns.TimeToSellText(m.id), highText, lowText, d5, d10 }),
+                ratio, ns.TimeToSellText(m.id), highText, lowText }),
             -- (The price sorts by its copper whatever its mark; a TSM age by TSM's; the two time columns by the
             -- window's start hour; "few data" and "no clear time" last.)
             sort = { [2] = price or false, [3] = (info and info.src == "tsm") and (info.age or false) or (age or false),
-                [12] = highAt or false, [13] = lowAt or false, [14] = d5v, [15] = d10v },
+                [12] = highAt or false, [13] = lowAt or false },
             itemID = m.id, ah = true, canPost = bags > 0, suggest = suggest,
             -- (What a "*" in the row means, and the best times, on its hover.)
             notes = notes,
@@ -318,16 +301,17 @@ end
 
 --- A row's Sell or Buy button: `tab` "sell" (the Materials tab and window) or "buy" (the Arcane Salvager tab). On,
 --- its text, its tooltip, and the reason when it is off (UI.md Actions 3; BUG-08: "..." while its price loads).
---- The text is the tab the click opens; off for good (Runed Golden Rod) it reads "Bound", no action it cannot do.
+--- The text is the tab the click opens.
 Materials.ACTION_TITLE = "Auction"   -- (the column of the Sell and Buy buttons: a noun, UI.md Words 3)
 function Materials.AhState(itemID, tab)
     tab = tab == "buy" and "buy" or "sell"
+    local word = tab == "sell" and "Sell" or "Buy"
     local on, tip, reason = ns.Auction.ButtonState(itemID, tab)
-    if not on then return false, "Bound", tip, reason end
+    if not on then return false, word, tip, reason end
     if ns.Post.loading[itemID] then
         return false, "...", tip, "Its price is being searched: the button is back the moment the auction house answers."
     end
-    return true, tab == "sell" and "Sell" or "Buy", tip, reason
+    return true, word, tip, reason
 end
 
 ------------------------------------------------------------------ the window

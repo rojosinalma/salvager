@@ -1,7 +1,7 @@
 -- The Sell and Buy buttons of a row (SDD 132g, 0.4.14): the Materials tab and the Materials window say "Sell" and open
 -- the Salvager Auction window on its Sell tab, the Arcane Salvager tab says "Buy" and opens Buy, whatever the bags
--- hold; the text and the tab that opens always agree. Off for Runed Golden Rod ("Bound", it binds when picked up),
--- with the reason. The column is titled "Auction" (UI.md Words 3: no verbs as titles).
+-- hold; the text and the tab that opens always agree. The Runed Golden Rod has no row (0.4.14). The column is titled
+-- "Auction" (UI.md Words 3: no verbs as titles).
 local wow = require("spec.wow")
 
 describe("The Sell and Buy buttons of a row (SDD 132g)", function()
@@ -103,11 +103,11 @@ describe("The Sell and Buy buttons of a row (SDD 132g)", function()
         ns.Materials.PutBack()
     end)
 
-    it("says Buy and opens Buy in the Arcane Salvager tab; Runed Golden Rod is off, Bound, with the reason", function()
+    it("says Buy and opens Buy in the Arcane Salvager tab, every row; no Runed Golden Rod row", function()
         ns.UI.Show()
         tabClick("Arcane Salvager")
         assert.is_truthy(titled(_G.SalvagerFrame, "Auction"), "the column title")
-        local bp, rod = mainRow(BLUEPRINT), mainRow(ROD)
+        local bp = mainRow(BLUEPRINT)
         for _, id in ipairs({ BLUEPRINT, VD, LNE }) do
             local b = mainRow(id).buy
             assert.are.equal("Buy", b:GetText())
@@ -117,10 +117,16 @@ describe("The Sell and Buy buttons of a row (SDD 132g)", function()
             opened(id, TAB_OF[b:GetText()], "Arcane Salvager tab")
         end
         assert.is_true(bp.buy:IsShown())
-        assert.is_true(rod.buy:IsShown())
-        assert.is_false(rod.buy:IsEnabled())
-        assert.are.equal("Bound", rod.buy:GetText())
-        assert.is_truthy(rawget(rod.buy, "reason"):find("binds when picked up", 1, true))
+        assert.is_nil(mainRow(ROD))
+        local n = 0
+        for _, row in ipairs(ns.UI.rows) do
+            if row:IsShown() and row.item then
+                n = n + 1
+                assert.are.equal("Buy", row.buy:GetText())
+                assert.is_true(row.buy:IsEnabled())
+            end
+        end
+        assert.are.equal(4, n)
     end)
 
     it("keeps each place's text and tab when the bag count changes", function()

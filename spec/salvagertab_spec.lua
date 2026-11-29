@@ -45,17 +45,27 @@ describe("The Arcane Salvager tab", function()
         assert.are.same({ "Gear", "Materials", "Arcane Salvager" }, names)
     end)
 
-    it("lists the recipe's items in order, the tool with its note and no price, without prices", function()
+    it("lists the recipe's items in order, not the tool (0.4.14), without prices", function()
         for _, id in ipairs({ VD, LNE, SALV, BP }) do ns.db.prices[id] = nil end
         open()
         local rows = ns.UI.Rows("salvager")
         local ids = {}
         for _, r in ipairs(rows) do ids[#ids + 1] = r.itemID end
-        assert.are.same({ BP, SALV, VD, LNE, ROD }, ids)
+        assert.are.same({ BP, SALV, VD, LNE }, ids)                 -- (no Runed Golden Rod: the user, 2026-11-29)
+        assert.is_false(ns.Data.SALVAGER_ITEM_BY_ID[ROD].auction)   -- (it stays a recipe fact: the tool)
         assert.are.same(ns.SalvagerTab.HEADER, { "Item", "Price now", "Age of the price", "Highest at", "Lowest at" })
         assert.are.equal("not scanned", plain(rows[1].cells[2]))
-        assert.are.equal("a tool: not used up", plain(rows[5].cells[2]))
-        assert.is_truthy(rows[5].notes[1]:find("binds when picked up", 1, true))
+        assert.is_nil(ns.SalvagerTab.HELP[2][2]:find("Runed Golden Rod", 1, true))
+        -- Its Scan searches the four only, never the Rod.
+        local scanned
+        local scan = ns.Prices.Scan
+        ns.Prices.Scan = function(ids2) scanned = ids2 end
+        ns.Prices.ScanSalvager()
+        ns.Prices.Scan = scan
+        table.sort(scanned)
+        local want = { BP, SALV, VD, LNE }
+        table.sort(want)
+        assert.are.same(want, scanned)
         assert.are.equal("few data", plain(rows[2].cells[4]))
         -- The statement: nothing known yet, said in grey, no total made up.
         local st = cellsOf(ns.SalvagerTab.StatementRows())

@@ -7,7 +7,7 @@ local UI = { view = "deals", offset = 0 }   -- (view "deals": the Gear tab)
 ns.UI = UI
 
 local MAX_ROWS, ROW_H = 40, 24
-local MAX_COLS = 15
+local MAX_COLS = 13
 -- (940: the footer's row holds the window buttons, the gold, the bag space, Play, Stop and Buy Top, SDD 101a.)
 local WIDTH, HEIGHT = 940, 560
 local MIN_W, MIN_H = 940, 470
@@ -59,10 +59,10 @@ local VIEWS = {
         actionTitle = "Auction",   -- (its Sell buttons, the Salvager Auction window, SDD 132g; as Materials.ACTION_TITLE)
         ahTab = "sell",
         header = { "Material", "Price", "Age", "Bags", "Listed", "Sold", "Avg cost", "Break-even", "Profit",
-            "Sell price ratio", "Time to sell", "Highest at", "Lowest at", "Units within 5%", "Units within 10%" },
+            "Sell price ratio", "Time to sell", "Highest at", "Lowest at" },
         cols = { { 160, "LEFT" }, { 80, "RIGHT" }, { 36, "CENTER" }, { 40, "CENTER" }, { 46, "CENTER" }, { 46, "CENTER" },
             { 85, "RIGHT" }, { 85, "RIGHT" }, { 85, "RIGHT" }, { 90, "RIGHT" }, { 80, "RIGHT" }, { 80, "RIGHT" },
-            { 80, "RIGHT" }, { 90, "RIGHT" }, { 96, "RIGHT" } },   -- (as Materials.COLUMNS)
+            { 80, "RIGHT" } },   -- (as Materials.COLUMNS)
         help = "materials",                        -- (the titles' help is Materials.HELP)
     },
     -- The Arcane Salvager tab (SalvagerTab.lua, SDD 131c): its items' table here, its statement under it.
@@ -786,7 +786,7 @@ function draw()
     P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -insetTop)
     if salvager then
         -- The items' table as tall as its rows; the statement under it takes the rest (it scrolls when short).
-        local n = #ns.Data.SALVAGER_ITEMS
+        local n = #ns.SalvagerTab.Items()
         local h = ROW_H * (n + 1) + 6
         P.inset:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -10, -(insetTop + h))
         P.statement:ClearAllPoints()

@@ -77,7 +77,7 @@ describe("Off controls say why (BUG-08, SDD 139e)", function()
         ns.Queue.open = false
     end)
 
-    it("gives the Sell and Buy buttons a reason while the price loads, and the Rod's reason", function()
+    it("gives the Sell and Buy buttons a reason while the price loads, and why one is off", function()
         ns.Post.loading[D.DUST.soul] = true
         for _, tab in ipairs({ "sell", "buy" }) do
             local on, text, _, reason = ns.Materials.AhState(D.DUST.soul, tab)
@@ -88,10 +88,12 @@ describe("Off controls say why (BUG-08, SDD 139e)", function()
         local onS, textS = ns.Materials.AhState(D.DUST.soul, "sell")
         local onB, textB = ns.Materials.AhState(D.DUST.soul, "buy")
         assert.are.same({ true, "Sell", true, "Buy" }, { onS, textS, onB, textB })
+        -- (An item the auction house does not sell, the Runed Golden Rod: off with the reason; no row shows it since
+        -- 0.4.14.)
         local on, text, _, reason = ns.Materials.AhState(D.RUNED_GOLDEN_ROD, "buy")
         assert.is_false(on)
-        assert.are.equal("Bound", text)
-        assert.truthy(reason:find("binds when picked up", 1, true))
+        assert.are.equal("Buy", text)
+        assert.truthy(reason:find("not sold at the auction house", 1, true))
     end)
 
     it("the Materials window's \"...\" says why on hover (a table row's action, SDD 142a)", function()

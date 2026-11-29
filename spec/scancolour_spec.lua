@@ -1,7 +1,8 @@
 -- The colours of a last-scan table's cells (UI.md Tables 7: grey = not known): "Unknown seller" grey in every row, a
 -- known seller's name and every number white, "You" gold, whatever the reused font string drew before. The sim showed
 -- the Breakdown's first row in grey: its font string had drawn the grey empty note, and the plain cells after it had
--- no colour code of their own (SDD 132). The Buy tab has no Seller column (0.4.14). Both ways: the note first, then scanned lines; scanned lines, then the note.
+-- no colour code of their own (SDD 132). The Buy tab has no Seller column (0.4.14).
+-- Both ways: the note first, then scanned lines; scanned lines, then the note.
 local wow = require("spec.wow")
 
 describe("Last-scan table colours (SDD 132)", function()
