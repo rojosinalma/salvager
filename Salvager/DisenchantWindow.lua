@@ -110,7 +110,8 @@ function Panel.Order(pieces)
     local out = {}
     for pass = 1, 2 do
         for _, g in ipairs(groups) do
-            if (pass == 1) == not closed[g.name] then
+            -- (A name of one piece has no heading to close: always open.)
+            if (pass == 1) == not (closed[g.name] and #g.pieces > 1) then
                 for _, piece in ipairs(g.pieces) do out[#out + 1] = piece end
             end
         end
@@ -204,17 +205,12 @@ local function buildButton(parent)
                 { item = self.piece.itemID, bag = self.piece.bag, slot = self.piece.slot })
         end
     end)
+    -- No tooltip while it casts (the user, 2026-11-29: "not needed"); off, its reason only (UI.md Actions 3).
     button:SetScript("OnEnter", function(self)
+        local reason = rawget(self, "reason")
+        if not reason then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Disenchant", 1, 1, 1)
-        local p = self.piece
-        if p then W.AddHelp(GameTooltip, nil, "Casts Disenchant on " .. tostring(p.link) .. ", the first piece of In your bags.") end
-        W.AddHelp(GameTooltip, nil, "Each click is one cast; then it aims at the next piece.")
-        W.AddHelp(GameTooltip, nil, "A key does the same: Key Bindings, AddOns, Salvager, Disenchant next piece (a mouse wheel "
-            .. "notch too), or the Salvager DE macro on a bar; each press is one cast.")
-        W.AddHelp(GameTooltip, nil, "In combat the game keeps this button as it was (no change is allowed): a press does "
-            .. "nothing until the fight ends.")
-        if self.reason then GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true) end
+        GameTooltip:SetText(reason, 1, 0.3, 0.3, 1, true)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -256,11 +252,14 @@ local function bagText(piece)
     if not (piece.bag and piece.slot) then return "in your bags" end
     return (piece.bag == 0 and "Backpack" or ("Bag " .. piece.bag)) .. ", slot " .. piece.slot
 end
+Panel.BagText = bagText
 
---- The rows of the two tables: In your bags, a heading per name (the user, 2026-11-29: its count and totals, it opens
---- and closes, UI.md Tables 15) with its pieces under it (where each is in the bags), the next piece's row with the
---- band; and Results (the disenchants of the batch, the newest first, their totals the first row, pinned under the
---- titles: the user, 2026-11-29). Built with the Ledger's batch row builders, so both always agree.
+--- The rows of the two tables: In your bags, a heading per name of two or more pieces (the user, 2026-11-29: its
+--- count and totals, it opens and closes, UI.md Tables 15) with its pieces under it, a name of one piece a plain row
+--- (the user, 2026-11-29: "if there's just one of a particular item it just doesn't expand"); each piece's row the item
+--- itself (its icon and link; where it is in the bags on its hover), the next piece's row with the band; and Results
+--- (the disenchants of the batch, the newest first, their totals the first row, pinned under the titles: the user,
+--- 2026-11-29). Built with the Ledger's batch row builders, so both always agree.
 function Panel.Rows(pieces, batch)
     local LW = ns.LedgerWindow
     if not pieces then pieces, batch = Panel.Pieces() end
@@ -276,9 +275,12 @@ function Panel.Rows(pieces, batch)
             groups[#groups + 1] = g
         end
         local row = LW.BatchWaitingRow(piece.p)
-        row.indent, row.link, row.itemID = INDENT, piece.link, nil
+        -- (The item itself, as before the groups: the user, 2026-11-29, read "Backpack, slot 2" for each piece.)
+        row.indent, row.link, row.itemID = INDENT, piece.link, piece.itemID
         row.cells = pick(row.cells, BAG_KEYS)
-        row.cells[1] = bagText(piece)
+        if piece.link then row.cells[1] = piece.link end
+        row.hover = "In your bags: " .. bagText(piece)
+        row.sort = { name:lower() }
         if i == 1 then row.picked = true end   -- (the next piece: the highlight band, not a heading)
         g.paid, g.ev = g.paid + row.paid, g.ev + row.ev
         g.pieces[#g.pieces + 1] = piece
@@ -293,21 +295,28 @@ function Panel.Rows(pieces, batch)
     local function refresh() Panel.Refresh() end
     for _, g in ipairs(groups) do
         local n = #g.pieces
-        local cells = pick(LW.BatchTotals(g.name .. GREY .. "  " .. n .. (n == 1 and " piece" or " pieces") .. "|r",
-            { paid = g.paid, ev = g.ev }, { n = 0, paid = 0, ev = 0, got = 0 }), BAG_KEYS)
-        -- (A value the same for every piece goes in the heading, UI.md Tables 3: the item level, when it is.)
-        local ilvl = g.rows[1].cells[2]
-        for _, r in ipairs(g.rows) do if r.cells[2] ~= ilvl then ilvl = nil break end end
-        cells[2] = ilvl or ""
-        -- (`item`: a heading that sorts with the others by its totals, its pieces inside it, Widgets.SortRows.)
-        local head = { group = true, item = true, itemID = g.first.itemID, link = g.first.link, cells = cells,
-            picked = g.pieces[1] == pieces[1] and closed[g.name] and true or nil,
-            sort = { g.name:lower() } }
-        top[#top + 1] = head
-        if ns.HeadingToggle(head, closed, g.name, refresh) then
-            for _, r in ipairs(g.rows) do
-                if ilvl then r.cells[2] = "" end
-                top[#top + 1] = r
+        if n == 1 then
+            -- One piece of its name: a plain row, among the headings (it sorts with them), nothing to open.
+            local row = g.rows[1]
+            row.indent = nil
+            top[#top + 1] = row
+        else
+            local cells = pick(LW.BatchTotals(g.name .. GREY .. "  " .. n .. " pieces|r",
+                { paid = g.paid, ev = g.ev }, { n = 0, paid = 0, ev = 0, got = 0 }), BAG_KEYS)
+            -- (A value the same for every piece goes in the heading, UI.md Tables 3: the item level, when it is.)
+            local ilvl = g.rows[1].cells[2]
+            for _, r in ipairs(g.rows) do if r.cells[2] ~= ilvl then ilvl = nil break end end
+            cells[2] = ilvl or ""
+            -- (`item`: a heading that sorts with the others by its totals, its pieces inside it, Widgets.SortRows.)
+            local head = { group = true, item = true, itemID = g.first.itemID, link = g.first.link, cells = cells,
+                picked = g.pieces[1] == pieces[1] and closed[g.name] and true or nil,
+                sort = { g.name:lower() } }
+            top[#top + 1] = head
+            if ns.HeadingToggle(head, closed, g.name, refresh) then
+                for _, r in ipairs(g.rows) do
+                    if ilvl then r.cells[2] = "" end
+                    top[#top + 1] = r
+                end
             end
         end
     end

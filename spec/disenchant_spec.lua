@@ -150,19 +150,19 @@ describe("The Disenchant panel", function()
         env.clock = env.clock + 60
         disenchant(3, 5)
         local top, bottom, pieces = P.Rows()
-        assert.are.equal(#pieces + 1, #top)                        -- (the name's heading, then its piece)
+        assert.are.equal(#pieces, #top)                            -- (one piece of its name: its row, no heading)
         assert.are.equal(1, #pieces)                               -- (bag 1, slot 4)
-        -- The same cells as the Ledger's Current batch (one builder); the name in the heading, the piece's place in
-        -- its row, the item level in the heading (the same for every piece, UI.md Tables 3).
+        -- The same cells as the Ledger's Current batch (one builder): the item itself first (0.4.16), its place on
+        -- its hover.
         local LW = ns.LedgerWindow
         local batch = LW.Batch()
         local ledgerRow = LW.BatchWaitingRow(pieces[1].p)
-        assert.truthy(top[1].cells[1]:find("Test Bracers", 1, true) and top[1].cells[1]:find("1 piece", 1, true))
+        assert.is_nil(top[1].group)
+        assert.truthy(top[1].cells[1]:find("Test Bracers", 1, true))
+        assert.are.equal("In your bags: Bag 1, slot 4", top[1].hover)
         assert.are.equal(ledgerRow.cells[LW.BATCH.ilvl], top[1].cells[2])
-        assert.are.equal("Bag 1, slot 4", top[2].cells[1])
-        assert.are.equal("", top[2].cells[2])
         for i, key in ipairs({ "paid", "ev", "ep" }) do
-            assert.are.equal(ledgerRow.cells[LW.BATCH[key]], top[2].cells[i + 2], key)
+            assert.are.equal(ledgerRow.cells[LW.BATCH[key]], top[1].cells[i + 2], key)
         end
         -- Results: the totals first (pinned under the titles, a line under them, 0.4.14), then the last disenchant
         -- (5 dust), then the one before (3).

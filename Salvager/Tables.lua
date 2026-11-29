@@ -365,6 +365,7 @@ end
 ---   list:Refresh()
 --- row = { cells = { text, ... }, itemID = icon and tooltip, link = tooltip, indent = pixels,
 ---         tip = { title, line, ... } (hover help of the row, instead of an item tooltip),
+---         hover = text (one line under the item's tooltip: where a Disenchant panel piece is in the bags),
 ---         rule = "total" (a line over the amounts: a subtotal) or "final" (that line and a double one under), or
 ---         "under" (a line under the amounts: a totals row at the top, over the rows it sums),
 ---         pinned = true (on the first row only: it stays right under the titles while the rows under it scroll;
@@ -549,6 +550,7 @@ function Widgets.List(parent, opts)
             GameTooltip:SetHyperlink(link)
             local hint = ns.RowHint and ns.RowHint(data)
             if hint then GameTooltip:AddLine(hint, 0.5, 0.8, 1) end
+            if data.hover then GameTooltip:AddLine(data.hover, 1, 1, 1, true) end
             exact()
             GameTooltip:Show()
         end)
@@ -678,7 +680,8 @@ function Widgets.List(parent, opts)
         for i, col in ipairs(cols) do shown[i] = i == 1 or Widgets.ColumnShown(setId, Widgets.ColumnKey(col)) end
         local chooser = rawget(self, "chooser")
         if chooser then chooser:SetShown(setId ~= nil) end
-        local fit = math.max(1, math.min(MAX_ROWS, math.floor(((self:GetHeight() or 0) - HEAD_H) / ROW_H)))
+        -- (Its height as its anchors give it, Widgets.SettledHeight: GetHeight() is 0 before the client places it.)
+        local fit = math.max(1, math.min(MAX_ROWS, math.floor((Widgets.SettledHeight(self) - HEAD_H) / ROW_H)))
         self.offset = math.max(0, math.min(self.offset, self.count - fit))
         self.atBottom = self.offset >= self.count - fit   -- (a log follows its last line while this is true)
         bar:Update(self.offset, self.count - fit)

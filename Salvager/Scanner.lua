@@ -881,6 +881,9 @@ end
 
 --- Why a click cannot send a purchase now, or nil: the auction house is busy (a purchase sent now is lost without
 --- an answer, SDD 105e). Buy Top shows "..." with this reason; its click does nothing until it is ready.
+--- Is a purchase of a Buy click still waiting for its answer? (Buy Top and the rows' Buy say "..." meanwhile.)
+function Scanner.PurchaseOut() return next(pendingBuys) ~= nil end
+
 function Scanner.BuyBusy()
     if not ns.Queue.open then return nil end
     if isReady() then return staleTopReason() end
@@ -944,10 +947,11 @@ function Scanner.Buy(deal, top)
     if not ready and ns.db.buyResendBlocked then
         busyClicks = busyClicks + 1
         if busyClicks == 1 then
-            ns.Log("WARN", "buy", string.format("Buy click on %s%s: the auction house is still answering; nothing sent, "
-                .. "the next click after its answer buys (in flight: %s)", ns.LogItem(deal.itemID, deal.link),
-                top and " (Buy Top)" or "", inFlight()), { item = deal.itemID, auction = deal.auctionID,
-                top = top and true or nil })
+            -- (How fast clicks work, not a fault: INFO, the user 2026-11-29.)
+            ns.Log("INFO", "buy", string.format("%s clicked while the auction house was still answering (%s): "
+                .. "nothing sent; the next click after its answer buys (in flight: %s)", top and "Buy Top" or "Buy",
+                next(pendingBuys) and "the last purchase" or "a request", inFlight()),
+                { item = deal.itemID, auction = deal.auctionID, top = top and true or nil })
         end
         return
     end

@@ -517,9 +517,11 @@ local function layout(view, data)
     return w
 end
 
---- Rows that fit in the list now.
+--- Rows that fit in the list now. (Its height as its anchors give it: GetHeight() is 0 before the client first
+--- places the list, and lags its new anchors for a frame after a tab change: the first view showed one row until a
+--- scroll drew it again, the user 2026-11-29; Widgets.SettledHeight.)
 local function fitRows()
-    local h = (UI.list and UI.list:GetHeight() or 0) - topOf(VIEWS[UI.view] or {})
+    local h = (UI.list and W.SettledHeight(UI.list) or 0) - topOf(VIEWS[UI.view] or {})
     return math.max(1, math.min(MAX_ROWS, math.floor(h / ROW_H) - 1))
 end
 
@@ -560,8 +562,11 @@ function UI.BuyLook(b, d, label)
         or busy and "The auction house is answering a request (your last purchase or the scan): Buy comes back in a "
             .. "moment by itself." or nil
     b:SetEnabled(why == nil)
-    b.reason = why
-    b:SetText((why and not busy) and "..." or label)
+    -- (Each why here is a purchase or a request on its way, which ends by itself: the button is off, and its tooltip
+    -- says nothing in red, the user 2026-11-29.)
+    b.reason, b.quiet = why, why ~= nil or nil
+    -- ("..." while the last purchase is answered; the name stays for a scan's request, a fraction of a second.)
+    b:SetText((why and (not busy or ns.Scanner.PurchaseOut())) and "..." or label)
     b:UnlockHighlight()
 end
 
@@ -626,8 +631,10 @@ local function buyTopTooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText("Buy Top", 1, 1, 1)
     if d and (d.wait or (not d.pending and ns.Scanner.BuyBusy())) then
-        GameTooltip:AddLine(buyTop.reason or "", 1, 0.3, 0.3, true)
+        -- (A purchase or a request on its way, the fast clicks' every click: off, back by itself; the gear the next
+        -- click buys, and no red line, the user 2026-11-29.)
         GameTooltip:AddLine(d.link or dealName(d), 1, 1, 1)
+        UI.AddDealLines(GameTooltip, d)
     elseif d then
         W.AddHelp(GameTooltip, nil, "Buys the auction with the highest " .. (byReturn() and "average return" or "average profit")
             .. " in the Gear tab (the sort), from any row. Each click buys the next best one.")
@@ -654,7 +661,8 @@ local function updateBuyTop()
     if busy then
         buyTop:SetEnabled(false)
         buyTop.reason = busy
-        buyTop:SetText("Buy Top")
+        -- ("..." until the last purchase is answered, the user 2026-11-29; a scan's request keeps the name.)
+        buyTop:SetText(ns.Scanner.PurchaseOut() and "..." or "Buy Top")
         buyTop:UnlockHighlight()
     end
     -- Above the button: the gear the next click buys, as wide as its name. Nothing when the button is off: the
@@ -907,7 +915,7 @@ function draw()
             row.buy:Show()
             row.buy:SetEnabled(on)
             row.buy:SetText(text)
-            row.buy.reason, row.buy.tip = reason, tip or false
+            row.buy.reason, row.buy.tip, row.buy.quiet = reason, tip or false, nil
             row.buy:UnlockHighlight()
         elseif item and (item.deal or item.group) then
             local d = item.deal or ns.Scanner.Cheapest(item.group.deals)
@@ -1791,11 +1799,12 @@ local function build(host)
         row.buy:SetMotionScriptsWhileDisabled(true)
         row.buy:HookScript("OnEnter", function(self)
             local tip = row.item and row.item.ah and self.tip or nil   -- (Sell or Buy: which tab it opens)
-            if not (self.reason or tip) then return end
+            local reason = not rawget(self, "quiet") and self.reason or nil   -- (on its way: no red line, UI.BuyLook)
+            if not (reason or tip) then return end
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
             GameTooltip:SetText(self:GetText() or "", 1, 1, 1)
             if tip then GameTooltip:AddLine(tip, 1, 0.82, 0, true) end
-            if self.reason then GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true) end
+            if reason then GameTooltip:AddLine(reason, 1, 0.3, 0.3, true) end
             GameTooltip:Show()
         end)
         row.buy:HookScript("OnLeave", function() GameTooltip:Hide() end)

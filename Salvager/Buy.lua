@@ -77,7 +77,8 @@ end
 
 --- Can a Buy click buy `qty` of this item now? Off while anything else is on its way or the auction house is busy
 --- (the one-click rule, SDD 105m): on again the moment it is ready.
---- @return boolean ok, string|nil why not (a tooltip line), table|nil the plan (Buy.Plan)
+--- @return boolean ok, string|nil why not, table|nil the plan (Buy.Plan), boolean|nil quiet (the why is a purchase or a
+--- request on its way, which ends by itself: the button is off, and its tooltip says nothing in red, the user 2026-11-29)
 function Buy.Can(itemID, qty)
     local x = Data.SALVAGER_ITEM_BY_ID[itemID]
     if x and x.auction == false then
@@ -86,12 +87,14 @@ function Buy.Can(itemID, qty)
     if not ns.Queue.open then return false, "Open the auction house first." end
     if pending then
         return false, string.format("Your purchase of %s is on its way: Buy is on again when it is answered.",
-            name(pending.itemID))
+            name(pending.itemID)), nil, true
     end
-    if searching[itemID] then return false, string.format("Searching %s again first: Buy is on in a moment.", name(itemID)) end
-    if ns.Scanner.Buying() then return false, "A purchase is on its way: Buy is on again when it is answered." end
+    if searching[itemID] then
+        return false, string.format("Searching %s again first: Buy is on in a moment.", name(itemID)), nil, true
+    end
+    if ns.Scanner.Buying() then return false, "A purchase is on its way: Buy is on again when it is answered.", nil, true end
     if not ns.Scanner.Ready() then
-        return false, "The auction house is answering a request: Buy is on again the moment it is ready."
+        return false, "The auction house is answering a request: Buy is on again the moment it is ready.", nil, true
     end
     local plan = Buy.Plan(itemID, qty)
     if not plan then return false, string.format("No %s listed in the last search: Scan first.", name(itemID)) end

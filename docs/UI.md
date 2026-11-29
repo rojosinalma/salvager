@@ -11,8 +11,9 @@ reply must say so.
 2. Buying comes before everything: a Buy click stops scans and searches at once, until its purchase is answered.
    Where the mouse is never stops a scan. When the game cannot take the purchase in that click (the auction house
    is busy, or a browse made its search stale), nothing is sent into the void: a row's Buy says "Buy now", lit, with
-   a chat line, the moment it can, and that click buys. Never a silent wait. Buy Top, made for fast clicks, says
-   "..." with the reason while the auction house is busy and is back the moment it is ready.
+   a chat line, the moment it can, and that click buys. Never a silent wait. Buy Top, made for fast clicks, is
+   off while the auction house is busy and is back the moment it is ready. A Buy off while a purchase or a request
+   is on its way (it ends by itself) shows no red reason on hover (the user, 2026-11-29); the reason stays with it.
 3. A control that cannot do anything is disabled, with the reason in its tooltip. It does not
    print an error when clicked. A table row's button too (`action.reason`, SDD 142a).
 4. Background work (scans, refreshes) never removes, moves or empties what the player is looking

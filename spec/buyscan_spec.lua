@@ -342,7 +342,7 @@ describe("Buying during a scan", function()
             wow.tick(ns, 0.2)
             assert.is_false(ns.UI.buyTop:IsEnabled())
             if i < 10 then                                             -- (after the last one, nothing is left)
-                assert.are.equal("Buy Top", ns.UI.buyTop:GetText())   -- off, its name stays
+                assert.are.equal("...", ns.UI.buyTop:GetText())       -- off, "..." until the answer (0.4.16)
                 assert.is_truthy(rawget(ns.UI.buyTop, "reason"):find("still answering your last purchase", 1, true))
             end
             for _ = 1, 3 do click(ns.UI.buyTop) wow.tick(ns, 0.3) end   -- fast clicks meanwhile: nothing

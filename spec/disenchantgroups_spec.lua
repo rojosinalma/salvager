@@ -2,6 +2,7 @@
 -- and make them collapsible" (In your bags: a heading per name with its count and totals, its pieces under it, open
 -- and closed with ns.HeadingToggle, remembered) and "keep the bottom line totals of the results as the first line
 -- fixed" (Results: its totals the first row, pinned under the titles while the rows scroll and when a column sorts).
+-- Then (0.4.16): each piece's row the item itself, not its bag place; a name of one piece a plain row, no heading.
 local wow = require("spec.wow")
 
 describe("The Disenchant panel's groups and pinned totals", function()
@@ -50,22 +51,20 @@ describe("The Disenchant panel's groups and pinned totals", function()
         local top, _, pieces = P.Rows()
         assert.are.equal(4, #pieces)
         local h = heads(top)
-        assert.are.equal(2, #h)
+        assert.are.equal(1, #h)                                         -- (one piece of a name: no heading, 0.4.16)
         assert.are.equal("Test Bracers  3 pieces", plain(h[1].cells[1]))
-        assert.are.equal("Test Cloak  1 piece", plain(h[2].cells[1]))   -- (one piece: a heading too, one look)
         assert.are.equal(ns.Money(1500), h[1].cells[3])                 -- paid: 3 x 500
         assert.are.equal(ns.Money(2700), h[1].cells[4])                 -- avg value: 3 x 900
-        assert.are.equal(ns.Money(700), h[2].cells[3])
-        -- Rows: Bracers heading, its three pieces (where each is), the Cloak heading, its piece.
-        assert.are.same({ "Test Bracers  3 pieces", "Backpack, slot 2", "Backpack, slot 5", "Bag 1, slot 1",
-            "Test Cloak  1 piece", "Backpack, slot 3" }, (function()
+        assert.are.equal(ns.Money(700), top[5].cells[3])
+        -- Rows: Bracers heading, its three pieces (the item each), the Cloak's row.
+        assert.are.same({ "Test Bracers  3 pieces", "[Test Bracers]", "[Test Bracers]", "[Test Bracers]",
+            "[Test Cloak]" }, (function()
                 local t = {}
-                for i, r in ipairs(top) do t[i] = plain(r.cells[1]) end
+                for i, r in ipairs(top) do t[i] = plain(r.cells[1]):gsub("|H.-|h", ""):gsub("|h", "") end
                 return t
             end)())
-        for _, r in ipairs(top) do
-            if not r.group then assert.are.equal(22, r.indent) end
-        end
+        for i = 2, 4 do assert.are.equal(22, top[i].indent) end
+        assert.is_nil(top[5].indent)
         -- The next piece: the first Bracers, its row with the band; the button aims at it.
         assert.is_true(top[2].picked)
         assert.are.equal(0, P.button:GetAttribute("target-bag"))
@@ -79,22 +78,13 @@ describe("The Disenchant panel's groups and pinned totals", function()
         top = P.Rows()
         local h = heads(top)
         assert.is_false(h[1].open)
-        assert.is_true(h[2].open)
-        assert.are.equal(3, #top)                                       -- Bracers (closed), Cloak, its piece
+        assert.are.equal(2, #top)                                       -- Bracers (closed), the Cloak's row
         assert.are.equal("Test Bracers  3 pieces", plain(top[1].cells[1]))
         assert.are.equal(ns.Money(1500), top[1].cells[3])               -- (a closed heading keeps its totals)
-        -- The next piece is the Cloak's, in an open group: its row shows, with the band.
+        -- The next piece is the Cloak, a row on show: with the band.
         assert.are.equal(3, P.button:GetAttribute("target-slot"))
-        assert.is_true(top[3].picked)
+        assert.is_true(top[2].picked)
         assert.truthy(plain(P.nextLabel:GetText()):find("Test Cloak", 1, true))
-        -- Every group closed: the first group's first piece, its heading banded, the footer names it.
-        heads(top)[2].onClick()
-        top = P.Rows()
-        assert.are.equal(2, #top)
-        assert.are.equal(2, P.button:GetAttribute("target-slot"))
-        assert.is_true(top[1].picked)
-        assert.truthy(plain(P.nextLabel:GetText()):find("Test Bracers", 1, true))
-        heads(top)[2].onClick()                                         -- (the Cloak open again)
     end)
 
     it("remembers the closed heading over a /reload", function()
@@ -105,7 +95,6 @@ describe("The Disenchant panel's groups and pinned totals", function()
         wow.tick(ns, 0.5)
         local top = P.Rows()
         assert.is_false(heads(top)[1].open)
-        assert.is_true(heads(top)[2].open)
         heads(top)[1].onClick()
         assert.is_true(heads(P.Rows())[1].open)
     end)
@@ -113,10 +102,10 @@ describe("The Disenchant panel's groups and pinned totals", function()
     it("sorts inside each group, the headings in the sort's order", function()
         local top = P.Rows()
         local sorted = ns.Widgets.SortRows(top, 3, false)                -- Paid, lowest first
-        assert.are.equal("Test Cloak  1 piece", plain(sorted[1].cells[1]))
-        assert.are.equal("Backpack, slot 3", plain(sorted[2].cells[1]))
-        assert.are.equal("Test Bracers  3 pieces", plain(sorted[3].cells[1]))
-        for i = 4, 6 do assert.is_nil(sorted[i].group) end
+        assert.are.equal(CLOAK, sorted[1].itemID)                       -- (the Cloak's row, among the headings)
+        assert.is_nil(sorted[1].group)
+        assert.are.equal("Test Bracers  3 pieces", plain(sorted[2].cells[1]))
+        for i = 3, 5 do assert.is_nil(sorted[i].group) assert.are.equal(BRACERS, sorted[i].itemID) end
     end)
 
     it("keeps the Results totals the first row, under the titles, while the rows scroll and when a column sorts", function()

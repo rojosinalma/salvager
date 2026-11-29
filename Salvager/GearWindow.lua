@@ -226,17 +226,18 @@ end
 
 ------------------------------------------------------------------ the window
 
---- Why Buy cannot buy now, or nil. `d` = the auction as the list has it now.
+--- Why Buy cannot buy now, or nil. `d` = the auction as the list has it now. Second: true when the why is a purchase
+--- or a request on its way, which ends by itself (no red line in the tooltip, the user 2026-11-29).
 function Gear.BuyReason(d)
     if not d then return "This auction is no longer in the Gear list: it sold, or the last scan did not find it." end
-    if d.pending then return "This auction is being bought." end
+    if d.pending then return "This auction is being bought.", true end
     if d.wait == "search" then
-        return "Searching this gear again first (a scan browse came after its search): Buy comes back in a moment."
+        return "Searching this gear again first (a scan browse came after its search): Buy comes back in a moment.", true
     end
     if not ns.Queue.open then return "Open the auction house first." end
     if not ns.Scanner.Ready() then
         return "The auction house is answering a request (your last purchase or the scan): Buy comes back in a moment "
-            .. "by itself."
+            .. "by itself.", true
     end
     if (GetMoney() or 0) < d.buyout then return "Not enough gold for it (" .. ns.Money(d.buyout) .. ")." end
     return nil
@@ -329,9 +330,9 @@ function Gear.Refresh()
         return
     end
     W.CheckLayout(f, lists, d.auctionID)   -- (after the last layout: f.checkLater)
-    local why = Gear.BuyReason(now)
+    local why, quiet = Gear.BuyReason(now)
     buyButton:SetEnabled(why == nil)
-    buyButton.reason = why
+    buyButton.reason, buyButton.quiet = why, quiet
     -- (As the Gear list's Buy: on means one click buys; off while the auction house answers, 0.4.0.)
     buyButton:SetText((now and (now.pending or now.wait)) and "..." or "Buy")
     buyButton:UnlockHighlight()
@@ -389,6 +390,8 @@ local function build()
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText("Buy", 1, 1, 1)
         if self.reason then
+            -- (A purchase or a request on its way: the button is off, no red line; it is back by itself.)
+            if rawget(self, "quiet") then GameTooltip:Hide() return end
             GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true)
         else
             W.AddHelp(GameTooltip, nil, "Buys this auction for " .. ns.Money(Gear.deal.buyout) .. ", as its Buy in the Gear tab "

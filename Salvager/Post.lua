@@ -489,6 +489,13 @@ local function recalc()
     d.list:Refresh()
     -- The form at the left (its prose wraps in LEFT_W), the listings' table at the right as wide as its columns (SDD 120).
     W.FitTables(win, { d.list }, "sell")
+    -- (A line that grows past its width wraps: as tall as its lines, so the client never keeps it one line high and
+    -- cuts it, and the ones under it move down: "Better: combine 3 into 1 Greater Nether " was cut, the client's
+    -- self-check of 2026-11-29 06:29. As the Buy tab's form, UI.md Tables 2.)
+    for _, l in ipairs({ d.lines[1], d.lines[2], d.lines[3], d.lines[4], d.lines[5], d.convert, d.warn }) do
+        local h = (l:GetText() or "") == "" and 1 or math.ceil(tonumber((l:GetStringHeight())) or 12)
+        if math.abs((tonumber((l:GetHeight())) or 0) - h) >= 1 then l:SetHeight(h) end
+    end
     -- As tall as the form or the listings need (UI.md Tables 2: no spare room).
     local last = (d.warn:GetText() or "") ~= "" and d.warn or ((d.convert:GetText() or "") ~= "" and d.convert
         or d.lines[5])
