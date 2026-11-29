@@ -184,7 +184,7 @@ describe("Old saved data with pricing faults", function()
         ns.Reports.Show()
         assert.are.equal("gold", ns.Reports.view)                         -- the Camp tab is gone: the first tab
         ns.Reports.range = "all"
-        for _, v in ipairs({ "gold", "gear", "materials", "competition", "accuracy" }) do ns.Reports.ShowView(v) end
+        for _, v in ipairs({ "gold", "gear", "materials", "competition", "accuracy", "odds" }) do ns.Reports.ShowView(v) end
         local rows = ns.Reports.AccuracyRows()
         assert.are.equal("2", plain(rows[1].cells[2]))                    -- both counted, no section apart
         for _, r in ipairs(rows) do assert.is_nil(plain(r.cells[1]):find("fault", 1, true)) end

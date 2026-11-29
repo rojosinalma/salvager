@@ -112,7 +112,7 @@ describe("The gold journal in a simulated client", function()
         for _, r in ipairs(statement) do text[#text + 1] = r.cells[1] end
         text = table.concat(text, "\n")
         for _, want in ipairs({ "Sales, after the auction house cut", "Trading profit", "Change in your stock's value",
-            "Total: how much richer you are", "Gold not from trading", "Check against your gold", "Money in the mail" }) do
+            "Total", "Other sources", "Explained by the records", "Check against your gold", "Money in the mail" }) do
             assert.is_truthy(text:find(want, 1, true), want)
         end
         for _, tab in ipairs({ "changes", "statement" }) do ns.Reports.goldTab = tab ns.Reports.Refresh() end

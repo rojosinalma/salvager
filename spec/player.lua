@@ -638,7 +638,7 @@ end
 function World:scanOnce(limit)
     local ns = self.ns
     if not (rawget(_G, "SalvagerFrame") and _G.SalvagerFrame:IsShown()) then ns.UI.Show() end
-    local tab = self:find("SalvagerFrame", "tab", "Gear")
+    local tab = self:find("SalvagerFrame", "tab", "Scan")
     if tab and ns.UI.view ~= "deals" then self:click(tab) end
     local b = self:find("SalvagerFrame", "button", "Gear")
     if not b then return false, "no Scan once: Gear button" end

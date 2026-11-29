@@ -236,7 +236,8 @@ describe("Competition without the Unknown seller, the totals first", function()
 
     it("lets the Reports' Competition summary be resized by its bar, and back with a right-click", function()
         ns.Reports.Show()
-        ns.Reports.tabs.competition:Click()
+        ns.Reports.tabs.materials:Click()
+        ns.Reports.salesTabs.competition:Click()
         local comp = ns.Reports.comp
         assert.is_table(comp.sumBar)
         -- (The stand-in's frames have no geometry of their own: the height the layout sets is read.)

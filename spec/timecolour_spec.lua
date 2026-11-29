@@ -60,7 +60,7 @@ describe("Highest at / Lowest at colours", function()
     it("are white with a time and grey without, on the main window's tabs, after another tab's rows", function()
         ns.UI.Show()
         for _, case in ipairs({ { "Arcane Salvager", { 4, 5 } }, { "Materials", { 12, 13 } } }) do
-            tabClick("Gear")
+            tabClick("Scan")
             dirty(ns.UI.rows)
             tabClick(case[1])
             local seen = {}

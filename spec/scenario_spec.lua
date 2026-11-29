@@ -370,7 +370,8 @@ describe("Journey b: sort, click, open, close, tab away and back: what the playe
                     for k = 1, 3 do
                         local row = rowsOnShow[k]
                         local data = row and row:IsVisible() and (rawget(row, "data") or rawget(row, "item"))
-                        if data and data.open == nil and not data.span then
+                        -- (A row whose click shows another view, the Sessions' statement of one, SDD 152: not this.)
+                        if data and data.open == nil and not data.span and not data.showsView then
                             local before = w:orderText(t)
                             local was = {}
                             for name in pairs(w:shown()) do was[name] = true end
@@ -753,7 +754,7 @@ describe("Journey c: buy, the mail, disenchant, post, the sales; the books balan
         end
         assert.are.equal(owned + 1, #w.env.ah.owned, "no auction made")
         assert.is_false(d:IsShown(), "the Auction window stays open after the auction is made")
-        step(w, "main window: Gear tab", function() tab(w, "SalvagerFrame", "Gear") end)
+        step(w, "main window: Scan tab", function() tab(w, "SalvagerFrame", "Scan") end)
     end)
 
     it("a sale comes in: its mail, the money taken; the sale is in the ledger and the statement", function()
@@ -778,7 +779,7 @@ describe("Journey c2: a Scan once button clicked while a scan runs", function()
         local w = P.world({ seed = 23 })
         local ns = w.ns
         ns.UI.Show()
-        tab(w, "SalvagerFrame", "Gear")
+        tab(w, "SalvagerFrame", "Scan")
         step(w, "Scan once: Gear", function() w:click(w:find("SalvagerFrame", "button", "Gear")) end)
         w:run(1)
         assert.are_not.equal("idle", ns.Scanner.state)
@@ -970,7 +971,7 @@ describe("Journey e: away from the auction house every window opens; what needs 
 
     it("every action that needs the auction house is off, with the reason", function()
         if not isShown("SalvagerFrame") then ns.UI.Show() end
-        tab(w, "SalvagerFrame", "Gear")
+        tab(w, "SalvagerFrame", "Scan")
         local need = { ns.UI.playButton, ns.UI.buyTop }
         for _, b in ipairs(ns.UI.scanButtons) do need[#need + 1] = b end
         for _, row in ipairs(ns.UI.rows) do if row:IsVisible() and row.buy:IsVisible() then need[#need + 1] = row.buy end end
@@ -1017,7 +1018,7 @@ describe("Journey e: away from the auction house every window opens; what needs 
         tab(w, "SalvagerFrame", "Arcane Salvager")
         local scan = w:find("SalvagerFrame", "button", "Scan")
         if scan then offWithReason(scan, "Arcane Salvager: ") end
-        tab(w, "SalvagerFrame", "Gear")
+        tab(w, "SalvagerFrame", "Scan")
         if not isShown("SalvagerLedgerFrame") then w:click(panelButton(w, "Ledger")) end
         tab(w, "SalvagerLedgerFrame", "Sales")
         for _, label in ipairs({ "Check undercuts", "Cancel undercut" }) do
@@ -1048,7 +1049,7 @@ describe("Journey f: a brand-new SalvagerDB, then the first scan, purchase, dise
 
     it("the first material scan, the first gear scan, purchase, disenchant, post and sale", function()
         if not isShown("SalvagerFrame") then ns.UI.Show() end
-        tab(w, "SalvagerFrame", "Gear")
+        tab(w, "SalvagerFrame", "Scan")
         step(w, "Scan once: Materials", function() w:click(w:find("SalvagerFrame", "button", "Materials")) end)
         assert.is_true(w:settle(120), "the material scan did not end")
         assert.is_not_nil(next(ns.db.prices), "no material priced")

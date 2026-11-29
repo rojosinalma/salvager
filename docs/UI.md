@@ -212,7 +212,9 @@ reply must say so.
 
 ## Statements
 
-1. The heading says what it is, for which character and for which time.
+1. The heading says what it is, for which character and for which time. One exception (the user, 2026-11-29, SDD
+   152): the Reports' Gold statement and Competition summary have no heading rows: their tab and subtab say what
+   they are, the first section heading's hover for which character and which time.
 2. Labels at the left; amounts in one column flush with the right edge of the panel. The label column takes the
    spare width. Faint stripes or a highlight carry the eye across.
 3. A section is a heading row with its total in it (bold; no amount where it has no total); its lines are indented
@@ -229,7 +231,7 @@ reply must say so.
 
 1. The game's own words: Uncommon, Rare, Epic; Armor, Weapons; disenchant; buyout; auction; item level.
    Never the color names for qualities.
-   Gear = what you buy and disenchant (armor, weapons): "gear", "a piece of gear", "the Gear tab". Materials = what a
+   Gear = what you buy and disenchant (armor, weapons): "gear", "a piece of gear", "the Gear filter". Materials = what a
    disenchant gives (dust, essence, shard). Never "item" for gear ("All gear you bought", not "Every item you
    bought"), never "mats" or "resources" for materials. "Item" stays for a game item in general (a tooltip, a link).
 2. Trading terms, the same everywhere: Average value (Avg value in a tight title), Disenchant value, Sold value,
@@ -294,8 +296,9 @@ reply must say so.
 13. Every main tab of every window pops out into a window of its own (SDD 138, the user 2026-11-28), one mechanism
     (`Widgets.PopOuts`): the pop-out icon in the window's title bar, left of its close button (and of the main
     window's Options), pops out the tab on show ("Pop out <Tab>"); the last tab stays, its button off with the reason.
-    One exception (the user, 2026-11-29): the main window's Gear is the main window's own tab and never pops out;
-    on Gear the icon is off with "Gear is the main window's own tab: it stays here."
+    One exception (the user, 2026-11-29): the main window's Scan tab (Gear until 0.4.22, SDD 152) is the main
+    window's own tab and never pops out; on Scan the icon is off with "Scan is the main window's own tab: it stays
+    here."
     The popped window is titled "Salvager <Window> – <Tab>" ("Salvager – Materials" for the main window's), has the tab's
     subtabs, filters and content and no tabs, its own place and size, and its parent's width rules (fixed width where
     the parent has one). In the parent the tab is dimmed, "(popped out)" on its hover; a click on it, the pop-out's X
@@ -312,7 +315,8 @@ reply must say so.
    sales" compares the weight with the floor.
 3. Times follow the Times option (Options, "Times shown in": Follow clock settings (the default: the game clock's
    local or server time and its 12 or 24 hours), local or server time, SDD 110, 143): every shown time and day goes
-   through `ns.Date`, and where the clock matters (a time column's help, a statement's period line) it says which one.
+   through `ns.Date`, and where the clock matters (a time column's help, a statement's period on its first heading's
+   hover) it says which one.
    A date is always YYYY-MM-DD ("2026-11-29"), from one formatter, `Util.FormatDate(t)`; a time of day `ns.Clock(t)`
    ("14:05", "2:05 PM" on a 12-hour game clock), both `Util.FormatDateTime(t)`. No weekday, no month name, no "11-29"
    (the user, 2026-11-29; `spec/times_spec.lua` fails on any other date format).
