@@ -1,5 +1,6 @@
 -- Salvager: the main window's Arcane Salvager tab (SDD 131c). A table of the recipe's items (the Blueprint, the
--- Arcane Salvager, its two reagents; not the tool, which binds when picked up) with their price now, its age and the best times, and under it a
+-- Arcane Salvager, its two reagents; not the tool, which binds when picked up)
+-- with their price now, its age and the best times, and under it a
 -- statement of one craft in money (Craft.Summary through Prices.Salvager: nothing is computed here again). Its Scan
 -- searches these items only (Prices.ScanSalvager). UI.lua draws the table like its other tabs and places the statement.
 local _, ns = ...
