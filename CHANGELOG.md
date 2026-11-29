@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## Salvager 0.4.17
 
 A /reload is enough for this update.
 
+### Mini panel and Options
 - Mini panel: Scan, Materials, Salvager, Ledger at the left; Charts, Reports, Log, Options at the right; Disenchant
   under them. Scan opens the main window (now titled Salvager Scan); Salvager opens the Arcane Salvager tab in its
   own window. Limits has no button any more: type /salv limits.
@@ -25,6 +26,7 @@ A /reload is enough for this update.
 - New "Arcane Salvager Check" box in the footer. When it is on, Disenchant works only while you have the Arcane
   Salvager's boost (Boosted Disenchanting); without it the button is off and its tooltip says so. Off by default.
 - The Disenchant button has no tooltip in any other case; the footer says why it is off.
+### Scan
 - Buy and Buy Top stay on while Play scans. After a click Buy Top shows "..." once and comes back once, when your
   purchase is done: no more flicker. A click in the very moment the scan talks to the auction house buys nothing;
   the chat says so and the next click buys.
@@ -34,6 +36,7 @@ A /reload is enough for this update.
 - Buy Top has no tooltip any more; hover the gear above it for its numbers.
 - The Materials tab looks like the Materials window: "?" at the right of its filter row, Scan owned and Scan
   materials at the bottom right.
+### Ledger
 - Ledger, Sales: the footer shows "Waiting" with the gold sold and not collected yet.
 - No "?" in Time left any more: a sale shows its countdown, "in the mail", "collected" (kept 12 hours) or
   "collected unseen". Sales whose mail was taken without the addon seeing it are marked collected the next time
@@ -43,6 +46,7 @@ A /reload is enough for this update.
 - History: a search box and Show and Period filters.
 - Competition (Ledger and Reports): no Unknown seller; the totals are the first row; the Reports' summary can be
   resized with its bar.
+### Reports
 - Reports has an Accuracy tab (it was in the Ledger): per item level band, the average price paid, the disenchant
   value, loss and profit expected when you bought, against what the disenchants really made, each as the average of
   one piece of gear, with the difference in percent. Its averages were sums of the band's pieces before.
