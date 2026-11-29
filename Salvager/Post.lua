@@ -488,7 +488,11 @@ local function recalc()
     d.list:SetSource(#rows, function(i) return rows[i] end)
     d.list:Refresh()
     -- The form at the left (its prose wraps in LEFT_W), the listings' table at the right as wide as its columns (SDD 120).
+    -- (The self-check after the height fit below, not in FitTables: before it, a convert hint that wrapped to more
+    -- lines lay under the window's old bottom and read as cut, seed 202 of the monkey.)
+    win.checkLater = true
     W.FitTables(win, { d.list }, "sell")
+    win.checkLater = nil
     -- (A line that grows past its width wraps: as tall as its lines, so the client never keeps it one line high and
     -- cuts it, and the ones under it move down: "Better: combine 3 into 1 Greater Nether " was cut, the client's
     -- self-check of 2026-11-29 06:29. As the Buy tab's form, UI.md Tables 2.)
@@ -500,6 +504,7 @@ local function recalc()
     local last = (d.warn:GetText() or "") ~= "" and d.warn or ((d.convert:GetText() or "") ~= "" and d.convert
         or d.lines[5])
     ns.Auction.FitHeight(d, last, #rows, listTop)
+    W.CheckLayout(win, { d.list }, "sell")
     local evenWhy = s.breakEven == nil and "Your cost of it is not known: there is no break-even to set." or nil
     local lowWhy = not lowest and "No other seller's listing is known: there is nothing to undercut." or nil
     d.toEven.reason, d.toLowest.reason = evenWhy, lowWhy

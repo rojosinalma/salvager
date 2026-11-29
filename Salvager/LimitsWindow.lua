@@ -16,17 +16,17 @@ local EDIT = { [3] = "armor", [5] = "weapon" }   -- the columns with the gold, s
 -- type, the price and its override, reads as one group. UI.md Tables 8, the user 2026-11-28.)
 local COLUMNS = {
     { "Item level", 90 },
-    { "Armor: Recommended price", 120, "RIGHT", titleJustify = "CENTER", help = { "Armor: Recommended price",
+    { "Armor: Recommended price", 120, "RIGHT", help = { "Armor: Recommended price",
         "The most to pay for one piece of armor of this band: its value after the cut, less the min profit, or less the "
             .. "min return when that asks for more.",
         "A % after the amount: the min return sets it. ?: a material of the band has no price yet." } },
-    { "Armor: Override", 184, "LEFT", titleJustify = "CENTER", least = EDIT_W, help = { "Armor: Override",
+    { "Armor: Override", 184, "LEFT", least = EDIT_W, help = { "Armor: Override",
         "The limit you set by hand for armor of this band: the scan uses it instead of the recommended price.",
         "Empty: the recommended price. Type your own (yellow); the x next to it empties it again.",
         "Grey: the scan does not look at armor, or at this quality." } },
-    { "Weapons: Recommended price", 120, "RIGHT", titleJustify = "CENTER", help = { "Weapons: Recommended price",
+    { "Weapons: Recommended price", 120, "RIGHT", help = { "Weapons: Recommended price",
         "The same for weapons: the most to pay for one weapon of this band." } },
-    { "Weapons: Override", 184, "LEFT", titleJustify = "CENTER", least = EDIT_W, help = { "Weapons: Override",
+    { "Weapons: Override", 184, "LEFT", least = EDIT_W, help = { "Weapons: Override",
         "The limit you set by hand for weapons of this band, used instead of the recommended price.",
         "Empty: the recommended price." } },
 }

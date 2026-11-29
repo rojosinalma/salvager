@@ -19,7 +19,7 @@ View.COLUMNS = {
         .. "detail of each search and page." } },
     { "Category", 80, "LEFT", help = { "Category", "The part of the trade a line is about: session, scan, search, buy, "
         .. "mail, disenchant, post, sale, ledger, books, gold, competition, layout, ui, options." } },
-    { "Message", 300, "LEFT", help = { "Message", "What happened. A line too long for the window ends with \"...\": "
+    { "Message", 300, prose = true, help = { "Message", "What happened. A line too long for the window ends with \"...\": "
         .. "hover it for the whole line and its data." } },
 }
 
@@ -72,7 +72,9 @@ function View.MessageRoom(list)
     if not (time and level and cat) then return nil end
     local pad = W.CELL_PAD
     local fixed = 4 + math.ceil(time) + pad + math.ceil(level) + pad + math.ceil(cat) + pad
-        + W.ColumnGap("RIGHT", "LEFT") + 2 * W.ColumnGap("LEFT", "LEFT")
+        + W.ColumnGap(W.ColumnJustify(1, View.COLUMNS), W.ColumnJustify(2, View.COLUMNS))
+        + W.ColumnGap(W.ColumnJustify(2, View.COLUMNS), W.ColumnJustify(3, View.COLUMNS))
+        + W.ColumnGap(W.ColumnJustify(3, View.COLUMNS), W.ColumnJustify(4, View.COLUMNS))
     -- (Widgets.List: 18 px of scroll bar and 8 px of margins; then the Message column's own pad, and 2 px to spare.)
     return math.floor((tonumber((list:GetWidth())) or 0) - 18 - 8 - fixed - pad - 2)
 end

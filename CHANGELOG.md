@@ -1,5 +1,23 @@
 # Changelog
 
+## Salvager 0.4.23
+
+A /reload is enough for this update.
+
+### Tables
+- Every table aligns its columns the same way: the first column (the names) at the left, every other column centred,
+  its title and its values. A statement keeps its amounts at the right; the Log's messages stay at the left.
+- A column that shows a range has its title alone ("Profit") and "low - avg - high" in grey on a line under it.
+- Reports, Accuracy: each value's title is its full name with its short form, on two lines: "Average expected
+  disenchant value (EDV)", "Average purchase price (APP)" and so on. The comparisons keep their short names
+  ("EDV/DV %").
+- The line under a totals row now runs across the whole table.
+- Odds: a line under the column titles of every band.
+- If you had hidden or sorted by a renamed column (the profit range, the Accuracy columns), choose it again once.
+
+### Charts
+- The last point of a chart sits 12 px in from the right edge of the plot, so it is easy to point at.
+
 ## Salvager 0.4.18
 
 A /reload is enough for this update.

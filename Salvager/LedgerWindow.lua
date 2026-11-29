@@ -59,7 +59,7 @@ local COLUMNS = {
         { "Avg value (EV)", 84, "RIGHT", help = { "Average value (EV)", "The average value the Gear tab showed when "
             .. "you bought: the average disenchant value over many pieces at the prices of that moment, after the "
             .. "auction house cut. On a heading or the totals: the sum of averages, an average too." } },
-        { "Profit: low - avg - high", 84, "RIGHT", help = { "Profit: pessimistic - average - optimistic",
+        { "Profit", 84, "RIGHT", sub = "low - avg - high", help = { "Profit: pessimistic - average - optimistic",
             "Before the disenchant: what one disenchant makes against Paid, as the Gear tab showed it when you bought "
             .. "(9 in 10 give the first or more, the middle is the average over many pieces, 1 in 10 gives the last "
             .. "or more). Gear bought before 0.3.152, a disenchanted piece, a heading and the totals: the average "

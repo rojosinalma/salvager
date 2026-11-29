@@ -196,8 +196,10 @@ local COLUMNS = {
             .. "row (with a recorded price). Grey: fewer than 20, too few to judge: one lucky shard moves the averages "
             .. "a lot.", "On a heading and the totals: the pieces of its section; every value there is the average of "
             .. "one piece of that section." } },
-        { "APP", 70, "RIGHT", help = { "Average purchase price (APP)", "What you paid for one piece, on average." } },
-        { "Avg EDV: low - avg - high", 120, "RIGHT", help = { "Average expected disenchant value (EDV)",
+        { "Average purchase price (APP)", 70, wrap = true,
+            help = { "Average purchase price (APP)", "What you paid for one piece, on average." } },
+        { "Average expected disenchant value (EDV)", 120, wrap = true, sub = "low - avg - high",
+            help = { "Average expected disenchant value (EDV)",
             "What one piece's results were worth at the material prices when you bought it, after the auction house "
                 .. "cut, the sell price ratio and the deposits lost (the Gear tab's value). The results were not known "
                 .. "then, so it is a range: pessimistic (9 in 10 disenchants give this or more), the average over many "
@@ -205,29 +207,34 @@ local COLUMNS = {
             "Each part is averaged over the pieces of the row. A piece bought before 0.3.152, or rolled up after "
                 .. "the days kept in full, has only its average: it counts as that in all three parts.",
             "Sorted by the average." } },
-        { "Avg DV", 70, "RIGHT", help = { "Average disenchant value (DV)", "What one piece's results really sold for, "
+        { "Average disenchant value (DV)", 70, wrap = true,
+            help = { "Average disenchant value (DV)", "What one piece's results really sold for, "
             .. "after the auction house cut: each material at the average price its units sold for; a material "
             .. "not sold yet at its value when you disenchanted. Averaged over the pieces of the row." } },
         { "EDV/DV %", 50, "RIGHT", help = { "EDV/DV %", "The difference between the average disenchant value (DV) and "
             .. "the average expected disenchant value (EDV), in percent of the EDV: (DV - EDV) / EDV. + = the results "
             .. "sold for more than the value shown when you bought.", "Grey with * = fewer than 20 pieces, or more than "
             .. "half of the row's materials not sold yet: too few to judge." } },
-        { "Avg EL", 70, "RIGHT", help = { "Average expected loss (EL)", "What one piece was expected to lose when you "
+        { "Average expected loss (EL)", 70, wrap = true,
+            help = { "Average expected loss (EL)", "What one piece was expected to lose when you "
             .. "bought it: every outcome of its disenchant that is worth less than its price, its shortfall (price "
             .. "minus value) times its chance, added up. Outcomes and chances: the band's results as the forecast "
             .. "counts them now (with the Salvager where the piece had it), their values scaled to the piece's "
             .. "average value when bought. Averaged over the pieces of the row." } },
-        { "Avg AL", 70, "RIGHT", help = { "Average actual loss (AL)", "What the pieces really lost: for each piece whose "
+        { "Average actual loss (AL)", 70, wrap = true,
+            help = { "Average actual loss (AL)", "What the pieces really lost: for each piece whose "
             .. "disenchant value (DV) is under its price, the price minus the DV; 0 for every other piece. Averaged "
             .. "over all the pieces of the row, so it compares with the average expected loss.",
             "A day rolled up after the days kept in full counts by its sums." } },
         { "EL/AL %", 50, "RIGHT", help = { "EL/AL %", "The difference between the average actual loss (AL) and the "
             .. "average expected loss (EL), in percent of the EL: (AL - EL) / EL. + (red) = more lost than "
             .. "expected; - (green) = less.", "Grey with * = fewer than 20 pieces: too few to judge." } },
-        { "Avg EP: low - avg - high", 120, "RIGHT", help = { "Average expected profit (EP)", "The average expected "
+        { "Average expected profit (EP)", 120, wrap = true, sub = "low - avg - high",
+            help = { "Average expected profit (EP)", "The average expected "
             .. "disenchant value minus the price, part by part: pessimistic, average, optimistic, as the Gear tab "
             .. "showed it when you bought. Averaged over the pieces of the row.", "Sorted by the average." } },
-        { "Avg AP", 70, "RIGHT", help = { "Average actual profit (AP)", "The average disenchant value (DV) minus the "
+        { "Average actual profit (AP)", 70, wrap = true,
+            help = { "Average actual profit (AP)", "The average disenchant value (DV) minus the "
             .. "average purchase price (APP): what one piece really made." } },
         { "EP/AP %", 50, "RIGHT", help = { "EP/AP %", "The difference between the average actual profit (AP) and the "
             .. "average expected profit (EP, its average), in percent of the EP's size: (AP - EP) / |EP|. + = the gear "
