@@ -1,5 +1,34 @@
 # Changelog
 
+## Salvager 0.4.12
+
+A /reload is enough for this update.
+
+### Pop-out
+- Every tab of every window can pop out into a window of its own: click the icon next to the X. Click the dimmed tab,
+  the X or the icon to put it back. Several can be out at once; they stay out after a /reload, with the same filters,
+  sort and scroll.
+- Each tab keeps its scroll when you switch tabs and come back.
+- Filter labels end with a colon ("Period:").
+
+### Numbers and colours
+- Gold, silver and copper always show two digits after a larger coin ("8g 08s"), also on the charts and in the Ledger
+  footer.
+- Every profit shows its + or -, in green or red; a 0 is plain.
+- Gear Details: Avg return in green or red, the buyout in red, Loss chance plain, the room under your limit signed,
+  each auction's state first. The deal and its total stay in view when the window is small, and no title is cut.
+- Odds: rates from few disenchants are grey with "*"; the facts on the headings are easier to read and name the
+  disenchants with the Salvager.
+- Ledger: SV - DV matches the numbers shown; countdowns are white; in Accuracy the totals line is at the bottom.
+
+### Fixes
+- Long tables no longer cut rows past the 400th.
+- A help box no longer opens past the edge of a narrow window.
+- Charts: the picked material's row is in view when you open the window; an empty chart no longer keeps old labels;
+  titles "Price change" and "Value change".
+- Reports: a click on a column title fits the window again.
+- Disenchant panel: no "0 left"; closing the main window no longer stops the panel from opening for the next batch.
+
 ## Salvager 0.4.11
 
 A /reload is enough for this update.

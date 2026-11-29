@@ -23,6 +23,40 @@ local RANGES = {
 }
 local f, list, chart, title, facts, rangeDrop, tabs = nil, nil, nil, nil, nil, nil, {}
 local searchBox, searchParts, timeLabel = nil, {}, nil   -- the filter row's search, and the Time label after it
+local filterBar   -- the filter row
+
+-- The window and its pop-outs (SDD 138): each an instance of the widgets above (Widgets.Instances). `popTab`: the
+-- tab of the pop-out whose widgets are loaded (nil: the window itself); `ownView`: the window's own tab meanwhile.
+local popTab, ownView
+local inst = W.Instances(function(t)
+    t.f, t.list, t.chart, t.title, t.facts, t.rangeDrop, t.tabs = f, list, chart, title, facts, rangeDrop, tabs
+    t.searchBox, t.searchParts, t.timeLabel, t.filterBar = searchBox, searchParts, timeLabel, filterBar
+    if not t.tab then ownView = Market.view end
+end, function(t)
+    f, list, chart, title, facts, rangeDrop, tabs = t.f, t.list, t.chart, t.title, t.facts, t.rangeDrop, t.tabs
+    searchBox, searchParts, timeLabel, filterBar = t.searchBox, t.searchParts, t.timeLabel, t.filterBar
+    popTab = t.tab
+    Market.view = t.tab or ownView or Market.view
+end)
+-- The window's saved data: the state every instance shares (its pop-outs keep only their place and size).
+local function saved()
+    ns.db.windows.market = ns.db.windows.market or {}
+    return ns.db.windows.market
+end
+
+-- The scroll of each tab's table (UI.md Layout 2, SDD 138): one per tab, kept with the window, in the window and in
+-- its pop-out. `keep()`: the table's scroll now, kept for the tab on show; `restore()`: a tab back on show gets it.
+local function scrolls()
+    local s = saved()
+    s.scroll = type(s.scroll) == "table" and s.scroll or {}
+    return s.scroll
+end
+local function keep() if list then scrolls()[Market.view] = list.offset end end
+local function restore()
+    if rawget(list, "shownView") ~= Market.view then
+        list.offset, list.shownView = tonumber(scrolls()[Market.view]) or 0, Market.view
+    end
+end
 
 local function since()
     for _, r in ipairs(RANGES) do
@@ -33,8 +67,15 @@ end
 local function percent(change)
     if not change then return GREY .. "-|r" end
     local pct = math.floor(change * 100 + 0.5)
-    if pct == 0 then return GREY .. "0%|r" end
+    if pct == 0 then return "|cffffffff0%|r" end   -- (known: no move. Grey is for what is not known, UI.md Tables 7)
     return (pct > 0 and GREEN .. "+" or RED) .. pct .. "%|r"
+end
+
+--- A profit with its sign: "+" and green, "-" and red, 0 plain (UI.md Tables 7).
+local function signed(c)
+    c = math.floor((c or 0) + 0.5)
+    if c == 0 then return "|cffffffff" .. ns.Money(0) .. "|r" end
+    return (c > 0 and (GREEN .. "+") or RED) .. ns.Money(c) .. "|r"
 end
 
 local function hasHistory(id) return #(ns.db.history[id] or {}) > 0 end
@@ -59,14 +100,16 @@ end
 
 --- A row the player can pick; the picked one of the view shows with a band.
 local function pickRow(key, cells, itemID)
-    return { itemID = itemID, picked = Market.pick[Market.view] == key, cells = cells,
-        onClick = function() Market.Select(key) end }
+    local view = Market.view   -- (the view of the instance that drew it: the window's or a pop-out's, SDD 138)
+    return { itemID = itemID, picked = Market.pick[view] == key, cells = cells,
+        onClick = function() Market.Select(key, view) end }
 end
 
 ------------------------------------------------------------------ Materials
 
 local Material = { title = "Materials", columns = { { "Material", 150 }, { "Now", 70, "RIGHT" },
-    { "Change", 54, "RIGHT", help = { "Change", "How much the price moved over the time picked on the right." } } } }
+    { "Price change", 54, "RIGHT", key = "Change", help = { "Price change", "How much the price moved over the time "
+        .. "picked (Time)." } } } }
 
 function Material.Rows()
     local rows, from = {}, since()
@@ -125,7 +168,8 @@ end
 local Value = { title = "Bands", columns = { { "Band", 190 }, { "Avg value now", 76, "RIGHT", help = { "Avg value now",
     "What one disenchant of the band is worth on average over many pieces at today's prices, after the cut. One "
         .. "disenchant gives one of its outcomes (the Gear list's profit shows them)." } },
-    { "Change", 54, "RIGHT", help = { "Change", "How much the value of one disenchant moved over the time picked." } } } }
+    { "Value change", 54, "RIGHT", key = "Change", help = { "Value change", "How much the value of one disenchant "
+        .. "moved over the time picked (Time)." } } } }
 
 local function valueOptions()
     return ns.ValueOptions()
@@ -228,7 +272,7 @@ function Profit.Rows()
     for i = #order, 1, -1 do
         local d = days[order[i]]
         rows[#rows + 1] = { sort = { order[i], d.n, d.profit },
-            cells = { order[i], tostring(d.n), (d.profit >= 0 and GREEN or RED) .. ns.Money(d.profit) .. "|r" } }
+            cells = { order[i], tostring(d.n), signed(d.profit) } }
     end
     return rows
 end
@@ -248,7 +292,7 @@ function Profit.Chart()
         empty = "No sale with a known cost in this time.",
     }), "Profit of your sales", string.format(
         "%sSales|r %d    %sProfit|r %s    %s(units with no recorded cost are left out; deposits lost count)|r", GOLD, #list_,
-        GOLD, (total >= 0 and GREEN or RED) .. ns.Money(total) .. "|r", GREY)
+        GOLD, signed(total), GREY)
 end
 
 ------------------------------------------------------------------ By hour
@@ -301,17 +345,18 @@ local function sortOf(view, create)
     end
     -- (A click on a title saves the column's key, Widgets.SortClick: its index here.)
     if sort and sort.key ~= nil then
-        for i, col in ipairs(VIEWS[view].columns) do if col[1] == sort.key then sort.col = i end end
+        for i, col in ipairs(VIEWS[view].columns) do if W.ColumnKey(col) == sort.key then sort.col = i end end
     end
     return sort
 end
 
-function Market.Select(key)
-    Market.pick[Market.view] = key
-    if f then
-        f.saved.pick = f.saved.pick or {}
-        f.saved.pick[Market.view] = key
-    end
+--- Picks a row of a view (the one on show by default): its chart shows, in every instance on that view.
+function Market.Select(key, view)
+    view = view or Market.view
+    Market.pick[view] = key
+    local s = saved()
+    s.pick = s.pick or {}
+    s.pick[view] = key
     Market.Refresh()
 end
 
@@ -350,14 +395,45 @@ function Market.Rows()
     return rows, picked
 end
 
-function Market.Refresh()
+local draw
+--- Draws the window and each of its pop-outs that shows.
+function Market.Refresh() inst.Each(function() draw() end) end
+
+-- Draws the instance whose widgets are loaded.
+function draw()
     if not f or not f:IsShown() then return end
+    -- A tab in its own window: the window shows the first tab still in it (not remembered), the tab dims.
+    if not popTab then
+        Market.view = Market.pops.FirstIn(Market.view)
+        Market.pops.Dim(tabs)
+    end
+    restore()
     local view = VIEWS[Market.view]
     local rows, picked = Market.Rows()
     -- The sorted column shows an arrow in its title (Widgets.List); the rows come sorted (Market.Rows).
     list:SetColumns(view.columns, "market." .. Market.view)
     list:SetSource(#rows, function(i) return rows[i] end)
     list:Refresh()
+    -- The picked row (the one the chart shows) is scrolled into view (a) when the window opens and (b) when the picked
+    -- row of the tab on show changes (another row picked, or the first one taking over), so the chart never shows a
+    -- row the player cannot see. Never on a tab change: the tab's kept scroll wins (UI.md Layout 2, BUG-07); never on
+    -- a refresh of the same pick (UI.md Actions 4). Per instance (its list).
+    local changed = rawget(list, "pickView") == Market.view and rawget(list, "pickKey") ~= picked
+    list.pickView, list.pickKey = Market.view, picked
+    if rawget(list, "reveal") or changed then
+        list.reveal = nil
+        local fit = math.max(1, math.floor(((tonumber((list:GetHeight())) or 0) - 24) / 22))
+        for i, row in ipairs(rows) do
+            if row.picked then
+                if i <= list.offset or i > list.offset + fit then
+                    list.offset = math.max(0, i - fit)
+                    list:Refresh()
+                end
+                break
+            end
+        end
+    end
+    keep()
     -- The list is as wide as its columns need (all of them, the first in full), the chart at least CHART_MIN at its
     -- right; the window as wide as both, or its rows of controls, up to the screen (SDD 107, 120). The player may make
     -- it wider (the chart takes it, and that width stays); one that only came from another view shrinks back.
@@ -377,7 +453,7 @@ function Market.Refresh()
     if searchable then searchBox:Update() end
     timeLabel:ClearAllPoints()
     if searchable then timeLabel:SetPoint("LEFT", searchBox, "RIGHT", 16, 0)
-    else timeLabel:SetPoint("LEFT", Market.bars.filters, "LEFT", 2, 0) end
+    else timeLabel:SetPoint("LEFT", filterBar, "LEFT", 2, 0) end
     for key, b in pairs(tabs) do b:SetSelected(key == Market.view) end
     if picked ~= nil or Market.view == "profit" then
         local data, name, text = view.Chart(picked)
@@ -397,33 +473,59 @@ function Market.Refresh()
     W.CheckLayout(f, { list }, Market.view)
 end
 
-local function build()
+-- The state every instance shares, from the saved data, once (the window or a pop-out may be built first).
+local stateLoaded = false
+local function loadState()
+    if stateLoaded then return end
+    stateLoaded = true
+    local s = saved()
+    -- (The Essences tab left in 0.4.0: a saved view of it opens Materials.)
+    if s.view == "essence" then s.view = "material" end
+    if VIEWS[s.view] then Market.view, ownView = s.view, s.view end
+    for key, value in pairs(s.pick or {}) do Market.pick[key] = value end
+    for _, r in ipairs(RANGES) do if r[1] == s.range then Market.range = r[1] end end
+    -- 0.3.145: the lists of materials start in the materials' order once (a sort picked before is dropped).
+    if not s.materialOrder then
+        s.materialOrder = true
+        if type(s.sort) == "table" then
+            s.sort.material, s.sort.hour, s.sort.essence = nil, nil, nil
+        end
+    end
+    for key, value in pairs(s.sort or {}) do Market.sort[key] = value end
+    if type(s.search) == "table" then Market.search = s.search end
+    s.search = Market.search
+end
+
+-- Builds the window (host nil) or the pop-out of one tab (host: Widgets.PopOuts), with fresh widgets.
+local function build(host)
+    loadState()
+    tabs, searchParts = {}, {}
+    popTab = host and host.tab or nil
+    local me = inst.Current()
+    local function on(fn) return inst.On(me, fn) end
     -- (Its frame and saved key keep the old name "Market": the place and size saved stay.)
-    f = W.Window("SalvagerMarketFrame", "Salvager Charts", "market", MIN_W, 480, MIN_W, 320)
-    f.layoutName = "market"
+    if host then
+        f = W.Window(host.global, host.title, host.key, MIN_W, 480, MIN_W, 320)
+        f.layoutName = host.key
+        Market.pops.TitleButton(f, host.tab)
+    else
+        f = W.Window("SalvagerMarketFrame", "Salvager Charts", "market", MIN_W, 480, MIN_W, 320)
+        f.layoutName = "market"
+        Market.pops.TitleButton(f)
+    end
     f.checkLater = true   -- (Market.Refresh runs the self-check once the chart is drawn)
     -- The chart takes the width the list leaves: the player may make the window wider, and that width stays.
     f.fitGrows = true
     -- (0.4.0: a width saved before the windows were tight came from a list sized for extremes: dropped once.)
     if not f.saved.tightW then f.saved.tightW, f.saved.w = true, nil end
     if (tonumber(f.saved.w) or 0) > MIN_W then f.userW = f.saved.w end
-    -- (The Essences tab left in 0.4.0: a saved view of it opens Materials.)
-    if f.saved.view == "essence" then f.saved.view = "material" end
-    if VIEWS[f.saved.view] then Market.view = f.saved.view end
-    for key, value in pairs(f.saved.pick or {}) do Market.pick[key] = value end
-    for _, r in ipairs(RANGES) do if r[1] == f.saved.range then Market.range = r[1] end end
-    -- 0.3.145: the lists of materials start in the materials' order once (a sort picked before is dropped).
-    if not f.saved.materialOrder then
-        f.saved.materialOrder = true
-        if type(f.saved.sort) == "table" then
-            f.saved.sort.material, f.saved.sort.hour, f.saved.sort.essence = nil, nil, nil
-        end
-    end
-    for key, value in pairs(f.saved.sort or {}) do Market.sort[key] = value end
-    -- From the top: the tabs, the filter row (Time), then the list and the chart (UI.md Controls 1).
+    -- From the top: the tabs, the filter row (Time), then the list and the chart (UI.md Controls 1); a pop-out has no
+    -- tabs: its filter row is right under the title bar.
     local tabBar = W.Bar(f, "tabs"):Place(24, 12, 12)
-    local filters = W.Bar(f, "filters"):Place(58, 12, 12)
-    Market.bars = { tabs = tabBar, filters = filters }   -- (the specs read them)
+    local top = host and 28 or 58
+    local filters = W.Bar(f, "filters"):Place(top, 12, 12)
+    filterBar = filters
+    if host then tabBar:Hide() else Market.bars, Market.tabs = { tabs = tabBar, filters = filters }, tabs end   -- (specs)
     local help = {
         material = "The price of one material over time, its lowest listing, your break-even, and how many units were listed.",
         value = "What one disenchant of an item level band was worth over time, against its buy limit: is gear worth buying now?",
@@ -431,47 +533,46 @@ local function build()
         hour = "The average price of a material at each time of day, over the time picked: when to post, and when to buy.",
     }
     for _, key in ipairs(ORDER) do
-        local b = W.Tab(tabBar, VIEWS[key].title, function()
+        local b = W.Tab(tabBar, VIEWS[key].title, on(function()
+            keep()
             Market.view = key
-            f.saved.view = key
-            list.offset = 0
+            saved().view = key
             Market.Refresh()
-        end, help[key])
+        end), help[key])
         tabBar:Add(b, key == "hour" and 110 or 90)
         tabs[key] = b
     end
     -- The search first (UI.md Controls 6), then the time the charts cover.
-    if type(f.saved.search) == "table" then Market.search = f.saved.search end
-    f.saved.search = Market.search
     local SEARCH_HELP = "Shows the rows whose name has this text, in any case: the material's (Materials, Time of day), "
         .. "the band's (Bands, \"Uncommon Armor 26-30\"). Each view keeps its own."
-    searchBox = W.Search(filters, 110, function() return Market.SearchText() end, function(text)
+    searchBox = W.Search(filters, 110, on(function() return Market.SearchText() end), on(function(text)
         if NO_SEARCH[Market.view] then return end
         Market.search[Market.view] = text ~= "" and text or nil
         list.offset = 0
         Market.Refresh()
-    end, SEARCH_HELP)
+    end), SEARCH_HELP)
     local searchLabel, searchArea = filters:AddFilter("Search", searchBox, 110, SEARCH_HELP)
     searchParts = { searchLabel, searchArea, searchBox }
-    Market.searchBox = searchBox   -- (the specs type in it)
+    if not host then Market.searchBox = searchBox end   -- (the specs type in it)
     -- The time the charts cover: one choice.
     local options = {}
     for _, r in ipairs(RANGES) do options[#options + 1] = { r[1], r[2] } end
-    rangeDrop = W.Dropdown(filters, 120, options, function(key) return key == Market.range end, function(key)
+    rangeDrop = W.Dropdown(filters, 120, options, function(key) return key == Market.range end, on(function(key)
         Market.range = key
-        f.saved.range = key
+        saved().range = key
         rangeDrop:Close()
         Market.Refresh()
-        end, "How far back the charts and the Change column go.", "Time", nil, true)
-    timeLabel = filters:AddFilter("Time", rangeDrop, 120, "How far back the charts and the Change column go.")
+        end), "How far back the charts and the change columns go.", "Time", nil, true)
+    timeLabel = filters:AddFilter("Time", rangeDrop, 120, "How far back the charts and the change columns go.")
     list = W.List(f, { rowHeight = 22 })
-    list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -88)
+    if not host then Market.list = list end   -- (the specs scroll it)
+    list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -(top + 30))
     list:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 14)
     list:SetWidth(370)   -- (until the first fit: Market.Refresh sets it from the columns)
     -- A click on a column title sorts by it (Widgets.SortClick); a second click turns the order around.
-    list.sortState, list.presorted = function(create) return sortOf(Market.view, create) end, true
+    list.sortState, list.presorted = on(function(create) return sortOf(Market.view, create) end), true
     list.onSortChanged = function()
-        f.saved.sort = Market.sort
+        saved().sort = Market.sort
         Market.Refresh()
     end
     title = W.Label(f, "", "GameFontNormalLarge")
@@ -483,20 +584,50 @@ local function build()
     -- The facts wrap and push the chart down (UI.md Layout 6): see placeChart.
     chart = W.Chart(f)
     chart:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 14)
-    f.onResize = Market.Refresh
-    f:HookScript("OnShow", Market.Refresh)
+    f.onResize = on(function() draw() end)
+    f:HookScript("OnShow", on(function()
+        list.reveal = true
+        Market.Refresh()
+    end))
+    f:HookScript("OnHide", on(keep))
 end
 
+local function ensure()
+    if not inst.main then inst.New({}, function() build(nil) end, true) end
+end
+
+-- Every tab pops out into a window of its own (SDD 138).
+Market.pops = W.PopOuts({ name = "Charts", key = "market",
+    tabs = (function()
+        local t = {}
+        for _, key in ipairs(ORDER) do t[#t + 1] = { key, VIEWS[key].title } end
+        return t
+    end)(),
+    build = function(h) return inst.New({ tab = h.tab }, function() build(h) end).f end,
+    show = function(tab) Market.ShowView(tab) end,
+    current = function() return inst.main and inst.With(inst.main, function() return Market.view end) or nil end,
+    refresh = function() Market.Refresh() end })
+
 function Market.Toggle()
-    if not f then build() end
+    ensure()
     f.UserToggle()
+end
+
+--- Shows the window on a tab; a tab in its own window comes to the front there.
+function Market.ShowView(key)
+    if not VIEWS[key] then return end
+    if Market.pops.IsOut(key) then Market.pops.frames[key]:Raise() return end
+    ensure()
+    Market.view = key
+    saved().view = key
+    if f:IsShown() then Market.Refresh() else f.UserShow() end
 end
 
 --- Opens the window again if it was open the last time (the auction house opened).
 function Market.Restore()
-    local saved = ns.db.windows.market
-    if not (saved and saved.open) then return end
-    if not f then build() end
+    local s = ns.db.windows.market
+    if not (s and s.open) then return end
+    ensure()
     f:Show()
 end
 

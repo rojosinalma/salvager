@@ -43,9 +43,13 @@ function Widgets.HelpButton(parent, title, getLines, opts)
     panel:SetFrameStrata("DIALOG")
     -- Under the button, opening to the left; with `opts.left` (a button at a left edge), to the right.
     -- (`opts.up`: over the button, for a button in a footer.)
-    if opts.up then
-        panel:SetPoint(opts.left and "BOTTOMLEFT" or "BOTTOMRIGHT", b, opts.left and "TOPLEFT" or "TOPRIGHT", 0, 2)
-    elseif opts.left then panel:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2) else panel:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", 0, -2) end
+    local function place(right)
+        panel:ClearAllPoints()
+        if opts.up then
+            panel:SetPoint(right and "BOTTOMLEFT" or "BOTTOMRIGHT", b, right and "TOPLEFT" or "TOPRIGHT", 0, 2)
+        elseif right then panel:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2) else panel:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", 0, -2) end
+    end
+    place(opts.left)
     panel:SetWidth(WIDTH)
     if panel.SetBackdrop then
         panel:SetBackdrop({
@@ -69,7 +73,24 @@ function Widgets.HelpButton(parent, title, getLines, opts)
     body:SetSpacing(4)
     panel:Hide()
     b.panel, b.body = panel, body
+    -- The window the button is in: the box is never wider than it, and opens to the side that has room (BUG-10: a
+    -- narrow window's box stood past its edge, UI.md Layout 6).
+    local function windowOf()
+        local w = b
+        while w.GetParent and w:GetParent() and w:GetParent() ~= UIParent do w = w:GetParent() end
+        return w
+    end
     local function fill()
+        local win = windowOf()
+        local w = math.max(160, math.min(WIDTH, math.floor((tonumber((win:GetWidth())) or WIDTH) - 16)))
+        panel:SetWidth(w)
+        body:SetWidth(w - 24)
+        local right = opts.left
+        local bl, br, wl, wr = b:GetLeft(), b:GetRight(), win:GetLeft(), win:GetRight()
+        if bl and br and wl and wr then
+            if not right and br - w < wl then right = true elseif right and bl + w > wr then right = false end
+        end
+        place(right)
         -- (Each explanation on its own line, one empty line between: Widgets.Explanations, UI.md Words 4.)
         local lines = Widgets.Explanations(getLines())
         head:SetText(type(title) == "function" and title() or title)
@@ -878,7 +899,8 @@ function Widgets.Bar(parent, kind, height)
         return self:Add(l, textWidth(text), gap)
     end
     function bar.AddFilter(self, text, control, width, help)
-        local l = self:AddLabel(text, last and 16 or nil)
+        -- (The label ends with a colon, UI.md Controls 5: "Period:"; its help's title is the bare name.)
+        local l = self:AddLabel(text .. ":", last and 16 or nil)
         self:Add(control, width, 6)
         return l, help and Widgets.HelpArea(self, l, text, help) or nil
     end
@@ -1186,6 +1208,202 @@ function Widgets.Window(globalName, title, key, w, h, minW, minH, fixed)
     return f
 end
 
+------------------------------------------------------------------ pop-outs (SDD 138, UI.md Layout 13)
+-- Every main tab of a window pops out into a window of its own: a second instance of its window, locked to that tab,
+-- without the row of tabs, titled "Salvager <Window> – <Tab>". The tab's state (subtab, filters, sort) is the
+-- window's one state object, read by both instances; the scroll moves with the tab. One mechanism for every window:
+-- Widgets.Instances (a module's widgets per instance) and Widgets.PopOuts (pop out, put back, remembered).
+
+--- The instances of one window module: the window itself (`main`) and one per popped tab. The module keeps its
+--- widgets in file locals; save(t) copies them into t, load(t) copies them from t (nil fields too). I.New(t, build)
+--- runs build with fresh locals and keeps them as t; I.With(t, fn, ...) runs fn with t's widgets and loads the ones
+--- before again; I.Each(fn) runs fn(t) on every instance. Between calls the window's own widgets are loaded (none
+--- before it is built), so the code outside (events, hovers, timers) always sees the window itself.
+function Widgets.Instances(save, load)
+    local I = { all = {} }
+    local BLANK = {}   -- (no window built yet: no widgets)
+    local cur
+    local function bind(t)
+        if t == cur then return end
+        if cur then save(cur) end
+        load(t)
+        cur = t
+    end
+    local function rest(before) bind(before or I.main or BLANK) end
+    local trace = debug and debug.traceback or tostring
+    local function run(fn, ...)
+        local args, n = { ... }, select("#", ...)
+        return xpcall(function() return fn(unpack(args, 1, n)) end, trace)
+    end
+    function I.New(t, build, main)
+        local before = cur
+        if cur then save(cur) end
+        cur = t
+        local ok, err = run(build)
+        save(t)
+        if main then I.main = t table.insert(I.all, 1, t) else I.all[#I.all + 1] = t end
+        rest(before ~= BLANK and before or nil)
+        if not ok then error(err, 0) end
+        return t
+    end
+    function I.With(t, fn, ...)
+        local before = cur
+        bind(t)
+        local r = { run(fn, ...) }
+        rest(before)
+        if not r[1] then error(r[2], 0) end
+        return unpack(r, 2, table.maxn(r))
+    end
+    --- A callback of instance t (a click, a resize): it runs with t's widgets.
+    function I.On(t, fn) return function(...) return I.With(t, fn, ...) end end
+    function I.Each(fn) for _, t in ipairs(I.all) do I.With(t, fn, t) end end
+    function I.Current() return cur ~= BLANK and cur or nil end
+    return I
+end
+
+--- The pop-outs of one window's tabs. o = {
+---   name: the window's name in the title ("Reports": "Salvager Reports – Odds"; "" for the main window),
+---   key: its saved key ("reports": each pop-out's place, size and open state in ns.db.windows["reports.odds"]),
+---   keys / globals: { [tab] = old saved key / frame name } (the Odds' and the Materials' from before),
+---   tabs: { { key, title }, ... } in the tabs' order,
+---   build(host): builds the tab's window (host.global, host.title, host.key, host.tab) and returns its frame,
+---   show(tab): shows the tab in the window again (put back), current(): the tab the window shows,
+---   refresh(): draws every instance }.
+--- Popped = its window shows (Escape hides it: the tab is back in the window until the windows come back).
+function Widgets.PopOuts(o)
+    local P = { frames = {}, buttons = {} }
+    local titles = {}
+    for _, t in ipairs(o.tabs) do titles[t[1]] = t[2] end
+    local function host(tab)
+        local short = (tab:gsub("^%l", string.upper))
+        return { tab = tab, title = "Salvager " .. (o.name ~= "" and (o.name .. " ") or "") .. "– " .. titles[tab],
+            key = (o.keys and o.keys[tab]) or (o.key .. "." .. tab),
+            global = (o.globals and o.globals[tab]) or ("Salvager" .. (o.name:gsub("%s", "")) .. short .. "PopOut") }
+    end
+    P.Host = host
+    function P.Title(tab) return titles[tab] end
+    function P.IsOut(tab)
+        local f = P.frames[tab]
+        return f ~= nil and f:IsShown() and true or false
+    end
+    --- How many tabs are in the window (not popped out).
+    function P.Left()
+        local n = 0
+        for _, t in ipairs(o.tabs) do if not P.IsOut(t[1]) then n = n + 1 end end
+        return n
+    end
+    --- The tab the window shows: `view` unless it is popped out, else the first tab still in the window.
+    function P.FirstIn(view)
+        if not P.IsOut(view) then return view end
+        for _, t in ipairs(o.tabs) do if not P.IsOut(t[1]) then return t[1] end end
+        return view
+    end
+    local function frameOf(tab)
+        local f = P.frames[tab]
+        if f then return f end
+        f = o.build(host(tab))
+        f.popTab = tab
+        P.frames[tab] = f
+        -- (Shown or hidden, the window gives up the tab or takes it back: its tab dims or lights.)
+        f:HookScript("OnShow", function() o.refresh() end)
+        f:HookScript("OnHide", function() o.refresh() end)
+        return f
+    end
+    P.FrameOf = frameOf
+    --- Moves the tab to its own window. The last tab stays in the window (its button is off then).
+    function P.PopOut(tab)
+        if not titles[tab] or P.IsOut(tab) then return end
+        if P.Left() <= 1 then return end
+        local f = frameOf(tab)
+        if o.before then o.before(tab, f) end
+        f.UserShow()
+        ns.Log("INFO", "ui", string.format("%s popped out", host(tab).title), { tab = tab })
+    end
+    --- Puts the tab back in the window, and shows it there (`stay`: only closes its window).
+    function P.PutBack(tab, stay)
+        if P.IsOut(tab) then
+            P.frames[tab].UserHide()
+            ns.Log("INFO", "ui", string.format("%s put back", host(tab).title), { tab = tab })
+        end
+        if not stay then o.show(tab) end
+    end
+    --- Opens the pop-outs that were open the last time.
+    function P.Restore()
+        for _, t in ipairs(o.tabs) do
+            local s = ns.db.windows[host(t[1]).key]
+            if type(s) == "table" and s.open and not P.IsOut(t[1]) and P.Left() > 1 then frameOf(t[1]):Show() end
+        end
+    end
+    --- The window's tabs (buttons by key) as the pop-outs leave them: a popped one dimmed, "(popped out)" on its
+    --- hover; a click on it puts it back. Call on each refresh of the window; it updates the title bar's button too.
+    function P.Dim(tabs)
+        for key, b in pairs(tabs) do
+            local out = P.IsOut(key)
+            b:SetAlpha(out and 0.45 or 1)
+            b.poppedOut = out or nil
+            if not rawget(b, "popHooked") then
+                b.popHooked = true
+                local click = b:GetScript("OnClick")
+                b:SetScript("OnClick", function(self, ...)
+                    if P.IsOut(key) then P.PutBack(key) return end
+                    if click then return click(self, ...) end
+                end)
+                b:HookScript("OnEnter", function(self)
+                    if not rawget(self, "poppedOut") then return end
+                    if not GameTooltip:IsOwned(self) then
+                        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                        GameTooltip:SetText(titles[key], 1, 1, 1)
+                    end
+                    GameTooltip:AddLine(" ")
+                    GameTooltip:AddLine("(popped out) In a window of its own: click to put it back here.", 0.5, 0.8, 1, true)
+                    GameTooltip:Show()
+                end)
+                b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+            end
+        end
+        local b = P.buttons.main
+        if b then
+            local cur = o.current()
+            local left = P.Left()
+            b:SetEnabled(cur ~= nil and left > 1)
+            b.reason = left <= 1 and "The last tab stays in this window: close the window instead." or nil
+        end
+    end
+    --- The pop-out button in a window's title bar, left of `rightOf` (the close button by default): in the window it
+    --- pops out the tab on show (tab nil), in a pop-out (tab) it puts that tab back. The title keeps room for it.
+    function P.TitleButton(f, tab, rightOf)
+        local b = Widgets.IconButton(f, 20, function()
+            if tab then P.PutBack(tab) else P.PopOut(o.current()) end
+        end)
+        b:SetPopOutGlyph()
+        b.uiKind = "titlebutton"
+        rightOf = rightOf or (type(f.CloseButton) == "table" and f.CloseButton) or nil
+        if rightOf then b:SetPoint("RIGHT", rightOf, "LEFT", -2, 0) else b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -2) end
+        b:SetMotionScriptsWhileDisabled(true)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            local name = "Salvager" .. (o.name ~= "" and (" " .. o.name) or "")
+            if tab then
+                Widgets.AddHelp(GameTooltip, "Put back " .. titles[tab], "Closes this window and shows " .. titles[tab]
+                    .. " in its tab of the " .. name .. " window again. Its X, or a click on its tab there, does it too.")
+            else
+                local cur = o.current()
+                Widgets.AddHelp(GameTooltip, "Pop out " .. (titles[cur] or ""), "Moves the " .. (titles[cur] or "")
+                    .. " tab to a window of its own, with its subtabs, filters and sort. Several can be out at once, "
+                    .. "and they stay out after a /reload. Its X, its Put back button or a click on its tab here puts it "
+                    .. "back.")
+            end
+            if self.reason then GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true) end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        if rawget(f, "titleNeed") then f.titleNeed = f.titleNeed + 2 * 22 end
+        P.buttons[tab or "main"] = b
+        return b
+    end
+    return P
+end
+
 --- The screen's width in the UI's units: no window fits its tables wider than this (SDD 91, 107).
 function Widgets.ScreenWidth()
     return tonumber((UIParent:GetWidth())) or tonumber((GetScreenWidth and GetScreenWidth())) or 1024
@@ -1217,7 +1435,7 @@ function Widgets.CellText(text)
     local hit = shortOf[text]
     if hit then return hit end
     local short = Util.ShortMoneyText(text)
-    if shortN > 4000 then shortOf, shortN = {}, 0 end
+    if shortN > 60000 then shortOf, shortN = {}, 0 end
     shortOf[text], shortN = short, shortN + 1
     return short
 end
@@ -1651,7 +1869,7 @@ function Widgets.TextWidth(text, font)
     meter:SetText(text)
     local measure = meter.GetUnboundedStringWidth or meter.GetStringWidth
     w = tonumber((measure(meter)))
-    if cached > 6000 then widthOf, cached = {}, 0 of = {} widthOf[font] = of end
+    if cached > 60000 then widthOf, cached = {}, 0 of = {} widthOf[font] = of end
     of[text], cached = w or false, cached + 1
     return w
 end
@@ -1676,11 +1894,15 @@ end
 ---                           so a column whose values change (a countdown) keeps its width
 --- @return table|nil  widths per column; nil when the client cannot measure text
 --- @return table  per column the widest text measured, in px (the self-check places it in the column's box)
+-- Every row of the data is measured (UI.md Tables 2, BUG-05: the first 400 only cut wider rows after them), up to
+-- this many: the Log keeps 5000, a table more than this is a bug of its own. The widths are cached per text.
+Widgets.MEASURE_ROWS = 20000
 function Widgets.FitColumns(titles, count, cellsOf, pad, samples)
     local need = {}
+    count = math.min(count or 0, Widgets.MEASURE_ROWS)
     -- (A live column keeps its sample's width while it has rows; an empty table is as wide as its titles.)
     local any = false
-    for r = 1, math.min(count, 400) do if cellsOf(r) then any = true break end end
+    for r = 1, count do if cellsOf(r) then any = true break end end
     if not any then samples = nil end
     for i, title in ipairs(titles) do
         local w = Widgets.TextWidth(title, Widgets.TITLE_FONT)
@@ -1690,7 +1912,7 @@ function Widgets.FitColumns(titles, count, cellsOf, pad, samples)
         if not s then return nil end
         need[i] = math.max(w, s)
     end
-    for r = 1, math.min(count, 400) do
+    for r = 1, count do
         local cells, extra, font = cellsOf(r)
         font = font or Widgets.CELL_FONT
         for i = 1, #titles do

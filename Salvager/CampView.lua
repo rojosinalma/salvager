@@ -7,7 +7,7 @@ local _, ns = ...
 local View = {}
 ns.CampView = View
 
-local GREY, GREEN, RED = "|cff808080", "|cff40ff40", "|cffff4040"
+local GREY, GREEN, RED, ORANGE = "|cff808080", "|cff40ff40", "|cffff4040", "|cffff8000"
 
 View.COLUMNS = {
     -- A statement (UI.md Statements): labels at the left, the values flush right.
@@ -97,7 +97,8 @@ function View.SummaryRows(plan, x)
             .. "camp and listings." } }
     rows[2] = { cells = { GREY .. string.format("%d minutes, then about an hour of cooldown", ns.Camp.MINUTES) .. "|r",
         "" } }
-    local salv = x.salvagers > 0 and tostring(x.salvagers) or (RED .. "0|r")
+    -- (None: the warning's orange, as on "What limits the camp" below: one color for one thing, UI.md Controls 12.)
+    local salv = x.salvagers > 0 and tostring(x.salvagers) or (ORANGE .. "0|r")
     rows[#rows + 1] = line("Arcane Salvagers in your bags", salv, { "Arcane Salvagers in your bags", "One makes a "
         .. "camp. The bank does not count: take one with you." })
     rows[#rows + 1] = line("Free bag slots", tostring(x.free), { "Free bag slots", "Of your backpack and bags; "
@@ -120,7 +121,7 @@ function View.SummaryRows(plan, x)
             .. "bonus: the main window's Arcane Salvager box. Check it for a camp." })
     local lim = LIMITS[plan.limit]
     local why = lim[2]:format(plan.limit == "gold" and plan.short or ns.Camp.MINUTES)
-    rows[#rows + 1] = { cells = { "What limits the camp", (plan.limit == "listings" and "" or "|cffff8000")
+    rows[#rows + 1] = { cells = { "What limits the camp", (plan.limit == "listings" and "" or ORANGE)
         .. lim[1] .. (plan.limit == "listings" and "" or "|r") }, bold = true, rule = "total",
         tip = { "What limits the camp", why } }
     return rows

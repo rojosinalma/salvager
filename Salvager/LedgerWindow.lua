@@ -12,6 +12,10 @@ local Window = { view = "sales" }
 ns.LedgerWindow = Window
 
 local GREY, GOLD, GREEN, RED = "|cff808080", "|cffffd100", "|cff40ff40", "|cffff4040"
+-- A plain value has a colour code of its own: the client's reused font string draws a plain text in the colour of the
+-- text it had before (SDD 132h), so a countdown read gold and a disenchant value yellow (0.4.8).
+local WHITE = "|cffffffff"
+local function white(t) return WHITE .. t .. "|r" end
 -- The Sales tables' money columns (item 12 of 2026-11-28): each title says whether it is one unit's or the row's.
 local PRICE_EACH = { "Price each", 64, "RIGHT", help = { "Price each", "The price of one unit, before the auction house "
     .. "cut." } }
@@ -62,7 +66,8 @@ local COLUMNS = {
             .. "(9 in 10 give the first or more, the middle is the average over many pieces, 1 in 10 gives the last "
             .. "or more). Gear bought before 0.3.152, a disenchanted piece, a heading and the totals: the average "
             .. "profit alone (Avg value minus Paid; summed: an average too)." } },
-        { "Materials got", 120, help = { "Materials got", "What the disenchant gave. Grey \"not disenchanted yet\": "
+        { "Results", 120, key = "Materials got", help = { "Results", "What the disenchant gave: one result per material. "
+            .. "Grey \"not disenchanted yet\": "
             .. "not known until you disenchant it." } },
         { "Disenchant value (DV)", 96, "RIGHT", help = { "Disenchant value (DV)", "The market value of the materials "
             .. "you got, at the prices of the moment you disenchanted, after the auction house cut." } },
@@ -126,7 +131,8 @@ local COLUMNS = {
         { "Units sold", 70, "CENTER" } },
     -- The Sales view is two tables: your auctions, and the sales already paid.
     listed = { { "Material", 150 }, { "Status", 110 },
-        { "Time", 62, "RIGHT", sample = COUNTDOWN_MAX, help = { "Time", "A sold auction: the time until its money arrives by mail. "
+        { "Time left", 62, "RIGHT", sample = COUNTDOWN_MAX, key = "Time", help = { "Time left",
+            "A sold auction: the time until its money arrives by mail. "
             .. "An auction still for sale: the time until it ends. It counts down from the last time the addon read "
             .. "your auctions (see \"as of\" above)." } },
         PRICE_EACH, PRICE_TOTAL, YOU_GET, COST, PROFIT_TOTAL, PROFIT_EACH },
@@ -153,7 +159,8 @@ local COLUMNS = {
             .. "were under you. Units not sold yet are not in it." } } },
     paid = { { "Material", 150 },
         { "Sold", 110, help = ns.TimeHelp("Sold", "When it sold (an auction that expired or was cancelled: when that was).") },
-        { "Time", 62, "RIGHT", sample = COUNTDOWN_MAX, help = { "Time", "The time until the money of this sale arrives by mail." } },
+        { "Time left", 62, "RIGHT", sample = COUNTDOWN_MAX, key = "Time", help = { "Time left",
+            "The time until the money of this sale arrives by mail." } },
         PRICE_EACH, PRICE_TOTAL, YOU_GET, COST, PROFIT_TOTAL, PROFIT_EACH },
 }
 
@@ -270,10 +277,6 @@ Window.FilterRow = filterRow
 
 local function when(t) return (t and t > 0) and ns.Date("%m-%d %H:%M", t) or "-" end
 local function money(c) return c and ns.Money(c) or "-" end
-local function signed(c)
-    if not c then return "" end
-    return (c >= 0 and GREEN or RED) .. ns.Money(c) .. "|r"
-end
 --- One unit's share of `total` over `n` units, rounded to the copper.
 local function each(total, n) return math.floor(total / n + 0.5) end
 local function itemName(itemID, link)
@@ -284,7 +287,7 @@ local function note(text) return { cells = { GREY .. text .. "|r" }, span = true
 --- A signed number's color (UI.md Tables 7): green when it is good (more than planned, a gain), red when it is
 --- bad, none at 0; the sign says it too.
 local function tone(n) return n > 0 and GREEN or n < 0 and RED or "" end
-local function toned(n, text) return n ~= 0 and (tone(n) .. text .. "|r") or text end
+local function toned(n, text) return n ~= 0 and (tone(n) .. text .. "|r") or white(text) end
 
 --- "+5%", "-3%": how far `part` is from `whole`, green above, red below.
 local function share(part, whole)
@@ -297,6 +300,13 @@ end
 local function gap(c)
     c = math.floor(c + 0.5)
     return toned(c, (c > 0 and "+" or "") .. ns.Money(c))
+end
+--- A profit or a sum of gold: the same, "" when there is none (UI.md Tables 7: "+" and green, "-" and red, 0 plain).
+local function signed(c)
+    if not c then return "" end
+    -- (Built in one go, not through gap/toned: the Sales history draws thousands of them; 2x slower that way.)
+    c = math.floor(c + 0.5)
+    return (c > 0 and GREEN or c < 0 and RED or WHITE) .. (c > 0 and "+" or "") .. ns.Money(c) .. "|r"
 end
 
 
@@ -834,11 +844,11 @@ function Window.SoldRows(history)
                 itemID = s.id,
                 live = left and { [3] = function()
                     local now = left - (time() - built)
-                    return GOLD .. countdown(now) .. "|r", now
+                    return white(countdown(now)), now
                 end } or nil,
                 cells = { s.count .. "x " .. ns.MaterialName(s.id),
                     when(s.t),
-                    due and (GOLD .. countdown(left) .. "|r") or (s.paidAt and when(s.paidAt) or (GREY .. "-|r")),
+                    due and white(countdown(left)) or (s.paidAt and when(s.paidAt) or (GREY .. "-|r")),
                     ns.Money(math.floor(s.gross / s.count + 0.5)),
                     ns.Money(s.gross), ns.Money(s.net), cost, profit, profitEach },
             }
@@ -1066,8 +1076,10 @@ function Window.AccuracyMaterialRows()
         local valued = m.units > 0 and m.valued / m.units or nil
         local sold = m.soldUnits > 0 and m.soldNet / m.soldUnits or nil
         rows[#rows + 1] = { itemID = m.id, cells = { ns.MaterialName(m.id), tostring(m.units),
-            valued and ns.Money(valued) or (GREY .. "-|r"), sold and ns.Money(sold) or (GREY .. "not sold yet|r"),
-            (valued and sold) and gap(sold - valued) or "", (valued and sold) and share(sold, valued) or "",
+            valued and white(ns.Money(valued)) or (GREY .. "-|r"), sold and white(ns.Money(sold)) or (GREY .. "not sold yet|r"),
+            -- (From the values as shown, rounded to the copper: the cells subtract as the player reads them.)
+            (valued and sold) and gap(math.floor(sold + 0.5) - math.floor(valued + 0.5)) or "",
+            (valued and sold) and share(math.floor(sold + 0.5), math.floor(valued + 0.5)) or "",
             m.soldUnits > 0 and tostring(m.soldUnits) or (GREY .. "0|r") } }
     end
     if #rows == 0 then rows[1] = note("No disenchant with a recorded purchase yet.") end
@@ -1134,14 +1146,61 @@ local SPLIT_DEFAULT = 0.45
 local TABS_TOP, FOOT = 24, 70
 local bars = {}          -- the rows: tabs, sales and purchases (subtabs), purchaseFilters, accuracyFilters, totals, footer
 local contentTop = 86    -- where the tables of the view on show start (set by Window.Refresh)
-local function salesRoom()
-    return (f:GetHeight() or 0) - contentTop - FOOT - 44   -- (the titles: the upper one 20 px, the lower one 24)
+-- A view with no actions of its own (Accuracy) has no actions line: its totals are the bottom line (UI.md Controls 1).
+local function footH()
+    return Window.view == "accuracy" and (FOOT - W.BAR_H.footer - 4) or FOOT
 end
+local function salesRoom()
+    return (f:GetHeight() or 0) - contentTop - footH() - 44   -- (the titles: the upper one 20 px, the lower one 24)
+end
+-- The window's saved data: the state every instance shares (its pop-outs keep only their place and size).
+local function saved()
+    ns.db.windows.ledger = ns.db.windows.ledger or {}
+    return ns.db.windows.ledger
+end
+
+-- The window and its pop-outs (SDD 138): each an instance of the widgets above (Widgets.Instances). `popTab`: the
+-- tab of the pop-out whose widgets are loaded (nil: the window itself); `ownView`: the window's own tab meanwhile.
+local popTab, ownView
+local inst = W.Instances(function(t)
+    t.f, t.list, t.summary, t.tabs, t.checkButton, t.cancelButton, t.autoButton = f, list, summary, tabs, checkButton,
+        cancelButton, autoButton
+    t.salesParts, t.purchaseControls, t.accuracyControls, t.salesTabs, t.purchaseTabs = salesParts, purchaseControls,
+        accuracyControls, salesTabs, purchaseTabs
+    t.bagLabel, t.bagArea, t.bars, t.contentTop = bagLabel, bagArea, bars, contentTop
+    if not t.tab then ownView = Window.view end
+end, function(t)
+    f, list, summary, tabs, checkButton, cancelButton, autoButton = t.f, t.list, t.summary, t.tabs, t.checkButton,
+        t.cancelButton, t.autoButton
+    salesParts, purchaseControls, accuracyControls, salesTabs, purchaseTabs = t.salesParts, t.purchaseControls,
+        t.accuracyControls, t.salesTabs, t.purchaseTabs
+    bagLabel, bagArea, bars, contentTop = t.bagLabel, t.bagArea, t.bars, t.contentTop or 86
+    popTab = t.tab
+    Window.view = t.tab or ownView or Window.view
+end)
+
+-- The scroll of each tab's table (UI.md Layout 2, SDD 138): one per tab and subtab, kept with the window, in the window
+-- and in its pop-out. `keep()`: the table's scroll now, kept for the view on show; `restore()`: a view back on show
+-- gets it.
+local function viewKey() return Window.view .. "/" .. tostring(saved().salesTab) .. "/" .. Window.PurchaseTab() end
+local function scrolls()
+    local s = saved()
+    s.scroll = type(s.scroll) == "table" and s.scroll or {}
+    return s.scroll
+end
+local function keep() if list then scrolls()[viewKey()] = list.offset end end
+local function restore()
+    if list and rawget(list, "shownView") ~= viewKey() then
+        list.offset, list.shownView = tonumber(scrolls()[viewKey()]) or 0, viewKey()
+    end
+end
+
+-- Where the view starts: under the tabs, or right under the title bar in a pop-out (it has no tabs).
+local function top0() return popTab and 28 or (TABS_TOP + W.BAR_H.tabs + 4) end
 
 --- Sets how much of the room the upper Sales table takes (0.1 to 0.9), and remembers it.
 function Window.SetSalesSplit(part)
-    if not f then return end
-    f.saved.salesSplit = math.max(W.SPLIT_LO, math.min(W.SPLIT_HI, part))
+    saved().salesSplit = math.max(W.SPLIT_LO, math.min(W.SPLIT_HI, part))
     Window.Refresh()
 end
 
@@ -1150,13 +1209,24 @@ local WIDTH = 890   -- the width it opens with, before its content is measured (
 -- tables of TABLE_MIN each and the footer, so the Sales and Accuracy tables never overlap.
 local MIN_H = TABS_TOP + W.BAR_H.tabs + 4 + W.BAR_H.filters + 4 + 44 + 2 * W.TABLE_MIN + FOOT
 
-function Window.Refresh()
+local draw
+--- Draws the window and each of its pop-outs that shows.
+function Window.Refresh() inst.Each(function() draw() end) end
+
+-- Draws the instance whose widgets are loaded.
+function draw()
     if not f or not f:IsShown() then return end
+    -- A tab in its own window: the window shows the first tab still in it (not remembered), the tab dims.
+    if not popTab then
+        Window.view = Window.pops.FirstIn(Window.view)
+        Window.pops.Dim(tabs)
+    end
+    restore()
     -- Sales (its first subtab) and Accuracy are two tables, each in its own panel; the other views are one.
     local accuracy = Window.view == "accuracy"
     local sales = Window.view == "sales"
-    local history = sales and f.saved.salesTab == "history"
-    local competition = sales and f.saved.salesTab == "competition"
+    local history = sales and saved().salesTab == "history"
+    local competition = sales and saved().salesTab == "competition"
     local split = (sales and not history and not competition) or accuracy
     list:SetShown(not split)
     -- The Sales view has a row of subtabs, the Purchases view its search and filters; the tables start under.
@@ -1166,7 +1236,7 @@ function Window.Refresh()
     local batchTab = purchases and purchaseTab == "batch"
     -- Under the tabs: the view's subtabs (Sales, Purchases), then its filter row (Purchases' first subtab,
     -- Accuracy), then its tables.
-    local top = TABS_TOP + W.BAR_H.tabs + 4
+    local top = top0()
     bars.sales:SetShown(sales)
     bars.purchases:SetShown(purchases)
     if sales or purchases then top = top + W.BAR_H.subtabs + 4 end
@@ -1182,6 +1252,14 @@ function Window.Refresh()
         top = top + W.BAR_H.filters + 4
     end
     contentTop = top
+    local foot = footH()
+    if foot ~= Window.placedFoot then   -- (anchored again only when it changes: a new anchor lays the window out again)
+        Window.placedFoot = foot
+        bars.footer:SetShown(foot == FOOT)
+        bars.totals:PlaceBottom(foot == FOOT and (8 + W.BAR_H.footer + 4) or 8, 12, 24)
+        list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, foot)
+        salesParts[4]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, foot)
+    end
     local salesTab = (history and "history") or (competition and "competition") or "open"
     for key, b in pairs(salesTabs) do b:SetSelected(key == salesTab) end
     for key, b in pairs(purchaseTabs) do b:SetSelected(key == purchaseTab) end
@@ -1200,7 +1278,7 @@ function Window.Refresh()
     for _, part in ipairs(salesParts) do part:SetShown(split) end
     if split then
         -- The upper table takes the share of the room that the bar between the tables was dragged to.
-        salesParts[2]:SetHeight(W.SplitHeight(salesRoom(), f.saved.salesSplit or SPLIT_DEFAULT))
+        salesParts[2]:SetHeight(W.SplitHeight(salesRoom(), saved().salesSplit or SPLIT_DEFAULT))
     end
     if accuracy then
         salesParts[1]:SetText(GOLD .. "By band|r" .. GREY .. "  average value, disenchant value, sold value|r")
@@ -1262,6 +1340,7 @@ function Window.Refresh()
     -- and no wider (SDD 113): each view sets it again, so a view that needs less makes it narrower.
     local shown = split and { salesParts[2], salesParts[4] } or { list }
     summary:SetText((Window.Summary()))
+    keep()
     W.FitTables(f, shown, Window.view .. (sales and ("/" .. salesTab) or purchases and ("/" .. purchaseTab) or ""))
     for name, button in pairs(tabs) do button:SetSelected(name == Window.view) end
     -- The two listing buttons belong to the Sales view; the bag space to the Purchases view. The totals have a
@@ -1297,10 +1376,24 @@ function Window.Refresh()
     end
 end
 
-local function build()
+-- Builds the window (host nil) or the pop-out of one tab (host: Widgets.PopOuts), with fresh widgets.
+local function build(host)
+    tabs, salesParts, purchaseControls, accuracyControls, salesTabs, purchaseTabs, bars = {}, {}, {}, {}, {}, {}, {}
+    popTab = host and host.tab or nil
+    contentTop = top0() + W.BAR_H.subtabs + 4
+    local me = inst.Current()
+    local function on(fn) return inst.On(me, fn) end
+    if VIEWS[saved().view] and not ownView then Window.view, ownView = saved().view, saved().view end
     -- As wide as its tables need; the height is the player's.
-    f = W.Window("SalvagerLedgerFrame", "Salvager Ledger", "ledger", WIDTH, 480, WIDTH, MIN_H, "vertical")
-    f.layoutName = "ledger"
+    if host then
+        f = W.Window(host.global, host.title, host.key, WIDTH, 480, WIDTH, MIN_H, "vertical")
+        f.layoutName = host.key
+        Window.pops.TitleButton(f, host.tab)
+    else
+        f = W.Window("SalvagerLedgerFrame", "Salvager Ledger", "ledger", WIDTH, 480, WIDTH, MIN_H, "vertical")
+        f.layoutName = "ledger"
+        Window.pops.TitleButton(f)
+    end
     -- The footer, two lines: the ledger's totals (one short line of the whole width, all of them behind the chart
     -- button before it), and under them the view's actions or its bag space at the right.
     bars.footer = W.Bar(f, "footer"):PlaceBottom(8, 12, 24)
@@ -1316,15 +1409,17 @@ local function build()
     summary:SetWordWrap(false)
     bars.tabs = W.Bar(f, "tabs"):Place(TABS_TOP, 12, 12)
     for _, t in ipairs({ { "sales", "Sales" }, { "purchases", "Purchases" }, { "accuracy", "Accuracy" } }) do
-        local b = W.Tab(bars.tabs, t[2], function()
+        local b = W.Tab(bars.tabs, t[2], on(function()
+            keep()
             Window.view = t[1]
-            f.saved.view = t[1]
-            list.offset = 0
+            saved().view = t[1]
             Window.Refresh()
-        end)
+        end))
         bars.tabs:Add(b, 90)
         tabs[t[1]] = b
     end
+    -- (A pop-out has no tabs: its view starts under the title bar.)
+    if host then bars.tabs:Hide() end
     W.Tooltip(tabs.accuracy, "Accuracy", "The average value when you bought, against the disenchant value of what you got, "
         .. "against the sold value. By band and by material.")
     W.Tooltip(tabs.purchases, "Purchases", "All gear you bought, by day (newest first), then not disenchanted and "
@@ -1393,7 +1488,7 @@ local function build()
     end)
     autoButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
     bars.footer:AddRight(autoButton, 24, 6)
-    Window.autoButton, Window.checkButton, Window.cancelButton = autoButton, checkButton, cancelButton
+    if not host then Window.autoButton, Window.checkButton, Window.cancelButton = autoButton, checkButton, cancelButton end
     -- The bag space (the Purchases view), where the Sales actions are in that view.
     bagLabel = W.Label(bars.footer, "", "GameFontHighlightSmall")
     bagLabel:SetPoint("RIGHT", bars.footer, "RIGHT", -2, 0)
@@ -1420,28 +1515,31 @@ local function build()
     listB:SetPoint("TOPLEFT", listA, "BOTTOMLEFT", 0, -24)
     listB:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, FOOT)
     -- A column shown or hidden with a table's chooser: the window fits its tables again.
-    for _, l in ipairs({ list, listA, listB }) do l.onColumnsChanged = function() Window.Refresh() end end
+    for _, l in ipairs({ list, listA, listB }) do
+        l.onColumnsChanged = function() Window.Refresh() end
+        l:SetSource(0, function() return nil end)   -- (empty until its view shows: a pop-out of another tab never fills it)
+    end
     -- The bar between the two tables: drag it up or down to make one table taller and the other shorter.
-    local bar = W.SplitBar(f, listA, salesRoom, function(part)
-        if part then Window.SetSalesSplit(part) else f.saved.salesSplit = nil Window.Refresh() end
+    local bar = W.SplitBar(f, listA, on(salesRoom), function(part)
+        if part then Window.SetSalesSplit(part) else saved().salesSplit = nil Window.Refresh() end
     end)
     salesParts = { titleA, listA, titleB, listB, bar }
     -- The subtabs of the Sales view: what is open and what is sold; and the history.
-    bars.sales = W.Bar(f, "subtabs"):Place(TABS_TOP + W.BAR_H.tabs + 4, 12, 12)
+    bars.sales = W.Bar(f, "subtabs"):Place(top0(), 12, 12)
     for _, t in ipairs({ { "open", "Open and sold", "Your open auctions, and what is sold with its money still to collect." },
         { "history", "History", "The sales whose money you have taken from the mail, newest first." },
         { "competition", "Competition", "Who undercuts you: each seller whose listing was under one of your auctions, "
             .. "the most seen first, with what it cost you. Click one to see each time." } }) do
-        local b = W.Subtab(bars.sales, t[2], function()
-            f.saved.salesTab = t[1]
-            list.offset = 0
+        local b = W.Subtab(bars.sales, t[2], on(function()
+            keep()
+            saved().salesTab = t[1]
             Window.Refresh()
-        end, t[3])
+        end), t[3])
         bars.sales:Add(b, t[1] == "open" and 100 or t[1] == "competition" and 84 or 60)
         salesTabs[t[1]] = b
     end
     -- The subtabs of the Purchases view: every purchase; and what waits in the mail.
-    bars.purchases = W.Bar(f, "subtabs"):Place(TABS_TOP + W.BAR_H.tabs + 4, 12, 12)
+    bars.purchases = W.Bar(f, "subtabs"):Place(top0(), 12, 12)
     for _, t in ipairs({ { "all", "All purchases", "All gear you bought, with what each piece was disenchanted into." },
         { "mail", "Mail", "The gear you bought with Buy whose \"Auction won\" mail you have not taken "
             .. "yet, the first bought first. The number is how many." },
@@ -1449,32 +1547,34 @@ local function build()
             .. "and what you disenchanted whose materials are not all posted yet: what the batch cost, its average "
             .. "value, and what it has made so far. A piece leaves when all its materials are posted. The number counts "
             .. "every piece, the ones in the mail too." } }) do
-        local b = W.Subtab(bars.purchases, t[2], function()
-            f.saved.purchaseTab = t[1] ~= "all" and t[1] or nil
-            list.offset = 0
+        local b = W.Subtab(bars.purchases, t[2], on(function()
+            keep()
+            saved().purchaseTab = t[1] ~= "all" and t[1] or nil
             Window.Refresh()
-        end, t[3])
+        end), t[3])
         bars.purchases:Add(b, t[1] == "all" and 90 or 120)
         purchaseTabs[t[1]] = b
     end
     bars.purchases:Hide()
-    Window.purchaseTabs, Window.bagLabel = purchaseTabs, bagLabel   -- (the specs click and read them)
-    Window.bars, Window.tabs, Window.salesTabs = bars, tabs, salesTabs
-    Window.salesParts = salesParts
+    if not host then
+        Window.purchaseTabs, Window.bagLabel = purchaseTabs, bagLabel   -- (the specs click and read them)
+        Window.bars, Window.tabs, Window.salesTabs = bars, tabs, salesTabs
+        Window.salesParts = salesParts
+    end
     -- The Purchases view: a search box, and filters by gear type, quality and item level band.
     do
         local pf = purchaseFilter()
-        local function changed()
+        local changed = on(function()
             list.offset = 0
             Window.Refresh()
-        end
+        end)
         -- The filter row: the search first, then the filters (UI.md Controls 6).
         local fbar = W.Bar(f, "filters")
         bars.purchaseFilters = fbar
         -- (The one search box of every window, Widgets.Search: the X and Escape clear it.)
         local SEARCH_HELP = "Shows the gear whose name has this text in it, in any case."
-        local search = W.Search(fbar, 120, function() return pf.search or "" end, function(text)
-            pf.search = text
+        local search = W.Search(fbar, 120, function() return purchaseFilter().search or "" end, function(text)
+            purchaseFilter().search = text
             changed()
         end, SEARCH_HELP)
         fbar:AddFilter("Search", search, 120, SEARCH_HELP)
@@ -1501,33 +1601,54 @@ local function build()
     -- The Accuracy view: the filter row, Salvager too.
     do
         bars.accuracyFilters = W.Bar(f, "filters")
-        accuracyControls = filterRow(bars.accuracyFilters, accuracyFilter(), function()
+        accuracyControls = filterRow(bars.accuracyFilters, accuracyFilter(), on(function()
             salesParts[2].offset, salesParts[4].offset = 0, 0
             Window.Refresh()
-        end, true)
+        end), true)
         bars.accuracyFilters:Hide()
     end
-    if VIEWS[f.saved.view] then Window.view = f.saved.view end
-    f.onResize = Window.Refresh
+    f.onResize = on(function() draw() end)
     f:HookScript("OnShow", Window.Refresh)
+    f:HookScript("OnHide", on(keep))
 end
 
+local function ensure()
+    if not inst.main then inst.New({}, function() build(nil) end, true) end
+end
+
+-- Every tab pops out into a window of its own (SDD 138).
+Window.pops = W.PopOuts({ name = "Ledger", key = "ledger",
+    tabs = { { "sales", "Sales" }, { "purchases", "Purchases" }, { "accuracy", "Accuracy" } },
+    build = function(h) return inst.New({ tab = h.tab }, function() build(h) end).f end,
+    show = function(tab) Window.ShowView(tab) end,
+    current = function() return inst.main and inst.With(inst.main, function() return Window.view end) or nil end,
+    refresh = function() Window.Refresh() end })
 
 function Window.Toggle()
-    if not f then build() end
+    ensure()
     f.UserToggle()
 end
 
 function Window.Show()
-    if not f then build() end
+    ensure()
     f.UserShow()
+end
+
+--- Shows the window on a tab; a tab in its own window comes to the front there.
+function Window.ShowView(key)
+    if not VIEWS[key] then return end
+    if Window.pops.IsOut(key) then Window.pops.frames[key]:Raise() return end
+    ensure()
+    Window.view = key
+    saved().view = key
+    if f:IsShown() then Window.Refresh() else f.UserShow() end
 end
 
 --- Opens the window again if it was open the last time (the auction house opened).
 function Window.Restore()
-    local saved = ns.db.windows.ledger
-    if saved and saved.open then
-        if not f then build() end
+    local s = ns.db.windows.ledger
+    if s and s.open then
+        ensure()
         f:Show()
     end
 end
@@ -1536,13 +1657,16 @@ end
 -- table each second took 2.4 ms at ten times the data). One that reaches 0 draws the view again.
 local lastCount = 0
 ns.OnTick(function()
-    if f and f:IsShown() and Window.view == "sales" and GetTime() - lastCount >= 1 then
+    if GetTime() - lastCount < 1 then return end
+    local due = false
+    inst.Each(function()
+        if not (f and f:IsShown() and Window.view == "sales") then return end
         lastCount = GetTime()
-        local parts = Window.salesParts
-        if not (parts and parts[2]:IsShown()) then return end
-        local a, b = parts[2]:RefreshLive(), parts[4]:RefreshLive()
-        if a or b then Window.Refresh() end
-    end
+        if not (salesParts[2] and salesParts[2]:IsShown()) then return end
+        local a, b = salesParts[2]:RefreshLive(), salesParts[4]:RefreshLive()
+        if a or b then due = true end
+    end)
+    if due then Window.Refresh() end
 end)
 
 for _, e in ipairs({ "SALVAGER_LEDGER", "SALVAGER_PRICES_DONE", "SALVAGER_SETTINGS", "SALVAGER_LISTINGS",
@@ -1550,4 +1674,6 @@ for _, e in ipairs({ "SALVAGER_LEDGER", "SALVAGER_PRICES_DONE", "SALVAGER_SETTIN
     ns.On(e, function() Window.Refresh() end)
 end
 -- The bag space of the Purchases view is live while it shows.
-ns.On("BAG_UPDATE_DELAYED", function() if Window.view == "purchases" then Window.Refresh() end end)
+ns.On("BAG_UPDATE_DELAYED", function()
+    inst.Each(function() if Window.view == "purchases" then draw() end end)
+end)

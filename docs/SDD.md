@@ -1756,7 +1756,6 @@ kind from all bands (118).
        (`SalvagerBackup`, 88) keep up to 3 copies of the ledger on top. `spec/archive_spec.lua`: totals the same
        before and after, the learning within rounding, the batch with 1500 posts and an early roll-up, a bounded size.
 
-
 127. **One change of 2026-11-28 (0.4.0, the user): Odds groups, the Salvager box, the mini panel always on, no window
     buttons in the main footer, full-width tables, sorting everywhere, one help layout, macros, no cut text.**
     - a. The Odds cards (114d, e): per group Rate, then the quantity: Material | Game rates: Rate, Qty | Your rates:
@@ -2366,6 +2365,51 @@ kind from all bands (118).
        word): Gear while the gear scan runs says that scan goes on; Gear during a Live round, and Both during any
        scan, wait and start by themselves when it is done (`ns.Defer`: a chat line and an INFO line say so).
 
+138. **Every tab pops out, one mechanism** (the user's brief of 2026-11-28, open request 8; branch popout).
+    Was: two pop-outs of their own, the Odds' (a second Odds view, its button at the right end of its filter row,
+    resizable sideways, SDD 114) and the main window's Materials (the Materials window, its button on the tab's filter
+    row).
+    - a. The mechanism (`Widgets.lua`): `Widgets.Instances(save, load)` keeps a window module's widgets per instance
+       (the module's file locals saved into and loaded from a table; `With`, `On` and `Each` run code with one
+       instance's widgets and load the window's own again after, so events, hovers and timers outside always see the
+       window itself); `Widgets.PopOuts(o)` pops a tab out, puts it back, dims the tab, makes the title-bar icon and
+       opens the remembered ones again (`Restore`, from `UI.RestoreWindows`). A pop-out is a second instance of its
+       window, locked to the tab, without its row of tabs (its view 30 px higher); the Materials tab's is the
+       Materials window (its W.List view, its name and place from before, `ns.Materials.Build`).
+    - b. Windows: main (Gear, Materials, Arcane Salvager), Ledger (Sales, Purchases, Accuracy), Reports (Gold, Gear,
+       Materials, Competition, Odds, Camp), Charts (Profit, Materials, Bands, Time of day). Names: "Salvager<Window>
+       <Tab>PopOut" (`SalvagerLedgerSalesPopOut`, `SalvagerChartsHourPopOut`; the Gear's `SalvagerGearPopOut`, the
+       Arcane Salvager's `SalvagerSalvagerPopOut`); the Odds' keeps `SalvagerOddsFrame` and its saved key `odds`, the
+       Materials' `SalvagerMaterialsFrame` and `materials`; the others' saved keys "<window>.<tab>" (`main.deals`,
+       `reports.camp`, `market.hour`). Title "Salvager <Window> – <Tab>", "Salvager – Gear" for the main window's.
+    - c. The icon's place: the title bar, left of the close button (the main window: left of Options), for every
+       window and tab. The brief asked for the filter row's right end, or the subtab row without one; UI.md Controls 3
+       keeps a row of tabs or subtabs for tabs only, four views have no filter row (Ledger Sales, Purchases' Mail and
+       Pending, Reports Camp, main Gear), and an icon that sat on the filter row of one subtab and elsewhere on the
+       next would jump while the player clicks through. In the parent it pops out the tab on show ("Pop out <Tab>"),
+       off with the reason while only one tab is left in the window; in a pop-out it puts its tab back ("Put back
+       <Tab>"). Its X does the same; a click on the dimmed tab in the parent too ("(popped out)" on its hover).
+    - d. State: what a tab shows is the window's one state object, read by both instances (Reports: `Reports.*` and
+       its saved table; Ledger: its saved table's subtabs and filters; Charts: `Market.*`; main: the settings, the
+       sorts). The scroll of each tab and subtab is kept in the window's saved data (`scroll`, per view key), so a tab
+       away and back (BUG-07) and a tab moved between the window and its pop-out keep it.
+    - e. Width: a pop-out has its parent's width rules (Ledger and Reports fixed, fitted to the view; Charts grows;
+       main fixed). So the Odds' pop-out is no longer resizable sideways (SDD 114's one-card-per-row width is gone):
+       the brief's "fixed width where its parent window has a fixed width".
+    - f. Popped = its window shows. Escape hides it without changing what is remembered (the tab is back in the
+       window meanwhile) and `UI.RestoreWindows` brings it back with the others; the X and Put back forget it.
+    - g. The main window's pop-outs (Gear, Arcane Salvager) have the window's footer (status, gold, bags, Play, Buy
+       Top); the pop-out's Buy Top has no global name: the "Salvager Buy" macro clicks the window's.
+    - h. `/salv popout <main|ledger|reports|charts> <tab>` toggles one (the sim's views use it).
+    - i. Specs: `spec/popout_spec.lua` (every tab pops out and back with its title, the dimmed tab and its click, the
+       X, the state one object, several at once, the last tab, Restore; the Gear pop-out's settings, list, footer and
+       Buy Top); the gates (`spec/tight_spec.lua`, `spec/fit_spec.lua`) open every pop-out with its subtabs
+       (`spec/popouts.lua`); the sim's view list has them.
+    - j. With it (the scenario stream's faults, `spec/faults_spec.lua`): BUG-05 every row of a table is measured
+       (`Widgets.MEASURE_ROWS`, 20000; was the first 400), BUG-07 the scroll above, BUG-10 a "?" box is never wider
+       than its window and opens to the side with room; a filter's label ends with a colon (UI.md Controls 5,
+       "Period:"); the Log's smallest width is its filter row's, measured.
+
 139. **Price marks and market depth in the Materials table; the picture review's cell faults** (stream M, open request
     14, 2026-11-28; the review of the sim pictures, `.agents/handoff/review-pictures.md` items 7, 8, 10, 15, 17, 18,
     20, 21, 40).
@@ -2421,6 +2465,7 @@ kind from all bands (118).
        the Materials tab and window, the Arcane Salvager tab and the Breakdown window that is off has a reason, with
        the auction house open and closed, no price, a material scan running, a price search and the Breakdown's scan
        on their way.
+
 140. **TSM's gear prices as a hint for the Live scan's order of work** (the coordinator's brief of 2026-11-28, open
     request 13, branch tsmgear; after 134). `TsmGear.lua` (pure: TSM's API passed in, read through `Tsm.lua`; the state
     is the caller's, `TsmGear.New()`). A TSM price is a hint for the order, never a reason to skip gear or a target:
@@ -2453,3 +2498,38 @@ kind from all bands (118).
        deferred; list, far, deferred = ns.TsmGear.Searches(Live.tsm, list, ns.db.settings.maxChecks, round.valueOf,
        #firsts)`, and the round's log line gets "; F put last on TSM's price, D to come first next round" when F or D
        is above 0 (`kv.tsmLast`, `kv.tsmDeferred`).
+
+141. **Polish from the picture review** (0.4.8, stream P, 2026-11-28; the review of the simulator pictures,
+    `.agents/handoff/review-pictures.md`, and two bugs of the scenario stream).
+    - a. Money: a coin after a larger one has two digits in every text (`Util.FormatMoney`: "8g 08s", "130g 00s 64c",
+       "8s 07c"; a zero coin at the end is still left out), so the Ledger's footer, the Charts' scale and every cell
+       of `ns.Money` read right (UI.md Tables 9). The column form (`ns.MoneyColumn`) is unchanged.
+    - b. Signs and colours (UI.md Tables 7): the Ledger's profits (`signed`) and Actual profit have their "+"; the
+       Charts' day profit and its total too; a 0 % change is plain white, not grey (Charts, Reports); Gear Details: Avg
+       return and its per day green or red with the sign (grey with "*" only on few sales), Loss chance plain (no
+       green: a risk is no gain), the Buyout red with "-", "Under the limit by" green "+" or red "-"; the Camp's 0
+       Salvagers in the warning's orange, as its "What limits the camp" line. A plain value has a colour code of its
+       own where a reused cell could draw it in the colour before (SDD 132h): the Ledger's countdowns (white, no longer
+       the titles' gold), its 0 gaps, Accuracy's value each columns, Gear's plain cells, the Odds' fact values.
+    - c. Odds (UI.md Data 2, Tables 2): Your rates and Salvager rates are grey with "*" when the weight of the
+       disenchants they rest on is under `Model.FEW_RESULTS` (`ns.Outcomes(..., false/true).n`, as the Salvager filter
+       counts them), the column help and the row's hover say so; a shard's Salvager cells "-" (blank before). The
+       facts on the gold band: labels light grey (`|cffc0c0c0`), values white (contrast 4.5:1 there, Controls 12); no
+       red or green on Weighted ("(few)" says it); "Disenchants a, with b" (b, with the Salvager, light blue) names
+       which count is which. The cards are 26 px wider for it.
+    - d. Ledger: SV - DV (and SV/DV %) from the values as shown, rounded to the copper, so the cells subtract as read;
+       the Accuracy view has no actions line: its totals are the bottom line; titles "Time left" (was "Time"),
+       "Results" (was "Materials got", the Disenchant panel's too), their saved keys kept.
+    - e. Gear Details: "Other auctions" has State first ("For sale", "Being bought"; it was an empty last column and a
+       money column alone at the left); "Value now" (was "Value"); too low for every table, the history gives way
+       first, then the outcomes, then the deal: the deal's total stays in view.
+    - f. Charts: "Price change" and "Value change" (was "Change", keys kept); on opening and on a tab change the picked
+       row is scrolled into view (the Time of day chart showed a material whose row was out of view); not on a
+       refresh (Actions 4).
+    - g. Disenchant panel: no "0 left" next to "Nothing left to disenchant"; closed with the main window it is not
+       dismissed (the next batch may open it, Layout 11). Log texts of the panel and the Odds pop-out as sentences.
+    - h. BUG-06: the Reports' main table fits the window again after a sort click (`onColumnsChanged`). BUG-09: an
+       empty chart hides the time marks and labels of the chart before. The chart draws again when its plot's size
+       changes (the client may resolve it a pass later).
+    - i. Specs: `spec/polish_spec.lua` (each case failed on 0.4.7), and the changed expectations in
+       `addon_spec`, `reports_spec`, `camp_spec`, `disenchant_spec`, `util_spec`, `cache_spec`.

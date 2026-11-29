@@ -15,6 +15,8 @@ local f, icon, nameText, nameArea, facts, buyButton, closeButton
 local parts = {}   -- per section: { title = label, list = Widgets.List }
 
 local function grey(t) return GREY .. t .. "|r" end
+-- A plain value has a colour code of its own (the client's reused font string, SDD 132h).
+local function white(t) return "|cffffffff" .. t .. "|r" end
 local function money(c) return c and ns.MoneyColumn(math.floor(c + 0.5)) or grey("-") end
 -- Every amount with its sign, green when it gains, red when it loses, forecasts too (UI.md Tables 7).
 local function real(c)
@@ -29,6 +31,17 @@ local function pct(part, whole)
     return p == 0 and "+0%" or string.format("%s%+d%%|r", p > 0 and GREEN or RED, p)
 end
 local function count(n) return n < FEW and grey(tostring(n)) or tostring(n) end
+--- A percent with its sign, green when it gains, red when it loses, 0 plain (UI.md Tables 7). `few`: it rests on few
+--- sales: grey with "*" (Tables 2).
+local function signedPct(p, decimals, few)
+    local text = string.format(decimals and "%+.1f%%" or "%+d%%", p)
+    if few then return grey(text .. "*") end
+    local shown = tonumber(string.format(decimals and "%.1f" or "%d", p)) or 0
+    if shown == 0 then return white((text:gsub("^[%+%-]", ""))) end
+    return (shown > 0 and GREEN or RED) .. text .. "|r"
+end
+--- A chance with no sign (Loss chance): a plain number; its help says what it means (no color: it is no gain or loss).
+local function chance(x) return x and white(math.floor(x * 100 + 0.5) .. "%") or grey("-") end
 
 --- The gear's name for the window: its link where the auction has one.
 local function nameOf(d)
@@ -69,8 +82,8 @@ end
 local SECTIONS = {
     -- The deal, as a statement (UI.md Statements): + comes in, - goes out; the total is the sum of the lines.
     deal = { title = "The deal: one disenchant, on average", columns = { { "What", 260 },
-        { "Amount", 90, "RIGHT", help = { "Amount", "Gold, silver and copper; + comes in, - goes out. Grey: a "
-            .. "forecast at today's prices, not gold you have." } }, statement = true } },
+        { "Amount", 90, "RIGHT", help = { "Amount", "Gold, silver and copper; + comes in (green), - goes out "
+            .. "(red). The values are forecasts at today's prices, not gold you have." } }, statement = true } },
     measures = { title = "Return and risk", columns = {
         { "Avg return", 56, "RIGHT", help = { "Avg return", "The average profit as a share of the buyout (over many "
             .. "pieces)." } },
@@ -92,7 +105,8 @@ local SECTIONS = {
             .. "average over many pieces, which no single disenchant gives." } },
         { "Chance", 50, "RIGHT", help = { "Chance", "How often one disenchant of this band gives exactly this: the "
             .. "table blended with your own results of the band (the Salvager bonus in it when buying counts it)." } },
-        { "Value", 80, "RIGHT", help = { "Value", "What it is worth to the forecast: its units at the price times the "
+        { "Value now", 80, "RIGHT", key = "Value", help = { "Value now", "What it is worth to the forecast at today's "
+            .. "prices: its units at the price times the "
             .. "sell price ratio, after the auction house cut, less the deposits lost per unit sold." } },
         { "Profit", 80, "RIGHT", help = { "Profit", "Value minus the buyout of this auction: green a gain, red a "
             .. "loss." } } } },
@@ -104,11 +118,14 @@ local SECTIONS = {
             .. "average, after the cut (at their disenchant value while a material has not sold yet)." } },
         { "Profit", 80, "RIGHT", help = { "Profit", "Sold value minus Paid." } },
         { "Return", 50, "RIGHT", help = { "Return", "Profit as a share of Paid." } } } },
-    others = { title = "Other auctions of this gear in the list", columns = { { "Buyout", 90, "RIGHT" },
+    -- (The state first: a text column takes the spare width, so no money column stands alone at the left, 0.4.8.)
+    others = { title = "Other auctions of this gear in the list", columns = {
+        { "State", 90, "LEFT", help = { "State", "For sale: in the list as of the last scan. Being bought: your "
+            .. "purchase of it is on its way." } },
+        { "Buyout", 90, "RIGHT" },
         { "Avg profit", 90, "RIGHT", help = { "Avg profit", "The average value minus its buyout, over many pieces." } },
         { "Under the limit by", 100, "RIGHT", help = { "Under the limit by", "The buy limit minus the buyout: how much "
-            .. "dearer it could be and still be a deal. A - sign: over the limit." } },
-        { "State", 90, "LEFT" } } },
+            .. "dearer it could be and still be a deal. Green with +: under the limit; red with -: over it." } } } },
 }
 local ORDER = { "deal", "measures", "build", "history", "others" }
 
@@ -117,7 +134,7 @@ function Gear.DealRows(d)
         { cells = { "Average value of one disenchant", est(d.value) }, indent = SUB, tip = { "Average value",
             "What one disenchant of this gear is worth on average over many pieces, after the cut. One disenchant "
             .. "gives one of the outcomes below, not this." } },
-        { cells = { "Buyout", "-" .. ns.MoneyColumn(d.buyout) }, indent = SUB, tip = { "Buyout",
+        { cells = { "Buyout", real(-d.buyout) }, indent = SUB, tip = { "Buyout",
             "What this auction costs: it goes out." } },
         { cells = { "Average profit", est(d.profit) }, rule = "final", bold = true, tip = { "Average profit",
             "The average value minus the buyout: the average over many pieces, not what one gives." } },
@@ -129,11 +146,11 @@ function Gear.MeasureRows(d)
     local perDay = ns.Scanner.ReturnPerDay(d)
     local few = d.daysFew and "*" or ""
     return { { notes = d.daysFew and { ns.FEW_SALES_NOTE } or nil,
-        cells = { grey(string.format("%+d%%", math.floor(ns.Scanner.Return(d) * 100 + 0.5))), ns.LoseText(d.lose),
+        cells = { signedPct(math.floor(ns.Scanner.Return(d) * 100 + 0.5)), chance(d.lose),
         lim and ns.MoneyColumn(lim.limit) or grey("-"), lim and lim.setBy or grey("-"),
         d.days and ((d.daysFew and GREY or "") .. ns.DurationText(d.sellSeconds) .. few .. (d.daysFew and "|r" or ""))
             or grey("not known yet"),
-        perDay and grey(string.format("%+.1f%%", perDay * 100)) or grey("not known yet") } } }
+        perDay and signedPct(perDay * 100, true, d.daysFew) or grey("not known yet") } } }
 end
 
 --- Every outcome of one disenchant (SDD 116): one row per whole-unit outcome, lowest value first, with its chance,
@@ -198,11 +215,11 @@ function Gear.OtherRows(d)
     local rows = {}
     for _, x in ipairs(list) do
         local room = lim and (lim.limit - x.buyout)
-        rows[#rows + 1] = { cells = { ns.MoneyColumn(x.buyout), est(x.profit),
-            room and ((room < 0 and "-" or "") .. ns.MoneyColumn(math.abs(room))) or grey("-"),
-            x.pending and "being bought" or "" } }
+        rows[#rows + 1] = { cells = { white(x.pending and "Being bought" or "For sale"), ns.MoneyColumn(x.buyout), est(x.profit),
+            room and real(room) or grey("-") } }
     end
-    if #rows == 0 then rows[1] = { cells = { grey("None: this is the only auction of this gear in the list."), "", "", "" } } end
+    if #rows == 0 then rows[1] = { cells = { grey("None: this is the only auction of this gear in the list."), "", "", "" },
+        span = true } end
     return rows
 end
 
@@ -248,7 +265,7 @@ function Gear.Refresh()
     -- Top to bottom; each table as tall as its rows, the last one takes the rest and scrolls. Where the window is too
     -- low for that, the upper tables give way in proportion, each down to TABLE_MIN (or its rows), so the last one
     -- keeps TABLE_MIN and nothing overlaps (SDD 113).
-    local titleH, want, sum, least = {}, {}, 0, 0
+    local titleH, want, sum = {}, {}, 0
     for i, key in ipairs(ORDER) do
         local part = parts[key]
         part.title:ClearAllPoints()
@@ -257,15 +274,30 @@ function Gear.Refresh()
         part.title:SetJustifyH("LEFT")
         part.title:SetText(GOLD .. SECTIONS[key].title .. "|r" .. (key == "build" and (GREY .. "  " .. from .. "|r") or ""))
         -- A long title wraps and pushes its table down (UI.md Layout 6).
-        titleH[i] = math.max(18, math.ceil(tonumber((part.title:GetStringHeight())) or 12) + 6)
+        -- Its box is as high as its lines, set (not left to the text's own size, which the client may give a line
+        -- short with the runs of spaces in it: cut, monkey seed 404, 0.4.12).
+        local textH = math.ceil(tonumber((part.title:GetStringHeight())) or 12)
+        part.title:SetHeight(textH)
+        titleH[i] = math.max(18, textH + 6)
         if i < #ORDER then
             want[i] = (#rows[key] + 1) * ROW_H + 4
-            sum, least = sum + want[i], least + math.min(want[i], W.TABLE_MIN)
+            sum = sum + want[i]
         end
     end
     local room = (tonumber((f:GetHeight())) or HEIGHT) - TOP - 40 - 6 * (#ORDER - 1)
     for i = 1, #ORDER do room = room - titleH[i] end
     local spare = room - W.TABLE_MIN   -- (what the upper tables may take)
+    -- Too low for all of them: your history gives way first, then the outcomes, then the deal and its measures, each
+    -- down to TABLE_MIN (or its rows). The deal is a statement: its total stays in view as long as it can (UI.md
+    -- Statements 4); every outcome of one disenchant stays in view before the history does (0.4.8).
+    local height = {}
+    for i = 1, #ORDER - 1 do height[i] = want[i] end
+    local over = sum - spare
+    for _, i in ipairs({ 4, 3, 2, 1 }) do
+        if over <= 0 then break end
+        local cut = math.min(over, want[i] - math.min(want[i], W.TABLE_MIN))
+        height[i], over = want[i] - cut, over - cut
+    end
     local y = TOP
     for i, key in ipairs(ORDER) do
         local part = parts[key]
@@ -276,12 +308,7 @@ function Gear.Refresh()
         part.list:ClearAllPoints()
         part.list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -y)
         if i < #ORDER then
-            local h = want[i]
-            if sum > spare then
-                -- Each keeps its least height; what is left goes in proportion to what each wants more.
-                local m = math.min(want[i], W.TABLE_MIN)
-                h = m + math.floor((want[i] - m) * math.max(0, spare - least) / math.max(1, sum - least))
-            end
+            local h = height[i]
             part.list:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -y)
             part.list:SetHeight(h)
             y = y + h + 6

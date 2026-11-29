@@ -20,7 +20,8 @@ function Util.PlainMoney(text)
     end))
 end
 
---- "1g 2s 3c" style text for a copper amount. Negative amounts get a minus sign.
+--- "1g 02s 03c" style text for a copper amount: a coin after a larger one has two digits, a zero coin at the end
+--- is left out ("8g 08s"). Negative amounts get a minus sign.
 --- With `icons`, coin icons replace the letters.
 --- `aligned`: the form for a column of amounts (UI.md Tables 8): every unit under the largest one is shown, with two
 --- digits ("12g 05s 00c", "5s 03c"), so right-aligned amounts keep their coins under each other.
@@ -59,9 +60,11 @@ function formatMoney(copper, icons, aligned)
         parts[#parts + 1] = ((g > 0 or s > 0) and string.format("%02d", c) or tostring(c)) .. C
         return sign .. table.concat(parts, " ")
     end
+    -- A coin after a larger one has two digits ("8g 08s", "130g 00s 64c", "5s 03c": UI.md Tables 9); a zero coin at
+    -- the end is left out.
     if g > 0 then parts[#parts + 1] = g .. G end
-    if s > 0 or (g > 0 and c > 0) then parts[#parts + 1] = s .. S end
-    if c > 0 or #parts == 0 then parts[#parts + 1] = c .. C end
+    if s > 0 or (g > 0 and c > 0) then parts[#parts + 1] = (g > 0 and string.format("%02d", s) or tostring(s)) .. S end
+    if c > 0 or #parts == 0 then parts[#parts + 1] = (#parts > 0 and string.format("%02d", c) or tostring(c)) .. C end
     return sign .. table.concat(parts, " ")
 end
 

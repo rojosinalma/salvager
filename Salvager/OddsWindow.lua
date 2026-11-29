@@ -42,14 +42,18 @@ local function grey(t) return GREY .. t .. "|r" end
 local SALV = ns.SALVAGER_COLOR
 local function salv(t) return (t == "" or t:find(GREY, 1, true) == 1) and t or (SALV .. t .. "|r") end
 
--- One material's observed cells from a band of Ledger.Report: hits, rate, average quantity.
-local function seen(band, id)
+-- One material's observed cells from a band of Ledger.Report: hits, rate, average quantity. `few`: they rest on too
+-- few results (the weight under Model.FEW_RESULTS): grey with "*" (UI.md Tables 2, Data 2).
+local function seen(band, id, few)
     local n = band and band.n or 0
     local m = band and band.mats[id]
     if n == 0 then return grey("0"), grey("-"), grey("-") end
-    return m and tostring(m.hits) or grey("0"), pct((m and m.hits or 0) / n),
-        m and string.format("%.2f", m.qty / m.hits) or grey("-")
+    local rate, qty = pct((m and m.hits or 0) / n), m and string.format("%.2f", m.qty / m.hits) or nil
+    if few then return m and tostring(m.hits) or grey("0"), grey(rate .. "*"), qty and grey(qty .. "*") or grey("-") end
+    return m and tostring(m.hits) or grey("0"), rate, qty or grey("-")
 end
+Odds.FEW_NOTE = "* = few results: the weight of your disenchants of this band is under " .. Model.FEW_RESULTS
+    .. ", so one lucky result moves the rate a lot."
 
 --- Every item level band of every quality and gear type that the filters show: the game's table and what your
 --- disenchants gave. With "Show with and without the Salvager" on, the observed columns are the disenchants
@@ -119,9 +123,14 @@ function Odds.Bands()
                         dWithout = countWithout and without[key] and without[key].n or 0,
                         dWith = countWith and with[key] and with[key].n or 0,
                         results = (countWithout and results(without[key]) or 0) + (countWith and results(with[key]) or 0) }
+                    -- Few results (UI.md Data 2): the weight of the disenchants the columns rest on, against the floor.
+                    local wWithout = (ns.Outcomes(quality, classID, up, false) or {}).n or 0
+                    local wWith = (ns.Outcomes(quality, classID, up, true) or {}).n or 0
+                    local mineW = both and wWithout or ((passWithout and wWithout or 0) + (passWith and wWith or 0))
+                    entry.few, entry.fewWith = mineW < Model.FEW_RESULTS, wWith < Model.FEW_RESULTS
                     local inTable = {}
                     local function row(id, r)
-                        local hits, rate, qty = seen(mine, id)
+                        local hits, rate, qty = seen(mine, id, entry.few)
                         local expected = r and not r.unexpected
                         local cells = { ns.MaterialName(id),
                             expected and pct(r.tableChance) or (RED .. "not expected|r"),
@@ -138,7 +147,7 @@ function Odds.Bands()
                         if both then
                             -- Only the materials the Salvager adds to; the game has no table of it.
                             if expected and r.bonus then
-                                local _, wRate, wQty = seen(mineWith, id)
+                                local _, wRate, wQty = seen(mineWith, id, entry.fewWith)
                                 cells[6], cells[7] = salv(wRate), salv(wQty)
                                 local w = mineWith and mineWith.mats[id]
                                 sort[6] = nWith > 0 and (w and w.hits or 0) / nWith or nil
@@ -146,9 +155,12 @@ function Odds.Bands()
                                 lines[#lines + 1] = "Results with the Salvager: " .. tostring(w and w.hits or 0) .. " of "
                                     .. nWith .. "."
                             else
-                                cells[6], cells[7] = "", ""
+                                -- (A shard: the Salvager adds nothing to it. "-" as in every cell with nothing in it.)
+                                cells[6], cells[7] = grey("-"), grey("-")
+                                lines[#lines + 1] = "The Salvager adds nothing to shards: no rate with it."
                             end
                         end
+                        if entry.few or (both and entry.fewWith) then lines[#lines + 1] = Odds.FEW_NOTE end
                         entry.rows[#entry.rows + 1] = { itemID = id, cells = cells, price = ns.PriceOf(id), sort = sort,
                             hits = hits, lines = lines }
                     end
@@ -184,6 +196,8 @@ end
 --- of their own for the column chooser. How many of your disenchants gave a material (its results) is on the row's
 --- hover; the band's total is the card's first fact.
 -- (Short titles, the user, 0.4.0: the cards were as wide as their titles. The group headings say whose rates.)
+local FEW_HELP = "Grey with *: few results, the weight of your disenchants of the band is under " .. Model.FEW_RESULTS
+    .. " (the card's Weighted fact): too few to trust."
 local TABLE_HELP = "By the game's disenchant table the addon uses (Classic's table; not confirmed for Forever)."
 local COLUMNS = {
     { "Material", 150, help = { "Material", "What a disenchant in this band can give: the game's table, and what came "
@@ -196,9 +210,10 @@ local COLUMNS = {
     { "Rate", 60, "CENTER", sep = true, group = "Your rates", key = "Result rate (yours)", help = {
         "Rate: result rate (Your rates)", "How often it came in your disenchants in this band: its results ÷ "
         .. "Disenchants (as the Salvager filter says; without the Salvager while \"Show with and without the Salvager\" "
-        .. "is on)." } },
+        .. "is on).", FEW_HELP } },
     { "Avg qty", 70, "CENTER", key = "Avg quantity", help = { "Avg qty: average quantity (Your rates)", "How many came "
-        .. "on average when a disenchant of yours gave it: an average of whole units (one disenchant gives a whole number)." } },
+        .. "on average when a disenchant of yours gave it: an average of whole units (one disenchant gives a whole number).",
+        FEW_HELP } },
 }
 -- The Salvager's columns: after a line of their own, in the Salvager's color (heading, titles and values; grey still
 -- says "too few" or "none"). Their keys stay the plain titles (the column chooser's saved choices).
@@ -207,11 +222,11 @@ local SALVAGER_COLUMNS = {
     { SALV .. "Rate|r", 70, "CENTER", key = "Rate with Salvager", sep = true, group = SALV .. "Salvager rates|r", help = {
         "Rate: rate with the Salvager (Salvager rates, light blue)", "How often it came in your disenchants with the "
         .. "Arcane Salvager's bonus. Only dust and essence: the Salvager adds to them, not to shards. The game has no "
-        .. "table of it.", COLOR_HELP } },
+        .. "table of it.", FEW_HELP, COLOR_HELP } },
     { SALV .. "Avg qty|r", 80, "CENTER", key = "Quantity with Salvager", help = {
         "Avg qty: average quantity with the Salvager (Salvager rates, light blue)",
         "How many came on average with the Salvager's bonus, when a disenchant gave it (an average of whole units).",
-        COLOR_HELP } },
+        FEW_HELP, COLOR_HELP } },
 }
 Odds.SALVAGER_COLUMNS = SALVAGER_COLUMNS
 function Odds.Columns()
@@ -234,28 +249,32 @@ local WEIGHT_HELP = { "Weighted results",
         .. "Salvager as buying counts it, SDD 118).",
     "Recent ones weigh more: each counts 0.5^(its age in days / 30), a half-life of 30 days, so today's count 1 and a "
         .. "month old 0.5.",
-    "Red with \"(few)\" under " .. Model.FEW_RESULTS .. ": too few, the game's table weighs more. Green at "
-        .. Model.FEW_RESULTS .. " or more." }
+    "\"(few)\" under " .. Model.FEW_RESULTS .. ": too few, the game's table weighs more, and your rates show grey with *." }
 local HEADING_HELP = { "All the bands under this heading",
     "Results: how many results the disenchants of these bands gave (one per material a disenchant gave).",
     "Disenchants without / with the Arcane Salvager: the disenchants of these bands without it, then with it (light "
         .. "blue).",
     "As the Salvager filter says. Click the heading: open or close it." }
-local GREEN_ = "|cff40ff40"
-local DOT = GREY .. "· |r"
+local LABEL = "|cffc0c0c0"   -- (the facts' labels on the gold title band: see Odds.ResultsText)
+local DOT = LABEL .. "· |r"
 Odds.HELP = { results = RESULTS_HELP, disenchants = DISENCHANTS_HELP, weighted = WEIGHT_HELP, heading = HEADING_HELP }
 
---- The facts' texts (a band's card and each heading, UI.md Words 2): "Results N", "Disenchants a/b" (b, with the
---- Salvager, light blue), "Weighted W" (red with "(few)" under the floor, green at it or more: color is never the only
---- signal, UI.md Tables 7).
-function Odds.ResultsText(n) return GREY .. "Results|r " .. ((n or 0) > 0 and tostring(n) or grey("0")) end
+--- The facts' texts (a band's card and each heading, UI.md Words 2): "Results N", "Disenchants a, with b" (a without
+--- the Salvager, "with b" with it in its light blue), "Weighted W" with "(few)" under the floor. They stand on the gold title band: the
+--- labels in a light grey and the values white, for a contrast of 4.5:1 there (UI.md Controls 12); a count has no
+--- color of gain or loss (Tables 7: those are for signed numbers), the word "(few)" says it.
+Odds.LABEL = LABEL
+local function factLabel(t) return LABEL .. t .. "|r" end
+local function value(t) return "|cffffffff" .. t .. "|r" end   -- (a colour of its own: SDD 132h)
+function Odds.ResultsText(n) return factLabel("Results") .. " " .. value(tostring(n or 0)) end
 function Odds.DisenchantsText(a, b)
-    return GREY .. "Disenchants|r " .. tostring(a or 0) .. GREY .. "/|r" .. SALV .. tostring(b or 0) .. "|r"
+    return factLabel("Disenchants") .. " " .. value(tostring(a or 0)) .. factLabel(", ") .. SALV .. "with " .. tostring(b or 0)
+        .. "|r"
 end
 function Odds.WeightedText(o)
     local w = ns.WeightText(o and o.n or 0)
-    if o and o.few then return GREY .. "Weighted|r " .. RED .. w .. " (few)|r" end
-    return GREY .. "Weighted|r " .. GREEN_ .. w .. "|r"
+    if o and o.few then return factLabel("Weighted") .. " " .. value(w) .. factLabel(" (few)") end
+    return factLabel("Weighted") .. " " .. value(w)
 end
 local LOSS_HELP = { "Loss chance", "The chance that one disenchant is worth less than Buy below (the most the addon "
     .. "lets you pay), so the risk when you pay the full limit. \"-\" when the limit is 0. The \"?\" has the rest." }
@@ -338,7 +357,7 @@ function Odds.Cards()
                 facts = { { Odds.ResultsText(band.results), help = RESULTS_HELP },
                     { DOT .. Odds.DisenchantsText(band.dWithout, band.dWith), help = DISENCHANTS_HELP },
                     { DOT .. Odds.WeightedText(band.outcomes), help = WEIGHT_HELP },
-                    { DOT .. GREY .. "Loss chance|r " .. (band.lose and ns.LoseText(band.lose) or grey("-")), help = LOSS_HELP } },
+                    { DOT .. factLabel("Loss chance") .. " " .. value(band.lose and pct(band.lose) or "-"), help = LOSS_HELP } },
                 more = function() return moreLines(band) end }
         end
     end
@@ -351,7 +370,7 @@ function Odds.Rows()
     local rows = {}
     for _, band in ipairs(Odds.Bands()) do
         rows[#rows + 1] = { band = band, cells = { ns.QualityText(band.quality) .. " " .. ns.BandRange(band.quality, band.band),
-            tostring(band.n), band.lose and ns.LoseText(band.lose) or "-" } }
+            tostring(band.n), band.lose and pct(band.lose) or "-" } }
         for _, r in ipairs(band.rows) do rows[#rows + 1] = r end
     end
     return rows
@@ -359,27 +378,22 @@ end
 
 ------------------------------------------------------------------ the view
 
-local views = {}         -- every Odds view (the Reports' tab, the pop-out)
-local oddsFrame, oddsOut -- the pop-out window and its view
+local views = {}         -- every Odds view (the Reports' tab, and its pop-out's)
 
---- Is the Odds view in its window of its own now?
-function Odds.PoppedOut() return oddsFrame ~= nil and oddsFrame:IsShown() end
-
-local POP_TIP = { "Pop out the odds", "Moves the odds to a window of their own. Close that window, or click this in "
-    .. "it, to put them back in the Reports' Odds tab." }
-local BACK_TIP = { "Put the odds back", "Closes this window and shows the odds in the Reports' Odds tab again." }
+--- Is the Odds tab in its window of its own now (the Reports' pop-out, SDD 138)?
+function Odds.PoppedOut() return ns.Reports.pops.IsOut("odds") end
 
 --- An Odds view on `parent`: its filter row(s) and the stack of cards. `bar`: its filter row; `checkBar`: a second
---- filter row for the two checks where the first is full (nil: they end the first). `poppedOut`: the view of the
---- pop-out window (its button puts the odds back).
-function Odds.NewView(parent, bar, checkBar, poppedOut)
+--- filter row for the two checks where the first is full (nil: they end the first).
+function Odds.NewView(parent, bar, checkBar)
     local view = { bar = bar, checkBar = checkBar }
     local x = Odds.Filter()
     local function changed()
         view.stack.offset = 0
         Odds.Refresh()
     end
-    -- The filter row, as everywhere: Gear, Quality, Bands, Salvager; then the two checks; the pop-out at the right.
+    -- The filter row, as everywhere: Gear, Quality, Bands, Salvager; then the two checks. (The pop-out is in the
+    -- window's title bar, SDD 138.)
     view.controls = ns.LedgerWindow.FilterRow(bar, x, changed, true)
     view.salvagerDrop = view.controls[#view.controls]
     W.ReasonTip(view.salvagerDrop)
@@ -399,12 +413,6 @@ function Odds.NewView(parent, bar, checkBar, poppedOut)
             changed()
         end)
     row:AddCheck(view.both)
-    view.pop = W.IconButton(bar, 22, function()
-        if poppedOut then Odds.PutBack() else Odds.PopOut() end
-    end)
-    view.pop:SetPopOutGlyph()
-    W.Tooltip(view.pop, (poppedOut and BACK_TIP or POP_TIP)[1], (poppedOut and BACK_TIP or POP_TIP)[2])
-    bar:AddRight(view.pop, 22)
     view.stack = W.CardList(parent)
     view.stack.onColumnsChanged = function() Odds.Refresh() end
     view.stack.sortId = "odds"   -- (one order with and without the Salvager columns)
@@ -430,71 +438,13 @@ function Odds.NewView(parent, bar, checkBar, poppedOut)
     return view
 end
 
---- Draws every Odds view on show: the Reports' tab (through the Reports) and the pop-out.
+--- Draws every Odds view on show: the Reports' tab and its pop-out (the Reports draw both).
 function Odds.Refresh()
     if ns.Reports and ns.Reports.Refresh then ns.Reports.Refresh() end
-    if oddsFrame and oddsFrame:IsShown() then Odds.RefreshOut() end
 end
 
--- The pop-out window: no tabs, the filter rows right under the title bar. As wide as two cards per row; it can be
--- made narrower down to one per row (SDD 113, 114).
-local OUT_TOP = 28
-local OUT_MIN_W = 760   -- the width it opens with, before its content is measured (Widgets.FitTables sets it)
-local OUT_CONTENT = OUT_TOP + 2 * (W.BAR_H.filters + 2) + 6
-
-function Odds.RefreshOut()
-    if not (oddsFrame and oddsFrame:IsShown()) then return end
-    oddsOut:Refresh()
-    W.FitTables(oddsFrame, { oddsOut.stack }, "odds")
-end
-
--- A size change: only the cards are laid out again in the new width (the cards are not built again).
-local function resizedOut()
-    if not (oddsFrame and oddsFrame:IsShown()) then return end
-    oddsOut.stack:Refresh()
-    W.FitTables(oddsFrame, { oddsOut.stack }, "odds")
-end
-
-local function buildOut()
-    oddsFrame = W.Window("SalvagerOddsFrame", "Salvager Odds", "odds", OUT_MIN_W, 520, OUT_MIN_W,
-        OUT_CONTENT + W.TABLE_MIN + 14)
-    oddsFrame.onResize = resizedOut
-    oddsFrame.layoutName = "odds"
-    oddsOut = Odds.NewView(oddsFrame, W.Bar(oddsFrame, "filters"):Place(OUT_TOP, 12, 12),
-        W.Bar(oddsFrame, "filters"):Place(OUT_TOP + W.BAR_H.filters + 2, 12, 12), true)
-    oddsOut.stack:SetPoint("TOPLEFT", oddsFrame, "TOPLEFT", 12, -OUT_CONTENT)
-    oddsOut.stack:SetPoint("BOTTOMRIGHT", oddsFrame, "BOTTOMRIGHT", -12, 14)
-    oddsOut.stack.widthOf = function() return (tonumber((oddsFrame:GetWidth())) or 0) - 24 end   -- (12 px each side)
-    oddsFrame:HookScript("OnShow", Odds.Refresh)
-    oddsFrame:HookScript("OnHide", function() if ns.Reports.Refresh then ns.Reports.Refresh() end end)
-    Odds.out = oddsOut   -- (the specs read it)
-end
-
---- Moves the odds to their own window (from the Reports' Odds tab).
-function Odds.PopOut()
-    if not oddsFrame then buildOut() end
-    oddsFrame.UserShow()
-    ns.Log("INFO", "ui", "odds popped out")
-end
+--- Moves the odds to their own window (the Reports' pop-out of the Odds tab, SDD 138).
+function Odds.PopOut() ns.Reports.pops.PopOut("odds") end
 
 --- Puts the odds back in the Reports' Odds tab, and shows it.
-function Odds.PutBack()
-    if Odds.PoppedOut() then
-        oddsFrame.UserHide()
-        ns.Log("INFO", "ui", "odds put back")
-    end
-    if ns.Reports.ShowView then ns.Reports.ShowView("odds") end
-end
-
---- Opens the pop-out again if it was open the last time.
-function Odds.Restore()
-    local saved = ns.db.windows.odds
-    if saved and saved.open then
-        if not oddsFrame then buildOut() end
-        oddsFrame:Show()
-    end
-end
-
-for _, e in ipairs({ "SALVAGER_LEDGER", "SALVAGER_PRICES_DONE", "SALVAGER_SETTINGS" }) do
-    ns.On(e, function() Odds.RefreshOut() end)
-end
+function Odds.PutBack() ns.Reports.pops.PutBack("odds") end
