@@ -115,7 +115,7 @@ function Panel.Order(pieces)
     for pass = 1, 2 do
         for _, g in ipairs(groups) do
             -- (A name of one piece has no heading to close: always open.)
-            if (pass == 1) == not (closed[g.name] and #g.pieces > 1) then
+            if (pass == 1) == (#g.pieces < 2 or ns.GroupOpen(closed, g.name)) then
                 for _, piece in ipairs(g.pieces) do out[#out + 1] = piece end
             end
         end
@@ -340,10 +340,11 @@ function Panel.Rows(pieces, batch)
             cells[2] = ilvl or ""
             -- (`item`: a heading that sorts with the others by its totals, its pieces inside it, Widgets.SortRows.)
             local head = { group = true, item = true, itemID = g.first.itemID, link = g.first.link, cells = cells,
-                picked = g.pieces[1] == pieces[1] and closed[g.name] and true or nil,
                 sort = { g.name:lower() } }
             top[#top + 1] = head
-            if ns.HeadingToggle(head, closed, g.name, refresh) then
+            local open = ns.HeadingToggle(head, closed, g.name, refresh)
+            head.picked = g.pieces[1] == pieces[1] and not open or nil
+            if open then
                 for _, r in ipairs(g.rows) do
                     if ilvl then r.cells[2] = "" end
                     top[#top + 1] = r
@@ -432,6 +433,7 @@ function Panel.Layout()
         bagsTitle:ClearAllPoints()
         bagsTitle:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -y)
         bagsTitle:SetPoint("RIGHT", f, "RIGHT", -40, 0)   -- (cut before the "?", which is level with the title)
+        Panel.anchoredAll = nil
         bags:ClearAllPoints()
         bags:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -(y + TITLE_H))
         bags:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -(y + TITLE_H))
@@ -442,7 +444,14 @@ function Panel.Layout()
         results:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, FOOT)
     end
         bags:SetHeight(hTop)
+    bags:SetGroupAll(Panel.bagsAll, { ns.GroupState("disenchant.bags") }, Panel.Refresh)
     bags:Refresh()
+    -- (The title ends before the "?" and the Collapse all left of it, while that shows: anchored again only then.)
+    local allShown = Panel.bagsAll:IsShown()
+    if Panel.anchoredAll ~= allShown then
+        Panel.anchoredAll = allShown
+        bagsTitle:SetPoint("RIGHT", f, "RIGHT", -(40 + (allShown and (Panel.bagsAll:GetWidth() + 8) or 0)), 0)
+    end
     results:Refresh()
     -- (A new width wraps the Auto Loot note again: laid out once more in it, 0.4.0.)
         if W.FitTables(f, { bags, results }, "disenchant") and not Panel.relaying then
@@ -487,6 +496,8 @@ local function build()
     resultsTitle = W.Label(f, GOLD .. "Results|r" .. GREY .. "  the disenchants of this batch, the last one at the top|r",
         "GameFontNormal")
     results = W.List(f, { rowHeight = 22 })
+    -- The bags table's Collapse all / Expand all on its title's line, left of the "?" (SDD 149).
+    Panel.bagsAll = W.GroupAllButton(f):Over(bags, 0, -28)
     for _, l in ipairs({ bags, results }) do l.onColumnsChanged = function() Panel.Refresh() end end
     Panel.splitBar = W.SplitBar(f, bags, function() return Panel.room or 0 end, function(part)
         f.saved.split = part
@@ -524,7 +535,8 @@ local function build()
     -- The tables' titles are content too (SDD 120): the bags' one ends before the "?" (40 px). The Auto Loot note wraps.
     f.extraNeed = function()
         local function sw(fs) return tonumber((fs:GetStringWidth())) or 0 end
-        return math.ceil(math.max(14 + sw(resultsTitle) + 14, 14 + sw(bagsTitle) + 40))
+        local all = Panel.bagsAll:IsShown() and (8 + (tonumber((Panel.bagsAll:GetWidth())) or 0)) or 0
+        return math.ceil(math.max(14 + sw(resultsTitle) + 14, 14 + sw(bagsTitle) + 40 + all))
     end
     Panel.bags, Panel.results, Panel.lootNote, Panel.nextLabel, Panel.leftLabel = bags, results, lootNote, nextLabel,
         leftLabel

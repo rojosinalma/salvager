@@ -950,6 +950,30 @@ function Widgets.List(parent, opts)
                 row:Show()
             end
         end
+        self:SyncGroupAll()
+    end
+
+    --- The table's Collapse all / Expand all (Widgets.GroupAllButton, SDD 149): `button` (nil: none) follows the
+    --- table's headings (rows with `open` ~= nil, and a title band that opens and closes) at each Refresh; a click sets
+    --- every heading of `states` (the tables of ns.GroupState the headings are kept in) closed or open, then `changed()`.
+    function list:SetGroupAll(button, states, changed)
+        local old = rawget(self, "groupAll")
+        if old and old ~= button then old:Hide() end
+        self.groupAll, self.groupStates, self.groupChanged = button, states, changed
+    end
+    function list:SyncGroupAll()
+        local b = rawget(self, "groupAll")
+        if not b or not self:IsShown() then return end
+        local any, open = false, false
+        local band = rawget(self, "titleOpen")
+        if HEAD_H > 0 and band ~= nil then any, open = true, band == true end
+        local getRow = rawget(self, "rawGet")
+        for r = 1, getRow and (self.rawCount or 0) or 0 do
+            if open then break end
+            local data = getRow(r)
+            if data and data.open ~= nil then any, open = true, data.open and true or false end
+        end
+        b:Sync(any, open, rawget(self, "groupStates"), rawget(self, "groupChanged"))
     end
 
     --- Draws again only the live cells of the rows on screen (row.live = { [column] = function() -> text, seconds

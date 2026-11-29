@@ -1073,6 +1073,9 @@ function Reports.LayoutCompetition(top)
     comp.mats:ClearAllPoints()
     comp.mats:SetPoint("TOPLEFT", comp.names, "BOTTOMLEFT", 0, -4 - TITLE)
     comp.mats:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 14)
+    comp.summary:SetGroupAll(bars.groupAll, { ns.GroupState("reports.compSummary") }, Reports.Refresh)
+    comp.names:SetGroupAll(comp.namesAll, { ns.GroupState("reports.competitors") }, Reports.Refresh)
+    comp.mats:SetGroupAll(comp.matsAll, { ns.GroupState("reports.compMaterials") }, Reports.Refresh)
     show(comp.summary, COLUMNS.statement, summary, "reports.compSummary")
     show(comp.names, COLUMNS.compNames, names, "reports.compNames")
     show(comp.mats, COLUMNS.compMats, mats, "reports.compMats")
@@ -1111,6 +1114,7 @@ function draw()
     bars.gear:SetShown(gear)
     if gold or gear then top = top + W.BAR_H.subtabs + 4 end
     local accuracy = Reports.view == "accuracy"
+    local competition = Reports.view == "competition"
     filterRow:Place(top, 12, 12)
     filterRow:SetShown(not odds)
     -- The Odds view has filter rows of its own (no search, no period: every disenchant counts).
@@ -1126,7 +1130,6 @@ function draw()
     list:ClearAllPoints()
     list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -contentTop)
     list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 14)
-    local competition = Reports.view == "competition"
     list:SetShown(not competition and not odds)
     accCheck:SetShown(accuracy)
     accCheck.label:SetShown(accuracy)   -- (its own flag too: the filter row measures what shows)
@@ -1151,6 +1154,11 @@ function draw()
     end
     for key, b in pairs(goldTabs) do b:SetSelected(key == Reports.goldTab) end
     for key, b in pairs(gearTabs) do b:SetSelected(key == Reports.gearTab) end
+    -- Collapse all / Expand all (SDD 149): the filter row's, for the table under it with headings that open and close.
+    local function groups(id) return id and { ns.GroupState(id) } or nil end
+    local groupId = (gold and (Reports.goldTab == "changes" and "reports.goldLog" or "reports.statement"))
+        or (gear and Reports.gearTab ~= "history" and "reports.bands") or (accuracy and "reports.accuracy") or nil
+    if not competition and not odds then list:SetGroupAll(bars.groupAll, groups(groupId), Reports.Refresh) end
     if gold then
         if Reports.goldTab == "changes" then
             show(list, COLUMNS.goldLog, Reports.ChangeRows(), "reports.goldLog")
@@ -1245,6 +1253,9 @@ local function build(host)
     -- Gear view's own filters.
     filterRow = W.Bar(f, "filters")
     bars.filters = filterRow
+    -- The table's Collapse all / Expand all at the row's right end (UI.md Controls 6, SDD 149).
+    bars.groupAll = W.GroupAllButton(filterRow)
+    filterRow:AddRight(bars.groupAll, bars.groupAll:GetWidth())
     local SEARCH_HELP = "Shows the rows whose name has this text, in any case: the gear's name (Gear), the material's "
         .. "(Materials), the competitor's and the material's (Competition), what changed your gold (All gold changes). "
         .. "Each view keeps its own."
@@ -1419,12 +1430,21 @@ local function build(host)
         saved().compSumSplit = part
         Reports.Refresh()
     end)
-    comp.parts = { comp.summary, comp.namesTitle, comp.names, comp.matsTitle, comp.mats, comp.bar, comp.sumBar }
+    -- Each table's Collapse all / Expand all on its title's line, at its right end (SDD 149); the summary's is the
+    -- filter row's.
+    comp.namesAll = W.GroupAllButton(f):Over(comp.names)
+    comp.matsAll = W.GroupAllButton(f):Over(comp.mats)
+    comp.parts = { comp.summary, comp.namesTitle, comp.names, comp.matsTitle, comp.mats, comp.bar, comp.sumBar,
+        comp.namesAll, comp.matsAll }
     -- The Competition view's two titles are content too: the window is at least as wide as they are.
     f.extraNeed = on(function()
         if Reports.view ~= "competition" then return 0 end
         local w = 0
-        for _, t in ipairs({ comp.namesTitle, comp.matsTitle }) do w = math.max(w, tonumber((t:GetStringWidth())) or 0) end
+        -- (Each with its Collapse all at the right end of its line, 16 px after it.)
+        for _, x in ipairs({ { comp.namesTitle, comp.namesAll }, { comp.matsTitle, comp.matsAll } }) do
+            local b = x[2]:IsShown() and (16 + (tonumber((x[2]:GetWidth())) or 0)) or 0
+            w = math.max(w, (tonumber((x[1]:GetStringWidth())) or 0) + b)
+        end
         return math.ceil(w) + 2 + 24
     end)
     if not host then Reports.comp = comp end   -- (the specs read it)

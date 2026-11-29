@@ -277,6 +277,61 @@ end
 --- The reason a control that needs the auction house is off, or nil when it is open.
 Widgets.AH_CLOSED = "Open the auction house first."
 
+--- Collapse all / Expand all of a table with group headings (UI.md Tables 15, SDD 149): one toggle button above the
+--- table, at its right end. "Collapse all" while any heading of the table is open, else "Expand all"; shown only while
+--- the table has a heading that opens and closes. `b:Sync(any, open, states, changed)` sets it from the table (a
+--- Widgets.List does it at each Refresh: list:SetGroupAll); a click sets every heading of `states` (the tables of
+--- ns.GroupState its headings are kept in) closed or open (ns.GroupAll), the headings under them too, then `changed()`.
+--- `b:Over(list, dy, dx)`: placed on the line over `list`, at its right end (a table under a title of its own).
+Widgets.COLLAPSE_ALL, Widgets.EXPAND_ALL = "Collapse all", "Expand all"
+function Widgets.GroupAllButton(parent)
+    local function tw(t) return Widgets.TextWidth(t, "GameFontNormal") or (#t * 7) end
+    local width = math.ceil(math.max(tw(Widgets.COLLAPSE_ALL), tw(Widgets.EXPAND_ALL))) + 24
+    local b = Widgets.Button(parent, Widgets.EXPAND_ALL, width)
+    b.groupAll = true
+    b:SetScript("OnClick", function(self) self:Apply() end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        Widgets.AddHelp(GameTooltip, self:GetText() or "", {
+            self.anyOpen and "Closes every heading of this table: only the headings with their totals stay."
+                or "Opens every heading of this table, and the headings under them.",
+            "A click on one heading still opens or closes it alone." })
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    function b.Sync(self, any, open, states, changed)
+        self.states, self.changed, self.anyOpen = states, changed, open and true or false
+        self:SetText(self.anyOpen and Widgets.COLLAPSE_ALL or Widgets.EXPAND_ALL)
+        self:SetShown((any and type(states) == "table" and #states > 0) and true or false)
+    end
+    function b.Apply(self)
+        local mode = self.anyOpen and "closed" or "open"
+        for _, st in ipairs(self.states or {}) do ns.GroupAll(st, mode) end
+        if self.changed then self.changed() end
+    end
+    function b.Over(self, list, dy, dx)
+        self:ClearAllPoints()
+        self:SetPoint("BOTTOMRIGHT", list, "TOPRIGHT", dx or 0, dy or 1)
+        -- (Over a split bar that lies on that line: the bar keeps its handle in the middle, the button its click.)
+        self:SetFrameLevel((tonumber((list:GetFrameLevel())) or 1) + 10)
+        return self
+    end
+    b:Hide()
+    return b
+end
+
+--- Sync's numbers from an array of rows (or parts): any heading (`open` ~= nil), and any open one.
+function Widgets.HeadingsOf(rows)
+    local any, open = false, false
+    for _, r in ipairs(rows or {}) do
+        if type(r) == "table" and r.open ~= nil then
+            any = true
+            if r.open then open = true end
+        end
+    end
+    return any, open
+end
+
 --- One button for play and stop (a media toggle): the play arrow while it is off, the stop square while it runs.
 --- `onClick()` decides what the click does; b:SetRunning(on) sets the look. The tooltip is the caller's (it says
 --- what the click does now).
@@ -1838,6 +1893,8 @@ function Widgets.CheckLayout(f, lists, view)
             local own = math.max(cols, field("neededWidth") or 0) + margin
             local room = math.max(controls, need or 0, own)
             local spare = math.max(0, room - cols - margin)
+            -- (A table as wide as the controls over it need, not its window: the Charts' list under its filter row.)
+            spare = math.max(spare, (field("controlsWidth") or 0) - cols)
             -- (A table too narrow for its columns leaves some out, and its first column takes what is left of them.)
             local out = rawget(l, "leftOut")
             if type(out) == "table" and #out > 0 then spare = math.max(spare, field("spare") or 0) end

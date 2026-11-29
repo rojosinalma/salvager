@@ -1231,9 +1231,11 @@ function draw()
     bars.sales:SetShown(sales)
     bars.purchases:SetShown(purchases)
     if sales or purchases then top = top + W.BAR_H.subtabs + 4 end
+    -- (Pending and Competition have no filters: their row holds the table's Collapse all, SDD 149.)
     local filterBar = (purchases and purchaseTab == "all" and bars.purchaseFilters)
-        or (sales and history and bars.historyFilters) or (sales and not competition and bars.soldFilters) or nil
-    for _, b in ipairs({ bars.purchaseFilters, bars.soldFilters, bars.historyFilters }) do
+        or (sales and history and bars.historyFilters) or (sales and not competition and bars.soldFilters)
+        or ((batchTab or competition) and bars.groupFilters) or nil
+    for _, b in ipairs({ bars.purchaseFilters, bars.soldFilters, bars.historyFilters, bars.groupFilters }) do
         b:SetShown(b == filterBar)
     end
     for _, c in ipairs((filterBar == bars.purchaseFilters and purchaseControls)
@@ -1282,6 +1284,7 @@ function draw()
         salesParts[3]:SetText(GOLD .. "Sold|r" .. GREY .. "  the money on its way, in your mail, or collected in the "
             .. "last 12 hours|r")
         local listed, paid = Window.ListingRows(), Window.SoldRows(false)
+        salesParts[4]:SetGroupAll(bars.soldAll, { ns.GroupState("ledger.sold") }, Window.Refresh)
         salesParts[2]:SetColumns(COLUMNS.listed, "listed")
         salesParts[4]:SetColumns(COLUMNS.paid, "paid")
         salesParts[2]:SetSource(#listed, function(i) return listed[i] end)
@@ -1290,30 +1293,36 @@ function draw()
         salesParts[4]:Refresh()
     elseif competition then
         local rows = Window.CompetitionRows()
+        list:SetGroupAll(bars.groupAll, { ns.GroupState("ledger.competition") }, Window.Refresh)
         list.sortState, list.presorted = nil, nil
         list:SetColumns(COLUMNS.competition, "competition")
         list:SetSource(#rows, function(i) return rows[i] end)
         list:Refresh()
     elseif history then
         local rows = Window.SoldRows(true)
+        list:SetGroupAll(bars.historyAll, { ns.GroupState("ledger.history") }, Window.Refresh)
         list.sortState, list.presorted = nil, nil
         list:SetColumns(COLUMNS.history, "history")
         list:SetSource(#rows, function(i) return rows[i] end)
         list:Refresh()
     elseif batchTab then
         local rows = Window.BatchRows()
+        list:SetGroupAll(bars.groupAll, { ns.GroupState("ledger.batch") }, Window.Refresh)
         list.sortState, list.presorted = nil, nil
         list:SetColumns(COLUMNS.batch, "batch")
         list:SetSource(#rows, function(i) return rows[i] end)
         list:Refresh()
     elseif mailTab then
         local rows = Window.NotPickedUpRows()
+        list:SetGroupAll(nil)
         list.sortState, list.presorted = nil, nil
         list:SetColumns(COLUMNS.waiting, "waiting")
         list:SetSource(#rows, function(i) return rows[i] end)
         list:Refresh()
     else
         local rows = Window.PurchaseRows()
+        local pf = purchaseFilter()
+        list:SetGroupAll(bars.purchaseAll, { pf.collapsed, pf.open }, Window.Refresh)
         -- Ordered by the column picked (a click on its title, Widgets.SortClick), its arrow on it; the rows come
         -- sorted (the items by their groups' totals), so the list does not sort them again.
         local cols = COLUMNS.purchases
@@ -1507,7 +1516,9 @@ local function build(host)
     local bar = W.SplitBar(f, listA, on(salesRoom), function(part)
         if part then Window.SetSalesSplit(part) else saved().salesSplit = nil Window.Refresh() end
     end)
-    salesParts = { titleA, listA, titleB, listB, bar }
+    -- The Sold table's Collapse all / Expand all on its title's line, at its right end (SDD 149).
+    bars.soldAll = W.GroupAllButton(f):Over(listB)
+    salesParts = { titleA, listA, titleB, listB, bar, bars.soldAll }
     -- The subtabs of the Sales view: what is open and what is sold; and the history.
     bars.sales = W.Bar(f, "subtabs"):Place(top0(), 12, 12)
     for _, t in ipairs({ { "open", "Open and sold", "Your open auctions, and what is sold with its money still to collect." },
@@ -1544,6 +1555,7 @@ local function build(host)
         Window.purchaseTabs, Window.bagLabel = purchaseTabs, bagLabel   -- (the specs click and read them)
         Window.bars, Window.tabs, Window.salesTabs = bars, tabs, salesTabs
         Window.salesParts = salesParts
+        Window.list = list
     end
     -- The Purchases view: a search box, and filters by gear type, quality and item level band.
     do
@@ -1576,6 +1588,8 @@ local function build(host)
                         end, SHOW_HELP, "Show", nil, true)
         fbar:AddFilter("Show", show, 150, SHOW_HELP)
         purchaseControls[#purchaseControls + 1] = show
+        bars.purchaseAll = W.GroupAllButton(fbar)
+        fbar:AddRight(bars.purchaseAll, bars.purchaseAll:GetWidth())
         fbar:Hide()
     end
     -- The Sold table's and the History's filter row: how the sales are grouped (SDD 146), one choice.
@@ -1623,10 +1637,19 @@ local function build(host)
             end), GROUP_HELP, "Group by", nil, true)
         gbar:AddFilter(h and "Group by" or "Group sold by", drop, 80, GROUP_HELP)
         controls[#controls + 1] = drop
+        if h then
+            bars.historyAll = W.GroupAllButton(gbar)
+            gbar:AddRight(bars.historyAll, bars.historyAll:GetWidth())
+        end
         bars[h and "historyFilters" or "soldFilters"], bars[h and "historyGroup" or "soldGroup"] = gbar, drop
         bars[h and "historyControls" or "soldControls"] = controls
         gbar:Hide()
     end
+    -- Pending's and Competition's row: only the table's Collapse all / Expand all (SDD 149).
+    bars.groupFilters = W.Bar(f, "filters")
+    bars.groupAll = W.GroupAllButton(bars.groupFilters)
+    bars.groupFilters:AddRight(bars.groupAll, bars.groupAll:GetWidth())
+    bars.groupFilters:Hide()
     f.onResize = on(function() draw() end)
     f:HookScript("OnShow", Window.Refresh)
     f:HookScript("OnHide", on(keep))

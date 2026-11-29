@@ -143,6 +143,7 @@ function Limits.Refresh()
     end
     for col in pairs(EDIT) do COLUMNS[col].least = W.MONEY_W + (manual and 14 or 0) end
     list:SetSource(#rows, function(i) return rows[i] end)
+    list:SetGroupAll(Limits.groupAll, { ns.GroupState("limits") }, Limits.Refresh)
     status:SetText(ns.db.settings.cautious and "Cautious pricing is on: the limits count every material at its "
         .. "lowest amount." or "")
     list:Refresh()
@@ -180,7 +181,11 @@ local function build()
     list:SetColumns(COLUMNS)
     list.sortId = "limits"   -- (a click on a title sorts it; the limit boxes' columns do not sort)
     list.onColumnsChanged = function() Limits.Refresh() end
-    list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -30)
+    -- Over the table, the row of its Collapse all / Expand all (SDD 149), at its right end.
+    local bar = W.Bar(f, "filters"):Place(30, 12, 12)
+    Limits.groupAll = W.GroupAllButton(bar)
+    bar:AddRight(Limits.groupAll, Limits.groupAll:GetWidth())
+    list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -(30 + W.BAR_H.filters + 4))
     list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 40)
     Limits.list, Limits.footer = list, footer   -- (the specs read them)
     f.onResize = Limits.Refresh
