@@ -681,7 +681,8 @@ function Widgets.List(parent, opts)
         bar:Update(self.offset, self.count - fit)
         -- Column positions. The first column takes what is left of the width and shrinks with the
         -- window; a column that still does not fit is left out, from the right.
-        local avail = (self:GetWidth() or 0) - BAR_W - 8 - ACTION_W
+        local width = tonumber((self:GetWidth())) or 0
+        local avail = width - BAR_W - 8 - ACTION_W
         local spanW = avail - 4   -- (a note's width: the whole row up to the scroll bar)
         -- Every column but the first is as wide as its widest text (title or cell), and no wider; the first
         -- takes the room that is left. Where the client cannot measure text, the widths given are used.
@@ -716,6 +717,14 @@ function Widgets.List(parent, opts)
         local fixed = 0
         for i = 2, #cols do if shown[i] then fixed = fixed + (need and need[i] or cols[i][2]) + gapBefore[i] end end
         local allFixed = fixed
+        -- Not laid out by the client yet (a panel shown in this frame: its width is 0 until the client places it):
+        -- as wide as its columns need, never its first column squeezed to 10 px with the others left out (the Sell
+        -- tab's "Price each" and the Materials window's "Material" read as cut in the client, 2026-11-29). Its
+        -- OnSizeChanged lays it out again at its real width.
+        if width <= 1 and need then
+            avail = fixed + need[1]
+            spanW = avail - 4
+        end
         -- Where text is measured: the first column keeps room for its text (up to MIN_FIRST); a column that would
         -- leave it less is left out, from the right, and the first column takes its room too.
         local fits = {}

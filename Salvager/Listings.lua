@@ -162,10 +162,13 @@ end
 
 --- Asks the auction house for your auctions. `now` = ahead of everything else (the player asked).
 --- `after(ok)` runs once the answer has been read into the list (ok = false: no answer, the last list stays).
-function Listings.Refresh(now, after)
+--- `fresh`: the list changed after a read on its way was sent (a post created, a cancel asked): one more read goes
+--- after it; else the read on its way answers this one too (Queue.Add: one read of your auctions at a time, SDD 137).
+function Listings.Refresh(now, after, fresh)
     if not ns.Queue.open then return false end
     if after then Listings.afterRead = after end
-    ns.Queue.Add({ owned = true, once = true, onResult = function() end,
+    Listings.soonAt = nil   -- (this read answers a "soon" one too)
+    ns.Queue.Add({ owned = true, once = true, fresh = fresh and true or nil, onResult = function() end,
         onFail = function()
             ns.Log("WARN", "post", "the auction house did not send your auctions")
             local cb = Listings.afterRead
@@ -386,7 +389,7 @@ ns.Queue.OnCancelAuction(function(auctionID)
     if not auctionID then return end
     askedCancel[auctionID] = GetTime()
     -- The answer is the next read of your auctions.
-    C_Timer.After(1, function() Listings.Refresh(true) end)
+    C_Timer.After(1, function() Listings.Refresh(true, nil, true) end)
 end)
 
 --- An auction a cancel was asked for is gone: book its deposit as lost. `rows` = the list it was in.
@@ -436,7 +439,24 @@ ns.On("AUCTION_CANCELED", function(auctionID)
         for i = #rows, 1, -1 do if rows[i].auctionID == auctionID and not rows[i].sold then table.remove(rows, i) end end
         ns.Fire("SALVAGER_LISTINGS")
     else
-        -- Sold, or gone for another reason: the next read of your auctions says which.
+        -- Sold, or gone for another reason: the next read of your auctions says which. Not a read for each: sales
+        -- come in bursts (37 in 8 minutes while posting, 2026-11-29: one read each, 6 dropped, 26 sent with the lock
+        -- shut). One read SOON seconds after the last of them, unless another read comes first.
+        Listings.Soon()
+    end
+end)
+
+Listings.SOON = 10   -- seconds after the last sale event before its read of your auctions (none if one came)
+
+--- A read of your auctions SOON seconds from now, unless one is read before (any read, whoever asked). Each call
+--- moves it on: a burst of events is one read.
+function Listings.Soon()
+    if not ns.Queue.open then return end
+    Listings.soonAt = GetTime() + Listings.SOON
+end
+ns.OnTick(function()
+    if Listings.soonAt and GetTime() >= Listings.soonAt then
+        Listings.soonAt = nil
         Listings.Refresh()
     end
 end)
@@ -461,13 +481,14 @@ end)
 
 -- Your auctions, whoever asked for them.
 ns.On("OWNED_AUCTIONS_UPDATED", function()
+    Listings.soonAt = nil   -- (read now: the one waiting for a burst of sales is not needed)
     local ok, err = pcall(Listings.Read)
     if not ok then ns.Log("ERROR", "post", "Lua error reading your auctions: " .. tostring(err)) end
 end)
 
 ns.On("AUCTION_HOUSE_SHOW", function() Listings.Refresh() end)
 ns.On("AUCTION_HOUSE_CLOSED", function()
-    Listings.checking, Listings.pending, Listings.afterRead = nil, nil, nil
+    Listings.checking, Listings.pending, Listings.afterRead, Listings.soonAt = nil, nil, nil, nil
     -- The repeated check is off when the auction house closes; the next visit starts with it off (SDD 108).
     if Listings.auto then ns.Log("INFO", "post", "repeated undercut check off (auction house closed)") end
     Listings.auto, Listings.autoNext = false, nil

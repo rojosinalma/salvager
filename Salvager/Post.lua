@@ -60,10 +60,11 @@ function Post.Floor(rows, n)
 end
 
 --- The price Post suggests for one unit, and what it rests on.
---- @return table { price, lowest, breakEven, below, skipped }
+--- @return table { price, lowest, breakEven, below, skipped, start }
 ---   lowest = the cheapest listing that is not yours with real volume (nil when none is known)
 ---   skipped = the cheaper listings left out (Post.Floor), when the client holds the search
 ---   below = the suggested price is under your break-even
+---   start = where the price comes from when nobody else lists it (Post.Start's text); price 0 = none known
 function Post.Suggest(itemID)
     local e = ns.db.prices[itemID]
     local lowest = e and e.lo
@@ -75,14 +76,40 @@ function Post.Suggest(itemID)
         if floor and #left > 0 then lowest, skipped = floor.price, left end
     end
     local breakEven = Ledger.BreakEven(ns.db.ledger, itemID, ns.Cut())
-    local price
+    local price, start
     if lowest then
         price = math.max(1, lowest - 1)
     else
-        price = (e and (e.p or e.last)) or breakEven or 0
+        price, start = Post.Start(itemID, breakEven)
     end
     return { price = price, lowest = lowest, breakEven = breakEven, below = breakEven ~= nil and price < breakEven,
-        skipped = skipped }
+        skipped = skipped, start = start }
+end
+
+--- The starting price of an item nobody else lists (the user, 2026-11-29): the first known of the last scan's
+--- cheapest line, Salvager's price of it (the Materials window's Price, with its age), the break-even + the cut.
+--- @return number price (0: none known), string|nil where it comes from ("your break-even + 5 %")
+function Post.Start(itemID, breakEven)
+    local scan = ns.LastScan.Get(itemID)
+    local cheapest
+    for _, l in ipairs(scan and scan.lines or {}) do
+        if (l.q or 0) > 0 and (l.p or 0) > 0 and (not cheapest or l.p < cheapest) then cheapest = l.p end
+    end
+    if cheapest then
+        return cheapest, "the last scan's cheapest, " .. ns.LastScan.AgoText(ns.LastScan.Age(itemID) or 0)
+    end
+    local info = ns.PriceInfo(itemID)
+    if info and info.p and info.p > 0 then
+        local age = info.t and ns.LastScan.AgoText(math.max(0, time() - info.t))
+        local what = info.src == "tsm" and "TSM's market value" or info.src == "last" and "the last price seen"
+            or "Salvager's price"
+        return math.floor(info.p + 0.5), what .. (age and (", " .. age) or "")
+    end
+    if breakEven then
+        local cut = ns.Cut()
+        return math.ceil(breakEven * (1 + cut)), string.format("your break-even + %d %%", math.floor(cut * 100 + 0.5))
+    end
+    return 0, nil
 end
 
 --- The other sellers' listings of a material, as the client holds them now (after a search), cheapest
@@ -325,7 +352,7 @@ ns.On("AUCTION_HOUSE_AUCTION_CREATED", function(auctionID)
     if not p then return end
     Post.pending = nil
     if auctionID then ns.Listings.NotePost(auctionID, p.itemID, p.quantity, p.unitPrice, p.deposit) end
-    ns.Listings.Refresh()
+    ns.Listings.Refresh(false, nil, true)   -- (one read after the post: the list has it now)
     ns.Print("posted %dx %s at %s each", p.quantity, ns.MaterialName(p.itemID), ns.Money(p.unitPrice))
     ns.Log("INFO", "post", string.format("posted %dx %s at %s each%s", p.quantity, ns.MaterialName(p.itemID),
         ns.Money(p.unitPrice), p.deposit and (", deposit " .. ns.Money(p.deposit)) or ""), { item = p.itemID,
@@ -402,8 +429,13 @@ local function recalc()
     d.lowest = lowest or false
     local lowLabel = d.stale and ("Lowest listing at the last scan" .. (age and (", " .. ns.LastScan.AgoText(age))
         or "") .. ": ") or "Lowest listing now: "
+    -- Nobody else lists it: where the starting price comes from, or that none is known (the boxes are empty).
+    local start = ""
+    if not lowest then
+        start = s.start and (". Starting price: " .. s.start .. ".") or ". No price known: type one."
+    end
     d.lines[1]:SetText(lowLabel .. (lowest and ns.Money(lowest) or (d.stale and "none known" or "none listed"))
-        .. (skipped > 0 and string.format("  |cff808080(%d cheaper left out: too few)|r", skipped) or ""))
+        .. start .. (skipped > 0 and string.format("  |cff808080(%d cheaper left out: too few)|r", skipped) or ""))
     d.lines[2]:SetText("Your break-even: " .. (s.breakEven and ns.Money(s.breakEven) or "|cff808080cost not known|r"))
     d.lines[3]:SetText(string.format("You get after the %d%% cut: ", math.floor(ns.Cut() * 100 + 0.5)) .. ns.Money(o.net))
     if o.profit then
@@ -469,10 +501,14 @@ local function recalc()
     local blocked = Post.Blocked()
     if not ns.Auction.CanSell(id) then
         blocked = "Post lists items sold by the unit (materials, the Arcane Salvager): this one is sold as single auctions."
-    elseif not blocked then
-        if bags < 1 then blocked = "None in your bags."
-        elseif qty < 1 or qty > bags then blocked = string.format("Type a quantity from 1 to %d (in your bags).", bags)
-        elseif price < 1 then blocked = "Type a price." end
+    elseif not blocked and bags < 1 then
+        blocked = "None in your bags."
+    end
+    -- The Duration is off where Post is, with its reason; not for a quantity or a price being typed.
+    d.duration:SetEnabled(not blocked, blocked)
+    if not blocked then
+        if qty < 1 or qty > bags then blocked = string.format("Type a quantity from 1 to %d (in your bags).", bags)
+        elseif price < 1 then blocked = "Set a price." end
     end
     d.post.reason = blocked
     d.post:SetEnabled(not blocked)
@@ -515,15 +551,15 @@ function Post.BuildPanel(w, top)
     local dLabel = W.Label(d, "Duration")
     dLabel:SetPoint("TOPLEFT", pLabel, "BOTTOMLEFT", 0, -16)
     local labels = durationLabels()
-    -- (One of three: a one-choice dropdown, UI.md Controls 2; until 0.4.0 three check boxes, W.Choice.)
-    d.duration = W.Dropdown(d, 120, { { 1, labels[1] }, { 2, labels[2] }, { 3, labels[3] } },
-        function(v) return ns.db.settings.postDuration == v end,
+    -- (One of three: a row of radio buttons, as in the game's auction house, the user 2026-11-29; until 0.4.13 a
+    -- one-choice dropdown, until 0.4.0 three check boxes.)
+    d.duration = W.Radio(d, { { 1, labels[1] }, { 2, labels[2] }, { 3, labels[3] } },
+        function() return ns.db.settings.postDuration end,
         function(v)
             ns.db.settings.postDuration = v
-            d.duration:Close()
             d.confirm = false
             recalc()
-        end, "How long the auction lasts: a longer one costs a larger deposit.", "Duration", nil, true)
+        end, "How long the auction lasts: a longer one costs a larger deposit.", "Duration")
     d.duration:SetPoint("LEFT", dLabel, "LEFT", 76, 0)
 
     d.lines = {}
@@ -654,6 +690,8 @@ function Post.Prepare(itemID, stale)
     d.name:SetText(ns.MaterialName(itemID))
     d.qty:SetText(tostring(Post.BagCount(itemID)))
     d.price:Set(s.price)
+    -- None known: the boxes empty (not 0 0 0), for the player to type it.
+    if s.price < 1 then for _, b in ipairs(d.price.boxes) do b:SetText("") end end
     d.duration:Update()
 end
 

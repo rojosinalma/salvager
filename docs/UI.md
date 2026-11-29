@@ -27,15 +27,16 @@ reply must say so.
    content, under the tabs, never above them.
 2. Each kind of control has one look, from one widget, and no other kind uses it: tab (`Widgets.Tab`), subtab
    (`Widgets.Subtab`), dropdown with its arrow (`Widgets.Dropdown`), check box (`Widgets.Check`), slider (`Widgets.Slider`,
-   the Options' numbers), action button (the red button, `Widgets.Button`). A tab or a dropdown is never a red button. Rows are made with `Widgets.Bar`.
+   the Options' numbers), radio button (`Widgets.Radio`), action button (the red button, `Widgets.Button`). A tab or a dropdown is never a red button. Rows are made with `Widgets.Bar`.
    Choices (the user, 2026-11-28): a check box is only (a) a row of a dropdown of many choices (Gear, Quality, Bands,
    the Options' Disenchant filter) or (b) a lone on/off setting outside a dropdown ("Only materials with my data",
    "Cautious", "Arcane Salvager", the Options' check boxes). Picking one of several values is a one-choice dropdown
    (`Widgets.Dropdown` with `single`; every list opens inside its window, leftwards from the field's right end where
    the right has no room, SDD 142b): a plain list, the current value tinted with a gold marker, a click picks it
-   and closes the list (Period, Show, Lines, Time, Times shown in, Salvager all/with/without, Material, the Post's
-   Duration). Never a row of check boxes where one is on, never an on/off setting as a dropdown of two. A spec opens
-   every dropdown and checks both.
+   and closes the list (Period, Show, Lines, Time, Times shown in, Salvager all/with/without, Material). The Sell
+   tab's Duration is a row of radio buttons as in the game's auction house (`Widgets.Radio`, the user, 2026-11-29).
+   Never a row of check boxes where one is on, never an on/off setting as a dropdown of two. A spec opens every
+   dropdown and checks both.
 3. A row of tabs or subtabs holds tabs only: no filter, no action, no readout.
 4. A filter is in the filter row directly above the content it filters. Never next to a tab.
 5. A filter has a label at its left that says what it filters ("Period:"), and shows its value in full (a dropdown is as wide as its widest value). "All" is the first
