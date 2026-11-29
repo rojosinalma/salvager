@@ -2691,7 +2691,10 @@ kind from all bands (118).
     - b. A click while the lock is shut by the scan's one message in flight sends nothing (a purchase sent into a shut
        lock is lost with no answer, 65; one sent later needs a click, 74c). The click settles as in a: the scan holds
        at once, Buy says "..." until the lock opens (under 0.7 s), a chat line says to click again, and the next click
-       buys. A click on Buy Top whose search a Live look made stale searches it first (105d) and settles the same way.
+       buys. A click on Buy Top whose search a Live look made stale searches it first (105d) and settles the same way;
+       a busy click on a stale one starts that search too, so the click after it buys. Measured on the lock model
+       (`spec/scenario_spec.lua`, a Live round's looks and a full scan's checks): 2 lit clicks of 4 sent nothing (a
+       busy or stale moment), each try bought within 3 clicks; before, Buy Top was off in those moments instead.
     - c. Selecting a gear (a click on its Gear row, or on the gear above Buy Top) while Play runs stops the auto scan
        (`Scanner.Select`: the toggle shows Play; the list and `Live.seen` stay), and its gear is searched again first
        in line, as TSM searches a selected row. Play continues from there without emptying the list
