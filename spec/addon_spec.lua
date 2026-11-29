@@ -1781,17 +1781,17 @@ describe("Salvager posting", function()
         ns.UI.Refresh()
         assert.are.equal("deals", ns.UI.view)              -- the main window gave up the list
         assert.is_true(ns.Scanner.auto)
-        -- The window's row for the dust has an AH button (the Auction window on Sell: some in the bags, SDD 132).
+        -- The window's row for the dust has a Sell button (the Auction window on its Sell tab, SDD 132g).
         local posted
         for _, fr in ipairs(env.frames) do
             local data = rawget(fr, "data")
             if data and data.itemID == DUST and data.action then posted = data.action end
         end
         assert.is_table(posted)
-        assert.are.equal("AH", posted.text)
+        assert.are.equal("Sell", posted.text)
         assert.is_true(posted.enabled)
-        assert.is_truthy(posted.tip:find("on Sell", 1, true))
-        -- A material you have none of: its AH button opens the Auction window on Buy.
+        assert.is_truthy(posted.tip:find("on its Sell tab", 1, true))
+        -- A material you have none of: its button says Sell too and opens the Sell tab (the place decides, 0.4.14).
         local none
         for _, fr in ipairs(env.frames) do
             local data = rawget(fr, "data")
@@ -1799,7 +1799,8 @@ describe("Salvager posting", function()
         end
         assert.is_table(none)
         assert.is_true(none.enabled)
-        assert.is_truthy(none.tip:find("on Buy", 1, true))
+        assert.are.equal("Sell", none.text)
+        assert.is_truthy(none.tip:find("on its Sell tab", 1, true))
         _G.SalvagerMaterialsFrame:Hide()                   -- closed with its X
         _G.SalvagerMaterialsFrame.scripts.OnHide()
         assert.is_false(ns.Materials.IsPoppedOut())
@@ -2610,8 +2611,8 @@ describe("Salvager column chooser", function()
         assert.is_table(mats)
         assert.is_true(mats.chooser:IsShown())
         mats.chooser:Click()
-        assert.is_truthy(check(mats.chooser, "AH"))                 -- the buttons' column, greyed
-        assert.is_false(check(mats.chooser, "AH"):IsEnabled())
+        assert.is_truthy(check(mats.chooser, "Auction"))            -- the buttons' column, greyed
+        assert.is_false(check(mats.chooser, "Auction"):IsEnabled())
         mats.chooser:Click()
         ns.Materials.PutBack()
         -- The Ledger's tables, each view.

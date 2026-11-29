@@ -103,15 +103,26 @@ describe("The Auction window after the picture review (SDD 132i)", function()
         ns.LastScan.Put(DUST, { { p = 1500, q = 24, mine = 5, who = { "Thrallbank" }, n = 2 },
             { p = 1600, q = 30, mine = 0, who = { "" }, n = 1 } }, env.clock - 600)
         ns.Auction.Open(DUST, "buy")
+        assert.are.equal("1", buy.qty:GetText())                -- (it opens with 1, 0.4.14)
+        assert.is_truthy(plain(buy.lines[2]:GetText()):find("Avg price each of these 1:", 1, true))
+        -- The stored price stays the market's average of the cheapest 20, and says so.
+        assert.is_truthy(plain(buy.lines[3]:GetText()):find("avg of the cheapest 20", 1, true), plain(buy.lines[3]:GetText()))
+        buy.qty:SetText("20")
+        buy.qty.scripts.OnTextChanged(buy.qty, true)
         assert.is_truthy(plain(buy.lines[2]:GetText()):find("Avg price each of these 20:", 1, true))
         assert.is_truthy(plain(buy.lines[3]:GetText()):find("scanned 2 h ago", 1, true), plain(buy.lines[3]:GetText()))
         local titles = {}
         for i, c in ipairs(buy.list.columns) do titles[i] = c[1] end
-        assert.are.same({ "Seller", "Price each", "Yours", "Units", "Units up to here" }, titles)
+        assert.are.same({ "Price each", "Yours", "Units", "Units up to here" }, titles)   -- (no Seller, 0.4.14)
         local row = buy.list.getRow(1)
-        assert.are.same({ "5", "24" }, { plain(row.cells[3]), plain(row.cells[4]) })
+        assert.are.same({ plain(ns.Money(1500)), "5", "24" }, { plain(row.cells[1]), plain(row.cells[2]), plain(row.cells[3]) })
+        assert.are.equal("RIGHT", buy.list.columns[1][3])      -- (money, right-aligned, the first column too)
         for r = 1, buy.list.count do
-            assert.is_nil(plain(buy.list.getRow(r).cells[4]):find("yours", 1, true))
+            assert.is_nil(plain(buy.list.getRow(r).cells[3]):find("yours", 1, true))
+            for _, c in ipairs(buy.list.getRow(r).cells) do
+                assert.is_nil(plain(c):find("Thrallbank", 1, true))
+                assert.is_nil(plain(c):find("seller", 1, true))
+            end
         end
         -- No static paragraph on the form; it is behind the "?".
         for _, l in ipairs(buy.lines) do assert.is_nil(plain(l:GetText()):find("at most", 1, true)) end

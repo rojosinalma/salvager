@@ -2061,9 +2061,26 @@ kind from all bands (118).
     - g. The AH button (0.4.5): a last column "AH" in the Materials tab, the Materials window (it replaced Post) and the
        Arcane Salvager tab, `ns.Auction.Open(itemID)` (Sell when you hold some, else Buy; its tooltip says which), off
        for Runed Golden Rod with the reason (`Auction.ButtonState`). `spec/ahbutton_spec.lua`.
+       2026-11-29 (0.4.14, the user: "Replace the AH button with buy or sell correspondingly", then "In materials the
+       default tab that opens in the window is sell, in arcane salvager is buy"): the place decides, not the bags. The
+       Materials tab and window say "Sell" and open the Sell tab (with none held too: Post is off there with its
+       reason); the Arcane Salvager tab says "Buy" and opens Buy (`ns.Auction.Open(id, "sell"|"buy")`,
+       `Materials.AhState(id, tab)`, the text is the tab that opens). The tooltip names the tab and says how many you
+       hold. "..." while the price loads, with its reason; Runed Golden Rod reads "Bound", off with "binds when picked
+       up" (no action word on a button that can never act). The column title is "Auction" (`Materials.ACTION_TITLE`):
+       UI.md Words 3 wants a noun that says what the column holds, no verb; it does not sort (Tables 10).
+       `spec/ahbutton_spec.lua` (text and tab agree in each place, before and after the bags change).
     - h. Every cell of a last-scan table has its own colour code: the client's reused font string drew a plain cell in
        the colour of the text it had before (the grey empty note), so the first row read grey. Unknown seller grey,
        names and numbers white, You gold. `spec/scancolour_spec.lua` (the note first, then lines, and back).
+       2026-11-29 (0.4.14, the user: "In the buy tab we dont care about the seller name, remove that column"): the Buy
+       tab's table is Price each | Yours | Units | Units up to here (`LastScan.Columns({ yours = true })`); Price each
+       is its first column, right-aligned money, the one that takes the spare width (Tables 2); a saved sort on Seller
+       falls back to Price each, cheapest first. Yours stays: you cannot buy your own. The Breakdown's table keeps its
+       Seller column. The Buy tab opens with a quantity of 1 (the user: "The default amount to buy is 1.") from a row's
+       Buy, the Breakdown's Auction and a tab change to Buy (`Auction.Select(key, fresh)`); typing or a click on a
+       price line changes it. "Avg price each of these N" follows the quantity; "Price now (avg of the cheapest 20)"
+       stays the stored price of the material scan. `spec/buyquantity_spec.lua`, `spec/auctionfix_spec.lua`.
     - i. After the picture review (0.4.8): the Sell tab's listings and its "Lowest listing" line come from one search
        (`Post.ShownMarket`): the client's when it holds one ("now"); else the last scan's lines or the stored price,
        whichever is newer, "at the last scan, <age>"; with neither, "Not searched: open the auction house." (never

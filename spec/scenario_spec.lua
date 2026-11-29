@@ -719,9 +719,8 @@ describe("Journey c: buy, the mail, disenchant, post, the sales; the books balan
         assert.is_string(button.reason)
     end)
 
-    -- (0.4.7: the Materials tab's Post became AH, which opens the Salvager Auction window on its Sell tab when the
-    -- bags hold some, SDD 132.)
-    it("posts a material from the Materials tab: AH, the Auction window's Sell tab, its Post button, the auction", function()
+    -- (0.4.7: the Materials tab's Post became AH; 0.4.14: it says Sell and opens the Auction window's Sell tab, SDD 132g.)
+    it("posts a material from the Materials tab: Sell, the Auction window's Sell tab, its Post button, the auction", function()
         step(w, "main window: Materials tab", function() tab(w, "SalvagerFrame", "Materials") end)
         local row
         for _, r in ipairs(ns.UI.rows) do
@@ -731,12 +730,13 @@ describe("Journey c: buy, the mail, disenchant, post, the sales; the books balan
                 break
             end
         end
-        assert.is_table(row, "no material row held in the bags with AH on")
-        step(w, "click AH on " .. P.label(row), function() w:click(row.buy) end)
+        assert.is_table(row, "no material row held in the bags with Sell on")
+        assert.are.equal("Sell", row.buy:GetText())
+        step(w, "click Sell on " .. P.label(row), function() w:click(row.buy) end)
         w:run(1)
         local d = _G.SalvagerAuctionFrame
         assert.is_true(d and d:IsShown(), "the Auction window did not open")
-        assert.are.equal("sell", ns.Auction.tab, "the Auction window opened on Buy with the material in the bags")
+        assert.are.equal("sell", ns.Auction.tab, "Sell opened the Auction window on another tab")
         local owned = #w.env.ah.owned
         -- (Its main button says Confirm where the price is under the market's: the game asks for a second click.)
         local post = w:find(d, "button", "Post") or w:find(d, "button", "Confirm")
@@ -978,23 +978,25 @@ describe("Journey e: away from the auction house every window opens; what needs 
             end
         end
         for _, b in ipairs(need) do offWithReason(b, "") end
-        -- The Materials tab's AH is on away from the auction house by design (0.4.7, SDD 132): it opens the Salvager
-        -- Auction window; the window's own actions are off there, with the reason.
+        -- The Materials tab's Sell is on away from the auction house by design (0.4.7, SDD 132g): it opens the
+        -- Salvager Auction window; the window's own actions are off there, with the reason.
         tab(w, "SalvagerFrame", "Materials")
         local held
         for _, row in ipairs(ns.UI.rows) do
             if row:IsVisible() and row.buy:IsVisible() and row.item and row.item.ah then
                 if not rawget(row.buy, "reason") and not row.buy:IsEnabled() then
-                    bad[#bad + 1] = "Materials: " .. P.label(row) .. "'s AH is off with no reason"
+                    bad[#bad + 1] = "Materials: " .. P.label(row) .. "'s " .. tostring(row.buy:GetText()) .. " is off with no reason"
                 end
                 if not held and row.buy:IsEnabled() and ns.Post.BagCount(row.item.itemID) > 0 then held = row end
             end
         end
-        assert.is_table(held, "no material row held in the bags with AH on")
+        assert.is_table(held, "no material row held in the bags with Sell on")
+        assert.are.equal("Sell", held.buy:GetText())
         local sent = #w.env.ah.sent
-        step(w, "click AH on " .. P.label(held), function() w:click(held.buy) end)
+        step(w, "click Sell on " .. P.label(held), function() w:click(held.buy) end)
         local a = _G.SalvagerAuctionFrame
-        assert.is_true(a and a:IsShown(), "AH did not open the Auction window away from the auction house")
+        assert.is_true(a and a:IsShown(), "Sell did not open the Auction window away from the auction house")
+        assert.are.equal("sell", ns.Auction.tab, "Sell opened the Auction window on another tab")
         local post = w:find(a, "button", "Post") or w:find(a, "button", "Confirm")
         assert.is_table(post, "no Post button on the Sell tab")
         offWithReason(post, "Auction, Sell: ")

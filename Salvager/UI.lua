@@ -56,7 +56,8 @@ local VIEWS = {
     materials = {
         id = "materials",   -- (the same set as the Materials window's list: one choice for both)
         icon = true,
-        actionTitle = "AH",   -- (the Salvager Auction window, SDD 132; it replaced Post)
+        actionTitle = "Auction",   -- (its Sell buttons, the Salvager Auction window, SDD 132g; as Materials.ACTION_TITLE)
+        ahTab = "sell",
         header = { "Material", "Price", "Age", "Bags", "Listed", "Sold", "Avg cost", "Break-even", "Profit",
             "Sell price ratio", "Time to sell", "Highest at", "Lowest at", "Units within 5%", "Units within 10%" },
         cols = { { 160, "LEFT" }, { 80, "RIGHT" }, { 36, "CENTER" }, { 40, "CENTER" }, { 46, "CENTER" }, { 46, "CENTER" },
@@ -68,7 +69,8 @@ local VIEWS = {
     salvager = {
         id = "salvager",
         icon = true,
-        actionTitle = "AH",   -- (the Salvager Auction window, SDD 132)
+        actionTitle = "Auction",   -- (its Buy buttons, the Salvager Auction window, SDD 132g)
+        ahTab = "buy",
         header = ns.SalvagerTab.HEADER,
         cols = ns.SalvagerTab.COLS,
         samples = ns.SalvagerTab.SAMPLES,
@@ -899,8 +901,8 @@ function draw()
         local s = item and item.suggest
         row.warn:SetShown((item and item.ah and s and s.below) and true or false)
         if item and item.ah then
-            -- AH: the Salvager Auction window, on Sell when you hold some, else on Buy (SDD 132).
-            local on, text, tip, reason = ns.Materials.AhState(item.itemID)   -- (off with the reason, BUG-08)
+            -- Sell (Materials) or Buy (Arcane Salvager): the Salvager Auction window on that tab (SDD 132g).
+            local on, text, tip, reason = ns.Materials.AhState(item.itemID, view.ahTab)   -- (off with the reason, BUG-08)
             row.buy:Show()
             row.buy:SetEnabled(on)
             row.buy:SetText(text)
@@ -1780,14 +1782,14 @@ local function build(host)
         row.buy = W.Button(row, "Buy", 64, function()
             local item = row.item
             if not item then return end
-            if item.ah then ns.Auction.Open(item.itemID) return end
+            if item.ah then ns.Auction.Open(item.itemID, VIEWS[UI.view] and VIEWS[UI.view].ahTab) return end
             local deal = item.deal or (item.group and ns.Scanner.Cheapest(item.group.deals))
             if deal then ns.Scanner.Buy(deal) end
         end)
         -- Off, the reason shows on hover.
         row.buy:SetMotionScriptsWhileDisabled(true)
         row.buy:HookScript("OnEnter", function(self)
-            local tip = row.item and row.item.ah and self.tip or nil   -- (AH: which tab it opens)
+            local tip = row.item and row.item.ah and self.tip or nil   -- (Sell or Buy: which tab it opens)
             if not (self.reason or tip) then return end
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
             GameTooltip:SetText(self:GetText() or "", 1, 1, 1)
@@ -2043,7 +2045,7 @@ ns.On("AUCTION_HOUSE_SHOW", function()
     UI.Refresh()
 end)
 ns.On("AUCTION_HOUSE_CLOSED", function() UI.Refresh() end)
--- Bag counts (the Bags column, the AH buttons' tooltips) follow the bags.
+-- Bag counts (the Bags column, the Sell and Buy buttons' tooltips) follow the bags.
 ns.On("BAG_UPDATE_DELAYED", function() UI.RequestRefresh() end)
 ns.On("PLAYER_MONEY", function() UI.RequestRefresh() end)
 

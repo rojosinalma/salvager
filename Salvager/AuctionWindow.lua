@@ -40,8 +40,13 @@ end
 Auction.Refresh = refresh
 
 --- Shows one tab: its panel and its footer; the other's hidden. A tab change is a view change (its own width).
-function Auction.Select(key)
+--- `fresh`: the tab opens for an item (a row's button, the Breakdown's Auction): Buy starts at 1 as a tab change does.
+function Auction.Select(key, fresh)
     if not f then return end
+    -- The Buy tab opens with a quantity of 1 (the user, 2026-11-29); typing or a click on a price line changes it.
+    if key == "buy" and (fresh or Auction.tab ~= "buy") and panels.buy and panels.buy.startQuantity then
+        panels.buy.startQuantity()
+    end
     Auction.tab = key
     f.saved.tab = key
     for k, p in pairs(panels) do
@@ -97,19 +102,20 @@ function Auction.Frame()
     return f
 end
 
---- The "AH" button of a row (the Materials tab and window, the Arcane Salvager tab): on where the auction house sells
---- the item. @return boolean enabled, string tooltip (which tab it opens), string|nil reason (off)
-function Auction.ButtonState(itemID)
+--- The Sell or Buy button of a row: the Materials tab and window open the Sell tab, the Arcane Salvager tab the Buy
+--- tab (the user, 2026-11-29: by the place, not by the bags). On where the auction house sells the item.
+--- @return boolean enabled, string tooltip (which tab it opens), string|nil reason (off)
+function Auction.ButtonState(itemID, tab)
     if not Auction.Is(itemID) then
         return false, nil, string.format("%s binds when picked up: it is not sold at the auction house.",
             ns.MaterialName(itemID))
     end
     local bags = ns.Post.BagCount(itemID)
-    if Auction.CanSell(itemID) and bags > 0 then
-        return true, string.format("Opens the Salvager Auction window on Sell: you hold %d. Its Buy tab buys more.", bags)
+    local held = bags > 0 and string.format("You hold %d.", bags) or "You hold none."
+    if tab == "sell" then
+        return true, "Opens the Salvager Auction window on its Sell tab. " .. held .. " Its Buy tab buys more."
     end
-    if not Auction.CanSell(itemID) then return true, "Opens the Salvager Auction window on Buy." end
-    return true, "Opens the Salvager Auction window on Buy: you hold none. Its Sell tab posts what you hold."
+    return true, "Opens the Salvager Auction window on its Buy tab. " .. held .. " Its Sell tab posts what you hold."
 end
 
 --- Is the window open on this tab?
@@ -140,7 +146,7 @@ function Auction.ShowTab(itemID, tab)
     for _, p in pairs(panels) do if p.setItem then p.setItem(itemID) end end
     f:Show()
     if f.Raise then f:Raise() end
-    Auction.Select(tab)
+    Auction.Select(tab, true)
 end
 
 ------------------------------------------------------------------ the Buy tab
@@ -254,6 +260,9 @@ function Auction.BuildBuy(win, top)
     end
     d.list = W.List(d, { rowHeight = 20 })
     d.list:SetColumns(ns.LastScan.Columns({ yours = true }), "auction.buy")
+    -- (A saved sort on the Seller column, gone since 0.4.14: by Price each, cheapest first.)
+    local st = W.SortState("auction.buy")
+    if st and st.key == "Seller" then st.key, st.desc = "Price each", false end
     d.list:SetPoint("TOPLEFT", d, "TOPLEFT", LIST_X, -70)
     d.list:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -14, 44)
     d.list.margin = LIST_X + 14   -- (the form at its left: LEFT_W px of prose that wraps, a layout constant)
@@ -316,11 +325,13 @@ function Auction.BuildBuy(win, top)
         return math.max(0, math.floor(tonumber(d.qty:GetText()) or 0))
     end
 
+    function p.startQuantity() d.qty:SetText("1") end
+
     function p.setItem(itemID)
         if d.itemID == itemID then return end
         d.itemID, d.searching = itemID, false
         local commodity = ns.Prices.IsCommodity(itemID)
-        d.qty:SetText(tostring(commodity and (ns.db.settings.priceUnits or 20) or 1))
+        d.qty:SetText("1")
         d.qty:SetEnabled(commodity)
         -- (Off with the reason, UI.md Actions 3: one auction is one purchase.)
         d.qty.reason = not commodity and (ns.MaterialName(itemID) .. " is sold as single auctions: Buy takes the "

@@ -1,6 +1,6 @@
 -- BUG-08 (the scenario stream): a control that is off says why in its tooltip (UI.md Actions 3). Every button on show
 -- in the Materials tab and window, the Arcane Salvager tab and the Breakdown window, in each state: the auction house
--- open and closed, a material scan running, no price, a price search on its way (the AH button's "...").
+-- open and closed, a material scan running, no price, a price search on its way (the Sell and Buy buttons' "...").
 local wow = require("spec.wow")
 
 describe("Off controls say why (BUG-08, SDD 139e)", function()
@@ -77,14 +77,20 @@ describe("Off controls say why (BUG-08, SDD 139e)", function()
         ns.Queue.open = false
     end)
 
-    it("gives the AH button a reason while its price loads, and the Rod's reason", function()
+    it("gives the Sell and Buy buttons a reason while the price loads, and the Rod's reason", function()
         ns.Post.loading[D.DUST.soul] = true
-        local on, text, _, reason = ns.Materials.AhState(D.DUST.soul)
-        assert.are.same({ false, "..." }, { on, text })
-        assert.truthy(reason and reason:find("searched", 1, true))
+        for _, tab in ipairs({ "sell", "buy" }) do
+            local on, text, _, reason = ns.Materials.AhState(D.DUST.soul, tab)
+            assert.are.same({ false, "..." }, { on, text })
+            assert.truthy(reason and reason:find("searched", 1, true))
+        end
         ns.Post.loading[D.DUST.soul] = nil
-        on, _, _, reason = ns.Materials.AhState(D.RUNED_GOLDEN_ROD)
+        local onS, textS = ns.Materials.AhState(D.DUST.soul, "sell")
+        local onB, textB = ns.Materials.AhState(D.DUST.soul, "buy")
+        assert.are.same({ true, "Sell", true, "Buy" }, { onS, textS, onB, textB })
+        local on, text, _, reason = ns.Materials.AhState(D.RUNED_GOLDEN_ROD, "buy")
         assert.is_false(on)
+        assert.are.equal("Bound", text)
         assert.truthy(reason:find("binds when picked up", 1, true))
     end)
 

@@ -378,7 +378,7 @@ describe("A seeded random player: every invariant after every step (" .. STEPS .
         if #lines > 0 then print("monkey soft findings:\n" .. table.concat(lines, "\n")) end
     end)
 
-    -- BUG-08 (fixed in 0.4.13, SDD 142a; the last of it: the Materials window's AH "..." while its price loads, a
+    -- BUG-08 (fixed in 0.4.13, SDD 142a; the last of it: the Materials window's Sell "..." while its price loads, a
     -- table row's action with no reason of its own): no control on show is off without its reason.
     it("leaves no control off without its reason (UI.md Actions 3)", function()
         local off = {}

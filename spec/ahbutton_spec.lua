@@ -1,11 +1,12 @@
--- The AH button of a row (SDD 132): the Materials tab, the Materials window and the Arcane Salvager tab open the
--- Salvager Auction window with ns.Auction.Open: on Sell when you hold some, else on Buy; off for Runed Golden Rod (it
--- binds when picked up), with the reason. It replaced the Post button.
+-- The Sell and Buy buttons of a row (SDD 132g, 0.4.14): the Materials tab and the Materials window say "Sell" and open
+-- the Salvager Auction window on its Sell tab, the Arcane Salvager tab says "Buy" and opens Buy, whatever the bags
+-- hold; the text and the tab that opens always agree. Off for Runed Golden Rod ("Bound", it binds when picked up),
+-- with the reason. The column is titled "Auction" (UI.md Words 3: no verbs as titles).
 local wow = require("spec.wow")
 
-describe("The AH button of a row (SDD 132)", function()
+describe("The Sell and Buy buttons of a row (SDD 132g)", function()
     local env, ns
-    local DUST, VD, ROD, BLUEPRINT = 11083, 11137, 11130, 273103
+    local DUST, VD, ROD, BLUEPRINT, LNE = 11083, 11137, 11130, 273103, 11174
 
     setup(function()
         env = wow.install()
@@ -13,6 +14,7 @@ describe("The AH button of a row (SDD 132)", function()
         env.items[VD] = { name = "Vision Dust", quality = 1, ilvl = 40, classID = 7, commodity = true }
         env.items[BLUEPRINT] = { name = "Blueprint: Arcane Salvager", quality = 2, ilvl = 25, classID = 9,
             commodity = false }
+        env.items[LNE] = { name = "Lesser Nether Essence", quality = 2, ilvl = 40, classID = 7, commodity = true }
         env.items[ROD] = { name = "Runed Golden Rod", quality = 1, ilvl = 30, classID = 7 }
         env.bags[DUST] = 7
         env.bagSlots = { [2] = DUST }
@@ -42,54 +44,119 @@ describe("The AH button of a row (SDD 132)", function()
         _G.SalvagerAuctionFrame:Hide()
     end
 
-    it("opens Sell for a material you hold and Buy for one you do not, from the main window's Materials tab", function()
-        ns.UI.Show()
-        tabClick("Materials")
-        local held, none = mainRow(DUST), mainRow(VD)
-        assert.are.equal("AH", held.buy:GetText())
-        assert.is_true(held.buy:IsEnabled())
-        assert.is_truthy(rawget(held.buy, "tip"):find("on Sell", 1, true))
-        held.buy:Click()
-        opened(DUST, "sell", "Materials tab, held")
-        assert.is_true(none.buy:IsEnabled())                  -- (away from the auction house too: Buy says why)
-        assert.is_truthy(rawget(none.buy, "tip"):find("on Buy", 1, true))
-        none.buy:Click()
-        opened(VD, "buy", "Materials tab, none")
-    end)
-
-    it("does the same from the Materials window", function()
-        ns.Materials.PopOut()
+    local function windowActions()
         local actions = {}
         for _, fr in ipairs(env.frames) do
             local data = rawget(fr, "data")
-            if type(data) == "table" and data.action and data.itemID then actions[data.itemID] = data.action end
+            if type(data) == "table" and data.action and data.itemID and fr:IsVisible() then
+                actions[data.itemID] = data.action
+            end
         end
-        assert.are.equal("AH", actions[DUST].text)
-        actions[DUST].onClick()
-        opened(DUST, "sell", "Materials window, held")
-        assert.is_true(actions[VD].enabled)
-        actions[VD].onClick()
-        opened(VD, "buy", "Materials window, none")
+        return actions
+    end
+    local function titled(frame, text)
+        local hit
+        local function walk(x)
+            for _, c in ipairs(x._children or {}) do
+                if rawget(c, "text") == text and c:IsVisible() then hit = c end
+                walk(c)
+            end
+            for _, r in ipairs(x._regions or {}) do
+                if rawget(r, "text") == text and r:IsVisible() then hit = r end
+            end
+        end
+        walk(frame)
+        return hit
+    end
+    -- Each button's text is the tab its click opens: "Sell" opens Sell, "Buy" opens Buy.
+    local TAB_OF = { Sell = "sell", Buy = "buy" }
+
+    it("says Sell and opens Sell in the main window's Materials tab, held or not; the tooltip says so", function()
+        ns.UI.Show()
+        tabClick("Materials")
+        assert.is_truthy(titled(_G.SalvagerFrame, "Auction"), "the column title")
+        assert.is_falsy(titled(_G.SalvagerFrame, "AH"))
+        local held, none = mainRow(DUST), mainRow(VD)
+        for _, x in ipairs({ { held, DUST, "You hold 7." }, { none, VD, "You hold none." } }) do
+            local b, id, hold = x[1].buy, x[2], x[3]
+            assert.are.equal("Sell", b:GetText())
+            assert.is_true(b:IsEnabled())
+            assert.is_truthy(rawget(b, "tip"):find("on its Sell tab", 1, true))
+            assert.is_truthy(rawget(b, "tip"):find(hold, 1, true))
+            b:Click()
+            opened(id, TAB_OF[b:GetText()], "Materials tab, " .. hold)
+        end
+    end)
+
+    it("says Sell and opens Sell in the Materials window, held or not", function()
+        ns.Materials.PopOut()
+        assert.is_truthy(titled(_G.SalvagerMaterialsFrame, "Auction"), "the column title")
+        local actions = windowActions()
+        for _, id in ipairs({ DUST, VD }) do
+            local a = actions[id]
+            assert.are.equal("Sell", a.text)
+            assert.is_true(a.enabled)
+            assert.is_truthy(a.tip:find("on its Sell tab", 1, true))
+            a.onClick()
+            opened(id, TAB_OF[a.text], "Materials window")
+        end
         ns.Materials.PutBack()
     end)
 
-    it("opens Buy for the Blueprint on the Arcane Salvager tab, and is off for Runed Golden Rod with the reason", function()
+    it("says Buy and opens Buy in the Arcane Salvager tab; Runed Golden Rod is off, Bound, with the reason", function()
         ns.UI.Show()
         tabClick("Arcane Salvager")
-        local bp, rod, vd = mainRow(BLUEPRINT), mainRow(ROD), mainRow(VD)
-        assert.is_true(bp.buy:IsShown() and bp.buy:IsEnabled())
-        bp.buy:Click()
-        opened(BLUEPRINT, "buy", "Arcane Salvager tab, Blueprint")
-        vd.buy:Click()
-        opened(VD, "buy", "Arcane Salvager tab, Vision Dust")
+        assert.is_truthy(titled(_G.SalvagerFrame, "Auction"), "the column title")
+        local bp, rod = mainRow(BLUEPRINT), mainRow(ROD)
+        for _, id in ipairs({ BLUEPRINT, VD, LNE }) do
+            local b = mainRow(id).buy
+            assert.are.equal("Buy", b:GetText())
+            assert.is_true(b:IsShown() and b:IsEnabled())
+            assert.is_truthy(rawget(b, "tip"):find("on its Buy tab", 1, true))
+            b:Click()
+            opened(id, TAB_OF[b:GetText()], "Arcane Salvager tab")
+        end
+        assert.is_true(bp.buy:IsShown())
         assert.is_true(rod.buy:IsShown())
         assert.is_false(rod.buy:IsEnabled())
+        assert.are.equal("Bound", rod.buy:GetText())
         assert.is_truthy(rawget(rod.buy, "reason"):find("binds when picked up", 1, true))
-        env.bags[VD] = 4
-        env.bagSlots = { [2] = DUST, [3] = VD }
+    end)
+
+    it("keeps each place's text and tab when the bag count changes", function()
+        local function check(place)
+            ns.UI.Show()
+            tabClick("Materials")
+            for _, id in ipairs({ DUST, VD }) do
+                local b = mainRow(id).buy
+                assert.are.equal("Sell", b:GetText(), place)
+                b:Click()
+                opened(id, "sell", place .. ", Materials tab")
+            end
+            tabClick("Arcane Salvager")
+            for _, id in ipairs({ VD, LNE }) do
+                local b = mainRow(id).buy
+                assert.are.equal("Buy", b:GetText(), place)
+                b:Click()
+                opened(id, "buy", place .. ", Arcane Salvager tab")
+            end
+            ns.Materials.PopOut()
+            ns.Materials.Refresh()
+            local actions = windowActions()
+            for _, id in ipairs({ DUST, VD }) do
+                assert.are.equal("Sell", actions[id].text, place)
+                actions[id].onClick()
+                opened(id, "sell", place .. ", Materials window")
+            end
+            ns.Materials.PutBack()
+        end
+        check("dust held, Vision Dust none")
+        env.bags[DUST], env.bags[VD] = nil, 4
+        env.bagSlots = { [3] = VD }
         ns.UI.Refresh()
-        vd = mainRow(VD)
-        vd.buy:Click()
-        opened(VD, "sell", "Arcane Salvager tab, Vision Dust held")
+        check("dust none, Vision Dust held")
+        env.bags[DUST], env.bags[VD] = 7, nil
+        env.bagSlots = { [2] = DUST }
+        ns.UI.Refresh()
     end)
 end)

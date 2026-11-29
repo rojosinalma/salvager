@@ -161,7 +161,7 @@ function Materials.ProfitCell(c)
     return WHITE .. ns.Money(0) .. "|r"
 end
 
---- One row per material: { cells, itemID, ah (its AH button: the Auction window, SDD 132), canPost (some in the
+--- One row per material: { cells, itemID, ah (its Sell button: the Auction window, SDD 132), canPost (some in the
 --- bags), suggest (Post.Suggest, when there is something to post) }.
 function Materials.Rows()
     local out = {}
@@ -302,7 +302,8 @@ function Materials.HelpLines()
         "Break-even: the lowest price each at which a sale does not lose money.",
         "Highest at / Lowest at: the 3 hours of the day when its price is highest (sell then) or lowest (buy then), "
             .. "from the last 14 days, in " .. ns.TimesName() .. ".",
-        "AH: the Salvager Auction window, on Sell when you hold some (it posts them), else on Buy. The warning sign means "
+        "Auction: Sell opens the Salvager Auction window on its Sell tab (it posts what you hold; its Buy tab buys). "
+            .. "The warning sign means "
             .. "the price is below your break-even.",
         "Click a material to see which gear and bands it came from, and what pays.",
         "Hover a column title for more about that column.",
@@ -315,14 +316,18 @@ function Materials.WarnText(sug)
         sug.lowest and ns.Money(sug.lowest) or "not known", ns.Money(sug.breakEven), ns.Money(sug.breakEven - sug.price))
 end
 
---- A row's AH button (the tab's and the window's): on, its text, its tooltip, and the reason when it is off (UI.md
---- Actions 3: off with the reason, BUG-08: "..." while its price loads had none).
-function Materials.AhState(itemID)
-    local on, tip, reason = ns.Auction.ButtonState(itemID)
-    if on and ns.Post.loading[itemID] then
+--- A row's Sell or Buy button: `tab` "sell" (the Materials tab and window) or "buy" (the Arcane Salvager tab). On,
+--- its text, its tooltip, and the reason when it is off (UI.md Actions 3; BUG-08: "..." while its price loads).
+--- The text is the tab the click opens; off for good (Runed Golden Rod) it reads "Bound", no action it cannot do.
+Materials.ACTION_TITLE = "Auction"   -- (the column of the Sell and Buy buttons: a noun, UI.md Words 3)
+function Materials.AhState(itemID, tab)
+    tab = tab == "buy" and "buy" or "sell"
+    local on, tip, reason = ns.Auction.ButtonState(itemID, tab)
+    if not on then return false, "Bound", tip, reason end
+    if ns.Post.loading[itemID] then
         return false, "...", tip, "Its price is being searched: the button is back the moment the auction house answers."
     end
-    return on, "AH", tip, reason
+    return true, tab == "sell" and "Sell" or "Buy", tip, reason
 end
 
 ------------------------------------------------------------------ the window
@@ -342,11 +347,11 @@ function Materials.Refresh()
     local rows = Materials.Rows()
     for _, row in ipairs(rows) do
         if row.ah then
-            -- AH: the Salvager Auction window, on Sell when you hold some, else on Buy (it replaced Post, SDD 132).
+            -- Sell: the Salvager Auction window on its Sell tab (it replaced Post, SDD 132g).
             local id = row.itemID
-            local on, text, tip, reason = Materials.AhState(id)
+            local on, text, tip, reason = Materials.AhState(id, "sell")
             row.action = { text = text, enabled = on, tip = tip, reason = reason,
-                onClick = function() ns.Auction.Open(id) end }
+                onClick = function() ns.Auction.Open(id, "sell") end }
             if row.suggest and row.suggest.below then
                 row.warn = { title = "Below your break-even", text = Materials.WarnText(row.suggest) }
             end
@@ -401,8 +406,8 @@ local function build(host)
     status:SetJustifyH("LEFT")
     status:SetWordWrap(false)
     Materials.bars = { filters = filters, footer = footer }   -- (the specs read them)
-    list = W.List(f, { rowHeight = ROW_H, actionWidth = 96, actionTitle = "AH" })
-    -- The AH button says which tab it opens, or why it is off (UI.md Actions 3).
+    list = W.List(f, { rowHeight = ROW_H, actionWidth = 96, actionTitle = Materials.ACTION_TITLE })
+    -- The Sell button says which tab it opens, or why it is off (UI.md Actions 3).
     for _, row in ipairs(list.rows) do
         local b = rawget(row, "action")
         if b then
@@ -411,7 +416,7 @@ local function build(host)
                 local a = row.data and row.data.action
                 if not (a and (a.tip or a.reason)) then return end
                 GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-                GameTooltip:SetText("AH", 1, 1, 1)
+                GameTooltip:SetText(a.text or "", 1, 1, 1)
                 if a.tip then GameTooltip:AddLine(a.tip, 1, 0.82, 0, true) end
                 if a.reason then GameTooltip:AddLine(a.reason, 1, 0.3, 0.3, true) end
                 GameTooltip:Show()

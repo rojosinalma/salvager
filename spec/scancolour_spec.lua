@@ -1,7 +1,7 @@
 -- The colours of a last-scan table's cells (UI.md Tables 7: grey = not known): "Unknown seller" grey in every row, a
 -- known seller's name and every number white, "You" gold, whatever the reused font string drew before. The sim showed
 -- the Breakdown's first row in grey: its font string had drawn the grey empty note, and the plain cells after it had
--- no colour code of their own (SDD 132). Both ways: the note first, then scanned lines; scanned lines, then the note.
+-- no colour code of their own (SDD 132). The Buy tab has no Seller column (0.4.14). Both ways: the note first, then scanned lines; scanned lines, then the note.
 local wow = require("spec.wow")
 
 describe("Last-scan table colours (SDD 132)", function()
@@ -25,7 +25,8 @@ describe("Last-scan table colours (SDD 132)", function()
         }
     end
     --- Every shown row of `list` (a last-scan table with lines): its cells' colours.
-    local function checkLines(list, where)
+    -- `noSeller`: the Buy tab (0.4.14, no Seller column): every cell is a white number, the first one too.
+    local function checkLines(list, where, noSeller)
         local seen = 0
         for r, row in ipairs(list.rows) do
             if row:IsShown() and row.data and not row.data.span then
@@ -37,6 +38,13 @@ describe("Last-scan table colours (SDD 132)", function()
                         local code = seller:sub(1, at - 1):match("|c(%x%x%x%x%x%x%x%x)$")
                         local want = part == "Unknown seller" and GREY or (part == "You" and GOLD or WHITE)
                         assert.are.equal(want, code and code:lower(), where .. " row " .. r .. " " .. part)
+                    end
+                end
+                if noSeller then
+                    local text = tostring(row.cells[1]:GetText())
+                    assert.are.equal(WHITE, first(row.cells[1]), where .. " row " .. r .. " cell 1")
+                    for _, part in ipairs({ "seller", "Thrallbank", "Grimbeard", "You" }) do
+                        assert.is_nil(text:find(part, 1, true), where .. " row " .. r .. ": " .. part)
                     end
                 end
                 for i = 2, #list.columns do
@@ -54,14 +62,14 @@ describe("Last-scan table colours (SDD 132)", function()
         assert.is_true(row.data and row.data.span or false, where .. ": the note")
         assert.are.equal(GREY, first(row.cells[1]), where)
     end
-    local function both(list, refresh, where)
+    local function both(list, refresh, where, noSeller)
         -- The grey note first, then the scanned lines.
         ns.db.lastScan = {}
         refresh()
         checkNote(list, where .. " never scanned")
         ns.LastScan.Put(DUST, lines(), env.clock - 60)
         refresh()
-        checkLines(list, where .. " after the note")
+        checkLines(list, where .. " after the note", noSeller)
         -- And the other way round.
         ns.db.lastScan = {}
         refresh()
@@ -75,6 +83,6 @@ describe("Last-scan table colours (SDD 132)", function()
 
     it("draws its own colour in every cell of the Auction window's Buy tab", function()
         ns.Auction.Open(DUST, "buy")
-        both(_G.SalvagerBuyPanel.list, function() ns.Auction.Refresh() end, "Buy")
+        both(_G.SalvagerBuyPanel.list, function() ns.Auction.Refresh() end, "Buy", true)
     end)
 end)

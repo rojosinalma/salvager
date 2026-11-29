@@ -180,8 +180,9 @@ reply must say so.
 
 23. A last-scan table (the Breakdown window's top, the Auction window's Buy tab, SDD 132): Seller | Price each | Units
     | Units up to here, cheapest first and sortable; the age of the scan in the heading ("Auction house  last scan 3
-    min ago", live); your units at a price as "+N yours" and "You" among its sellers (the Buy tab: a column "Yours"
-    after Price each). Never scanned: "No scan of <material> yet: click Scan <material> at the auction house." Under it in the Breakdown window, the market depth
+    min ago", live); your units at a price as "+N yours" and "You" among its sellers. The Buy tab has no Seller (the
+    user, 2026-11-29: a buyer does not care who sells): Price each | Yours | Units | Units up to here, Price each first
+    (right-aligned money; it takes the spare width) and your units in "Yours". Never scanned: "No scan of <material> yet: click Scan <material> at the auction house." Under it in the Breakdown window, the market depth
     of that scan: "Units within 5% 920   Within 10% 1288   of the cheapest 4s 37c" (SDD 139b).
 24. Market depth (SDD 139b): the Materials tab's and window's "Units within 5%" and "Units within 10%" (after Lowest
     at): the other sellers' units at most that much over the cheapest of their listings at the last scan; grey with
