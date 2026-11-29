@@ -414,10 +414,13 @@ function draw()
     list:SetColumns(view.columns, "market." .. Market.view)
     list:SetSource(#rows, function(i) return rows[i] end)
     list:Refresh()
-    -- On opening and on a tab change the picked row (the one the chart shows) is scrolled into view, so the chart never
-    -- shows a row the player cannot see; a kept scroll that shows it stays (BUG-07). Not on a refresh: background work
-    -- never moves the list (UI.md Actions 4). One flag per instance (its list).
-    if rawget(list, "reveal") then
+    -- The picked row (the one the chart shows) is scrolled into view (a) when the window opens and (b) when the picked
+    -- row of the tab on show changes (another row picked, or the first one taking over), so the chart never shows a
+    -- row the player cannot see. Never on a tab change: the tab's kept scroll wins (UI.md Layout 2, BUG-07); never on
+    -- a refresh of the same pick (UI.md Actions 4). Per instance (its list).
+    local changed = rawget(list, "pickView") == Market.view and rawget(list, "pickKey") ~= picked
+    list.pickView, list.pickKey = Market.view, picked
+    if rawget(list, "reveal") or changed then
         list.reveal = nil
         local fit = math.max(1, math.floor(((tonumber((list:GetHeight())) or 0) - 24) / 22))
         for i, row in ipairs(rows) do
@@ -534,7 +537,6 @@ local function build(host)
             keep()
             Market.view = key
             saved().view = key
-            list.reveal = true
             Market.Refresh()
         end), help[key])
         tabBar:Add(b, key == "hour" and 110 or 90)

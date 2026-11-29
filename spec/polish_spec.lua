@@ -125,7 +125,7 @@ describe("The Charts' and Reports' signs (findings 4, 10)", function()
         assert.are.equal(GREEN .. "+5%|r", ns.Reports.Pct(5, 100))
     end)
 
-    it("scrolls the picked row into view when the window opens", function()
+    it("scrolls the picked row into view on opening and when it changes, never on a tab change", function()
         for _, m in ipairs(ns.Data.MATERIALS) do
             ns.db.prices[m.id] = { p = 1000, t = env.clock }
             ns.History.Add(ns.db.history, m.id, env.clock - 3600, 900, 900, 10)
@@ -141,6 +141,15 @@ describe("The Charts' and Reports' signs (findings 4, 10)", function()
         local list = ns.Market.list
         assert.is_true(list.offset > 0, "offset " .. tostring(list.offset))
         assert.is_true(#shown - list.offset >= 1)
+        -- A tab away and back keeps the scroll the player left, the picked row out of view or not (BUG-07).
+        list.offset = 0
+        ns.Market.Refresh()
+        ns.Market.tabs.value:Click()
+        ns.Market.tabs.hour:Click()
+        assert.are.equal(0, ns.Market.list.offset)
+        -- Another picked row out of view (here: the one before the last) is scrolled into view.
+        ns.Market.Select(rows[#rows - 1].key)
+        assert.is_true(ns.Market.list.offset > 0, "offset " .. tostring(ns.Market.list.offset))
         ns.Market.Toggle()
     end)
 end)
