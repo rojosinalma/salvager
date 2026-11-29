@@ -1841,6 +1841,12 @@ function Widgets.CheckLayout(f, lists, view)
             -- (A table too narrow for its columns leaves some out, and its first column takes what is left of them.)
             local out = rawget(l, "leftOut")
             if type(out) == "table" and #out > 0 then spare = math.max(spare, field("spare") or 0) end
+            -- A column left out at the window's own width (not one the player chose, not the screen's): the width
+            -- did not count it (UI.md Tables 2: only a screen or a window made narrower leaves one out).
+            if type(out) == "table" and #out > 0 and not rawget(f, "userW")
+                and w < math.floor(Widgets.ScreenWidth()) - 1 then
+                problems[#problems + 1] = "columns left out at its own width: " .. table.concat(out, ", ")
+            end
             local most, parts = Widgets.WideGaps(spans, spare)
             if most > Widgets.GAP_TOL then
                 problems[#problems + 1] = "column gaps over " .. Widgets.NORMAL_GAP .. " px: " .. table.concat(parts, ", ")
