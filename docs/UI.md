@@ -90,9 +90,9 @@ reply must say so.
 ## Tables
 
 1. One value per cell. A number and its percentage, or a rate and a quantity, are two columns. One exception (the
-   user, 2026-11-27): the Scan List's profit is one range cell, "pessimistic - average - optimistic" (title "Profit:
-   low - avg - high", its help in full), each part green or red by its sign; the column sorts by the average, and
-   the cell's hover lists every outcome. A range is never a single number in disguise: its parts are real outcomes
+   user, 2026-11-27): the Scan List's profit is one range cell, "pessimistic - average - optimistic" (title "Profit"
+   with "low - avg - high" on a second line under it, Tables 12; its help in full), each part green or red by its
+   sign; the column sorts by the average, and the cell's hover lists every outcome. A range is never a single number in disguise: its parts are real outcomes
    and the average, each named.
 2. Tight, measured, never a constant (the user, 2026-11-28; SDD 120). A column is as wide as the widest text it shows
    now: its title (with its sort arrow) and its rows (on show and in the data), plus 2 px; an empty table is as wide as
@@ -138,17 +138,19 @@ reply must say so.
 5. A marker that belongs to a row (your price, your break-even) is on that row, not on a line
    next to it.
 6. An empty table says why it is empty and what fills it, in full: the note spans the row, never cut.
-7. Money has coin icons, right-aligned. An unusually high average return (Options, Buying, "Highlight returns from",
+7. Money has coin icons, centred as every value (Tables 8). An unusually high average return (Options, Buying, "Highlight returns from",
    default 50) tints the Gear row orange with "!" after its buyout and its reason on hover (orange: a warning, as
    everywhere). Every signed number (gold, a profit, a forecast, a gap from a forecast,
    a percent change) is green when it is good (a gain, more than planned) and red when it is bad, with its + or -
    (the user, 2026-11-26: grey forecasts read as "nothing there"). Grey is only for what is not known, rests on
    too few samples, or is a note. Color is never the only signal: the sign or a word says it too.
-8. Text, names and dates left-aligned. Numbers, money, percentages and times right-aligned. A title aligns like its
-   column. One exception (the user, 2026-11-28): the Limits' titles are centred over their columns (a pair per gear
-   type, Recommended price and Override), the cells keep their own alignment.
+8. One justification rule for every table (the user, 2026-11-29, SDD 153): the first column (the row's name) is
+   left-aligned, its title too; every other column is centred, its title and its cells, whatever they hold (numbers,
+   money, percentages, times, dates, names). One place decides it, `Widgets.ColumnJustify`; no column sets its own.
+   Two kinds keep theirs: a statement's amounts are flush right (Statements 2), and a column of running text cut to
+   the room left (the Log's Message, `col.prose`, Tables 18) is left-aligned.
 9. The numbers of a column have the same decimals and unit. Silver and copper show two digits after a larger coin,
-   so the coins line up. A percentage keeps its "%".
+   so the amounts of a column read alike. A percentage keeps its "%".
 10. Every column that can be sorted is sorted by a click on its title (the user, 2026-11-28), a second click reverses
     it; one sort arrow, on the sorted column (counted in its width). The sort is remembered per table. It sorts by the
     value, never the text (money in copper, percents as numbers, times in order; unknown last both ways; ties keep the
@@ -156,9 +158,13 @@ reply must say so.
     sortable: a statement, a column of controls or buttons, a list whose order is its meaning (the Post and Stand
     price ladders). The Scan List's profit range sorts by its average. One implementation: `Widgets.SortRows`.
 11. Rows are told apart by space and a highlight under the pointer, faint stripes in wide tables. No grid.
-12. The titles stay in view when the table scrolls. Titles and rows have one height in every table.
-13. A totals row is the first row, right under the titles, fixed while the rows scroll, with a line under it
-    (`row.pinned`, `rule = "under"`, bold); it does not sort (the user, 2026-11-29: "totals rows are always the first
+12. The titles stay in view when the table scrolls. Rows have one height in every table; the title band is one line,
+    taller only by two kinds of line (SDD 153): a column that holds a range has its parts as a second, grey line under
+    its title ("Profit" over "low - avg - high", `col.sub`, never "Profit: low - avg - high"); a long title may take
+    two lines (`col.wrap`: the Accuracy's full names). A column is as wide as the wider of its lines (its title, its
+    second line, its cells); no line is cut.
+13. A totals row is the first row, right under the titles, fixed while the rows scroll, with a line under it across
+    the whole table, its first column too (`row.pinned`, `rule = "under"`, bold; SDD 153); it does not sort (the user, 2026-11-29: "totals rows are always the first
     row"; the Disenchant panel's Results first). A table whose headings carry the totals (a statement, a grouped
     table) needs no totals row for them; every heading with totals opens and closes (Tables 15).
 14. A column computed from others is at their right. While a table loads it says so, not "nothing".
@@ -178,13 +184,14 @@ reply must say so.
 17. A stack of small tables of the same kind (the Odds' bands) sets two next to each other where both fit, each half
     the width, else one per row; a heading row stays across the whole width. Their columns line up in every card.
     Groups of columns (the Odds: Game rates, Your rates, Salvager rates) have a line before them and a heading row
-    over their titles, each heading centred over its group, the group as wide as its heading needs.
+    over their titles, each heading centred over its group, the group as wide as its heading needs. A line under the
+    column titles of every card sets them apart from the rows (the user, 2026-11-29, SDD 153).
 18. The Log window (SDD 129f): Time | Level | Category | Message, oldest first, a heading row per day. The level's
     word in its color (ERROR red, WARN orange, INFO white, DEBUG grey; the message in that color but for INFO).
     Filters: Search (the message), Level (the least level shown, a one-choice list, Info and up at first),
     Category (tick or untick each, at least one stays). The message is the last column, cut with "..." to the room
     the other three leave; its hover shows the level, category and time, the whole message and its data, one field
-    per line. Its smallest width is its filter row's, measured. A message is one short sentence in the player's words:
+    per line. The Message is left-aligned (running text, Tables 8). Its smallest width is its filter row's, measured. A message is one short sentence in the player's words:
     names, never IDs (the IDs are in its data).
 19. The main window's Arcane Salvager tab (SDD 131c): the items' table (Item | Price now | Age of the price | Highest
     at | Lowest at; the four items the auction house sells, no Runed Golden Rod: the user, 2026-11-29) as tall as its
@@ -209,13 +216,16 @@ reply must say so.
     | Units up to here, cheapest first and sortable; the age of the scan in the heading ("Auction house  last scan 3
     min ago", live); your units at a price as "+N yours" and "You" among its sellers. The Buy tab has no Seller (the
     user, 2026-11-29: a buyer does not care who sells): Price each | Yours | Units | Units up to here, Price each first
-    (right-aligned money; it takes the spare width) and your units in "Yours". Never scanned: "No scan of <material> yet: click Scan <material> at the auction house." Under it in the Breakdown window, the market depth
+    (the first column: left-aligned, it takes the spare width) and your units in "Yours". Never scanned: "No scan of <material> yet: click Scan <material> at the auction house." Under it in the Breakdown window, the market depth
     of that scan: "Units within 5% 920   Within 10% 1288   of the cheapest 4s 37c" (SDD 139b).
 24. Market depth (SDD 139b): a line under the Breakdown window's last-scan table, "Units within 5% 920   Within 10%
     1288   of the cheapest 4s 37c": the other sellers' units at most that much over the cheapest of their listings at
     the last scan; "*" when the scan is older than a day or has fewer than 3 price lines, "N+" when the scan kept only
     its cheapest lines and all are within, "-" with no scan. No columns in the Materials tab or window (the user,
     2026-11-29: "We dont need the units within 5% and units within 10% columns").
+
+25. A chart keeps 12 px of its plot free right of its last moment (SDD 153, the user 2026-11-29): the last point is
+    never at the frame's edge, and the mouse finds it without leaving the plot.
 
 ## Statements
 
@@ -258,9 +268,12 @@ reply must say so.
    AP (Actual profit); in the Reports' Accuracy (SDD 147c): APP (Average purchase price), EDV (Expected disenchant
    value), EL and AL (expected and actual loss), EP and AP (expected and actual profit), its comparisons named
    expected first ("EDV/DV %"). A column that compares two values is named for them, with the abbreviations:
-   "SV/DV %" (percent), "SV - DV" (coins), never "Diff" or a nickname. A value title shows its abbreviation in
-   parentheses ("Sold value (SV)") where a comparison column of the same table uses it, and only there. The
-   help on a comparison title says it in full and names both terms.
+   "SV/DV %" (percent), "SV - DV" (coins), never "Diff" or a nickname: a column computed from other columns (a
+   ratio, a difference) is titled with their abbreviations, nothing else (SDD 153: "EDV/DV %", "EL/AL %", "EP/AP %",
+   "DV/EV %"). A value title shows its abbreviation in parentheses ("Sold value (SV)") where a comparison column of
+   the same table uses it, and only there; in the Reports' Accuracy each value's title is its full name with the
+   abbreviation ("Average expected disenchant value (EDV)", the user 2026-11-29), on two lines. The help on a
+   comparison title says it in full and names both terms.
 3. A title says what the column holds ("Price now", not "Price"). No verbs as titles ("Got",
    "Came").
 4. Every title that is not obvious has help on hover. Static explanations are behind the "?"

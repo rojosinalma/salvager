@@ -76,12 +76,15 @@ describe("The Reports' Accuracy tab", function()
 
     it("has the columns of the brief in order, each with its help", function()
         local cols = ns.Reports.COLUMNS.accuracy
-        assert.are.same({ "Band", "Disenchanted", "APP", "Avg EDV: low - avg - high", "Avg DV", "EDV/DV %", "Avg EL",
-            "Avg AL", "EL/AL %", "Avg EP: low - avg - high", "Avg AP", "EP/AP %" }, titles(cols))
+        assert.are.same({ "Band", "Disenchanted", "Average purchase price (APP)", "Average expected disenchant value (EDV)",
+            "Average disenchant value (DV)", "EDV/DV %", "Average expected loss (EL)", "Average actual loss (AL)", "EL/AL %",
+            "Average expected profit (EP)", "Average actual profit (AP)", "EP/AP %" }, titles(cols))
         for i = 2, #cols do
             assert.is_table(cols[i].help, cols[i][1])
-            assert.are.equal("RIGHT", cols[i][3], cols[i][1])
+            assert.are.equal("CENTER", ns.Widgets.ColumnJustify(i, cols), cols[i][1])   -- the one rule (SDD 153)
         end
+        -- The ranges: the title, its parts on a second line (SDD 153).
+        assert.are.same({ "low - avg - high", "low - avg - high" }, { cols[4].sub, cols[10].sub })
         assert.is_truthy(cols[8].help[2]:find("under its price", 1, true))   -- the loss, defined
     end)
 

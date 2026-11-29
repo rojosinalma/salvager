@@ -862,8 +862,8 @@ describe("Salvager window and options", function()
         local real = ns.Widgets.TextWidth
         ns.Widgets.TextWidth = shownWidth
         local ARROW = " |TInterface\\Buttons\\Arrow-Down-Up:10|t"
-        local function want(view, i, title)
-            local w = shownWidth(title)
+        local function want(view, i, title, sub)
+            local w = math.max(shownWidth(title), shownWidth(sub))   -- (the wider of a title and its second line)
             for _, r in ipairs(ns.UI.Rows(view)) do w = math.max(w, shownWidth(ns.Widgets.CellText(r.cells[i]))) end
             return w + ns.Widgets.CELL_PAD
         end
@@ -873,11 +873,13 @@ describe("Salvager window and options", function()
         ns.db.settings.dealSort = "return"
         ns.UI.Refresh()
         assert.are.equal(want("deals", 7, "Avg return" .. ARROW), widths[7])      -- the title with its arrow
-        local RANGE = "Profit: low - avg - high"
-        assert.are.equal(want("deals", 5, RANGE), widths[5])                     -- as wide as its values now
+        local RANGE = "Profit"
+        local SUB = "low - avg - high"
+        assert.are.equal(want("deals", 5, RANGE, SUB), widths[5])                -- as wide as its values now
+        assert.are.equal("low - avg - high", ns.UI.subs[5].text)                  -- the range's parts under it
         ns.db.settings.dealSort = "profit"
         ns.UI.Refresh()
-        assert.are.equal(want("deals", 5, RANGE .. ARROW), widths[5])
+        assert.are.equal(want("deals", 5, RANGE .. ARROW, SUB), widths[5])
         assert.are.equal(want("deals", 7, "Avg return"), widths[7])
         -- The Materials tab's Age grows while it shows: its width stays that of "88m" (8 the widest digit here).
         ns.Widgets.TextWidth = function(text)
@@ -2499,7 +2501,8 @@ describe("Salvager column chooser", function()
 
     local function shownTitles(list)
         local out = {}
-        for _, h in ipairs(list.headers) do if h:IsShown() then out[#out + 1] = h:GetText() end end
+        -- (A title on two lines, col.wrap, as one line.)
+        for _, h in ipairs(list.headers) do if h:IsShown() then out[#out + 1] = (h:GetText():gsub("\n", " ")) end end
         return out
     end
 
@@ -2581,8 +2584,9 @@ describe("Salvager column chooser", function()
         function()
         load(nil)
         local byBand = openAccuracy()
-        assert.are.same({ "Band", "Disenchanted", "APP", "Avg EDV: low - avg - high", "Avg DV", "EDV/DV %", "Avg EL",
-            "Avg AL", "EL/AL %", "Avg EP: low - avg - high", "Avg AP", "EP/AP %" }, shownTitles(byBand))
+        assert.are.same({ "Band", "Disenchanted", "Average purchase price (APP)", "Average expected disenchant value (EDV)",
+            "Average disenchant value (DV)", "EDV/DV %", "Average expected loss (EL)", "Average actual loss (AL)", "EL/AL %",
+            "Average expected profit (EP)", "Average actual profit (AP)", "EP/AP %" }, shownTitles(byBand))
         local wide = byBand.neededWidth
         assert.is_number(wide)
         local chooser = byBand.chooser

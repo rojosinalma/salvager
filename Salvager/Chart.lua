@@ -22,6 +22,9 @@ function Widgets.Chart(parent)
     -- Room for the scale (LEFT until it is measured: its widest label + 6 px to the axis + 8 px from the edge, 0.4.0),
     -- the times, the legend; the bars' share.
     local LEFT, BOTTOM, TOP, BARS = 78, 18, 20, 0.2
+    -- Room in the plot right of the last moment (SDD 153, the user 2026-11-29): the last point is PAD px in from the
+    -- plot's right edge, so the mouse finds it without leaving the plot.
+    local PAD = 12
     local chart = Widgets.Panel(parent, 0, 0, 0, 0.5)
     local plot = CreateFrame("Frame", nil, chart)
     plot:SetPoint("TOPLEFT", chart, "TOPLEFT", LEFT, -TOP)
@@ -49,7 +52,7 @@ function Widgets.Chart(parent)
         times[i] = chart:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     end
     times[1]:SetPoint("TOPLEFT", plot, "BOTTOMLEFT", 0, -3)
-    times[2]:SetPoint("TOPRIGHT", plot, "BOTTOMRIGHT", 0, -3)
+    times[2]:SetPoint("TOPRIGHT", plot, "BOTTOMRIGHT", -PAD, -3)
     local tickMarks, tickLabels = {}, {}
     chart.tickMarks, chart.tickLabels = tickMarks, tickLabels   -- (the specs read them)
     chart.tickMarks, chart.tickLabels = tickMarks, tickLabels   -- (the specs read them)
@@ -152,7 +155,7 @@ function Widgets.Chart(parent)
         local left = plot:GetLeft()
         if not cx or not left then return end
         local px = cx / scaleUI - left
-        local t = view.from + math.max(0, math.min(1, px / view.w)) * (view.to - view.from)
+        local t = view.from + math.max(0, math.min(1, px / view.span)) * (view.to - view.from)
         local n = chart.Nearest(chart.data or {}, t)
         if not n then return hideMarks() end
         local mx = view.x(n.t)
@@ -234,9 +237,11 @@ function Widgets.Chart(parent)
         local format = data.format or ns.Money
         local bars = data.bars and #data.bars.points > 0 and data.bars or nil
         local base = bars and h * BARS or 0          -- the lines sit above the bars
-        local function x(t) return (t - from) / (to - from) * w end
+        local span = math.max(1, w - PAD)   -- (the width the moments take: from at 0, to at w - PAD)
+        local function x(t) return (t - from) / (to - from) * span end
         local function y(v) return base + (v - lo) / (hi - lo) * (h - base) end
-        view = { x = x, y = y, w = w, from = from, to = to }
+        view = { x = x, y = y, w = w, span = span, from = from, to = to }
+        chart.xOf, chart.plotWidth = x, w   -- (the specs read them)
         -- The scale's labels, right-aligned against the axis, each as wide as the widest (measured in its own font).
         local widest = 0
         for i, v in ipairs({ hi, (hi + lo) / 2, lo }) do

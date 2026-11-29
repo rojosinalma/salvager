@@ -1494,7 +1494,8 @@ flipping is out of scope for now.
        under an "average" title. Now every value is the sum divided by the row's pieces: the average of one piece; the
        headings and the totals likewise over their section.
     - c. Columns (`Reports.COLUMNS.accuracy`): `Band | Disenchanted | APP | Avg EDV: low - avg - high | Avg DV | EDV/DV
-       % | Avg EL | Avg AL | EL/AL % | Avg EP: low - avg - high | Avg AP | EP/AP %`. APP = paid ÷ pieces. EDV = the
+       % | Avg EL | Avg AL | EL/AL % | Avg EP: low - avg - high | Avg AP | EP/AP %` (the titles since 153: the full
+       names with the abbreviations, the ranges' parts on a second line). APP = paid ÷ pieces. EDV = the
        value when bought (`evAtBuy`), the range from `judged.lo`/`hi` (the pessimistic and optimistic value of the
        purchase, 116); a piece without them (before 0.3.152, rolled up) counts its average in all three parts. DV =
        the results at what each material's units really sold for on average after the cut, at the disenchant's value
@@ -3028,3 +3029,37 @@ kind from all bands (118).
     - h. Specs: `spec/reports2_spec.lua`; the gates walk the new tabs and subtabs; the ratchet dropped the old views'
        keys (reports/Gear, reports/Materials, reports/Competition, Gold/All gold changes, main/Gear, the Competition
        pop-out) and took the Sales pop-out's first view as its saved subtab (Competition, wider).
+153. **Columns: one justification rule, a range's parts under its title, full names in Accuracy, the totals line, the
+    Odds' title line, room after a chart's last point** (0.4.23, the user's requests of 2026-11-29; branch columns).
+    - a. Justification: one rule, `Widgets.ColumnJustify(i, cols)`, read by `Widgets.List`, `Widgets.CardList` and the
+       main window's own table for titles and cells alike: the first column left, every other column centred
+       (money, numbers, percentages, times, dates, names). Two kinds keep theirs: a statement (`cols.statement`) its
+       amounts flush right (UI.md Statements 2: amounts in one column at the panel's edge), a column of running text
+       cut to the room (`col.prose`: the Log's Message) left. Was: each column's third field ("RIGHT", "LEFT",
+       "CENTER") and the Limits' `titleJustify`; `titleJustify` is gone, the third field is left in the definitions
+       and read by nothing (removed later in one sweep, so the parallel branches merge without conflicts). The gaps
+       follow from the rule (`Widgets.ColumnGap`), so two texts stay 16 px apart.
+    - b. A range's parts: a column that holds "low - avg - high" has its plain title ("Profit") and the parts as a
+       second line in grey under it (`col.sub`, `Widgets.SUB_FONT` = GameFontDisableSmall), never "Profit: low - avg -
+       high". The title band grows by `Widgets.SUB_H` (12 px) while such a column shows (`list.headHeight`; the rows,
+       the scroll bar, the help areas move with it); `Widgets.FitColumns` makes the column as wide as the wider of
+       its title and its second line. The Scan List (`view.subs`), the Ledger's Current batch and the Disenchant
+       panel's bags (its "ep" column), the Accuracy's EDV and EP.
+    - c. The Accuracy's titles: the full name with the abbreviation in parentheses, as their helps named them:
+       Average purchase price (APP), Average expected disenchant value (EDV), Average disenchant value (DV),
+       Average expected loss (EL), Average actual loss (AL), Average expected profit (EP), Average actual profit
+       (AP). On one line they made the table 1706 px wide with typical data (it left EP/AP % out at 1920 px), so
+       each takes two lines (`col.wrap`: `Widgets.WrapTitle` breaks at the space that keeps the wider line
+       narrowest; the band grows by `Widgets.TITLE_LINE_H`, 12 px): 1403 px (was 1252). The comparisons keep their
+       abbreviations: EDV/DV %, EL/AL %, EP/AP % (Accuracy) and DV/EV % (the Ledger's Current batch) are the
+       columns computed from others; no other window has one (Return and Avg return are trading terms of their own,
+       UI.md Words 2, over columns without abbreviations).
+    - d. A totals row's line (`rule = "under"`) spans the whole table, from the list's left edge to its right one,
+       its first column too (was: from the second column on).
+    - e. The Odds' cards: a line under the column titles (gold, as the group separators), in every card.
+    - f. A chart's plot keeps `PAD` = 12 px free right of its last moment (`to` at the plot's width - 12; the hover
+       maps back the same way; the end label moves with it): the last point is easy to mouse over.
+    - g. With it: the Sell tab runs its self-check after its height fit (it ran inside `FitTables`, before the
+       convert hint's new height moved the window's bottom: a cut text in the monkey's seed 202).
+    - h. Specs: `spec/columns_spec.lua`; the gates (`spec/layoutcheck.lua`, the self-check's `Widgets.ListColumns`)
+       count a title's second line as text of its column.

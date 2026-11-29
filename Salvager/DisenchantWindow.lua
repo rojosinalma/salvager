@@ -258,7 +258,7 @@ local function columns(names, titles)
     local out = {}
     for i, key in ipairs(names) do
         local c = LW.BATCH_COLUMNS[LW.BATCH[key]]
-        out[i] = { (titles and titles[key]) or c[1], c[2], c[3], key = key, help = c.help and { (titles and titles[key])
+        out[i] = { (titles and titles[key]) or c[1], c[2], c[3], key = key, sub = c.sub, help = c.help and { (titles and titles[key])
             or c.help[1], c.help[2] } or nil }
     end
     return out, names
@@ -424,7 +424,7 @@ function Panel.Layout()
     Panel.room = room
     -- The top table as tall as its rows, up to 45% of the room; the bar between the tables moves it (SDD 113).
     local hTop = f.saved.split and W.SplitHeight(room, f.saved.split)
-        or math.max(W.TABLE_MIN, math.min(W.SplitHeight(room, 0.45), (#top + 1) * 22 + 6))
+        or math.max(W.TABLE_MIN, math.min(W.SplitHeight(room, 0.45), #top * 22 + (tonumber(rawget(bags, "headHeight")) or 22) + 6))
     bagsTitle:SetText(GOLD .. "In your bags|r" .. GREY .. "  " .. #pieces .. (#pieces == 1 and " piece" or " pieces")
         .. ", the next one first|r")
     -- (Anchored again only where the Auto Loot note came or went: the anchors follow the size by themselves.)

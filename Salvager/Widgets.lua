@@ -1592,6 +1592,20 @@ Widgets.NORMAL_GAP = Widgets.CELL_PAD + Widgets.COL_GAP
 local function padRight(j) return (j == "RIGHT") and 0 or (j == "CENTER" and Widgets.CELL_PAD / 2 or Widgets.CELL_PAD) end
 local function padLeft(j) return (j == "RIGHT") and Widgets.CELL_PAD or (j == "CENTER" and Widgets.CELL_PAD / 2 or 0) end
 function Widgets.ColumnGap(a, b) return Widgets.NORMAL_GAP - padRight(a or "LEFT") - padLeft(b or "LEFT") end
+
+--- The one rule of a table's justification (the user, 2026-11-29, SDD 153, UI.md Tables 8): the first column (the
+--- row's name) left, every other column centred, its title and its cells alike. Two kinds keep their own: a
+--- statement (`cols.statement`) its amounts flush right (UI.md Statements 2), a column of running text cut to the room
+--- left (`col.prose`: the Log's Message, UI.md Tables 18) left. No column sets its own justification.
+function Widgets.ColumnJustify(i, cols)
+    if i == 1 then return "LEFT" end
+    if type(cols) == "table" then
+        if rawget(cols, "statement") then return "RIGHT" end
+        local col = cols[i]
+        if type(col) == "table" and rawget(col, "prose") then return "LEFT" end
+    end
+    return "CENTER"
+end
 Widgets.SLACK, Widgets.GAP_TOL = 8, 4
 
 --- The text a table cell shows: money of 1 gold or more as gold and silver (Util.ShortMoneyText; the full amount is
@@ -1789,9 +1803,12 @@ function Widgets.ListColumns(list)
             for _, row in ipairs(rows) do
                 if row:IsShown() and row.data and not row.data.span then cells[#cells + 1] = row.cells[i] end
             end
+            -- (A title's second line is text of the column too.)
+            local subs = rawget(list, "subs")
+            if subs and subs[i] and subs[i]:IsShown() then cells[#cells + 1] = subs[i] end
             -- (A column of controls, `least`: its content is the whole box.)
             cols[#cols + 1] = { title = tostring(Widgets.ColumnKey(col)), header = headers[i], cells = cells,
-                box = col.least ~= nil, need = need[i], justify = col[3] or "LEFT" }
+                box = col.least ~= nil, need = need[i], justify = Widgets.ColumnJustify(i, list.columns) }
         end
     end
     return cols
@@ -2028,9 +2045,42 @@ end
 --- has its scale), so what the width authority measures is what the cell of that font draws (SDD 123): a table's
 --- titles in TITLE_FONT, its cells in CELL_FONT, a total's in BOLD_FONT.
 Widgets.TITLE_FONT, Widgets.CELL_FONT, Widgets.BOLD_FONT = "GameFontNormalSmall", "GameFontHighlightSmall", "GameFontHighlight"
+--- A title's second line (a range's "low - avg - high", SDD 153): grey, under the title.
+Widgets.SUB_FONT = "GameFontDisableSmall"
+--- The room a title's second line adds to the title band (its text sits SUB_H px lower than the title's).
+Widgets.SUB_H = 12
+--- The room a title wrapped onto two lines (`col.wrap`) adds to the title band.
+Widgets.TITLE_LINE_H = 12
+
+--- A long title on two lines (`col.wrap`: the Accuracy's full names, SDD 153): broken at the space that leaves the
+--- wider of the two lines the narrowest, measured in the titles' font. A title of one word stays as it is.
+function Widgets.WrapTitle(text)
+    if type(text) ~= "string" or not text:find(" ", 1, true) then return text end
+    local best, bestW
+    local from = 1
+    while true do
+        local at = text:find(" ", from, true)
+        if not at then break end
+        local a, b = text:sub(1, at - 1), text:sub(at + 1)
+        local w = math.max(Widgets.TextWidth(a) or #a, Widgets.TextWidth(b) or #b)
+        if not bestW or w < bestW then best, bestW = a .. "\n" .. b, w end
+        from = at + 1
+    end
+    return best or text
+end
 local meters, widthOf, cached = {}, {}, 0
 function Widgets.TextWidth(text, font)
     if text == nil or text == "" then return 0 end
+    -- (A text of two lines, a title wrapped by Widgets.WrapTitle: its widest line.)
+    if type(text) == "string" and text:find("\n", 1, true) then
+        local most = 0
+        for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+            local lw = Widgets.TextWidth(line, font)
+            if not lw then return nil end
+            most = math.max(most, lw)
+        end
+        return most
+    end
     font = font or Widgets.TITLE_FONT
     local of = widthOf[font]
     if not of then of = {} widthOf[font] = of end
@@ -2073,7 +2123,7 @@ end
 -- Every row of the data is measured (UI.md Tables 2, BUG-05: the first 400 only cut wider rows after them), up to
 -- this many: the Log keeps 5000, a table more than this is a bug of its own. The widths are cached per text.
 Widgets.MEASURE_ROWS = 20000
-function Widgets.FitColumns(titles, count, cellsOf, pad, samples)
+function Widgets.FitColumns(titles, count, cellsOf, pad, samples, subs)
     local need = {}
     count = math.min(count or 0, Widgets.MEASURE_ROWS)
     -- (A live column keeps its sample's width while it has rows; an empty table is as wide as its titles.)
@@ -2083,6 +2133,9 @@ function Widgets.FitColumns(titles, count, cellsOf, pad, samples)
     for i, title in ipairs(titles) do
         local w = Widgets.TextWidth(title, Widgets.TITLE_FONT)
         if not w then return nil end
+        -- (A title's second line, `subs[i]` ("low - avg - high"): the column fits the wider of the two.)
+        local sub = subs and subs[i]
+        if sub then w = math.max(w, Widgets.TextWidth(sub, Widgets.SUB_FONT) or 0) end
         local sample = samples and samples[i] and Widgets.WidestDigits(samples[i])
         local s = sample and Widgets.TextWidth(sample, Widgets.CELL_FONT) or 0
         if not s then return nil end

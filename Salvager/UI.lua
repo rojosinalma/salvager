@@ -26,7 +26,8 @@ local VIEWS = {
         indent = 46,
         actionTitle = "Buy",
         -- (Loss chance before Avg return: the risk next to the profit range, the user, 2026-11-28.)
-        header = { "Gear", "Type", "Item level", "Buyout", "Profit: low - avg - high", "Loss chance", "Avg return" },
+        header = { "Gear", "Type", "Item level", "Buyout", "Profit", "Loss chance", "Avg return" },
+        subs = { [5] = "low - avg - high" },   -- (a title's second line, grey: the range's parts, SDD 153)
         sortable = { [5] = "profit", [7] = "return" },
         -- Shown when the mouse is over a column's title.
         help = {
@@ -84,7 +85,7 @@ local f, rows, headers, status, footer, minProfit, playButton, gearChoice, tabs 
     nil, {}, {}, nil, nil, nil, nil, nil, {}
 local maxPrice, cautious, bandDrop, ilvlMin, ilvlMax, levelHint, materialsOnly, scanOwned, gold, maxChecks
 local qualityDrop, minReturn, helpButton
-local headerHelp = {}
+local headerHelp, subTexts = {}, {}
 local columnsButton, columnsView   -- the column chooser, and the view its menu was filled for
 local actionHeader
 local REFRESH_GAP, lastRefresh, refreshQueued = 0.25, 0, false
@@ -410,7 +411,7 @@ end
 -- 0 after the last one.
 local function gapAfter(view, i)
     for n = i + 1, #view.cols do
-        if colShown(view, n) then return W.ColumnGap(view.cols[i][2], view.cols[n][2]) end
+        if colShown(view, n) then return W.ColumnGap(W.ColumnJustify(i), W.ColumnJustify(n)) end
     end
     return 0
 end
@@ -425,7 +426,7 @@ local function widths(view, data)
         for i, col in ipairs(ns.Materials.COLUMNS) do samples[i] = col.sample end
     end
     local need, text
-    if data then need, text = W.FitColumns(titles, #data, function(r) return data[r].cells end, nil, samples) end
+    if data then need, text = W.FitColumns(titles, #data, function(r) return data[r].cells end, nil, samples, view.subs) end
     UI.textNeed = text   -- (the widest text of each column in the data: the self-check places it in the box)
     local w = {}
     if need then
@@ -457,18 +458,31 @@ local groupTitles, dividers, titleBand = {}, {}, nil
 
 --- The room a view takes over its column titles: one more row for titles over groups of columns.
 local function topOf(view) return view.groupHeader and ROW_H or 0 end
+--- The room a title's second line adds under the titles (a view with `subs`, SDD 153).
+local function subOf(view) return view.subs and W.SUB_H or 0 end
 
 
 local function layout(view, data)
     local x = view.indent or (view.icon and 30 or 4)
     local w = widths(view, data)
-    local top = topOf(view)
+    local top, sub = topOf(view), subOf(view)
     local xs = {}
-    if titleBand then titleBand:SetHeight(ROW_H + top) end
+    if titleBand then titleBand:SetHeight(ROW_H + top + sub) end
     for r, row in ipairs(rows) do
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", UI.list, "TOPLEFT", 0, -r * ROW_H - top)
+        row:SetPoint("TOPLEFT", UI.list, "TOPLEFT", 0, -r * ROW_H - top - sub)
         row:SetPoint("RIGHT", UI.list, "RIGHT", 0, 0)
+    end
+    if UI.bar then
+        UI.bar:ClearAllPoints()
+        UI.bar:SetPoint("TOPRIGHT", UI.bar:GetParent(), "TOPRIGHT", -3, -ROW_H - top - sub - 3)
+        UI.bar:SetPoint("BOTTOMRIGHT", UI.bar:GetParent(), "BOTTOMRIGHT", -3, 3)
+    end
+    -- (The titles' help areas cover their second lines too.)
+    for i, area in ipairs(headerHelp) do
+        area:ClearAllPoints()
+        area:SetPoint("TOPLEFT", headers[i], "TOPLEFT", 0, 0)
+        area:SetPoint("BOTTOMRIGHT", headers[i], "BOTTOMRIGHT", 0, -sub)
     end
     -- (A view whose help is in its filter row has its first title over the icons, as the Materials window's list.)
     UI.titleShift = view.titleOverIcon and (x - 4) or 0
@@ -537,7 +551,7 @@ end
 --- places the list, and lags its new anchors for a frame after a tab change: the first view showed one row until a
 --- scroll drew it again, the user 2026-11-29; Widgets.SettledHeight.)
 local function fitRows()
-    local h = (UI.list and W.SettledHeight(UI.list) or 0) - topOf(VIEWS[UI.view] or {})
+    local h = (UI.list and W.SettledHeight(UI.list) or 0) - topOf(VIEWS[UI.view] or {}) - subOf(VIEWS[UI.view] or {})
     return math.max(1, math.min(MAX_ROWS, math.floor(h / ROW_H) - 1))
 end
 
@@ -733,8 +747,8 @@ end
 local popTab
 local UI_KEYS = { "list", "bar", "offset", "view", "listBottom", "textNeed", "tableNeed", "leastHeight", "leastWidth",
     "fitReadouts", "scanButtons", "footerBar", "tabBar", "materialsBar", "salvagerBar", "listArea", "playButton", "gold",
-    "bags", "buyTop", "topItem", "footerLines", "columnsButton", "headers", "actionHeader", "rows", "optionsButton",
-    "minimizeButton", "shownView", "status", "materialsFooter", "salvagerAll", "gearBar", "gearAll" }
+    "bags", "buyTop", "topItem", "footerLines", "columnsButton", "headers", "subs", "actionHeader", "rows",
+    "optionsButton", "minimizeButton", "shownView", "status", "materialsFooter", "salvagerAll", "gearBar", "gearAll" }
 local inst = W.Instances(function(t)
     t.f, t.rows, t.headers, t.status, t.footer, t.minProfit, t.playButton, t.gearChoice, t.tabs = f, rows, headers,
         status, footer, minProfit, playButton, gearChoice, tabs
@@ -742,6 +756,7 @@ local inst = W.Instances(function(t)
         cautious, bandDrop, ilvlMin, ilvlMax, levelHint, materialsOnly, scanOwned
     t.gold, t.maxChecks, t.qualityDrop, t.minReturn, t.helpButton, t.headerHelp = gold, maxChecks, qualityDrop,
         minReturn, helpButton, headerHelp
+    t.subTexts = subTexts
     t.columnsButton, t.columnsView, t.actionHeader, t.spinner, t.bigSpinner, t.bigSpinnerText = columnsButton,
         columnsView, actionHeader, spinner, bigSpinner, bigSpinnerText
     t.buyTop, t.topItem, t.footer2, t.bags, t.P, t.groupTitles, t.dividers, t.titleBand, t.ROWS = buyTop, topItem,
@@ -756,6 +771,7 @@ end, function(t)
         t.cautious, t.bandDrop, t.ilvlMin, t.ilvlMax, t.levelHint, t.materialsOnly, t.scanOwned
     gold, maxChecks, qualityDrop, minReturn, helpButton, headerHelp = t.gold, t.maxChecks, t.qualityDrop,
         t.minReturn, t.helpButton, t.headerHelp
+    subTexts = t.subTexts or {}
     columnsButton, columnsView, actionHeader, spinner, bigSpinner, bigSpinnerText = t.columnsButton,
         t.columnsView, t.actionHeader, t.spinner, t.bigSpinner, t.bigSpinnerText
     buyTop, topItem, footer2, bags, P, groupTitles, dividers, titleBand, ROWS = t.buyTop, t.topItem,
@@ -923,10 +939,13 @@ function draw()
         local col = view.cols[i] and colShown(view, i) and view.cols[i]
         if col then
             local title = shownTitle(view, i, view.header[i] or "")
-            h:SetWidth(w[i] + (i == 1 and UI.titleShift or 0)) h:SetJustifyH(col[2]) h:SetText(title) h:Show()
+            h:SetWidth(w[i] + (i == 1 and UI.titleShift or 0)) h:SetJustifyH(W.ColumnJustify(i)) h:SetText(title) h:Show()
         else
             h:Hide()
         end
+        local sub = col and view.subs and view.subs[i]
+        if sub then subTexts[i]:SetJustifyH(W.ColumnJustify(i)) subTexts[i]:SetText(sub) end
+        subTexts[i]:SetShown(sub and true or false)
         local help = view.help == "materials" and ns.Materials.HELP or view.help
         headerHelp[i].help = col and help and help[i] or nil
         headerHelp[i].sortKey = col and view.sortable and view.sortable[i] or nil
@@ -942,7 +961,7 @@ function draw()
         for i, fs in ipairs(row.cells) do
             local col = view.cols[i]
             if col and item and colShown(view, i) then
-                fs:SetWidth(w[i]) fs:SetJustifyH(col[2]) fs:SetText(W.CellText(item.cells[i])) fs:Show()
+                fs:SetWidth(w[i]) fs:SetJustifyH(W.ColumnJustify(i)) fs:SetText(W.CellText(item.cells[i])) fs:Show()
             else
                 fs:Hide()
             end
@@ -1038,7 +1057,9 @@ UI.mainTable = {
             if h:IsShown() and view.cols[i] then
                 local cells = {}
                 for _, row in ipairs(rows) do if row:IsShown() then cells[#cells + 1] = row.cells[i] end end
-                cols[#cols + 1] = { title = view.header[i], header = h, cells = cells, need = need[i] }
+                if subTexts[i] and subTexts[i]:IsShown() then cells[#cells + 1] = subTexts[i] end
+                cols[#cols + 1] = { title = view.header[i], header = h, cells = cells, need = need[i],
+                    justify = W.ColumnJustify(i) }
             end
         end
         return cols
@@ -1466,6 +1487,7 @@ end
 -- fresh widgets; a pop-out is the window on that tab, without the tabs and the title bar's own buttons.
 local function build(host)
     rows, headers, headerHelp, tabs, P, groupTitles, dividers, ROWS = {}, {}, {}, {}, {}, {}, {}, 15
+    subTexts = {}
     popTab = host and host.tab or nil
     local me = inst.Current()
     local function own(fn) return inst.On(me, fn) end
@@ -1757,13 +1779,23 @@ local function build(host)
     actionHeader:SetPoint("TOPRIGHT", list, "TOPRIGHT", -4, 0)
     UI.actionHeader, UI.rows = actionHeader, rows   -- (the fit spec measures them)
     -- (The checks outside the addon read the table from its frame: the sim gate, the layout dump.)
-    list.tableParts = { headers = headers, rows = rows, action = actionHeader, view = UI.view }
+    list.tableParts = { headers = headers, rows = rows, action = actionHeader, view = UI.view, subs = subTexts }
+    UI.subs = subTexts
     for i = 1, MAX_COLS do
         local h = list:CreateFontString(nil, "OVERLAY", W.TITLE_FONT)
         h.measureFont = W.TITLE_FONT
         h:SetHeight(ROW_H)
         h:SetWordWrap(true)   -- (a long title takes two lines)
         headers[i] = h
+        -- A title's second line (view.subs: the range's "low - avg - high"), grey, under it.
+        local s = list:CreateFontString(nil, "OVERLAY", W.SUB_FONT)
+        s.measureFont = W.SUB_FONT
+        s:SetHeight(W.SUB_H)
+        s:SetWordWrap(false)
+        s:SetPoint("TOPLEFT", h, "TOPLEFT", 0, -(ROW_H - 5))
+        s:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, -(ROW_H - 5))
+        s:Hide()
+        subTexts[i] = s
         -- An invisible area over the title, for its help text.
         local area = CreateFrame("Frame", nil, list)
         area:SetAllPoints(h)

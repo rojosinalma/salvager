@@ -630,7 +630,9 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         local win = _G.SalvagerFrame
         for _, t in ipairs(tabsOf(win, "tab")) do if t.text == "Scan" then t:Click() end end
         local h = ns.UI.headers[5]
-        assert.is_truthy(h.text:find("Profit: low - avg - high", 1, true))
+        assert.is_truthy(h.text:find("^Profit"))
+        assert.are.equal("low - avg - high", ns.UI.subs[5].text)   -- the range's parts on a second line (SDD 153)
+        assert.is_false(wow.isCut(ns.UI.subs[5]))
         local n = 0
         for _, row in ipairs(ns.UI.rows) do
             local cell = row.cells[5]

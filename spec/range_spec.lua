@@ -188,7 +188,8 @@ describe("The range in the Gear list, the inferred buy limit and the highlight (
 
     it("shows one profit cell: pessimistic - average - optimistic, a ? on an unproven optimistic, sorted by the average",
         function()
-        assert.are.equal("Profit: low - avg - high", ns.UI.headers[5]:GetText():gsub(" |T.*$", ""))
+        assert.are.equal("Profit", ns.UI.headers[5]:GetText():gsub(" |T.*$", ""))
+        assert.are.equal("low - avg - high", ns.UI.subs[5]:GetText())
         local d = deal(701)
         local r = rowOf(LEGS)
         local cell = r.item.cells[5]
