@@ -177,7 +177,8 @@ describe("Competition in a simulated client", function()
         assert.are.equal(lost.total, lost.cancel + lost.repost + lost.price)
         -- The report says the same.
         ns.Reports.Show()
-        ns.Reports.tabs.competition:Click()
+        ns.Reports.tabs.materials:Click()
+        ns.Reports.salesTabs.competition:Click()
         local text = {}
         for _, r in ipairs(ns.Reports.CompetitionSummaryRows()) do text[#text + 1] = table.concat(r.cells, " | ") end
         text = table.concat(text, "\n")

@@ -377,7 +377,7 @@ flipping is out of scope for now.
 71. **A click that cannot run now runs by itself** (`ns.Defer`): a gear scan clicked during a material scan,
     a material scan during a gear scan or an undercut check, and an undercut check during a material scan
     start when the other is done (dropped if the auction house closes). The chat says when it starts.
-72. **Gold view** (Reports window, 79; rewritten 0.3.123: the user found the old one very hard to understand; 0.3.126:
+72. **Gold view** (Reports window, 79; subtabs, order and names since 0.4.22: 152b, c; rewritten 0.3.123: the user found the old one very hard to understand; 0.3.126:
     the Sessions subtab became a choice of the period, the user, 2026-11-26): two subtabs on the subtab row, kept with
     the window (`goldTab`; a saved "sessions" falls back to Statement). "Statement" first (97). "All gold changes":
     every change of gold in the period picked, newest first (What, Time, Change, Kind, Gold after). A session is picked
@@ -452,7 +452,7 @@ flipping is out of scope for now.
     ForeverForge hides that one on purpose. Facts read from ForeverForge Auction (no code taken): its
     "ForeverForge AH" button hangs below the game's window, bottom right, and can be dragged (kept in its own
     saved data), so its overlaps can be fixed by dragging it, with no patch.
-79. **Reports window** (`ReportsWindow.lua`, the main window's Reports button, `/salv reports`): one period for all
+79. **Reports window** (tabs since 0.4.22: 152a; `ReportsWindow.lua`, the main window's Reports button, `/salv reports`): one period for all
     views, remembered (`range`), picked in the "Period" filter (0.3.126, UI.md Controls 1-5: it left the tab row, where it
     read "Time", for the filter row of every view): This session (0.3.123, 97), each past session of this character
     ("11-26 18:49, 1 h 10 min", newest first, the newest 15 (`Reports.MENU_SESSIONS`); older ones are picked from the
@@ -696,7 +696,7 @@ flipping is out of scope for now.
     - g. Words and colors: no trading jargon in the statement; every line has its help on hover (`row.tip` of
        `Widgets.List`) and reads without it. Green or red only for real gold (Trading profit, Total, Gold not from
        trading, Change in gold and mail, each change of gold); the stock's change is green or red too (0.3.133; it was grey as it rests on today's prices).
-    - h. Layout (0.3.126, the user: "align the table to the right like a regular statement"; UI.md Statements, from
+    - h. (No heading rows since 0.4.22, 152c.) Layout (0.3.126, the user: "align the table to the right like a regular statement"; UI.md Statements, from
        established practice): a two-line heading, what it is and for whom ("Gold statement of <character>"), then the
        period ("This session: 11-26 18:49 to now (1 h 10 min)", a past session, a range, or "All time: every record
        kept"). The label column takes the free width and the amount column ends at the table's right edge
@@ -1060,7 +1060,7 @@ flipping is out of scope for now.
        units to the chain's competitors. Each record is split evenly over its names (Unknown seller gets its share).
        Not counted: units not sold (they are "at stake"), cancels and price moves with no undercut seen, sales known
        only from mail, posts not made through Salvager. Shown red with "-" (UI.md Tables 7).
-    - f. Reports, fourth tab "Competition", over the Period filter, with a Material filter (All, then each material
+    - f. (Since 0.4.22 the Sales tab's Competition subtab, no title rows: 152a, d.) Reports, fourth tab "Competition", over the Period filter, with a Material filter (All, then each material
        seen undercut) in the place of the Gear filters: a statement (Undercuts: seen, competitors, material most
        undercut; Profit lost to competitors: cancel fees and deposits, deposits of the reposts, lower sale prices, the
        total; At stake now: undercut auctions (units × gap to the cheapest line of the last search) and reposted units
@@ -2985,3 +2985,46 @@ kind from all bands (118).
     - e. At mouse: `ANCHOR_CURSOR_RIGHT`, 16 px right of the cursor, following it.
     - f. Options, Windows tab, heading "Tooltips": "Tooltips show", a one-choice dropdown (Window edge, Free
        floating, At mouse) with its help; "Set place" (a red button, an action) only while Free floating is picked.
+152. **Reports of 2026-11-29, round 2: tabs Purchases and Sales, Sessions a subtab, the statement reordered, the
+    main window's Scan tab** (0.4.22, branch reports2, the user's requests of 2026-11-29).
+    - a. Reports tabs: Gold, Purchases (was Gear), Sales (was Materials), Accuracy, Odds. The keys stay ("gear",
+       "materials"): the saved tab, the column sets, the searches, the scrolls and the pop-outs' names
+       (`SalvagerReportsGearPopOut`, `SalvagerReportsMaterialsPopOut`) are those of before. Competition is no tab:
+       it is the Sales tab's second subtab (`Reports.salesTab` "materials" | "competition", saved as `salesTab`);
+       the first is "Materials" (the materials' table of before). A saved view "competition" (and
+       `Reports.ShowView("competition")`) opens Sales, Competition; its search keeps its key "competition". Its
+       pop-out is gone with the tab (a saved one is not opened: `PopOuts.Restore` reads the tabs there are). The
+       window's least height adds the Sales subtab row under the Competition view's three tables (SDD 113).
+    - b. Gold subtabs: Statement, Sessions, All (was "All gold changes", key "changes"). Sessions left the statement
+       (it was its last section for a period longer than a session): a table of its own (`Reports.SessionRows`,
+       `COLUMNS.sessions`: Session | Trading profit | Total), the sessions of the period newest first, its totals
+       first (pinned, UI.md Tables 13); a click on a session picks it as the period and shows its Statement (the
+       row's `showsView`: the scenario's "a click never reorders" walk skips such a row). No search (a session is a
+       time). A saved `goldTab` "sessions" opens it (before 0.4.22 it fell back to Statement, 72).
+    - c. The Statement has no title rows (the user: no "Gold statement of <char>" line and no period line under it):
+       who and which time (with the clock, UI.md Data 3) are the last line of the first heading's hover
+       (`Reports.SpanText`). Its sections in order: Trading profit; Explained by the records (moved up from the
+       check; only with gold recorded in the period); Other sources (was "Gold not from trading"); Total (was
+       "Total: how much richer you are", the same sum: trading profit, sold while away, the stock's change; other
+       sources are not in it); then Check against your gold, Not explained, Books check. Each section's total stays
+       in its heading, its first row (UI.md Statements 3). Every help names the new names ("The total of the Other
+       sources section below").
+    - d. The Competition summary has no title rows either ("Undercuts of your auctions..." and its period line): the
+       period, the character and the material picked are on the Undercuts heading's hover.
+    - e. Why Purchases (Gear) was not sized to fit: every other Reports tab is as wide as its table (the sim:
+       tight=table), Purchases was as wide as its filter row (Search, Period, Gear, Quality, Bands, Salvager: 791 px
+       in the sim, 840 in the stand-in), wider than both its tables, so the first column (Band, Gear) took 100-200 px
+       of room no text needs. Its four filters of the gear now stand on a second filter row under Search and Period
+       (`bars.gearFilters`, UI.md Layout 6: a full filter row wraps to a second one): Bands 840 -> 794 px, History
+       840 -> 646, empty 840 -> 703 / 508 (stand-in numbers; the ratchet keeps them).
+    - f. The Odds' Disenchants fact (cards and headings): "Disenchants t/a/b": all of them, without the Arcane
+       Salvager, with it (the last in the Salvager's light blue). The split is recorded: each disenchant has
+       `salvager` true when the Salvager's bonus was on (`Ledger.Report` passes without / with); t = a + b. Its
+       help says the three numbers (`Odds.HELP.disenchants`).
+    - g. The main window's Gear tab is "Scan" (tab, its tooltip, its "?" title, the pop-outs' list; its key stays
+       "deals"; it never pops out: "Scan is the main window's own tab: it stays here."). The Gear column, the Scan
+       once button "Gear" and the word gear for what you buy stay. Help texts of other windows that say "the Gear
+       tab" are left to a later sweep (they share lines with column titles another stream changes).
+    - h. Specs: `spec/reports2_spec.lua`; the gates walk the new tabs and subtabs; the ratchet dropped the old views'
+       keys (reports/Gear, reports/Materials, reports/Competition, Gold/All gold changes, main/Gear, the Competition
+       pop-out) and took the Sales pop-out's first view as its saved subtab (Competition, wider).

@@ -101,9 +101,10 @@ describe("Times in a simulated client", function()
         assert.are.equal("23:13", ns.Clock(T))
         assert.are.equal("server time", ns.TimesName())
         assert.is_truthy(ns.TimesNote():find("UTC+1", 1, true))
-        -- The statements' period line and the help on time titles say which clock.
+        -- The statement's period (on its first heading's hover, SDD 152) and the help on time titles say which clock.
         ns.Reports.range = "24h"
-        assert.is_truthy(ns.Reports.StatementRows()[2].cells[1]:find("times in server time", 1, true))
+        local tip = ns.Reports.StatementRows()[1].tip
+        assert.is_truthy(tip[#tip]:find("times in server time", 1, true))
         local help = ns.TimeHelp("Bought", "When you bought it.")
         assert.is_truthy(help[2]():find("Times in server time", 1, true))
         -- The log writes its lines on that clock.

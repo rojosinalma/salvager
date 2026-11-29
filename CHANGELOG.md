@@ -1,5 +1,25 @@
 # Changelog
 
+## Salvager 0.4.22
+
+A /reload is enough for this update.
+
+### Reports
+- The tabs are Gold, Purchases (was Gear), Sales (was Materials), Accuracy and Odds. Competition is now a subtab of
+  Sales, next to Materials. The tab you had open is the one you get.
+- Gold has three subtabs: Statement, Sessions and All (was "All gold changes"). Sessions is its own table now: each
+  session of the period with its trading profit and Total, the totals first. Click a session to see its statement.
+- The Statement starts right away with Trading profit, then Explained by the records, Other sources (was "Gold not
+  from trading") and Total (was "Total: how much richer you are"), then the check against your gold. The character
+  and the period are on the hover of Trading profit.
+- Competition starts with its first section too: the "Undercuts of your auctions" line is gone.
+- Purchases fits its tables: its Gear, Quality, Bands and Salvager filters moved to a second row, so the window is
+  no longer wider than the table.
+- Odds: Disenchants shows three numbers, all of them / without the Arcane Salvager / with it.
+
+### Main window
+- The Gear tab is now called Scan.
+
 ## Salvager 0.4.21
 
 A /reload is enough for this update.

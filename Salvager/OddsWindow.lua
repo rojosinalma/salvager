@@ -241,8 +241,10 @@ local RESULTS_HELP = { "Results",
         .. "disenchant count two).",
     "As the Salvager filter says (both while \"Show with and without the Salvager\" is on).",
     "Hover a material's row: its own count." }
-local DISENCHANTS_HELP = { "Disenchants without / with the Arcane Salvager",
-    "How many of your disenchants are in this band: without the Salvager, then with it (light blue).",
+local DISENCHANTS_HELP = { "Disenchants: total / without / with the Arcane Salvager",
+    "How many of your disenchants are in this band, three numbers: all of them, then those without the Salvager's "
+        .. "bonus, then those with it (light blue). The first is the sum of the other two.",
+    "With the Salvager: the disenchant had the Arcane Salvager's bonus, as recorded with each disenchant.",
     "As the Salvager filter says (both while \"Show with and without the Salvager\" is on)." }
 local WEIGHT_HELP = { "Weighted results",
     "The weight of your disenchants of this band that the rates, the range and Loss chance rest on (with or without the "
@@ -252,24 +254,26 @@ local WEIGHT_HELP = { "Weighted results",
     "\"(few)\" under " .. Model.FEW_RESULTS .. ": too few, the game's table weighs more, and your rates show grey with *." }
 local HEADING_HELP = { "All the bands under this heading",
     "Results: how many results the disenchants of these bands gave (one per material a disenchant gave).",
-    "Disenchants without / with the Arcane Salvager: the disenchants of these bands without it, then with it (light "
-        .. "blue).",
+    "Disenchants total / without / with the Arcane Salvager: all the disenchants of these bands, then those without "
+        .. "it, then those with it (light blue).",
     "As the Salvager filter says. Click the heading: open or close it." }
 local LABEL = "|cffc0c0c0"   -- (the facts' labels on the gold title band: see Odds.ResultsText)
 local DOT = LABEL .. "· |r"
 Odds.HELP = { results = RESULTS_HELP, disenchants = DISENCHANTS_HELP, weighted = WEIGHT_HELP, heading = HEADING_HELP }
 
---- The facts' texts (a band's card and each heading, UI.md Words 2): "Results N", "Disenchants a, with b" (a without
---- the Salvager, "with b" with it in its light blue), "Weighted W" with "(few)" under the floor. They stand on the gold title band: the
---- labels in a light grey and the values white, for a contrast of 4.5:1 there (UI.md Controls 12); a count has no
---- color of gain or loss (Tables 7: those are for signed numbers), the word "(few)" says it.
+--- The facts' texts (a band's card and each heading, UI.md Words 2): "Results N", "Disenchants t/a/b" (t all of them,
+--- a without the Salvager, b with it in its light blue; SDD 152), "Weighted W" with "(few)" under the floor. They
+--- stand on the gold title band: the labels in a light grey and the values white, for a contrast of 4.5:1 there
+--- (UI.md Controls 12); a count has no color of gain or loss (Tables 7: those are for signed numbers), the word
+--- "(few)" says it.
 Odds.LABEL = LABEL
 local function factLabel(t) return LABEL .. t .. "|r" end
 local function value(t) return "|cffffffff" .. t .. "|r" end   -- (a colour of its own: SDD 132h)
 function Odds.ResultsText(n) return factLabel("Results") .. " " .. value(tostring(n or 0)) end
 function Odds.DisenchantsText(a, b)
-    return factLabel("Disenchants") .. " " .. value(tostring(a or 0)) .. factLabel(", ") .. SALV .. "with " .. tostring(b or 0)
-        .. "|r"
+    a, b = a or 0, b or 0
+    return factLabel("Disenchants") .. " " .. value(tostring(a + b)) .. factLabel("/") .. value(tostring(a))
+        .. factLabel("/") .. SALV .. tostring(b) .. "|r"
 end
 function Odds.WeightedText(o)
     local w = ns.WeightText(o and o.n or 0)
@@ -336,7 +340,7 @@ function Odds.Cards()
     local bands = Odds.Bands()
     local byKey = {}
     for _, band in ipairs(bands) do byKey[Ledger.BandKey(band.quality, band.classID, band.band)] = band end
-    -- Each heading (gear type, quality) sums up the bands under it: Results, Disenchants without / with.
+    -- Each heading (gear type, quality) sums up the bands under it: Results, Disenchants total / without / with.
     local function head(of, label)
         local res, a, b = 0, 0, 0
         for _, band in ipairs(of) do res, a, b = res + band.results, a + band.dWithout, b + band.dWith end

@@ -1651,7 +1651,7 @@ local function build(host)
     -- Materials view's filter row, the gold in the footer.
     P.tabBar = W.Bar(f, "tabs"):Place(TABS_TOP)
     UI.tabBar = P.tabBar
-    for _, t in ipairs({ { "deals", "Gear" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } }) do
+    for _, t in ipairs({ { "deals", "Scan" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } }) do
         local b = W.Tab(P.tabBar, t[2], own(function()
             scrollOf()[UI.view] = UI.offset   -- (kept for the way back)
             UI.view = t[1]
@@ -1661,7 +1661,7 @@ local function build(host)
         tabs[t[1]] = b
         P.tabBar:Add(b, 90)
     end
-    W.Tooltip(tabs.deals, "Gear", "The gear on the auction house that costs no more than its buy limit, best profit "
+    W.Tooltip(tabs.deals, "Scan", "The gear on the auction house that costs no more than its buy limit, best profit "
         .. "first, with the scan settings. Click a row for its Gear details.")
     W.Tooltip(tabs.materials, "Materials", "Prices, stock and break-even of the disenchanting materials.")
     -- (A pop-out has no tabs: its view starts right under the title bar.)
@@ -1723,7 +1723,7 @@ local function build(host)
     if list.SetClipsChildren then list:SetClipsChildren(true) end
     -- What the list's columns and marks mean: the first thing on the row of column titles.
     helpButton = W.HelpButton(list, own(function()
-        return UI.view == "materials" and "Materials" or (UI.view == "salvager" and "Arcane Salvager") or "Gear"
+        return UI.view == "materials" and "Materials" or (UI.view == "salvager" and "Arcane Salvager") or "Scan"
     end), own(helpLines), { left = true })
     helpButton:SetSize(20, 20)
 
@@ -2070,14 +2070,15 @@ local function ensure()
     end
 end
 
--- Every tab but Gear pops out into a window of its own (SDD 138): Arcane Salvager into an instance of this window,
--- Materials into the Materials window (MaterialsWindow.lua; its name and place from before). Gear is the main window's
--- own tab (the user, 2026-11-29): its pop-out icon is off with the reason (UI.md Actions 3; the icon keeps its place).
-UI.GEAR_STAYS = "Gear is the main window's own tab: it stays here."
+-- Every tab but Scan (key "deals", "Gear" before 0.4.22) pops out into a window of its own (SDD 138): Arcane Salvager
+-- into an instance of this window, Materials into the Materials window (MaterialsWindow.lua; its name and place from
+-- before). Scan is the main window's own tab (the user, 2026-11-29): its pop-out icon is off with the reason (UI.md
+-- Actions 3; the icon keeps its place).
+UI.GEAR_STAYS = "Scan is the main window's own tab: it stays here."
 UI.pops = W.PopOuts({ name = "", key = "main", keys = { materials = "materials" },
     globals = { materials = "SalvagerMaterialsFrame", salvager = "SalvagerSalvagerPopOut" },
     fixed = { deals = UI.GEAR_STAYS },
-    tabs = { { "deals", "Gear" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } },
+    tabs = { { "deals", "Scan" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } },
     build = function(h)
         if h.tab == "materials" then return ns.Materials.Build(h) end
         return inst.New({ tab = h.tab }, function() build(h) end).f

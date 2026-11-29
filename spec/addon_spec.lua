@@ -282,13 +282,13 @@ describe("Salvager in a simulated client", function()
         assert.is_true(card.pair)
         assert.are.equal(3, #card.rows)                            -- dust, essence, shard
         assert.are.equal(11083, card.rows[1].itemID)
-        -- Its facts: Results first, Disenchants without / with the Salvager (with in light blue), Weighted (results by
-        -- age, SDD 118: "(few)" under the floor) and Loss chance, each with its help; the "?" has the rest. The labels
-        -- light grey on the gold band (contrast 4.5:1, 0.4.8), no red or green on a count.
+        -- Its facts: Results first, Disenchants total / without / with the Salvager (with in light blue, SDD 152),
+        -- Weighted (results by age, SDD 118: "(few)" under the floor) and Loss chance, each with its help; the "?" has
+        -- the rest. The labels light grey on the gold band (contrast 4.5:1, 0.4.8), no red or green on a count.
         assert.are.equal(4, #card.facts)
         assert.are.equal(1, card.facts[1][1]:find("|cffc0c0c0Results|r |cffffffff1|r", 1, true))   -- (the dust)
-        assert.is_truthy(card.facts[2][1]:find("Disenchants|r |cffffffff0|r|cffc0c0c0, |r"
-            .. ns.SALVAGER_COLOR .. "with 1|r", 1, true))
+        assert.is_truthy(card.facts[2][1]:find("Disenchants|r |cffffffff1|r|cffc0c0c0/|r|cffffffff0|r|cffc0c0c0/|r"
+            .. ns.SALVAGER_COLOR .. "1|r", 1, true))
         assert.is_truthy(card.facts[3][1]:find("Weighted|r |cffffffff", 1, true))
         assert.is_nil(card.facts[3][1]:find("|cffff4040", 1, true))
         assert.is_truthy(card.facts[3][1]:find("(few)", 1, true))
@@ -2922,8 +2922,8 @@ describe("Sessions and the statement in a simulated client", function()
         for _, r in ipairs(rows) do
             local plain = r.cells[1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
             -- A section: its heading holds its total (the user, 2026-11-29), bold, opening and closing.
-            if (r.indent or 0) == 0 and (plain == "Trading profit" or plain == "Gold not from trading"
-                or plain == "Total: how much richer you are" or plain == "Check against your gold: change in gold and mail"
+            if (r.indent or 0) == 0 and (plain == "Trading profit" or plain == "Other sources"
+                or plain == "Total" or plain == "Check against your gold: change in gold and mail"
                 or plain == "Explained by the records" or plain == "Not explained: none") then
                 assert.is_true(r.group, plain)
                 assert.is_true(r.bold, plain)                            -- totals are bold
@@ -2953,10 +2953,18 @@ describe("Sessions and the statement in a simulated client", function()
             end
             if r.cells[1] ~= "" and not r.cells[1]:find("^|cff808080") then assert.is_table(r.tip, r.cells[1]) end
         end
-        for _, want in ipairs({ "Trading profit", "Gold not from trading", "Total: how much richer you are",
+        for _, want in ipairs({ "Trading profit", "Other sources", "Total",
             "Check against your gold: change in gold and mail", "Explained by the records", "Not explained: none" }) do
             assert.is_true(seen[want], want)
         end
+        -- The order (SDD 152, the user 2026-11-29): Trading profit, Explained by the records, Other sources, Total,
+        -- then the check; no title rows: the first row is the Trading profit's heading.
+        local order = {}
+        for _, r in ipairs(rows) do
+            if r.group then order[#order + 1] = (r.cells[1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+        end
+        assert.are.same({ "Trading profit", "Explained by the records", "Other sources", "Total",
+            "Check against your gold: change in gold and mail", "Not explained: none" }, { unpack(order, 1, 6) })
         -- A heading closes: its lines go, its total stays.
         local n, head = #rows, nil
         for _, r in ipairs(rows) do if r.group and r.cells[1]:find("Trading profit", 1, true) then head = r end end
@@ -2965,9 +2973,11 @@ describe("Sessions and the statement in a simulated client", function()
         assert.are.equal(n - 4, #closed)
         assert.is_nil(labels(closed):find("Cost of what you sold", 1, true))
         head.onClick()
-        -- The heading says what it is, for which character and which time.
-        assert.are.equal("Gold statement of Tester-Realm", rows[1].cells[1])
-        assert.is_truthy(rows[2].cells[1]:find("This session: %d%d%d%d%-%d%d%-%d%d %d%d:%d%d to now %(%d+ min%)"), rows[2].cells[1])
+        -- No title rows (the user, 2026-11-29): for whom and which time is on the first heading's hover.
+        assert.are.equal("|cffffd100Trading profit|r", rows[1].cells[1])
+        local span = rows[1].tip[#rows[1].tip]
+        assert.is_truthy(span:find("^Tester%-Realm, This session: %d%d%d%d%-%d%d%-%d%d %d%d:%d%d to now %(%d+ min%)"), span)
+        assert.is_nil(labels(rows):find("Gold statement", 1, true))
         -- A statement: the amount column as wide as its widest text (the stand-in measures 6 px a character) and
         -- flush with the table's right edge; the label column takes the rest.
         local real = ns.Widgets.TextWidth
@@ -3050,8 +3060,10 @@ describe("Sessions and the statement in a simulated client", function()
         ns.Reports.view, ns.Reports.range, ns.Reports.goldTab = "gold", "session", "statement"
         ns.Reports.Refresh()
         assert.is_truthy(labels(ns.Reports.StatementRows()):find("Sold while you were away", 1, true))
-        -- No Sessions subtab: the Gold view has Statement and All gold changes; a session is a choice of the period.
-        for _, fr in ipairs(env.frames) do assert.are_not.equal("Sessions", rawget(fr, "text")) end
+        -- The Gold view's subtabs (SDD 152): Statement, Sessions, All; a session is a choice of the period too.
+        local texts = {}
+        for _, b in ipairs(ns.Reports.bars.gold.items) do texts[#texts + 1] = b:GetText() end
+        assert.are.same({ "Statement", "Sessions", "All" }, texts)
         local name = ns.Reports.SessionName(ns.db.sessions.list[1])
         assert.is_truthy(name:match("^%d%d%d%d%-%d%d%-%d%d %d%d:%d%d, %d+ min$"), name)
         local keys = {}
@@ -3059,48 +3071,66 @@ describe("Sessions and the statement in a simulated client", function()
         assert.are.same({ "session", "s:1700000000", "24h", "7d", "30d", "all" }, keys)
         assert.are.same({ "all", "All time" }, ns.Reports.PeriodOptions()[6])
         assert.are.equal(name, ns.Reports.PeriodOptions()[2][2])
-        -- All time: the statement of every record, then one line per session with its total; a click shows it.
+        -- All time: the statement of every record (no list of sessions in it); the Sessions subtab: the totals
+        -- first, then one row per session, newest first, with its trading profit and Total; a click shows its
+        -- statement.
         ns.Reports.range = "all"
         ns.Reports.Refresh()
         local rows = ns.Reports.StatementRows()
-        assert.is_truthy(rows[2].cells[1]:find("All time: every record kept", 1, true))
-        local at
-        for i, r in ipairs(rows) do
-            if r.cells[1] == "|cffffd100Sessions: how much richer each one made you|r" then at = i end
-        end
-        assert.is_number(at)
-        assert.is_truthy(rows[at + 1].cells[1]:find("(now)", 1, true))
-        assert.are.equal(name, rows[at + 2].cells[1])
-        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(ns.db.sessions.list[1].sum.total) .. "|r", rows[at + 2].cells[2])
-        assert.is_truthy(table.concat(rows[at + 2].tip, " "):find("Trading profit: |cff40ff40+" .. ns.MoneyColumn(807), 1,
+        assert.is_truthy(rows[1].tip[#rows[1].tip]:find("All time: every record kept", 1, true))
+        assert.is_nil(labels(rows):find("Sessions", 1, true))
+        ns.Reports.goldTab = "sessions"
+        ns.Reports.Refresh()
+        rows = ns.Reports.SessionRows()
+        assert.are.equal(3, #rows)
+        assert.is_true(rows[1].pinned and rows[1].bold)
+        assert.are.equal("under", rows[1].rule)
+        assert.are.equal("Total", rows[1].cells[1])
+        assert.are.equal(ns.Reports.COLUMNS.sessions, rawget(ns.Reports.list, "columns"))
+        assert.is_truthy(rows[2].cells[1]:find("(now)", 1, true))
+        assert.are.equal(name, rows[3].cells[1])
+        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(807) .. "|r", rows[3].cells[2])
+        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(ns.db.sessions.list[1].sum.total) .. "|r", rows[3].cells[3])
+        assert.is_truthy(table.concat(rows[3].tip, " "):find("Trading profit: |cff40ff40+" .. ns.MoneyColumn(807), 1,
             true))
-        rows[at + 2].onClick()
+        rows[3].onClick()
         assert.are.equal("s:1700000000", ns.Reports.range)
+        assert.are.equal("statement", ns.Reports.goldTab)                   -- its statement
         assert.are.equal("s:1700000000", ns.db.windows.reports.range)       -- remembered with the window
         local from, _, to = ns.Reports.From()
         assert.are.same({ 1700000000, stop }, { from, to })
         rows = ns.Reports.StatementRows()
-        assert.is_truthy(rows[2].cells[1]:find("Session " .. name, 1, true))
-        assert.is_nil(labels(rows):find("Sessions:", 1, true))              -- one session: no list of sessions
+        assert.is_truthy(rows[1].tip[#rows[1].tip]:find("Session " .. name, 1, true))
         -- The rows from the top: tabs, the Gold subtabs, the filter row with "Period", then the table.
         local bars = ns.Reports.bars
         assert.are.equal("filterrow", bars.filters.uiKind)
         assert.are.equal(86, bars.filters.top)                            -- under the tabs (24-54) and the subtabs
         assert.are.equal(58, bars.gold.top)
         assert.are.equal(-116, ns.Reports.list.points[1][5])
-        ns.Reports.view = "materials"
+        ns.Reports.view = "accuracy"
         ns.Reports.Refresh()
         assert.are.equal(58, bars.filters.top)                            -- no subtabs: right under the tabs
         assert.is_false(bars.gold:IsShown())
         assert.is_false(bars.gear:IsShown())
+        assert.is_false(bars.sales:IsShown())
         assert.are.equal(-88, ns.Reports.list.points[1][5])
-        -- Gear: its subtabs Bands and History, then the filter row (Period, then the gear's filters).
+        -- Sales: its subtabs Materials and Competition, then the filter row.
+        ns.Reports.view = "materials"
+        ns.Reports.Refresh()
+        assert.is_true(bars.sales:IsShown())
+        assert.are.equal(58, bars.sales.top)
+        assert.are.equal(86, bars.filters.top)
+        assert.are.equal(-116, ns.Reports.list.points[1][5])
+        -- Purchases: its subtabs Bands and History, the filter row (Search, Period), then a second one with the
+        -- gear's filters (SDD 152).
         ns.Reports.view = "gear"
         ns.Reports.Refresh()
         assert.is_true(bars.gear:IsShown())
         assert.are.equal(58, bars.gear.top)
         assert.are.equal(86, bars.filters.top)
-        assert.are.equal(-116, ns.Reports.list.points[1][5])
+        assert.is_true(bars.gearFilters:IsShown())
+        assert.are.equal(114, bars.gearFilters.top)
+        assert.are.equal(-144, ns.Reports.list.points[1][5])
         ns.Reports.view = "gold"
         for _, tab in ipairs({ "changes", "statement" }) do
             ns.Reports.goldTab = tab
@@ -3343,10 +3373,10 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         assert.are.equal(3, #ns.Scanner.deals)
     end)
 
-    it("names the main window's tabs Gear and Materials, the scans Gear, Materials, Both, and Buy Top", function()
+    it("names the main window's tabs Scan and Materials, the scans Gear, Materials, Both, and Buy Top", function()
         local names = {}
         for _, t in ipairs(ns.UI.tabBar.items) do names[#names + 1] = t:GetText() end
-        assert.are.same({ "Gear", "Materials", "Arcane Salvager" }, names)
+        assert.are.same({ "Scan", "Materials", "Arcane Salvager" }, names)   -- (Gear until 0.4.22, SDD 152)
         assert.are.equal("Gear", ns.UI.headers[1]:GetText())                  -- the first column: the gear
         local b = ns.UI.scanButtons
         assert.are.same({ "Gear", "Materials", "Both" }, { b[1]:GetText(), b[2]:GetText(), b[3]:GetText() })
@@ -3510,14 +3540,14 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         ns.Queue.Clear()
     end)
 
-    it("has the Reports tabs Gold, Gear, Materials, Competition, Odds, Accuracy; Gear has Bands then History; an old Items view "
+    it("has the Reports tabs Gold, Purchases, Sales, Accuracy, Odds; Purchases has Bands then History; an old Items view "
         .. "moves over", function()
         ns.db.windows.reports = { view = "items" }                           -- saved by 0.3.128: the Items tab
         ns.Reports.Show()
         assert.are.same({ "gear", "history" }, { ns.Reports.view, ns.Reports.gearTab })
         local names = {}
         for _, t in ipairs(ns.Reports.bars.tabs.items) do names[#names + 1] = t:GetText() end
-        assert.are.same({ "Gold", "Gear", "Materials", "Competition", "Odds", "Accuracy" }, names)
+        assert.are.same({ "Gold", "Purchases", "Sales", "Accuracy", "Odds" }, names)
         names = {}
         for _, t in ipairs(ns.Reports.bars.gear.items) do names[#names + 1] = t:GetText() end
         assert.are.same({ "Bands", "History" }, names)

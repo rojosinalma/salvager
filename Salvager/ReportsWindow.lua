@@ -1,18 +1,18 @@
 -- Salvager: the Reports window. What the trading made, for a period you pick (this session, a past one, the last
 -- hours or days, or all time):
---   Gold       Statement: the trading profit, the stock change, the total, gold not from trading, the check against
---              your gold, and the sessions of a longer period; All gold changes: every change, newest first
---   Gear       Bands: the profit by gear type, quality and item level band; History: every piece of gear you bought
---              and disenchanted, best first
---   Materials  what each material gave, sold for and cost, and what is left
---   Competition who undercut you, what it cost you and how you answered
---   Odds       per band, the game's disenchant table against your disenchants (OddsWindow.lua; it pops out)
+--   Gold       Statement: the trading profit, what the records explain, other sources, the total, the check against
+--              your gold; Sessions: each session of the period; All: every change of your gold, newest first
+--   Purchases  (key "gear") Bands: the profit by gear type, quality and item level band; History: every piece of gear
+--              you bought and disenchanted, best first
+--   Sales      (key "materials") Materials: what each material gave, sold for and cost, and what is left;
+--              Competition: who undercut you, what it cost you and how you answered
 --   Accuracy   per item level band, the values when bought against what the disenchants really made (SDD 147)
+--   Odds       per band, the game's disenchant table against your disenchants (OddsWindow.lua; it pops out)
 local _, ns = ...
 
 local Ledger, W = ns.Ledger, ns.Widgets
 
-local Reports = { view = "gold", range = "24h", goldTab = "statement", gearTab = "bands",
+local Reports = { view = "gold", range = "24h", goldTab = "statement", gearTab = "bands", salesTab = "materials",
     -- The Gear view's filters (kept in the window's saved data).
     filter = { classes = { [4] = true, [2] = true }, qualities = { [2] = true, [3] = true, [4] = true }, bandsOff = {},
         salvager = "all" } }
@@ -30,15 +30,16 @@ local RANGES = {
     { "all", "All time", nil },
 }
 Reports.MENU_SESSIONS = 15   -- past sessions in the Period menu (older ones: the Sessions part of All time)
-local ORDER = { "gold", "gear", "materials", "competition", "odds", "accuracy" }
-local TITLES = { gold = "Gold", gear = "Gear", materials = "Materials", competition = "Competition", odds = "Odds",
-    accuracy = "Accuracy" }
+-- The tabs (SDD 152, the user 2026-11-29): Gold, Purchases, Sales, Accuracy, Odds. The keys stay those of before
+-- (the saved tab, the pop-outs' names and places): "gear" is Purchases, "materials" Sales.
+local ORDER = { "gold", "gear", "materials", "accuracy", "odds" }
+local TITLES = { gold = "Gold", gear = "Purchases", materials = "Sales", odds = "Odds", accuracy = "Accuracy" }
 local HELP = {
-    gold = "What the trading made and how much richer you are, checked against your gold; every change of your gold.",
+    gold = "What the trading made, what the records explain, other sources and the total, checked against your gold; "
+        .. "each session; every change of your gold.",
     gear = "What the gear you bought and disenchanted made: by band, and piece by piece.",
-    materials = "Each material: how many you got and sold, what they sold for and cost, and what is left.",
-    competition = "Who undercut your auctions in this period, what it cost you, and how you answered: per competitor "
-        .. "and per material. The Ledger's Sales, Competition subtab is the live list.",
+    materials = "Each material: how many you got and sold, what they sold for and cost, and what is left; who "
+        .. "undercut your auctions, what it cost you and how you answered.",
     odds = "Every item level band of every quality and gear type: how often each material comes and how many, by the "
         .. "game's table, against your own disenchants (with and without the Arcane Salvager), and the chance to lose "
         .. "at the buy limit. All your disenchants count: the period does not apply. Point at a column title for more.",
@@ -46,8 +47,9 @@ local HELP = {
         .. "disenchant value, loss and profit expected when you bought, against what the disenchants really made, each "
         .. "averaged per piece of gear.",
 }
--- The views before 0.3.129: the Gear tab ("profit") and the Items tab are the Gear view's two subtabs now.
-local OLD_VIEW = { profit = { "gear", "bands" }, items = { "gear", "history" } }
+-- The views before 0.3.129: the Gear tab ("profit") and the Items tab are the Gear view's two subtabs now. Before
+-- 0.4.22 Competition was a tab: it is the Sales tab's second subtab now.
+local OLD_VIEW = { profit = { "gear", "bands" }, items = { "gear", "history" }, competition = { "materials", "competition" } }
 
 -- Money in a column: every coin under the largest one with two digits, so the coins line up (UI.md Tables 9).
 local function money(c) return c and ns.MoneyColumn(c) or "-" end
@@ -134,6 +136,13 @@ local COLUMNS = {
         { "Kind", 140, "LEFT", help = { "Kind", "What the change was: told by what the addon did (a purchase, a "
             .. "deposit, a mail taken), else by the window open then (vendor, mailbox, trade)." } },
         { "Gold after", 90, "RIGHT" } },
+    -- The Sessions subtab (SDD 152): one row per session.
+    sessions = { { "Session", 200, help = ns.TimeHelp("Session", "Its start and its length, from login to logout. "
+            .. "Click one: its statement.") },
+        { "Trading profit", 90, "RIGHT", help = { "Trading profit", "What the session's sales brought, minus what "
+            .. "the things sold cost you, the deposits lost and the cancel fees (the statement's Trading profit)." } },
+        { "Total", 90, "RIGHT", help = { "Total", "How much richer the session made you: its trading profit, plus what "
+            .. "sold while you were away, plus the change in your stock's value (the statement's Total)." } } },
     profit = { { "Band", 190 }, { "Disenchanted", 70, "RIGHT", help = { "Disenchanted", "Disenchants of gear whose "
             .. "price is known. Grey: fewer than 20, too few to trust." } },
         { "With Salvager", 60, "RIGHT", help = { "With Salvager", "How many of them had the Arcane Salvager's bonus." } },
@@ -238,9 +247,14 @@ local COLUMNS = {
 Reports.COLUMNS = COLUMNS   -- (the specs read the titles)
 
 -- The search of each view (UI.md Controls 6), remembered per view: its key is the view and its subtab
--- ("gear.bands"). The Gold statement has none (a statement reads as a whole).
+-- ("gear.bands"; the Sales tab's two keep their keys of before: "materials", "competition"). The Gold statement and
+-- the sessions have none (a statement reads as a whole; a session is a time).
 Reports.search = {}
-local NO_SEARCH = { ["gold.statement"] = true, odds = true, accuracy = true }
+local NO_SEARCH = { ["gold.statement"] = true, ["gold.sessions"] = true, odds = true, accuracy = true }
+
+--- Is the Sales tab's Competition subtab on show?
+local function onCompetition() return Reports.view == "materials" and Reports.salesTab == "competition" end
+Reports.OnCompetition = onCompetition
 
 --- The key of the view shown, for its search: "gold.changes", "gear.bands", "gear.history", "materials",
 --- "competition"; nil where the view has no search.
@@ -248,6 +262,7 @@ function Reports.SearchKey()
     local key = Reports.view
     if key == "gold" then key = "gold." .. Reports.goldTab end
     if key == "gear" then key = "gear." .. Reports.gearTab end
+    if onCompetition() then key = "competition" end
     if NO_SEARCH[key] then return nil end
     return key
 end
@@ -323,29 +338,41 @@ local function sessionsIn(from, to)
     return out
 end
 
---- One line per session of the period: its start and length, and how much richer it made you. A click shows it.
-local function sessionLines(rows, state, from, to)
-    rows[#rows + 1] = GAP_ROW
-    local lines = {}
+--- For whom and for which time a report is: "<character>, <period name>: <from> to <to> (<length>), times in <clock>".
+function Reports.SpanText(from, name, to)
+    local span = from and (when(from) .. " to " .. (to and when(to) or "now") .. " ("
+        .. Reports.Length((to or time()) - from) .. "), times in " .. ns.TimesName()) or "every record kept"
+    return ns.Gold.Char(true) .. ", " .. name .. ": " .. span .. "."
+end
+
+--- The Sessions subtab (SDD 152): one row per session of the period, newest first, with its trading profit and its
+--- Total (how much richer it made you); the totals first (UI.md Tables 13). A click shows its statement.
+function Reports.SessionRows()
+    local from, _, to = Reports.From()
     local list = sessionsIn(from, to)
     if #list == 0 then
-        lines[1] = line(GREY .. "None recorded in this time: a session runs from login to logout.|r", "")
+        return { note("No session recorded in this time: a session runs from login to logout.") }
     end
+    local rows, trading, total = { false }, 0, 0
     for _, s in ipairs(list) do
         local sum = ns.Gold.SessionSums(s)
         local open = not s.stop
         local name = Reports.SessionName(s)
-        lines[#lines + 1] = line(name .. (open and (GREY .. " (now)|r") or ""), real(sum.total), { name,
-            "Trading profit: " .. real(sum.trading), "Total, how much richer you are: " .. real(sum.total),
-            "Click: show its statement." }, { onClick = function()
+        trading, total = trading + sum.trading, total + sum.total
+        rows[#rows + 1] = { cells = { name .. (open and (GREY .. " (now)|r") or ""), real(sum.trading), real(sum.total) },
+            sort = { s.start, sum.trading, sum.total }, showsView = true,
+            tip = { name, "Trading profit: " .. real(sum.trading), "Total: " .. real(sum.total),
+                "Click: show its statement." },
+            onClick = function()
                 Reports.range = open and "session" or ("s:" .. s.start)
+                Reports.goldTab = "statement"
                 Reports.Save()
                 Reports.Refresh()
-            end })
+            end }
     end
-    section(rows, state, "sessions", "Sessions: how much richer each one made you", nil, { "Sessions", "Each "
-        .. "session of this period, from login to logout, newest first, with its Total: how much richer it made you. "
-        .. "Click one to see its statement." }, lines)
+    rows[1] = { rule = "under", bold = true, pinned = true, cells = { "Total", real(trading), real(total) },
+        tip = { "Total", string.format("The %d sessions of this period.", #list) } }
+    return rows
 end
 
 --- The Statement: one table that reads top to bottom, for the period picked. Each section's total is in its
@@ -355,17 +382,11 @@ function Reports.StatementRows()
     local st = ns.Gold.Statement(from or 0, to)
     local state = ns.GroupState("reports.statement")
     local rows, lines = {}
-    -- What it is, for whom, for which time.
-    local span = from and (when(from) .. " to " .. (to and when(to) or "now") .. " ("
-        .. Reports.Length((to or time()) - from) .. "), times in " .. ns.TimesName()) or "every record kept"
-    rows[1] = { cells = { "Gold statement of " .. ns.Gold.Char(true), "" }, bold = true, tip = { "Gold statement",
-        "What your trading made and how much richer you are, for this character, checked against your gold." } }
-    rows[2] = { cells = { GREY .. name .. ": " .. span .. "|r", "" } }
+    -- (No title rows, the user 2026-11-29: for whom and for which time is on the first heading's hover.)
     -- What the trading made.
-    rows[#rows + 1] = GAP_ROW
     section(rows, state, "trading", "Trading profit", real(st.trading), { "Trading profit", "What your sales "
         .. "brought, minus what the things sold cost you: the sales, minus the cost of what you sold, minus the "
-        .. "deposits lost, minus the cancel fees." }, {
+        .. "deposits lost, minus the cancel fees.", Reports.SpanText(from, name, to) }, {
         line("Sales, after the auction house cut", flow(st.sales), { "Sales, after the auction house cut",
             string.format("What your materials sold for in this time, after the auction house cut: %d sales, each "
                 .. "counted when it showed as sold (or when its mail was taken, if the addon did not see it sold).",
@@ -377,7 +398,43 @@ function Reports.StatementRows()
             "The deposits of your auctions that ran out or that you cancelled: the auction house keeps them." }),
         line("Cancel fees", flow(st.cancel), { "Cancel fees", "What cancelling auctions cost on top of "
             .. "the deposit, from the record of your gold." }) })
-    -- How much richer: the trading profit carried down, with what is not this time's trading.
+    -- What the records explain of the change of gold and mail (a part of the check below; with no gold recorded in
+    -- this time, nothing to explain).
+    local c = st.check
+    if c.g0 then
+        rows[#rows + 1] = GAP_ROW
+        local parts = {
+            { "Sales, after the cut", c.sales, "Every sale in this time (also those made while you were away): its money "
+                .. "went into your gold or your mail." },
+            { "Deposits given back with sales", c.back, "The deposit the auction house gave back in the mail of a sale." },
+            { "Gear bought", c.buy, "What you paid for gear, from the record of your gold." },
+            { "Deposits paid", c.deposit, "Deposits paid when you posted, from the record of your gold." },
+            { "Cancel fees", c.cancel, "What cancelling auctions cost, from the record of your gold." },
+            { "Other auction house", c.auction, "Changes of gold at the auction house that the addon did not make (an "
+                .. "other addon's purchase, for example)." },
+            { "Other sources", c.other, "The total of the Other sources section below." },
+        }
+        lines = {}
+        for i, x in ipairs(parts) do
+            if x[2] ~= 0 or i == 1 or i == 3 or i == 7 then
+                lines[#lines + 1] = line(x[1], flow(x[2]), { x[1], x[3] })
+            end
+        end
+        section(rows, state, "explained", "Explained by the records", flow(c.explained), { "Explained by the records",
+            "Each change of gold and mail that has its record: sales, purchases, deposits, fees and other sources. The "
+                .. "sum of the lines under it." }, lines)
+    end
+    -- Other sources: gold not from trading.
+    rows[#rows + 1] = GAP_ROW
+    lines = {}
+    for _, o in ipairs(st.other) do
+        lines[#lines + 1] = line(o.name, flow(o.amount), { o.name, string.format("%d changes of your gold.", o.n) })
+    end
+    if #st.other == 0 then lines[1] = line(GREY .. "None in this time|r", "") end
+    section(rows, state, "other", "Other sources", real(st.otherSum), { "Other sources", "Gold that came or went for "
+        .. "other reasons than trading, by kind, from the record of every change of your gold: the sum of the lines "
+        .. "under it. Not in the Total." }, lines)
+    -- The Total: the trading profit carried down, with what is not this time's trading.
     rows[#rows + 1] = GAP_ROW
     lines = { line("Trading profit, from above", flow(st.trading), { "Trading profit", "The total of the "
         .. "Trading profit section above." }) }
@@ -407,22 +464,11 @@ function Reports.StatementRows()
             "Change in your stock's value", "Not known yet: the addon records what your stock is worth at each login "
                 .. "and logout." })
     end
-    section(rows, state, "richer", "Total: how much richer you are", real(st.total), {
-        "Total: how much richer you are", "Trading profit" .. (st.away.n > 0 and ", plus Sold while you were away" or "")
-            .. ", plus the change in your stock's value." }, lines)
-    -- Gold not from trading.
+    section(rows, state, "richer", "Total", real(st.total), { "Total", "How much richer your trading made you: "
+        .. "Trading profit" .. (st.away.n > 0 and ", plus Sold while you were away" or "")
+        .. ", plus the change in your stock's value. Other sources are not in it." }, lines)
+    -- The check against the gold: what the gold and the mail did, against what the records explain, and the gap.
     rows[#rows + 1] = GAP_ROW
-    lines = {}
-    for _, o in ipairs(st.other) do
-        lines[#lines + 1] = line(o.name, flow(o.amount), { o.name, string.format("%d changes of your gold.", o.n) })
-    end
-    if #st.other == 0 then lines[1] = line(GREY .. "None in this time|r", "") end
-    section(rows, state, "other", "Gold not from trading", real(st.otherSum), { "Gold not from trading", "Gold that "
-        .. "came or went for other reasons than trading, by kind, from the record of every change of your gold: the "
-        .. "sum of the lines under it." }, lines)
-    -- The check against the gold: what the gold and the mail did, what the records explain, and the gap.
-    rows[#rows + 1] = GAP_ROW
-    local c = st.check
     if not c.g0 then
         section(rows, state, "check", "Check against your gold", nil, { "Check against your gold", "Your gold and the "
             .. "money in your mail must change by what the records explain." },
@@ -443,32 +489,11 @@ function Reports.StatementRows()
             "Check against your gold", "Your gold and the money in your mail must change by what the records explain. "
                 .. "This total: gold and mail at the end, minus gold and mail at the start." }, lines)
         rows[#rows + 1] = GAP_ROW
-        local parts = {
-            { "Sales, after the cut", c.sales, "Every sale in this time (also those made while you were away): its money "
-                .. "went into your gold or your mail." },
-            { "Deposits given back with sales", c.back, "The deposit the auction house gave back in the mail of a sale." },
-            { "Gear bought", c.buy, "What you paid for gear, from the record of your gold." },
-            { "Deposits paid", c.deposit, "Deposits paid when you posted, from the record of your gold." },
-            { "Cancel fees", c.cancel, "What cancelling auctions cost, from the record of your gold." },
-            { "Other auction house", c.auction, "Changes of gold at the auction house that the addon did not make (an "
-                .. "other addon's purchase, for example)." },
-            { "Gold not from trading", c.other, "The total of that section above." },
-        }
-        lines = {}
-        for i, x in ipairs(parts) do
-            if x[2] ~= 0 or i == 1 or i == 3 or i == 7 then
-                lines[#lines + 1] = line(x[1], flow(x[2]), { x[1], x[3] })
-            end
-        end
-        section(rows, state, "explained", "Explained by the records", flow(c.explained), { "Explained by the records",
-            "Each change of gold and mail that has its record: sales, purchases, deposits, fees and gold not from "
-                .. "trading. The sum of the lines under it." }, lines)
-        rows[#rows + 1] = GAP_ROW
         lines = {
             line("Change in gold and mail, from above", flow(c.change), { "Change in gold and mail",
                 "The total of the check against your gold." }),
             line("Less explained by the records", flow(-c.explained), { "Explained by the records",
-                "The total of Explained by the records, taken off." }) }
+                "The total of Explained by the records, near the top, taken off." }) }
         if c.ok then
             section(rows, state, "missing", "Not explained: none", GREY .. flow(c.missing) .. "|r", { "Not explained",
                 "Change in gold and mail, minus Explained by the records. Near 0 (1s or less): every change of your "
@@ -508,8 +533,7 @@ function Reports.StatementRows()
             "Books check", BOOKS, "Off: a cost no record explains: the Log says when it was seen first (\"books: off "
                 .. "by\")." }, lines)
     end
-    -- A period longer than a session: one line per session in it.
-    if not (Reports.range == "session" or picked()) then sessionLines(rows, state, from, to) end
+    -- (The sessions of the period are the Sessions subtab's, SDD 152.)
     return rows
 end
 
@@ -581,7 +605,7 @@ function Reports.ProfitRows()
     if p.total.n == 0 then
         if Reports.SearchText() ~= "" then return { note(W.NoMatch(Reports.SearchText())) } end
         return { note("No disenchant of gear with a known price in this time and these filters. Buy from the "
-            .. "main window's Gear tab, then disenchant.") }
+            .. "main window's Scan tab, then disenchant.") }
     end
     local rows = {}
     local bands = {}
@@ -820,20 +844,16 @@ function Reports.CompetitionSummaryRows()
         end
     end
     local stake, undercut, lowered = ns.Competition.AtStake(state, live, time())
-    local span = from and (when(from) .. " to " .. (to and when(to) or "now") .. " (" .. Reports.Length((to or time()) - from)
-        .. "), times in " .. ns.TimesName()) or "every record kept"
+    -- (No title rows, the user 2026-11-29: for whom and for which time is on the first heading's hover.)
     local rows = {}
-    rows[1] = { cells = { "Undercuts of your auctions" .. (id and (", " .. (ns.MaterialName(id) or "")) or ""), "" },
-        bold = true, tip = { "Competition", "Who listed under the price of your auctions, what it cost you and how you "
-            .. "answered. Every material search counts: Check undercuts, the Post window, a material scan." } }
-    rows[2] = { cells = { GREY .. name .. ": " .. span .. "|r", "" } }
     local heads = ns.GroupState("reports.compSummary")
-    rows[#rows + 1] = GAP_ROW
     local named = 0
     for _, g in ipairs(list) do if g.key ~= ns.Competition.UNKNOWN then named = named + 1 end end
     local top = mats[1]
     section(rows, heads, "undercuts", "Undercuts", nil, { "Undercuts", "Price lines of others seen under one of your "
-        .. "auctions: once per line and owner, not again while the line stays the same." }, {
+        .. "auctions: once per line and owner, not again while the line stays the same. Every material search counts: "
+        .. "Check undercuts, the Post window, a material scan.", Reports.SpanText(from, name, to)
+        .. (id and (" Material: " .. (ns.MaterialName(id) or "?") .. ".") or "") }, {
         line("Undercuts seen", tostring(total), { "Undercuts seen", "Every one in this period." }),
         line("Competitors", tostring(named), { "Competitors", "Sellers seen under you, by name (a seller the client "
             .. "gave no name for is left out of the lists below)." }),
@@ -966,21 +986,33 @@ local f, list, filterRow, rangeDrop, oddsView
 local ODDS_TWO_ROWS = true    -- the Odds view's checks on a second filter row (one row needs 1065 of 1050)
 local searchBox, searchParts, periodLabel = nil, {}, nil   -- the filter row's search, and the Period label after it
 local SEARCH_W = 110
-local tabs, filters, goldTabs, gearTabs = {}, {}, {}, {}
+local tabs, filters, goldTabs, gearTabs, salesTabs = {}, {}, {}, {}, {}
 local comp = {}   -- the Competition view: its Material filter (label, help, dropdown), titles and its three tables
 local accCheck    -- the Accuracy view's Salvager check box
+-- (SDD 152: Sessions left the statement for a subtab of its own; "All gold changes" is "All", its key "changes".)
 local GOLD_TABS = {
-    { "statement", "Statement", "What the trading made and how much richer you are, then the check against your gold." },
-    { "changes", "All gold changes", "Every change of your gold, newest first, with its kind." },
+    { "statement", "Statement", "What the trading made, what the records explain, other sources and the Total, then "
+        .. "the check against your gold." },
+    { "sessions", "Sessions", "Each session of the period, from login to logout, newest first, with its trading profit "
+        .. "and its Total: how much richer it made you. Click one: its statement." },
+    { "changes", "All", "Every change of your gold, newest first, with its kind." },
+}
+-- The Sales view's subtabs (SDD 152): Materials first (the main one), then Competition (a tab of its own before).
+local SALES_TABS = {
+    { "materials", "Materials", "Each material: how many you got and sold, what they sold for and cost, and what is "
+        .. "left." },
+    { "competition", "Competition", "Who undercut your auctions in this period, what it cost you, and how you answered: "
+        .. "per competitor and per material. The Ledger's Sales, Competition subtab is the live list." },
 }
 -- The Gear view's subtabs: Bands first (the main one), then History.
 local GEAR_TABS = {
     { "bands", "Bands", "The profit by gear type, quality and item level band. A heading opens and closes." },
     { "history", "History", "Every piece of gear you bought and disenchanted, the best first." },
 }
--- The rows from the top (UI.md Controls 1): the tabs, the subtabs (Gold and Gear), the filter row, the content.
+-- The rows from the top (UI.md Controls 1): the tabs, the subtabs (Gold, Purchases, Sales), the filter row (two on
+-- Purchases), the content.
 local TABS_TOP = 24
-local bars = {}   -- tabs, gold and gear (the views' subtabs), filters
+local bars = {}   -- tabs, gold, gear and sales (the views' subtabs), filters, gearFilters
 
 -- The window and its pop-outs (SDD 138): each an instance of the widgets above (Widgets.Instances). `popTab`: the
 -- tab of the pop-out whose widgets are loaded (nil: the window itself); `ownView`: the window's own tab meanwhile.
@@ -988,12 +1020,12 @@ local popTab, ownView
 local inst = W.Instances(function(t)
     t.f, t.list, t.filterRow, t.rangeDrop, t.oddsView = f, list, filterRow, rangeDrop, oddsView
     t.searchBox, t.searchParts, t.periodLabel, t.tabs, t.filters = searchBox, searchParts, periodLabel, tabs, filters
-    t.goldTabs, t.gearTabs, t.comp, t.accCheck, t.bars = goldTabs, gearTabs, comp, accCheck, bars
+    t.goldTabs, t.gearTabs, t.salesTabs, t.comp, t.accCheck, t.bars = goldTabs, gearTabs, salesTabs, comp, accCheck, bars
     if not t.tab then ownView = Reports.view end
 end, function(t)
     f, list, filterRow, rangeDrop, oddsView = t.f, t.list, t.filterRow, t.rangeDrop, t.oddsView
     searchBox, searchParts, periodLabel, tabs, filters = t.searchBox, t.searchParts, t.periodLabel, t.tabs, t.filters
-    goldTabs, gearTabs, comp, accCheck, bars = t.goldTabs, t.gearTabs, t.comp, t.accCheck, t.bars
+    goldTabs, gearTabs, salesTabs, comp, accCheck, bars = t.goldTabs, t.gearTabs, t.salesTabs, t.comp, t.accCheck, t.bars
     popTab = t.tab
     Reports.view = t.tab or ownView or Reports.view
 end)
@@ -1024,14 +1056,15 @@ end
 --- Keeps the time and the subtabs with the window.
 function Reports.Save()
     local s = saved()
-    s.range, s.goldTab, s.gearTab = Reports.range, Reports.goldTab, Reports.gearTab
+    s.range, s.goldTab, s.gearTab, s.salesTab = Reports.range, Reports.goldTab, Reports.gearTab, Reports.salesTab
     s.compMaterial = Reports.compMaterial
 end
 local FILTERED = { gear = true }
 local MIN_W = 1050   -- the width it opens with, before its content is measured (Widgets.FitTables sets it)
 local COMP_ROOM = 14 + 2 * 20 + 6 + 4   -- under the tables (14), two titles, the gaps
--- The least height (SDD 113): the Competition view's three tables of TABLE_MIN each under the tabs and the filter row.
-local MIN_H = TABS_TOP + W.BAR_H.tabs + 4 + W.BAR_H.filters + 4 + 3 * W.TABLE_MIN + COMP_ROOM
+-- The least height (SDD 113): the Competition view's three tables of TABLE_MIN each under the tabs, the Sales
+-- tab's subtabs and the filter row.
+local MIN_H = TABS_TOP + W.BAR_H.tabs + 4 + W.BAR_H.subtabs + 4 + W.BAR_H.filters + 4 + 3 * W.TABLE_MIN + COMP_ROOM
 
 local function show(l, cols, rows, setId)
     l:SetColumns(cols, setId)
@@ -1100,6 +1133,8 @@ function Reports.Refresh() inst.Each(function() draw() end) end
 -- Draws the instance whose widgets are loaded.
 function draw()
     if not f or not f:IsShown() then return end
+    -- (The Competition tab of before 0.4.22 is the Sales tab's Competition subtab.)
+    if Reports.view == "competition" then Reports.view, Reports.salesTab = "materials", "competition" end
     -- A tab in its own window: the window shows the first tab still in it (not remembered), the tab dims.
     if not popTab then
         Reports.view = Reports.pops.FirstIn(Reports.view)
@@ -1107,16 +1142,25 @@ function draw()
     end
     restore()
     local odds = Reports.view == "odds"
-    local gold, gear = Reports.view == "gold", Reports.view == "gear"
-    -- The filter row: under the view's subtabs (Gold, Gear), else right under the tabs; the content under it.
+    local gold, gear, sales = Reports.view == "gold", Reports.view == "gear", Reports.view == "materials"
+    -- The filter row: under the view's subtabs (Gold, Purchases, Sales), else right under the tabs; the content
+    -- under it.
     local top = top0()
     bars.gold:SetShown(gold)
     bars.gear:SetShown(gear)
-    if gold or gear then top = top + W.BAR_H.subtabs + 4 end
+    bars.sales:SetShown(sales)
+    if gold or gear or sales then top = top + W.BAR_H.subtabs + 4 end
     local accuracy = Reports.view == "accuracy"
-    local competition = Reports.view == "competition"
+    local competition = onCompetition()
     filterRow:Place(top, 12, 12)
     filterRow:SetShown(not odds)
+    -- Purchases: its own filters on a second filter row (SDD 152: on one row they made the window wider than its
+    -- tables, the first column took the rest).
+    bars.gearFilters:SetShown(gear)
+    if gear then
+        top = top + W.BAR_H.filters + 2
+        bars.gearFilters:Place(top, 12, 12)
+    end
     -- The Odds view has filter rows of its own (no search, no period: every disenchant counts).
     oddsView:SetShown(odds)
     if odds then
@@ -1156,12 +1200,15 @@ function draw()
     for key, b in pairs(gearTabs) do b:SetSelected(key == Reports.gearTab) end
     -- Collapse all / Expand all (SDD 149): the filter row's, for the table under it with headings that open and close.
     local function groups(id) return id and { ns.GroupState(id) } or nil end
-    local groupId = (gold and (Reports.goldTab == "changes" and "reports.goldLog" or "reports.statement"))
+    local groupId = (gold and ({ changes = "reports.goldLog", statement = "reports.statement" })[Reports.goldTab])
         or (gear and Reports.gearTab ~= "history" and "reports.bands") or (accuracy and "reports.accuracy") or nil
     if not competition and not odds then list:SetGroupAll(bars.groupAll, groups(groupId), Reports.Refresh) end
+    for key, b in pairs(salesTabs) do b:SetSelected(key == Reports.salesTab) end
     if gold then
         if Reports.goldTab == "changes" then
             show(list, COLUMNS.goldLog, Reports.ChangeRows(), "reports.goldLog")
+        elseif Reports.goldTab == "sessions" then
+            show(list, COLUMNS.sessions, Reports.SessionRows(), "reports.sessions")
         else
             show(list, COLUMNS.statement, Reports.StatementRows(), "reports.statement")
         end
@@ -1200,9 +1247,11 @@ local function loadState()
     stateLoaded = true
     local s = saved()
     local old = OLD_VIEW[s.view]
-    if old then s.view, s.gearTab = old[1], old[2] end
+    if old and old[1] == "gear" then s.view, s.gearTab = old[1], old[2] end
+    if old and old[1] == "materials" then s.view, s.salesTab = old[1], old[2] end
     if TITLES[s.view] then Reports.view, ownView = s.view, s.view end
     for _, t in ipairs(GEAR_TABS) do if t[1] == s.gearTab then Reports.gearTab = t[1] end end
+    for _, t in ipairs(SALES_TABS) do if t[1] == s.salesTab then Reports.salesTab = t[1] end end
     for _, r in ipairs(RANGES) do if r[1] == s.range then Reports.range = r[1] end end
     if tostring(s.range):match("^s:%d+$") then Reports.range = s.range end
     for _, t in ipairs(GOLD_TABS) do if t[1] == s.goldTab then Reports.goldTab = t[1] end end
@@ -1223,7 +1272,7 @@ end
 -- Builds the window (host nil) or the pop-out of one tab (host: Widgets.PopOuts), with fresh widgets.
 local function build(host)
     loadState()
-    tabs, filters, goldTabs, gearTabs, comp, bars, searchParts = {}, {}, {}, {}, {}, {}, {}
+    tabs, filters, goldTabs, gearTabs, salesTabs, comp, bars, searchParts = {}, {}, {}, {}, {}, {}, {}, {}
     popTab = host and host.tab or nil
     local me = inst.Current()
     local function on(fn) return inst.On(me, fn) end
@@ -1259,6 +1308,9 @@ local function build(host)
     local SEARCH_HELP = "Shows the rows whose name has this text, in any case: the gear's name (Gear), the material's "
         .. "(Materials), the competitor's and the material's (Competition), what changed your gold (All gold changes). "
         .. "Each view keeps its own."
+    local SEARCH_HELP = "Shows the rows whose name has this text, in any case: the gear's name (Purchases), the "
+        .. "material's (Sales, Materials), the competitor's and the material's (Sales, Competition), what changed your "
+        .. "gold (Gold, All). Each view keeps its own."
     searchBox = W.Search(filterRow, SEARCH_W, on(function() return Reports.SearchText() end), on(function(text)
         local key = Reports.SearchKey()
         if not key then return end
@@ -1304,18 +1356,22 @@ local function build(host)
             end
     end
     local function allOr(names, total) return #names == total and "All" or table.concat(names, ", ") end
+    -- (The Purchases view's filters: on a filter row of their own, under the search and the period, SDD 152.)
+    local gearRow = W.Bar(f, "filters")
+    bars.gearFilters = gearRow
+    gearRow:Hide()
     local function add(label, drop, help)
-        local l, area = filterRow:AddFilter(label, drop, drop.maxWidth, help)
+        local l, area = gearRow:AddFilter(label, drop, drop.maxWidth, help)
         -- (The help area hides with its label, so it never covers another view's content.)
         filters[#filters + 1] = l
         filters[#filters + 1] = area
         filters[#filters + 1] = drop
     end
     local gearGet, gearSet = setOf(flt.classes, false, { 4, 2 })
-    add("Gear", W.Dropdown(filterRow, 100, { { 4, "Armor" }, { 2, "Weapons" } }, gearGet, gearSet,
+    add("Gear", W.Dropdown(gearRow, 100, { { 4, "Armor" }, { 2, "Weapons" } }, gearGet, gearSet,
         "Which gear types count.", "Gear", allOr), "Armor, weapons, or both.")
     local qGet, qSet = setOf(flt.qualities, false, { 2, 3, 4 })
-    add("Quality", W.Dropdown(filterRow, 140, { { 2, "|cff1eff00Uncommon|r" }, { 3, "|cff0070ddRare|r" },
+    add("Quality", W.Dropdown(gearRow, 140, { { 2, "|cff1eff00Uncommon|r" }, { 3, "|cff0070ddRare|r" },
         { 4, "|cffa335eeEpic|r" } }, qGet, qSet, "Which qualities count.", "Quality", allOr), "Uncommon, Rare, Epic.")
     local bandOptions, bandKeys = {}, {}
     for _, b in ipairs(ns.LevelBands()) do
@@ -1323,14 +1379,14 @@ local function build(host)
         bandKeys[#bandKeys + 1] = b.up
     end
     local bGet, bSet = setOf(flt.bandsOff, true, bandKeys)
-    add("Bands", W.Dropdown(filterRow, 120, bandOptions, bGet, bSet, "Which item level bands count.", "Bands",
+    add("Bands", W.Dropdown(gearRow, 120, bandOptions, bGet, bSet, "Which item level bands count.", "Bands",
         function(names, total)
             if #names == total then return "All" end
             if #names > 2 then return #names .. " bands" end   -- (three names did not fit, 0.3.151)
             return table.concat(names, ", ")
         end), "Item level bands: a band is a range of item levels that disenchants into the same materials.")
     local salvDrop
-    salvDrop = W.Dropdown(filterRow, 100, { { "all", "All" }, { "with", "With it" }, { "without", "Without it" } },
+    salvDrop = W.Dropdown(gearRow, 100, { { "all", "All" }, { "with", "With it" }, { "without", "Without it" } },
         function(key) return flt.salvager == key end,
         function(key)
             flt.salvager = key
@@ -1355,7 +1411,7 @@ local function build(host)
         self:SetOptions(Reports.MaterialOptions(), 150)
         oldUpdate(self)
     end
-    -- (In the place of the Gear view's filters, right after the period: only one of them shows.)
+    -- (Right after the period, as the Accuracy view's check box: only one of them shows.)
     local matLabel = W.Label(filterRow, "Material:", "GameFontHighlightSmall")
     matLabel:SetPoint("LEFT", rangeDrop, "RIGHT", 16, 0)
     comp.drop:ClearAllPoints()
@@ -1387,7 +1443,7 @@ local function build(host)
             Reports.Save()
             Reports.Refresh()
         end), t[3])
-        bars.gold:Add(b, t[1] == "changes" and 110 or 70)
+        bars.gold:Add(b, 70)
         goldTabs[t[1]] = b
     end
     -- The Gear view's subtabs: Bands, then History.
@@ -1402,7 +1458,20 @@ local function build(host)
         bars.gear:Add(b, 70)
         gearTabs[t[1]] = b
     end
-    if not host then Reports.bars, Reports.tabs, Reports.gearTabs = bars, tabs, gearTabs end   -- (the specs read them)
+    -- The Sales view's subtabs: Materials, then Competition.
+    bars.sales = W.Bar(f, "subtabs"):Place(top0(), 12, 12)
+    for _, t in ipairs(SALES_TABS) do
+        local b = W.Subtab(bars.sales, t[2], on(function()
+            keep()
+            Reports.salesTab = t[1]
+            Reports.Save()
+            Reports.Refresh()
+        end), t[3])
+        bars.sales:Add(b, t[1] == "competition" and 84 or 70)
+        salesTabs[t[1]] = b
+    end
+    -- (The specs read them.)
+    if not host then Reports.bars, Reports.tabs, Reports.gearTabs, Reports.salesTabs = bars, tabs, gearTabs, salesTabs end
     -- The Odds view (OddsWindow.lua): its filter row in the place of the others, its stack of cards.
     oddsView = ns.Odds.NewView(f, W.Bar(f, "filters"), ODDS_TWO_ROWS and W.Bar(f, "filters") or nil)
     oddsView:SetShown(false)
@@ -1438,7 +1507,7 @@ local function build(host)
         comp.namesAll, comp.matsAll }
     -- The Competition view's two titles are content too: the window is at least as wide as they are.
     f.extraNeed = on(function()
-        if Reports.view ~= "competition" then return 0 end
+        if not onCompetition() then return 0 end
         local w = 0
         -- (Each with its Collapse all at the right end of its line, 16 px after it.)
         for _, x in ipairs({ { comp.namesTitle, comp.namesAll }, { comp.matsTitle, comp.matsAll } }) do
@@ -1486,6 +1555,8 @@ end
 
 --- Shows the window on a view ("odds": the Odds tab); a tab in its own window comes to the front there.
 function Reports.ShowView(key)
+    -- (A Competition tab before 0.4.22: the Sales tab's Competition subtab.)
+    if key == "competition" then key, Reports.salesTab = "materials", "competition" end
     if not TITLES[key] then return end
     if Reports.pops.IsOut(key) then Reports.pops.frames[key]:Raise() return end
     ensure()

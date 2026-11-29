@@ -46,7 +46,7 @@ local function windows(ns)
             show = function(tab) ns.Reports.ShowView(tab) end,
             view = function() return ns.Reports.view end,
             tabs = function() return ns.Reports.tabs end,
-            state = { tab = "gold", sub = "All gold changes", check = function() return ns.Reports.goldTab == "changes" end,
+            state = { tab = "gold", sub = "All", check = function() return ns.Reports.goldTab == "changes" end,
                 reset = function() ns.Reports.goldTab = "statement" end },
         },
         {
@@ -219,7 +219,7 @@ describe("Every tab pops out into a window of its own (SDD 138)", function()
         local b = P.buttons.main
         assert.is_true(b:IsShown())                              -- (the icon keeps its place, off)
         assert.is_false(b:IsEnabled())
-        assert.are.equal("Gear is the main window's own tab: it stays here.", b.reason)
+        assert.are.equal("Scan is the main window's own tab: it stays here.", b.reason)
         b:Click()
         P.PopOut("deals")
         assert.is_false(P.IsOut("deals"))
@@ -231,7 +231,7 @@ describe("Every tab pops out into a window of its own (SDD 138)", function()
         SlashCmdList.SALVAGER("popout main deals")
         ns.Print = print0
         assert.is_nil(P.frames.deals)
-        assert.are.same({ "Gear is the main window's own tab: it stays here." }, chat)
+        assert.are.same({ "Scan is the main window's own tab: it stays here." }, chat)
         -- The other two still pop out from Gear's window (Gear stays: the window is never empty).
         P.PopOut("materials")
         P.PopOut("salvager")
@@ -254,7 +254,7 @@ describe("Gear popped out in 0.4.12 or 0.4.13", function()
         assert.is_nil(ns.db.windows["main.deals"].open)
         local lines = 0
         for i = 1, #ns.db.log do
-            if ns.LogText(ns.db.log[i]):find("Gear put back: Gear is the main window's own tab", 1, true) then
+            if ns.LogText(ns.db.log[i]):find("Scan put back: Scan is the main window's own tab", 1, true) then
                 lines = lines + 1
             end
         end

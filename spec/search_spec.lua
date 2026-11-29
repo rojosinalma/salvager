@@ -56,7 +56,7 @@ describe("One material order, and a search on the Reports and Market filter rows
         end
         -- Reports: Materials, Competition per material.
         ns.Reports.Show()
-        ns.Reports.view = "materials"
+        ns.Reports.view, ns.Reports.salesTab = "materials", "materials"
         local rows = ns.Reports.MaterialRows()
         table.remove(rows, 1)   -- (the totals, the first row)
         assert.are.same(window, idsOf(rows))
@@ -68,7 +68,7 @@ describe("One material order, and a search on the Reports and Market filter rows
 
     it("filters the Reports rows by name as you type, any case, per view, and clears in one click", function()
         local box = ns.Reports.searchBox
-        ns.Reports.view = "materials"
+        ns.Reports.view, ns.Reports.salesTab = "materials", "materials"
         ns.Reports.Refresh()
         assert.is_true(box:IsShown())
         typeIn(box, "sOuL")
@@ -79,14 +79,14 @@ describe("One material order, and a search on the Reports and Market filter rows
         assert.are.equal("|cff808080" .. ns.Widgets.NoMatch("zzz") .. "|r", ns.Reports.MaterialRows()[1].cells[1])
         assert.truthy(ns.Widgets.NoMatch("zzz"):find("Nothing matches \"zzz\"", 1, true))
         -- Each view keeps its own: the Competition view's is empty, the Materials view's comes back.
-        ns.Reports.view = "competition"
+        ns.Reports.view, ns.Reports.salesTab = "materials", "competition"
         ns.Reports.Refresh()
         assert.are.equal("", box:GetText())
         typeIn(box, "seller2")
         local names = {}
         for _, r in ipairs(ns.Reports.CompetitorRows()) do if r.group then names[#names + 1] = r.cells[1] end end
         assert.are.same({ "Seller2" }, names)
-        ns.Reports.view = "materials"
+        ns.Reports.view, ns.Reports.salesTab = "materials", "materials"
         ns.Reports.Refresh()
         assert.are.equal("zzz", box:GetText())
         assert.are.equal("zzz", ns.db.windows.reports.search.materials)   -- (remembered with the window)
@@ -97,7 +97,7 @@ describe("One material order, and a search on the Reports and Market filter rows
         assert.is_false(box.clear:IsShown())
         assert.is_nil(ns.Reports.search.materials)
         assert.are.equal(4, #ns.Reports.MaterialRows())
-        ns.Reports.view = "competition"
+        ns.Reports.view, ns.Reports.salesTab = "materials", "competition"
         ns.Reports.Refresh()
         box.scripts.OnEscapePressed(box)
         assert.are.equal("", box:GetText())

@@ -338,17 +338,17 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         -- (0.3.149): a width set from outside goes back to the view's on the next refresh.
         ns.UI.Show()
         local main = _G.SalvagerFrame
-        tab(main, "Gear")
+        tab(main, "Scan")
         local gearW = rawget(main, "minWidth")
         tab(main, "Materials")
         local matW = main:GetWidth()
         assert.is_true(matW ~= gearW, matW .. " " .. gearW)
         tab(main, "Materials")
         assert.are.equal(matW, main:GetWidth())
-        tab(main, "Gear")
+        tab(main, "Scan")
         assert.are.equal(gearW, main:GetWidth())
         main:SetWidth(gearW + 300)
-        tab(main, "Gear")
+        tab(main, "Scan")
         assert.are.equal(gearW, main:GetWidth())
         local lo, _, hi = main:GetResizeBounds()
         if lo then assert.are.same({ gearW, gearW }, { lo, hi }) end   -- only the height can be dragged
@@ -362,25 +362,25 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         assert.is_true(ledger:GetWidth() > historyW)
         sub(ledger, "History")
         assert.are.equal(historyW, ledger:GetWidth())
-        -- The Reports: Competition, then Gold (its smallest); narrowed by the player, the next tab is as wide as it needs.
+        -- The Reports: Sales, Competition, then Gold (its smallest); narrowed by the player, the next tab is as wide as it needs.
         ns.Reports.Show()
         local reports = _G.SalvagerReportsFrame
         rawset(reports, "userW", nil)
         tab(reports, "Gold")
         local goldW = reports:GetWidth()
-        tab(reports, "Competition")
+        tab(reports, "Sales") sub(reports, "Competition")
         local compW = reports:GetWidth()
         assert.is_true(compW > goldW, compW .. " " .. goldW)
         tab(reports, "Gold")
         assert.are.equal(goldW, reports:GetWidth())
-        tab(reports, "Competition")
+        tab(reports, "Sales") sub(reports, "Competition")
         local least = reports:GetResizeBounds()
         rawset(reports, "userW", least)
         reports:SetWidth(least)
         sized(reports)
         assert.are.equal(least, reports:GetWidth())
         tab(reports, "Gold")
-        tab(reports, "Competition")
+        tab(reports, "Sales") sub(reports, "Competition")
         assert.are.equal(compW, reports:GetWidth())
         -- The Charts: Bands has a width of its own; back on Materials it is Materials' again.
         if not _G.SalvagerMarketFrame or not _G.SalvagerMarketFrame:IsShown() then ns.Market.Toggle() end
@@ -628,7 +628,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
     it("keeps the Gear list's profit range as wide as its widest value now, every range cell in full (SDD 116, 120)", function()
         ns.UI.Show()
         local win = _G.SalvagerFrame
-        for _, t in ipairs(tabsOf(win, "tab")) do if t.text == "Gear" then t:Click() end end
+        for _, t in ipairs(tabsOf(win, "tab")) do if t.text == "Scan" then t:Click() end end
         local h = ns.UI.headers[5]
         assert.is_truthy(h.text:find("Profit: low - avg - high", 1, true))
         local n = 0
