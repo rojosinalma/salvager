@@ -340,6 +340,40 @@ describe("Collapse all / Expand all above every table with headings (SDD 149)", 
         end
     end)
 
+    -- (The monkey, seed 101 of the merge of 0.4.19-0.4.21: the Show list opened while the Ledger was wide, a search
+    -- made the window narrower, the list stood out past its right edge: "cut text: Disenchanted".)
+    it("keeps the Ledger's open Show list inside the window when the window gets narrower", function()
+        ledger("purchases", nil, nil)()
+        local f, LW = _G.SalvagerLedgerFrame, ns.LedgerWindow
+        local pf = ns.db.windows.ledger.purchaseFilter
+        pf.search = ""
+        LW.Refresh()
+        local d
+        for _, c in ipairs(LW.bars.purchaseFilters._children) do
+            for _, o in ipairs(rawget(c, "options") or {}) do if o[2] == "Not disenchanted" then d = c end end
+        end
+        assert.is_table(d, "no Show dropdown")
+        local wide = f:GetWidth()
+        d.scripts.OnClick(d)
+        assert.is_true(d.list:IsShown())
+        local logged = #(ns.db.log or {})
+        pf.search = "no such gear"
+        LW.Refresh()
+        assert.is_true(f:GetWidth() < wide - 20, string.format("the window did not get narrower (%.0f, was %.0f)",
+            f:GetWidth(), wide))
+        assert.is_true(d.list:IsShown())
+        local wr, lr = check.rect(f), check.rect(d.list)
+        assert.is_true(lr.r <= wr.r + 0.5 and lr.l >= wr.l - 0.5, string.format("the list (%.0f..%.0f) is not inside the "
+            .. "window (%.0f..%.0f)", lr.l, lr.r, wr.l, wr.r))
+        for i = logged + 1, #(ns.db.log or {}) do
+            local r = ns.db.log[i]
+            assert.is_not_equal("layout", r.cat, tostring(r.msg))
+        end
+        d:Close()
+        pf.search = ""
+        LW.Refresh()
+    end)
+
     it("loads saved data from before Collapse all unchanged, and a heading of it flips as before", function()
         local state = { a = true }
         local row = {}

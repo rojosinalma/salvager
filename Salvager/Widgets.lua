@@ -712,6 +712,28 @@ end
 --- d.list, d.checks: the list and its check boxes (its rows). `single` (UI.md Controls 2): one choice: the list is
 --- plain rows, no check boxes, the current value tinted with a marker; a click picks it and closes the list. Check
 --- boxes are for a dropdown of many choices only (and a lone on/off setting is one check box, not a dropdown).
+-- Every dropdown made (frames live as long as the UI), so a window that changes its width places their open lists
+-- again (Widgets.PlaceOpenLists).
+Widgets.dropdowns = {}
+
+-- The window a region is in: its ancestor right under UIParent.
+local function windowOf(r)
+    local win = r
+    while true do
+        local p = win:GetParent()
+        if type(p) ~= "table" or p == UIParent or not p.GetParent then return win end
+        win = p
+    end
+end
+
+--- Places the open list of each dropdown in `f` again, inside the window: the window got narrower (or its field
+--- moved) while the list was open, and the list, placed at its opening, would stand out past the window's edge.
+function Widgets.PlaceOpenLists(f)
+    for _, d in ipairs(Widgets.dropdowns) do
+        if d.list:IsShown() and windowOf(d) == f then d.Place() end
+    end
+end
+
 function Widgets.Dropdown(parent, width, options, get, set, tooltip, title, summary, single)
     local b = fromTemplate("DropdownButton", parent, "WowStyle1DropdownTemplate", { "Text", "Arrow" })
     local label
@@ -855,12 +877,7 @@ function Widgets.Dropdown(parent, width, options, get, set, tooltip, title, summ
     -- The list opens inside its window (the frame under UIParent): from the field's left end, or leftwards from its
     -- right end when there is no room at the right (a dropdown at a row's right end, a list wider than the field).
     local function place()
-        local win = b
-        while true do
-            local p = win:GetParent()
-            if type(p) ~= "table" or p == UIParent or not p.GetParent then break end
-            win = p
-        end
+        local win = windowOf(b)
         local left, right, wr = b:GetLeft(), b:GetRight(), win:GetRight()
         list:ClearAllPoints()
         if left and right and wr and left + list:GetWidth() > wr + 0.5 then
@@ -875,6 +892,8 @@ function Widgets.Dropdown(parent, width, options, get, set, tooltip, title, summ
         if not list:IsShown() then place() end
         list:SetShown(not list:IsShown())
     end)
+    b.Place = place
+    Widgets.dropdowns[#Widgets.dropdowns + 1] = b
     b:HookScript("OnHide", function() list:Hide() end)
     function b.Close() list:Hide() end
     -- A click anywhere else closes the list. The click still does what it was aimed at.
@@ -1652,6 +1671,7 @@ function Widgets.FitTables(f, lists, view, extra)
     f.contentNeed, f.fitLists = w, lists
     f.FitWidth(w, view, math.min(least, w))
     local changed = math.abs((tonumber((f:GetWidth())) or 0) - before) >= 1
+    Widgets.PlaceOpenLists(f)
     local trimmed = Widgets.TrimTables(f, lists)
     -- (A new width lays the tables out again here, so the check reads them as drawn.)
     for _, l in ipairs(lists) do if changed or trimmed[l] then l:Refresh() end end

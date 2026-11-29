@@ -2696,7 +2696,10 @@ kind from all bands (118).
        pass (`spec/monkey_spec.lua`), `spec/offreason_spec.lua` reads the button's own reason.
     - b. `Widgets.Dropdown`: the list opens inside its window (the frame under UIParent): from the field's left end
        where it fits, else leftwards from its right end, at the window's left edge when it is wider than that room.
-       The Ledger's Show list had its own fix (0.4.11): out. `spec/dropdownplace_spec.lua`.
+       The Ledger's Show list had its own fix (0.4.11): out. `spec/dropdownplace_spec.lua`. 0.4.21 (the merge of
+       0.4.19-0.4.21, the random player's seed 101): a window that fits its tables (`Widgets.FitTables`) places the
+       open lists of its dropdowns again (`Widgets.PlaceOpenLists`): a list opened while the window was wide stood out
+       past its edge after the window got narrower. `spec/groupall_spec.lua`.
     - c. Every plain table cell (a list's, a live cell's, a card's) gets its own white colour code in Tables.lua
        (`Widgets.OwnColour`): a reused font string never draws it in the colour of the text before (SDD 132h, 139c).
        Kept where they add something: a grey "-" (`Materials.OwnColours`), a value after a coloured label (the Odds'

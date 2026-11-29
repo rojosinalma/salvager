@@ -7,6 +7,8 @@ A /reload is enough for this update.
 - Options, Windows: "Tooltips show" picks where Salvager's tooltips open. Window edge (the default): beside the
   window you point at, level with the row. Free floating: always at one place; "Set place" shows a sample tooltip to
   drag there. At mouse: at the mouse pointer. The game's tooltips and other addons' stay where they are.
+- An open dropdown list stays inside its window when the window gets narrower (the Ledger's Show list after a
+  search).
 
 ## Salvager 0.4.20
 
