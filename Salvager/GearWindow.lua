@@ -235,10 +235,9 @@ function Gear.BuyReason(d)
         return "Searching this gear again first (a scan browse came after its search): Buy comes back in a moment.", true
     end
     if not ns.Queue.open then return "Open the auction house first." end
-    if not ns.Scanner.Ready() then
-        return "The auction house is answering a request (your last purchase or the scan): Buy comes back in a moment "
-            .. "by itself.", true
-    end
+    -- (The player's last click settles; the scan never turns Buy off, SDD 143.)
+    local settle = ns.Scanner.BuyBusy()
+    if settle then return settle, true end
     if (GetMoney() or 0) < d.buyout then return "Not enough gold for it (" .. ns.Money(d.buyout) .. ")." end
     return nil
 end

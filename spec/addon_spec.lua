@@ -1612,15 +1612,20 @@ describe("Salvager deals list", function()
         local a, b, c = deal(11, 500), deal(12, 501), deal(13, 502)
         ns.Scanner.deals = { a, b, c }
         local before = #(ns.db.ledger.purchases[5001] or {})
+        local bids = #env.ah.bids
         ns.Scanner.Buy(a)
-        ns.Scanner.Buy(b)                                  -- clicked before the first one came back
-        ns.Scanner.Buy(c)
+        ns.Scanner.Buy(b)                                  -- clicked before the first one came back: the click
+        assert.are.equal(bids + 1, #env.ah.bids)           -- settles, nothing sent (SDD 143a)
+        assert.is_falsy(b.pending)
         assert.is_true(ns.Scanner.Buying())
         ns.Queue.Add({ commodity = 11083, onResult = function() end, onFail = function() end })
         wow.tick(ns, 0.5)
         assert.is_nil(ns.Queue.current)                    -- searches wait for the purchases
         wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", 11)
+        ns.Scanner.Buy(b)                                  -- answered: the next click buys
         wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", 12)
+        ns.Scanner.Buy(c)
+        assert.are.equal(bids + 3, #env.ah.bids)
         wow.fire(ns, "AUCTION_HOUSE_SHOW_ERROR", 5)        -- the third was sold to someone else
         assert.are.equal(before + 2, #ns.db.ledger.purchases[5001])
         assert.is_false(c.pending)
@@ -2306,11 +2311,17 @@ describe("Salvager Buy Top", function()
         local rows = ns.UI.Rows("deals")
         assert.are.equal(HIGH, rows[1].itemID)               -- by Expected profit the helm comes first
         assert.is_true(ns.UI.buyTop:IsEnabled())
-        local tip = reason()
-        assert.is_truthy(tip:find("High Helm", 1, true))     -- the tooltip says what the click buys
+        -- (The gear above the button says what the click buys; the button has no tooltip, SDD 143f.)
+        assert.is_truthy(ns.UI.topItem.text:GetText():find("High Helm", 1, true))
+        -- Each click settles until its purchase is answered (SDD 143a): the auction house answers each one here.
+        local function answered() wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", bid().id) end
         click(ns.UI.buyTop)
         assert.are.same({ id = 201, amount = pHigh }, bid())
         assert.is_true(ns.Scanner.Buying())                   -- the scan holds for the purchase, as for a row's Buy
+        local bids0 = #env.ah.bids
+        click(ns.UI.buyTop)                                   -- a click before its answer sends nothing
+        assert.are.equal(bids0, #env.ah.bids)
+        answered()
         -- By Return (a click on the Return title): the boots first; the pending helm is never bought twice.
         local area
         for _, fr in ipairs(env.frames) do if rawget(fr, "sortKey") == "return" then area = fr end end
@@ -2319,13 +2330,18 @@ describe("Salvager Buy Top", function()
         assert.are.equal(LOW, ns.UI.Rows("deals")[1].itemID)
         click(ns.UI.buyTop)
         assert.are.same({ id = 101, amount = 1 }, bid())
+        answered()
         click(ns.UI.buyTop)                                  -- the next one: the other boots
         assert.are.same({ id = 102, amount = 2 }, bid())
+        answered()
         click(ns.UI.buyTop)                                  -- then the other helm
         assert.are.same({ id = 202, amount = pHigh + 1 }, bid())
         ns.UI.Refresh()
-        assert.is_false(ns.UI.buyTop:IsEnabled())            -- all on their way
-        assert.is_truthy(reason():find("being bought", 1, true))
+        assert.is_false(ns.UI.buyTop:IsEnabled())            -- the last one on its way
+        answered()
+        ns.UI.Refresh()
+        assert.is_false(ns.UI.buyTop:IsEnabled())            -- all bought: the list is empty, said in red
+        assert.is_truthy(reason():find("empty", 1, true), reason())
         local bids = #env.ah.bids
         click(ns.UI.buyTop)
         assert.are.equal(bids, #env.ah.bids)
@@ -2417,13 +2433,15 @@ describe("Salvager Buy Top, the best single auction", function()
         assert.is_truthy(label():find("Alpha Boots", 1, true))   -- the label above the button: what it buys
         local shown
         _G.GameTooltip.SetHyperlink = function(_, l) shown = l end
-        ns.UI.topItem.scripts.OnEnter(ns.UI.topItem)              -- its hover: the item's own tooltip
-        assert.is_truthy(shown and shown:find("item:" .. A, 1, true))
+        ns.UI.topItem.scripts.OnEnter(ns.UI.topItem)              -- its hover: our tooltip, not the item's own
+        assert.is_nil(shown)
+        assert.is_truthy(table.concat(_G.GameTooltip.lines, "\n"):find("Alpha Boots", 1, true))
         ns.UI.topItem.scripts.OnLeave(ns.UI.topItem)
         local order = {}
         for _, want in ipairs({ { 301, "Beta Boots" }, { 401, "Alpha Boots" }, { 302, "Alpha Boots" }, { 303 } }) do
             click(ns.UI.buyTop)
             order[#order + 1] = bid()
+            wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", bid())   -- (each click settles until its answer)
             wow.tick(ns, 0.5)                                     -- the window's own refresh (all four within 3 s)
             if want[2] then assert.is_truthy(label():find(want[2], 1, true), label()) end
         end
@@ -2459,7 +2477,11 @@ describe("Salvager Buy Top, the best single auction", function()
         assert.is_true(R(byId[301]) > R(byId[501]) and R(byId[501]) > R(byId[302]) and R(byId[302]) > R(byId[303]))
         assert.is_true(byId[501].profit > byId[301].profit)       -- by Expected profit the helm would come first
         local order = {}
-        for _ = 1, 4 do click(ns.UI.buyTop) order[#order + 1] = bid() end
+        for _ = 1, 4 do
+            click(ns.UI.buyTop)
+            order[#order + 1] = bid()
+            wow.fire(ns, "AUCTION_HOUSE_PURCHASE_COMPLETED", bid())   -- (each click settles until its answer)
+        end
         assert.are.same({ 301, 501, 302, 303 }, order)
     end)
 
@@ -3398,9 +3420,6 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         assert.are.equal(b[2], b[1].points[1][2])
         assert.are.equal(b[3], b[2].points[1][2])
         assert.are.equal("Buy Top", ns.UI.buyTop:GetText())
-        ns.UI.buyTop.scripts.OnEnter(ns.UI.buyTop)
-        assert.are.equal("Buy Top", _G.GameTooltip.lines[1])
-        ns.UI.buyTop.scripts.OnLeave(ns.UI.buyTop)
         -- The help in chat says gear, not items.
         local before = #env.chat
         SlashCmdList.SALVAGER("help")
@@ -3442,8 +3461,10 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
             "Avg return per day = ", "Rule: documented" }) do
             assert.is_truthy(fromTop:find(want, 1, true), want)
         end
-        -- The row's tooltip is the same; each ends with the hint of its click.
-        assert.are.equal((fromTop:gsub("\n[^\n]*$", "")), (fromRow:gsub("\n[^\n]*$", "")))
+        -- The row's deal lines are the same (the gear above Buy Top says first why it is the one, SDD 143f); each
+        -- ends with the hint of its click.
+        local body = fromRow:gsub("\n[^\n]*$", ""):gsub("^[^\n]*\n", "")
+        assert.is_truthy(fromTop:find(body, 1, true), fromTop)
         assert.is_truthy(fromRow:find("Click: open or close the group", 1, true))
         assert.is_truthy(fromTop:find("Click: Gear Details", 1, true))
         -- The profit range and the average return with their sign: green when they gain (UI.md Tables 7).

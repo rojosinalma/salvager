@@ -108,8 +108,10 @@ describe("A Buy on its way says nothing in red (the user, 2026-11-29)", function
             .. "purchase): nothing sent", 1, true), said.msg)
         local t = hover(b)
         assert.are.equal("", red(t))
-        assert.is_true(t.shown)
-        assert.is_truthy(t.lines[2] and t.lines[2].text:find("Test Boots", 1, true), "the gear the next click buys")
+        assert.is_false(t.shown)                                   -- (no tooltip on Buy Top, SDD 143f)
+        local it = hover(ns.UI.topItem)                            -- the gear above it: what the next click buys
+        assert.are.equal("", red(it))
+        assert.is_truthy(it.lines[1] and it.lines[1].text:find("Test Boots", 1, true), "the gear the next click buys")
         -- A Gear row's Buy: off, no tooltip at all (it had only the red reason).
         for _, row in ipairs(ns.UI.list.tableParts.rows) do
             if row:IsShown() and row.item and row.item.deal then

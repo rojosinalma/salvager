@@ -256,6 +256,19 @@ function Materials.ScanOwnedButton(parent)
         "Searches only the materials in your bags: a quick way to get fresh prices for what you can post."), true)
 end
 
+--- The "Scan materials" button (the tab's footer and the window's each have one).
+function Materials.ScanAllButton(parent)
+    return scanButton(W.Button(parent, "Scan materials", 115, function() ns.Prices.Scan() end,
+        "Searches each disenchanting material once (about 20 seconds) and stores its price."), false)
+end
+
+--- The status at the left of the footer (the tab's and the window's): the material scan's progress, or why nothing
+--- can run; "" otherwise.
+function Materials.StatusText()
+    if ns.Prices.scanning then return string.format("Scanning %d/%d", ns.Prices.done, ns.Prices.total) end
+    return ns.Queue.open and "" or "Auction house closed: posting, buying and scans need it open"
+end
+
 ns.OnTick(Materials.UpdateScans)
 ns.On("BAG_UPDATE_DELAYED", function() noneOwned = nil Materials.UpdateScans() end)
 
@@ -347,11 +360,7 @@ function Materials.Refresh()
     f:SetHeight(TOP + ROW_H * (fit + 1) + BOTTOM)
     list:SetSource(#rows, function(i) return rows[i] end)
     dataOnly:SetChecked(ns.db.settings.materialsDataOnly)
-    if ns.Prices.scanning then
-        status:SetText(string.format("Scanning %d/%d", ns.Prices.done, ns.Prices.total))
-    else
-        status:SetText(ns.Queue.open and "" or "Auction house closed: posting, buying and scans need it open")
-    end
+    status:SetText(Materials.StatusText())
     list:Refresh()
     -- As wide as its columns (the AH column ends with its button) or its footer need, no wider (SDD 120).
     W.FitTables(f, { list }, "materials")
@@ -380,9 +389,7 @@ local function build(host)
     filters:AddCheck(dataOnly)
     filters:AddRight(W.HelpButton(filters, "Materials", Materials.HelpLines), 22)
     local footer = W.Bar(f, "footer"):PlaceBottom(8, 12, 12)
-    local scan = scanButton(W.Button(footer, "Scan materials", 115, function() ns.Prices.Scan() end,
-        "Searches each disenchanting material once (about 20 seconds) and stores its price."), false)
-    footer:AddRight(scan, 115)
+    footer:AddRight(Materials.ScanAllButton(footer), 115)
     footer:AddRight(Materials.ScanOwnedButton(footer), 96)
     status = W.Label(footer, "", "GameFontHighlightSmall")
     footer:Add(status, 300)

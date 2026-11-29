@@ -2673,3 +2673,42 @@ kind from all bands (118).
     - k. 2026-11-29 (0.4.16, the client's self-check at 06:29: "auction/sell cut text: Better: combine 3 into 1
        Greater Nether "): the Sell tab's form lines and its convert hint get the height of their wrapped lines (as
        the Buy tab's form); the client kept the hint one line high and cut it. `spec/converthint_spec.lua`.
+
+143. **Buying during the background scan, the Gear tab's footer, the Materials tab as its window** (stream D, the
+    user 2026-11-29: "Buy top after a press flickers active/inactive a few times before it stays active"; "the user
+    can always click Buy; Buy is never visually disabled by background scanning"; TSM: selecting an item searches it
+    and stops the auto scan). Replaces 105m's "every Buy is off while the auction house answers a request" and 137k's
+    "Buy Top is off while a look made its search stale"; 137k's click window, 137g's find life and every hold of
+    105 b-l stay.
+    - a. A Buy (Buy Top, a Gear row's, Gear Details') never follows the lock or the scan. It is off only for the
+       player's own last click while it settles (`Scanner.Settling`, `Scanner.BuyBusy`): from the click until its
+       purchase is answered or given up (3 s), the search it waits for is answered, and the lock is open again; then
+       on, once. The scan's messages wait meanwhile (`HoldReason` "click"; Live 3 s after the click), so the lock stays
+       open after it lights. The flicker came from 105m: after the answer the lock was still shut (off, "Buy Top"),
+       then open (on), then each scan message shut it again for 0.7 s (off), the click window (on) and a stale look
+       (off). Measured on the lock model (`spec/scanbuy_spec.lua`, seed 21): 60 s of Play, 47 scan messages, Buy Top
+       off 0 of 566 ticks without a click; 6 clicks, each "off:..." then on again once, at most 0.9 s after it.
+    - b. A click while the lock is shut by the scan's one message in flight sends nothing (a purchase sent into a shut
+       lock is lost with no answer, 65; one sent later needs a click, 74c). The click settles as in a: the scan holds
+       at once, Buy says "..." until the lock opens (under 0.7 s), a chat line says to click again, and the next click
+       buys. A click on Buy Top whose search a Live look made stale searches it first (105d) and settles the same way.
+    - c. Selecting a gear (a click on its Gear row, or on the gear above Buy Top) while Play runs stops the auto scan
+       (`Scanner.Select`: the toggle shows Play; the list and `Live.seen` stay), and its gear is searched again first
+       in line, as TSM searches a selected row. Play continues from there without emptying the list
+       (`Scanner.resumable`). Opening Gear Details is that select.
+    - d. While Play runs, the status says how many auctions are ready to buy ("Live: 18 targets, looking 2/4  ·  6
+       ready to buy"), as ForeverForge Auction counts its finds; "Live: 12 deals waiting" says it already.
+    - e. The status (and its spinner after it) is at the left end of the footer's row of buttons (was above Buy Top at
+       the right). Play shows only on the Gear tab; the bag space moves next to Buy Top where Play is not shown.
+    - f. Buy Top has no tooltip while it can buy; off for a reason that does not end by itself (no deal, no gold, the
+       auction house closed) it shows that reason (UI.md Actions 3). The gear above it shows our tooltip (why it is
+       the one, the skipped best one, its deal lines, "Click: Gear Details"), never the game's item tooltip.
+    - g. The Materials tab looks as the Materials window (its pop-out): the help "?" at the filter row's right end (not
+       in the title row), the first title over the icons, the footer as the window's (the status at the left, Scan
+       owned and Scan materials at the right; no gold, bags, Play or Buy Top). `Materials.ScanAllButton`,
+       `Materials.StatusText` serve both.
+    - h. How ForeverForge Auction 2.8.19 does it (facts of the 2026-11-27 study, `.agents/handoff/brief-requests.md`,
+       no code): it sends only when the lock is ready, one purchase at a time; while a find waits, or a purchase or a
+       buy search is out, its sniper sends no look, so the auction house is idle when the player clicks; a find lives
+       30 s. The game's own Buyout calls PlaceBid without a throttle check and waits for PURCHASE_COMPLETED or
+       SHOW_ERROR (Blizzard_AuctionHouseFrame.lua, branch forever).
