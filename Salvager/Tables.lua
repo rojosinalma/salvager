@@ -365,6 +365,7 @@ end
 ---   list:Refresh()
 --- row = { cells = { text, ... }, itemID = icon and tooltip, link = tooltip, indent = pixels,
 ---         tip = { title, line, ... } (hover help of the row, instead of an item tooltip),
+---         hover = text (one line under the item's tooltip: where a Disenchant panel piece is in the bags),
 ---         rule = "total" (a line over the amounts: a subtotal) or "final" (that line and a double one under), or
 ---         "under" (a line under the amounts: a totals row at the top, over the rows it sums),
 ---         pinned = true (on the first row only: it stays right under the titles while the rows under it scroll;
@@ -549,6 +550,7 @@ function Widgets.List(parent, opts)
             GameTooltip:SetHyperlink(link)
             local hint = ns.RowHint and ns.RowHint(data)
             if hint then GameTooltip:AddLine(hint, 0.5, 0.8, 1) end
+            if data.hover then GameTooltip:AddLine(data.hover, 1, 1, 1, true) end
             exact()
             GameTooltip:Show()
         end)

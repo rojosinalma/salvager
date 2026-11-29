@@ -167,9 +167,9 @@ function Auction.BuyFacts(itemID, qty)
     if not commodity then qty = 1 end
     local listed = 0
     for _, l in ipairs(ns.LastScan.Ladder(itemID)) do listed = listed + l.q end
-    local ok, why = ns.Buy.Can(itemID, qty)
+    local ok, why, _, quiet = ns.Buy.Can(itemID, qty)
     return { cost = ns.LastScan.Cost(itemID, qty), listed = listed, commodity = commodity, ok = ok, why = why,
-        qty = qty }
+        quiet = quiet and true or nil, qty = qty }
 end
 
 --- The Buy tab's "?" (UI.md Words 4): what a click does, and the books.
@@ -319,7 +319,7 @@ function Auction.BuildBuy(win, top)
             .. "click. The auction house says the price first: Salvager confirms it only when it is at most "
             .. math.floor(ns.Buy.CEILING * 100 + 0.5) .. "% over the total shown, within "
             .. ns.Buy.QUOTE_WAIT .. " s; else it cancels and says why." })
-        if self.reason then GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true) end
+        if self.reason and not rawget(self, "quiet") then GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true) end
         GameTooltip:Show()
     end)
     d.buy:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -416,6 +416,7 @@ function Auction.BuildBuy(win, top)
         if x.ok and qty < 1 then why = "Type how many to buy." end
         local reason = (not x.ok or qty < 1) and why or nil
         d.buy.reason = reason
+        d.buy.quiet = reason ~= nil and x.quiet or nil   -- (a purchase or a request on its way: no red line)
         d.buy:SetEnabled(reason == nil)
         d.buy:SetText(x.commodity and ("Buy cheapest " .. math.max(1, qty)) or "Buy cheapest")
         p.lastWhy = reason
