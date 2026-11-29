@@ -225,6 +225,7 @@ function Breakdown.Refresh()
     parts[2]:SetSource(#items, function(i) return items[i] end)
     parts[2]:Refresh()
     local bands = Breakdown.BandRows(matID)
+    parts[4]:SetGroupAll(Breakdown.bandsAll, { ns.GroupState("breakdown.bands") }, Breakdown.Refresh)
     parts[4]:SetSource(#bands, function(i) return bands[i] end)
     parts[4]:Refresh()
     -- As wide as its tables and its heading need, no wider; a new material is a new view (SDD 113, 120).
@@ -292,12 +293,17 @@ local function build()
     end, "Opens the Salvager Auction window for this material: Sell posts it, Buy buys the cheapest units.")
     footer:AddRight(scan.auction, auctionW)
     for _, l in ipairs({ listA, listB }) do l.onColumnsChanged = function() Breakdown.Refresh() end end
+    -- The band table's Collapse all / Expand all on its title's line, at its right end (SDD 149).
+    Breakdown.bandsAll = W.GroupAllButton(f):Over(listB)
     -- The heading (the name, its two summary lines) and the tables' titles are content too (SDD 120).
     f.extraNeed = function()
         local function sw(fs) return tonumber((fs:GetStringWidth())) or 0 end
         local w = 14 + 26 + 8 + sw(name) + 14
         for _, l in ipairs({ summary[1], summary[2] }) do w = math.max(w, 14 + sw(l) + 14) end
         for _, l in ipairs({ scan.title, scan.depth, titleA, titleB }) do w = math.max(w, 14 + sw(l) + 14) end
+        -- (The band table's title with its Collapse all at the right end of the line, 16 px after it.)
+        local all = Breakdown.bandsAll
+        if all:IsShown() then w = math.max(w, 14 + sw(titleB) + 16 + (tonumber((all:GetWidth())) or 0) + 12) end
         return math.ceil(w)
     end
     parts = { titleA, listA, titleB, listB, W.SplitBar(f, listA, Breakdown.Room, function(part)

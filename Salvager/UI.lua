@@ -15,6 +15,7 @@ local LIST_MARGIN = 10 + 2 + 20 + 10   -- the window's width less the list's (in
 -- Under the title bar: the tabs (24 to 54 px), then the view: the Gear view's settings block, or the Materials
 -- view's filter row; the list under it. The footer: two lines of text and the row of buttons (UI.md Controls 1).
 local TABS_TOP, SETTINGS_TOP, SETTINGS_H, FILTERS_TOP, LIST_BOTTOM = 24, 58, 108, 58, 68
+local SALV_ALL_H = 30   -- the Arcane Salvager tab: from the items' table to Craft Cost, the line of its Collapse all
 local ROWS = 15          -- rows that fit now (set from the list height)
 local CLASS_NAME = { [2] = "Weapon", [4] = "Armor" }
 
@@ -733,7 +734,7 @@ local popTab
 local UI_KEYS = { "list", "bar", "offset", "view", "listBottom", "textNeed", "tableNeed", "leastHeight", "leastWidth",
     "fitReadouts", "scanButtons", "footerBar", "tabBar", "materialsBar", "salvagerBar", "listArea", "playButton", "gold",
     "bags", "buyTop", "topItem", "footerLines", "columnsButton", "headers", "actionHeader", "rows", "optionsButton",
-    "minimizeButton", "shownView", "status", "materialsFooter" }
+    "minimizeButton", "shownView", "status", "materialsFooter", "salvagerAll", "gearBar", "gearAll" }
 local inst = W.Instances(function(t)
     t.f, t.rows, t.headers, t.status, t.footer, t.minProfit, t.playButton, t.gearChoice, t.tabs = f, rows, headers,
         status, footer, minProfit, playButton, gearChoice, tabs
@@ -821,7 +822,11 @@ function draw()
     P.salvagerBar:SetShown(salvager)
     P.statement:SetShown(salvager)
     P.profit:SetShown(salvager)
-    local insetTop = (filtered and (FILTERS_TOP + W.BAR_H.filters + 4) or (SETTINGS_TOP + SETTINGS_H + 6)) - shift()
+    -- The Gear tab: under the settings, the row of its table's Collapse all / Expand all (SDD 149), then the table.
+    local gear = UI.view == "deals"
+    P.gearBar:SetShown(gear)
+    local insetTop = (filtered and (FILTERS_TOP + W.BAR_H.filters + 4)
+        or (SETTINGS_TOP + SETTINGS_H + 4 + W.BAR_H.filters + 4)) - shift()
     P.inset:ClearAllPoints()
     P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -insetTop)
     if salvager then
@@ -832,17 +837,21 @@ function draw()
         P.inset:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -10, -(insetTop + h))
         ns.SalvagerTab.UpdateScan()
         local costH
+        -- (Between the items' table and Craft Cost: the line of the Collapse all / Expand all of both insets.)
         local st = ns.SalvagerTab.RefreshStatement(function(x)
             costH = (#x.cost.rows + 1) * 22 + 4
             P.statement:ClearAllPoints()
-            P.statement:SetPoint("TOPLEFT", P.inset, "BOTTOMLEFT", 0, -6)
-            P.statement:SetPoint("BOTTOMRIGHT", P.inset, "BOTTOMRIGHT", 0, -(6 + costH))
+            P.statement:SetPoint("TOPLEFT", P.inset, "BOTTOMLEFT", 0, -SALV_ALL_H)
+            P.statement:SetPoint("BOTTOMRIGHT", P.inset, "BOTTOMRIGHT", 0, -(SALV_ALL_H + costH))
             P.profit:ClearAllPoints()
             P.profit:SetPoint("TOPLEFT", P.statement, "BOTTOMLEFT", 0, -6)
             P.profit:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
         end)
         -- (Tall enough for both whole insets: its least height, Layout 6; the other tabs keep MIN_H.)
-        UI.leastHeight = math.min(math.floor(UIParent:GetHeight()), insetTop + h + 6 + costH + 6
+        -- One Collapse all / Expand all for both insets: they are one statement, their state one (SDD 149).
+        local any, open = W.HeadingsOf({ st.cost, st.profit })
+        P.salvAll:Sync(any, open, { ns.SalvagerTab.Closed() }, UI.Refresh)
+        UI.leastHeight = math.min(math.floor(UIParent:GetHeight()), insetTop + h + SALV_ALL_H + costH + 6
             + (#st.profit.rows + 1) * 22 + 4 + (UI.listBottom or LIST_BOTTOM))
     else
         UI.leastHeight = nil
@@ -855,6 +864,11 @@ function draw()
     -- (Texts the width is measured from, before the fit.)
     levelHint:SetText((ns.db.settings.ilvlMin > 0 or ns.db.settings.ilvlMax > 0) and "" or "0 = any")
     local data = SOURCES[UI.view]()
+    if gear then
+        local any, open = W.HeadingsOf(data)
+        P.gearAll:Sync(any, open, { ns.GroupState("main.gear") }, UI.Refresh)
+    end
+    if not salvager then P.salvAll:Hide() end
     UI.tableNeed = nil
     local w = layout(view, data)
     -- A fixed width (0.3.149, the user): as wide as the view's table needs, never narrower than MIN_W, up to the
@@ -1674,13 +1688,22 @@ local function build(host)
     P.statement, P.profit = ns.SalvagerTab.BuildStatement(f)
     P.statement:Hide()
     P.profit:Hide()
+    -- One Collapse all / Expand all for Craft Cost and Craft Profit, on the line over Craft Cost (SDD 149).
+    P.salvAll = W.GroupAllButton(f):Over(P.statement, 4)
+    UI.salvagerAll = P.salvAll
+    -- The Gear tab's row under its settings: its table's Collapse all / Expand all at the right end.
+    P.gearBar = W.Bar(f, "filters"):Place(SETTINGS_TOP + SETTINGS_H + 4 - shift())
+    P.gearAll = W.GroupAllButton(P.gearBar)
+    P.gearBar:AddRight(P.gearAll, P.gearAll:GetWidth())
+    UI.gearBar, UI.gearAll = P.gearBar, P.gearAll
+    P.gearBar:Hide()
 
     ---------------------------------------------------------------- the list, in its own sunken panel
     -- (Its top follows the view: under the settings block or the filter row. Its bottom leaves room for the
     -- footer's two lines and its row of buttons.)
     P.inset = W.Panel(f, 0, 0, 0, 0.5)
     UI.listArea = P.inset   -- (the specs put the mouse on it)
-    P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -(SETTINGS_TOP + SETTINGS_H + 6 - shift()))
+    P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -(SETTINGS_TOP + SETTINGS_H + 4 + W.BAR_H.filters + 4 - shift()))
     P.inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
     titleBand = P.inset:CreateTexture(nil, "BACKGROUND", nil, 1)
     titleBand:SetPoint("TOPLEFT", P.inset, "TOPLEFT", 1, -1)

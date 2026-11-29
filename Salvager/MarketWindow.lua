@@ -413,6 +413,7 @@ function draw()
     -- The sorted column shows an arrow in its title (Widgets.List); the rows come sorted (Market.Rows).
     list:SetColumns(view.columns, "market." .. Market.view)
     list:SetSource(#rows, function(i) return rows[i] end)
+    list:SetGroupAll(list.marketAll, Market.view == "value" and { ns.GroupState("market.value") } or nil, Market.Refresh)
     list:Refresh()
     -- The picked row (the one the chart shows) is scrolled into view (a) when the window opens and (b) when the picked
     -- row of the tab on show changes (another row picked, or the first one taking over), so the chart never shows a
@@ -440,12 +441,23 @@ function draw()
     local need = rawget(list, "neededWidth")
     local lw = type(need) == "number" and math.ceil(need) or list:GetWidth()
     lw = math.min(lw, math.floor(W.ScreenWidth()) - 24 - 10 - CHART_MIN)
+    -- (With its Collapse all over its right end, at least as wide as the filters before it, 16 px, and the button.)
+    -- (`controlsWidth`: the self-check lets its first column take that, Widgets.CheckLayout.)
+    local all = rawget(list, "marketAll")
+    list.controlsWidth = nil
+    if all and all:IsShown() then
+        local l, r = filterBar:GetLeft(), rangeDrop:GetRight()
+        local before = (l and r) and (r - l) or filterBar.used
+        list.controlsWidth = math.ceil(before + 16 + (tonumber((all:GetWidth())) or 0))
+        lw = math.max(lw, list.controlsWidth)
+    end
     list.margin = 24 + 10 + CHART_MIN
     if math.abs((list:GetWidth() or 0) - lw) >= 1 then
         list:SetWidth(lw)
         list:Refresh()
     end
-    W.FitTables(f, { list }, Market.view)
+    -- (A list widened for its Collapse all keeps the chart its least width beside it.)
+    W.FitTables(f, { list }, Market.view, list.controlsWidth and (lw + list.margin) or nil)
     rangeDrop:Update()
     -- The search first, where the view has one; the Time filter first where it has none.
     local searchable = not NO_SEARCH[Market.view]
@@ -569,6 +581,9 @@ local function build(host)
     list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -(top + 30))
     list:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 14)
     list:SetWidth(370)   -- (until the first fit: Market.Refresh sets it from the columns)
+    -- The table's Collapse all / Expand all in the filter row, at the table's right end (over it, not the chart).
+    list.marketAll = W.GroupAllButton(filters):Over(list, 5)
+    filters:Track(list.marketAll, "L")
     -- A click on a column title sorts by it (Widgets.SortClick); a second click turns the order around.
     list.sortState, list.presorted = on(function(create) return sortOf(Market.view, create) end), true
     list.onSortChanged = function()

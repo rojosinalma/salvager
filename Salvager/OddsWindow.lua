@@ -413,6 +413,9 @@ function Odds.NewView(parent, bar, checkBar)
             changed()
         end)
     row:AddCheck(view.both)
+    -- The cards' Collapse all / Expand all at the right end of the row over them (SDD 149).
+    view.groupAll = W.GroupAllButton(row)
+    row:AddRight(view.groupAll, view.groupAll:GetWidth())
     view.stack = W.CardList(parent)
     view.stack.onColumnsChanged = function() Odds.Refresh() end
     view.stack.sortId = "odds"   -- (one order with and without the Salvager columns)
@@ -431,8 +434,11 @@ function Odds.NewView(parent, bar, checkBar)
         self.salvagerDrop.reason = f0.both and "\"Show with and without the Salvager\" is on: the columns show both."
             or nil
         self.stack:SetColumns(Odds.Columns(), f0.both and "odds.salvager" or "odds")
-        self.stack:SetCards(Odds.Cards())
+        local cards = Odds.Cards()
+        self.stack:SetCards(cards)
         self.stack:Refresh()
+        local any, open = W.HeadingsOf(cards)
+        self.groupAll:Sync(any, open, { f0.collapsed }, Odds.Refresh)
     end
     views[#views + 1] = view
     return view

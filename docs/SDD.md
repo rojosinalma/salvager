@@ -2894,3 +2894,35 @@ kind from all bands (118).
     0.7, 625.9999 for 626), and `Widgets.List` floored its rows from it, so the last row went to the scroll bar.
     The list (and the Market's own list) now counts its rows with `Widgets.FIT_SLACK` (0.5 px) added: a row is
     never 0.5 px short of fitting, so no list shows a row less. `spec/materialsfit_spec.lua`.
+
+149. **Collapse all / Expand all above every table with headings** (0.4.19, the user, 2026-11-29: "Add a
+    collapse/expand all button above any inset table that has collapsible/expansible groups").
+    - a. One button per table (`Widgets.GroupAllButton`, an action button): "Collapse all" while any heading of the
+       table is open, else "Expand all"; its tooltip says what the click does and that a click on one heading still
+       opens or closes it alone. It shows only while the table has a heading that opens and closes (a row with
+       `open` ~= nil, or a title band that does, `list.titleOpen`). A `Widgets.List` keeps it in step at each Refresh
+       (`list:SetGroupAll(button, states, changed)`); the main window's own table, the Odds' cards and the Arcane
+       Salvager tab's two insets call `button:Sync` with their rows.
+    - b. The state: a click sets `state.__all = { mode = "closed" | "open", done = {} }` in each `ns.GroupState`
+       table of that table (`ns.GroupAll`; the Ledger's Purchases has two: its days and statuses, and its items).
+       `ns.GroupOpen`, the one reader of a heading's state (`ns.HeadingToggle` and `ns.GroupedRows` through it, the
+       Disenchant panel's order too), applies the mode to a heading the first time it is drawn after the click and
+       marks it done: headings under a closed one follow it when they show, headings that start closed open too
+       (History's days, the competitors), and a later click on one heading flips it as before and is kept. The next
+       Collapse all / Expand all starts again. Saved data from before has no `__all` and reads as before. The
+       History by item and by date are one table (one state): an Expand all of one opens the other's headings too.
+    - c. Where it is: at the right end of the filter row over the table where the view has one (Reports, the
+       Ledger's All purchases and History, the Odds' second row); on the table's title line, at its right end, where
+       the table has a title of its own (the Ledger's Sold, the Reports' Per competitor and Per material, the
+       Breakdown's bands, the Disenchant panel's In your bags, left of its "?"; the title and the button are content:
+       the window is as wide as both); a row of its own where the table had none over it (the Limits, the Ledger's
+       Pending and Competition, the main window's Gear tab under its settings); the Charts' Bands: in the filter row
+       at the list's right end, the list as wide as the filters and the button (`list.controlsWidth`, which the
+       self-check lets the first column take).
+    - d. The Arcane Salvager tab: one button for Craft Cost and Craft Profit, on a line over Craft Cost: the two
+       insets are one statement with one saved state (`salvager.statement`), and a button over each would split the
+       tab's height for no gain.
+    - e. `spec/groupall_spec.lua`: for each of the 19 tables (the History in both groupings), the button over its
+       table and over no text or control; a click closes every heading, the next opens every one (and the ones
+       under them), one heading still flips alone, the state is the same after a /reload of the saved data; old
+       saved data reads unchanged.
