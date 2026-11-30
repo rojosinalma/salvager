@@ -62,15 +62,54 @@ describe("The tables' columns (SDD 153)", function()
         assert.is_false(l.subs[2]:IsShown())
     end)
 
-    it("wraps a long title (col.wrap) onto two lines at the space that keeps the wider line narrowest", function()
-        assert.are.equal("Average expected\ndisenchant value (EDV)", W.WrapTitle("Average expected disenchant value (EDV)"))
-        assert.are.equal("Band", W.WrapTitle("Band"))
-        local l = list({ { "Band", 100 }, { "Average expected disenchant value (EDV)", 80, wrap = true, sub = "low - avg - high" } },
-            { { cells = { "26-30", "1s - 2s - 3s" } } })
+    it("wraps a title wider than its values to their width, its abbreviation on the grey line (SDD 159)", function()
+        -- Fits its values: one line, "Name (ABBR)".
+        assert.are.same({ "Purchase price (PP)", nil, 1 }, { W.TitleLayout("Purchase price (PP)", nil, 1000) })
+        -- Wider than its values: the name wrapped word by word, the abbreviation under it.
+        local t, sub, n = W.TitleLayout("Purchase price (PP)", nil, 10)
+        assert.are.same({ "Purchase\nprice", "PP", 2 }, { t, sub, n })
+        -- A range: the abbreviation leads its parts on the grey line.
+        assert.are.same({ "Expected profit", "EP: low - avg - high", 1 },
+            { W.TitleLayout("Expected profit (EP)", "low - avg - high", 2000) })
+        -- The first column never wraps.
+        assert.are.same({ "Expected return (ER %)", nil, 1 }, { W.TitleLayout("Expected return (ER %)", nil, 0, true) })
+        -- At most three lines, never inside a word.
+        local long = "Average expected disenchant value deviation of the band now"
+        t, sub, n = W.TitleLayout(long .. " (X %)", nil, 0)
+        assert.is_true(n <= W.TITLE_LINES)
+        assert.are.equal("X %", sub)
+        assert.are.equal(long, (t:gsub("\n", " ")))
+        -- In a table: the band as tall as its tallest title, the column as wide as its widest word.
+        local l = list({ { "Band", 100 }, { "Purchase price (PP)", 80 }, { "Gear profit", 80 } },
+            { { cells = { "26-30", "7", "a long value here" } } })
         assert.are.equal(22 + W.TITLE_LINE_H + W.SUB_H, l.headHeight)
-        assert.is_truthy(l.headers[2]:GetText():find("\n", 1, true))
+        assert.are.equal("Purchase\nprice", l.headers[2]:GetText())
+        assert.are.equal("PP", l.subs[2]:GetText())
+        assert.are.equal("Gear profit", l.headers[3]:GetText())   -- (fits its values)
+        assert.is_false(l.subs[3]:IsShown())
+        assert.is_true(l.headers[2]:GetWidth() >= W.TextWidth("Purchase"))
         assert.is_false(wow.isCut(l.headers[2]))
-        assert.is_true(l.headers[2]:GetWidth() < W.TextWidth("Average expected disenchant value (EDV)"))
+    end)
+
+    it("starts the first column's title, its top-level rows and its totals at one x, one step in under a heading", function()
+        local l = list({ { "Band", 200 }, { "Paid", 80 } }, {
+            { cells = { "Total", "3s" }, bold = true, pinned = true, rule = "under" },
+            { cells = { "Armor", "3s" }, group = true, open = true },
+            { cells = { "Uncommon", "3s" }, group = true, open = true, indent = 22 },
+            { cells = { "26-30", "3s" }, indent = 44 } })
+        local x = l.headers[1]:GetLeft()
+        local function textX(r) return l.rows[r].cells[1]:GetLeft() end
+        assert.are.equal(x, textX(1))
+        assert.are.equal(x, textX(2))
+        assert.are.equal(x + 22, textX(3))
+        assert.are.equal(x + 22, textX(4))   -- (no deeper staircase)
+        -- Rows with an item icon: the title starts after the icon, where their text does.
+        local items = list({ { "Material", 200 }, { "Paid", 80 } }, { { cells = { "Soul Dust", "3s" }, itemID = 11083 } })
+        assert.are.equal(items.headers[1]:GetLeft(), items.rows[1].cells[1]:GetLeft())
+        assert.is_true(items.headers[1]:GetLeft() > items:GetLeft() + 20)
+        -- A table without headings has no indent.
+        local flat = list({ { "What", 200 }, { "Amount", 80 } }, { { cells = { "Buyout", "3s" }, indent = 14 } })
+        assert.are.equal(flat.headers[1]:GetLeft(), flat.rows[1].cells[1]:GetLeft())
     end)
 
     it("draws a totals row's line under the whole table, its first column too", function()
@@ -82,12 +121,13 @@ describe("The tables' columns (SDD 153)", function()
         assert.are.equal(l:GetRight() - 1, rule:GetRight())
     end)
 
-    it("the Accuracy's titles: the full names with their abbreviations, the comparisons in abbreviations", function()
+    it("the Accuracy's titles: the full names with their abbreviations (SDD 159)", function()
         local keys = {}
         for i, col in ipairs(ns.Reports.COLUMNS.accuracy) do keys[i] = col[1] end
         assert.are.same({ "Band", "Disenchanted", "Average purchase price (APP)", "Average expected disenchant value (EDV)",
-            "Average disenchant value (DV)", "EDV/DV %", "Average expected loss (EL)", "Average actual loss (AL)", "EL/AL %",
-            "Average expected profit (EP)", "Average actual profit (AP)", "EP/AP %" }, keys)
+            "Average actual disenchant value (ADV)", "Average disenchant value deviation (EDV/ADV %)", "Average expected loss (EL)",
+            "Average actual loss (AL)", "Average loss deviation (EL/AL %)", "Average expected profit (EP)",
+            "Average actual profit (AP)", "Average profit deviation (EP/AP %)" }, keys)
     end)
 end)
 

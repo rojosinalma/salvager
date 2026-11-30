@@ -2058,26 +2058,10 @@ Widgets.TITLE_FONT, Widgets.CELL_FONT, Widgets.BOLD_FONT = "GameFontNormalSmall"
 Widgets.SUB_FONT = "GameFontDisableSmall"
 --- The room a title's second line adds to the title band (its text sits SUB_H px lower than the title's).
 Widgets.SUB_H = 12
---- The room a title wrapped onto two lines (`col.wrap`) adds to the title band.
+--- The room each more line of a wrapped title (Widgets.TitleLayout) adds to the title band.
 Widgets.TITLE_LINE_H = 12
 
---- A long title on two lines (`col.wrap`: the Accuracy's full names, SDD 153): broken at the space that leaves the
---- wider of the two lines the narrowest, measured in the titles' font. A title of one word stays as it is.
-function Widgets.WrapTitle(text)
-    if type(text) ~= "string" or not text:find(" ", 1, true) then return text end
-    local best, bestW
-    local from = 1
-    while true do
-        local at = text:find(" ", from, true)
-        if not at then break end
-        local a, b = text:sub(1, at - 1), text:sub(at + 1)
-        local w = math.max(Widgets.TextWidth(a) or #a, Widgets.TextWidth(b) or #b)
-        if not bestW or w < bestW then best, bestW = a .. "\n" .. b, w end
-        from = at + 1
-    end
-    return best or text
-end
---- The most lines a title wraps onto (SDD 157).
+--- The most lines a title wraps onto (SDD 159).
 Widgets.TITLE_LINES = 3
 
 --- "Name (ABBR)" -> "Name", "ABBR"; a title without an abbreviation -> itself, nil.
@@ -2121,7 +2105,7 @@ local function bestSplit(words, n)
     return best
 end
 
---- A column's title as it shows (the user, 2026-11-30, SDD 157): a title wider than the column's widest value
+--- A column's title as it shows (the user, 2026-11-30, SDD 159): a title wider than the column's widest value
 --- (`valueW`, px) wraps its full name to that width (word wrap, up to TITLE_LINES lines, never inside a word; wider
 --- only as far as its widest word, its second line or the TITLE_LINES need), and its abbreviation ("Name (ABBR)")
 --- goes on the grey second line under it, with a range's parts as "EP: low - avg - high". A title that fits its
@@ -2158,9 +2142,11 @@ function Widgets.FitTitled(cols, count, cellsOf, samples, sortedBy, desc, shown)
     for i = 1, #cols do blank[i] = "" end
     local _, values = Widgets.FitColumns(blank, count, cellsOf, 0, samples)
     local titles, subs, most = {}, {}, 1
+    -- (A statement's titles are its heading: they never wrap, UI.md Statements 1.)
+    local statement = rawget(cols, "statement")
     for i, col in ipairs(cols) do
         local t, s, n = col[1], col.sub, 1
-        if values then t, s, n = Widgets.TitleLayout(col[1], col.sub, values[i], i == 1) end
+        if values then t, s, n = Widgets.TitleLayout(col[1], col.sub, values[i], i == 1 or statement) end
         titles[i], subs[i] = Widgets.SortTitle(t, i, sortedBy, desc), s
         if not shown or shown[i] then most = math.max(most, n) end
     end
@@ -2171,7 +2157,7 @@ end
 local meters, widthOf, cached = {}, {}, 0
 function Widgets.TextWidth(text, font)
     if text == nil or text == "" then return 0 end
-    -- (A text of two lines, a title wrapped by Widgets.WrapTitle: its widest line.)
+    -- (A text of more lines, a title wrapped by Widgets.TitleLayout: its widest line.)
     if type(text) == "string" and text:find("\n", 1, true) then
         local most = 0
         for line in (text .. "\n"):gmatch("([^\n]*)\n") do
@@ -2198,6 +2184,59 @@ function Widgets.TextWidth(text, font)
     if cached > 60000 then widthOf, cached = {}, 0 of = {} widthOf[font] = of end
     of[text], cached = w or false, cached + 1
     return w
+end
+
+--- How much taller than one line `text` is when it wraps in `width` px of `font` (0: it fits on one line), in whole
+--- px, as a font string of that font measures it (SDD 156: the Log's Message). Cached per font, width and text.
+--- (Never short: the client drops a line that does not fit its box. The sim gives a wrapped text more height than it
+--- draws, about 15 px a line for 12: there the row has room to spare under its text, never too little.)
+local wrapMeters, wrapOf, wrapCached, oneLineH = {}, {}, 0, {}
+local WRAP_CACHE_MAX = 20000   -- texts kept (emptied past it)
+local function wrapMeter(font)
+    local meter = wrapMeters[font]
+    if not meter then
+        meter = UIParent:CreateFontString(nil, "OVERLAY", font)
+        meter:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+        meter:SetWordWrap(true)
+        meter:Hide()
+        wrapMeters[font] = meter
+    end
+    return meter
+end
+--- The height of one line of `font`, in px, as its font strings measure it.
+function Widgets.LineHeight(font)
+    font = font or Widgets.CELL_FONT
+    local h = oneLineH[font]
+    if h then return h end
+    local meter = wrapMeter(font)
+    meter:SetWidth(400)
+    meter:SetText("X")
+    h = tonumber((meter:GetStringHeight())) or 0
+    oneLineH[font] = h
+    return h
+end
+function Widgets.WrapExtra(text, font, width)
+    if text == nil or text == "" or not width or width <= 1 then return 0 end
+    font = font or Widgets.CELL_FONT
+    width = math.floor(width + 0.5)
+    local byWidth = wrapOf[font]
+    if not byWidth then byWidth = {} wrapOf[font] = byWidth end
+    local of = byWidth[width]
+    if not of then of = {} byWidth[width] = of end
+    local done = of[text]
+    if done then return done end
+    local one = Widgets.LineHeight(font)
+    local meter = wrapMeter(font)
+    meter:SetWidth(width)
+    meter:SetText(text)
+    local h = tonumber((meter:GetStringHeight())) or 0
+    local extra = math.max(0, math.ceil(h - one - 0.01))
+    if wrapCached >= WRAP_CACHE_MAX then
+        wrapOf, wrapCached, of = {}, 0, {}
+        wrapOf[font] = { [width] = of }
+    end
+    of[text], wrapCached = extra, wrapCached + 1
+    return extra
 end
 
 --- A sample text with every digit made the widest digit of the font: "00:00:00" -> the widest countdown.

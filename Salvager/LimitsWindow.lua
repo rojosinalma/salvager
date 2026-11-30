@@ -1,5 +1,6 @@
--- Salvager: the buy limits per item level band, for armor and for weapons, in a window of their own (the main
--- window's Limits button). Each row is a band of a quality; type your own limit, or go back to the recommended one.
+-- Salvager: the buy limits per item level band, for armor and for weapons: the main window's Limits tab, and its
+-- pop-out (this window, Widgets.PopOuts, SDD 158). Each row is a band of a quality; type your own limit, or go back to
+-- the recommended one.
 local _, ns = ...
 
 local Data, W = ns.Data, ns.Widgets
@@ -16,17 +17,17 @@ local EDIT = { [3] = "armor", [5] = "weapon" }   -- the columns with the gold, s
 -- type, the price and its override, reads as one group. UI.md Tables 8, the user 2026-11-28.)
 local COLUMNS = {
     { "Item level", 90 },
-    { "Armor: Recommended price", 120, "RIGHT", help = { "Armor: Recommended price",
+    { "Armor: Recommended price", 120, help = { "Armor: Recommended price",
         "The most to pay for one piece of armor of this band: its value after the cut, less the min profit, or less the "
             .. "min return when that asks for more.",
         "A % after the amount: the min return sets it. ?: a material of the band has no price yet." } },
-    { "Armor: Override", 184, "LEFT", least = EDIT_W, help = { "Armor: Override",
+    { "Armor: Override", 184, least = EDIT_W, help = { "Armor: Override",
         "The limit you set by hand for armor of this band: the scan uses it instead of the recommended price.",
         "Empty: the recommended price. Type your own (yellow); the x next to it empties it again.",
         "Grey: the scan does not look at armor, or at this quality." } },
-    { "Weapons: Recommended price", 120, "RIGHT", help = { "Weapons: Recommended price",
+    { "Weapons: Recommended price", 120, help = { "Weapons: Recommended price",
         "The same for weapons: the most to pay for one weapon of this band." } },
-    { "Weapons: Override", 184, "LEFT", least = EDIT_W, help = { "Weapons: Override",
+    { "Weapons: Override", 184, least = EDIT_W, help = { "Weapons: Override",
         "The limit you set by hand for weapons of this band, used instead of the recommended price.",
         "Empty: the recommended price." } },
 }
@@ -89,7 +90,8 @@ function Limits.HelpLines()
     }
 end
 
-local f, list, status
+local f   -- the window (the Limits tab's pop-out), once built
+local win  -- its content: { list, status, groupAll }
 
 --- Shows one limit box: yellow when set by hand, white for the recommended limit, grey where the scan does not look.
 local function showEdit(e, x, dim)
@@ -130,8 +132,15 @@ local function editsOf(row)
     return row.edits
 end
 
-function Limits.Refresh()
-    if not f or not f:IsShown() then return end
+--- The status line of the table: what cautious pricing does to it, or "".
+local function statusText()
+    return ns.db.settings.cautious and "Cautious pricing is on: the limits count every material at its lowest amount."
+        or ""
+end
+
+--- Fills one content (the window's, or the main window's Limits tab's, `Limits.Content`): its rows, its status, then
+--- `fit()` (the window's width from the table), then the limit boxes on the cells as drawn.
+function Limits.Fill(c, fit)
     local rows = Limits.Rows()
     -- The x next to the boxes shows only where a limit of your own is set: the columns keep room for it only then.
     local manual = false
@@ -142,13 +151,13 @@ function Limits.Refresh()
         end
     end
     for col in pairs(EDIT) do COLUMNS[col].least = W.MONEY_W + (manual and 14 or 0) end
+    local list = c.list
     list:SetSource(#rows, function(i) return rows[i] end)
-    list:SetGroupAll(Limits.groupAll, { ns.GroupState("limits") }, Limits.Refresh)
-    status:SetText(ns.db.settings.cautious and "Cautious pricing is on: the limits count every material at its "
-        .. "lowest amount." or "")
+    list:SetGroupAll(c.groupAll, { ns.GroupState("limits") }, Limits.Refresh)
+    c.status:SetText(statusText())
     list:Refresh()
     -- (The width first: the boxes follow the cells where they are drawn.)
-    W.FitTables(f, { list }, "limits")
+    if fit then fit() end
     for _, row in ipairs(list.rows) do
         local data = row:IsShown() and rawget(row, "data") or nil
         if data and data.limits then
@@ -165,51 +174,91 @@ function Limits.Refresh()
     end
 end
 
-local function build()
+--- The table of a content, on `parent` (its rows, sort and column changes); `changed()` draws it again.
+function Limits.NewList(parent, changed)
+    local list = W.List(parent, { rowHeight = ROW_H })
+    list:SetColumns(COLUMNS)
+    list.sortId = "limits"   -- (a click on a title sorts it; the limit boxes' columns do not sort)
+    list.onColumnsChanged = changed
+    list:SetSource(0, function() return nil end)   -- (empty until it first shows: a resize before draws nothing)
+    return list
+end
+
+--- The Limits tab's content in the main window (UI.lua places it): its filter row, the status at the left, Collapse
+--- all / Expand all and the help at the right end; the table under it (the caller anchors it).
+--- @return table c { bar, list, status, groupAll }
+function Limits.Content(f0, top, changed)
+    local bar = W.Bar(f0, "filters"):Place(top, 12, 12)
+    local c = { bar = bar }
+    bar:AddRight(W.HelpButton(bar, "Limits", Limits.HelpLines), 22)
+    c.groupAll = W.GroupAllButton(bar)
+    bar:AddRight(c.groupAll, c.groupAll:GetWidth())
+    c.status = W.Label(bar, "", "GameFontHighlightSmall")
+    bar:Add(c.status, 300)
+    c.status:SetPoint("RIGHT", c.groupAll, "LEFT", -10, 0)
+    c.status:SetJustifyH("LEFT")
+    c.status:SetWordWrap(false)
+    c.list = Limits.NewList(f0, changed)
+    return c
+end
+
+local function refreshWindow()
+    if not f or not f:IsShown() then return end
+    Limits.Fill(win, function() W.FitTables(f, { win.list }, "limits") end)
+end
+
+--- Draws the table where it shows: its window, and the main window's Limits tab (it draws with the main window).
+function Limits.Refresh()
+    if ns.UI and ns.UI.Shows and ns.UI.Shows("limits") then ns.UI.Refresh() end
+    refreshWindow()
+end
+
+-- `host`: the main window's pop-out of its Limits tab (Widgets.PopOuts): its name, title and saved key.
+local function build(host)
     -- As wide as its columns; the height is the player's.
-    f = W.Window("SalvagerLimitsFrame", "Salvager Limits", "limits", WIDTH, 560, WIDTH, 220, "vertical")
+    f = W.Window(host.global, host.title, host.key, WIDTH, 560, WIDTH, 220, "vertical")
+    ns.UI.pops.TitleButton(f, host.tab)
     local footer = W.Bar(f, "footer"):PlaceBottom(8, 12, 24)
     local help = W.HelpButton(footer, "Limits", Limits.HelpLines)
     footer:AddRight(help, 22)
-    status = W.Label(footer, "", "GameFontHighlightSmall")
+    local status = W.Label(footer, "", "GameFontHighlightSmall")
     footer:Add(status, 300)
     status:SetPoint("RIGHT", help, "LEFT", -10, 0)
     status:SetJustifyH("LEFT")
     status:SetWordWrap(false)
     f.layoutName = "limits"
-    list = W.List(f, { rowHeight = ROW_H })
-    list:SetColumns(COLUMNS)
-    list.sortId = "limits"   -- (a click on a title sorts it; the limit boxes' columns do not sort)
-    list.onColumnsChanged = function() Limits.Refresh() end
+    local list = Limits.NewList(f, function() Limits.Refresh() end)
     -- Over the table, the row of its Collapse all / Expand all (SDD 149), at its right end.
     local bar = W.Bar(f, "filters"):Place(30, 12, 12)
-    Limits.groupAll = W.GroupAllButton(bar)
-    bar:AddRight(Limits.groupAll, Limits.groupAll:GetWidth())
+    local groupAll = W.GroupAllButton(bar)
+    bar:AddRight(groupAll, groupAll:GetWidth())
     list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -(30 + W.BAR_H.filters + 4))
     list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 40)
-    Limits.list, Limits.footer = list, footer   -- (the specs read them)
-    f.onResize = Limits.Refresh
-    f:HookScript("OnShow", Limits.Refresh)
+    win = { list = list, status = status, groupAll = groupAll }
+    Limits.list, Limits.footer, Limits.groupAll = list, footer, groupAll   -- (the specs read them)
+    f.onResize = refreshWindow
+    f:HookScript("OnShow", refreshWindow)
 end
 
+--- The window of the Limits tab's pop-out (Widgets.PopOuts builds it once).
+function Limits.Build(host)
+    if not f then build(host) end
+    return f
+end
+
+--- Is the Limits table in its own window now?
+function Limits.IsPoppedOut() return f ~= nil and f:IsShown() and true or false end
+
+--- The Limits tab in its own window (its pop-out), or back in the main window.
 function Limits.Toggle()
-    if not f then build() end
-    f.UserToggle()
+    if Limits.IsPoppedOut() then ns.UI.pops.PutBack("limits", true) else Limits.Show() end
 end
 
+--- Shows the Limits tab in its own window (its pop-out).
 function Limits.Show()
-    if not f then build() end
-    f.UserShow()
-end
-
---- Opens the window again if it was open the last time (the auction house opened).
-function Limits.Restore()
-    local saved = ns.db.windows.limits
-    if not (saved and saved.open) then return end
-    if not f then build() end
-    f:Show()
+    ns.UI.pops.FrameOf("limits").UserShow()
 end
 
 for _, e in ipairs({ "SALVAGER_PRICES_DONE", "SALVAGER_SETTINGS", "SALVAGER_LEDGER" }) do
-    ns.On(e, function() Limits.Refresh() end)
+    ns.On(e, refreshWindow)   -- (the main window refreshes on these itself)
 end

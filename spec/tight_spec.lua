@@ -553,7 +553,7 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         inOrder(false)
         ns.db.sorts.odds = nil
         ns.Reports.Toggle()
-        -- The main window's Gear list: Buyout, lowest first after two clicks; the scan's order stays Profit.
+        -- The main window's Gear list: Purchase price, lowest first after two clicks; the scan's order stays Profit.
         ns.UI.Show()   -- (first: showing it checks the deals again)
         local kept = ns.Scanner.deals
         ns.Scanner.deals = {}
@@ -580,7 +580,7 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         for k = 2, #rows do
             if not rows[k].child and not rows[k - 1].child then assert.is_true(rows[k - 1].sort[4] <= rows[k].sort[4]) end
         end
-        assert.are.equal("Buyout", ns.db.sorts["main.deals"].key)
+        assert.are.equal("Purchase price (PP)", ns.db.sorts["main.deals"].key)
         assert.are.equal("profit", ns.db.settings.dealSort)
         ns.db.sorts["main.deals"] = nil
         assert.are.equal(4, #rows)

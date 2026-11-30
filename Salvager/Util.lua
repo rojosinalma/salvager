@@ -286,6 +286,14 @@ function Util.FormatTime(t, seconds)
     return timeText(Util.Date("*t", nowOf(t), Util.ClockOffset()), seconds)
 end
 
+--- A whole hour of the day (0-23, already on the Times option's clock) as shown: "04:00", or "4 AM" where the clock
+--- is 12-hour (the minutes are always 00: "Highest at" / "Lowest at", SDD 128g).
+function Util.FormatHour(h)
+    h = h % 24
+    if not Util.Clock12() then return string.format("%02d:00", h) end
+    return string.format("%d %s", h % 12 == 0 and 12 or h % 12, h < 12 and "AM" or "PM")
+end
+
 --- A date and its time: "2026-11-29 14:05" (one reading of the clock).
 function Util.FormatDateTime(t, seconds)
     -- (One call of the game's date where the clock is 24 hours: the Ledger draws thousands of these.)

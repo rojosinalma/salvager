@@ -81,7 +81,7 @@ describe("The Ledger's numbers (findings 6, 10, 20, 27, 30)", function()
         local cols = ns.LedgerWindow.COLUMNS
         assert.are.equal("Time left", cols.listed[3][1])
         assert.are.equal("Time", ns.Widgets.ColumnKey(cols.listed[3]))   -- (the saved column choices stay)
-        assert.are.equal("Results", cols.batch[6][1])
+        assert.are.equal("Materials", cols.batch[6][1])
     end)
 end)
 

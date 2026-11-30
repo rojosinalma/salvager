@@ -83,62 +83,65 @@ end
 local SECTIONS = {
     -- The deal, as a statement (UI.md Statements): + comes in, - goes out; the total is the sum of the lines.
     deal = { title = "The deal: one disenchant, on average", columns = { { "What", 260 },
-        { "Amount", 90, "RIGHT", help = { "Amount", "Gold, silver and copper; + comes in (green), - goes out "
+        { "Amount", 90, help = { "Amount", "Gold, silver and copper; + comes in (green), - goes out "
             .. "(red). The values are forecasts at today's prices, not gold you have." } }, statement = true } },
     measures = { title = "Return and risk", columns = {
-        { "Expected return (ER %)", 56, "RIGHT", help = { "Avg return", "The average profit as a share of the buyout (over many "
-            .. "pieces)." } },
-        { "Loss risk", 60, "RIGHT", help = { "Loss chance", "The chance that ONE disenchant is worth less than "
-            .. "the buyout, after the cut." } },
-        { "Buy limit", 80, "RIGHT", help = { "Buy limit", "The most the scan pays for one piece of gear of this band." } },
-        { "Limit set by", 80, "LEFT", help = { "Limit set by", "What sets the buy limit: your Min profit, your Min "
+        { "Expected return (ER %)", 56, help = { "Expected return (ER %)", "EP / PP: the expected profit (EP) "
+            .. "as a share of the purchase price (PP), an average over many pieces." } },
+        { "Loss risk", 60, help = { "Loss risk", "The chance that ONE disenchant is worth less than "
+            .. "the purchase price (PP), after the cut." } },
+        { "Buy limit", 80, help = { "Buy limit", "The most the scan pays for one piece of gear of this band." } },
+        { "Limit set by", 80, help = { "Limit set by", "What sets the buy limit: your Min profit, your Min "
             .. "return (when that asks for more), a limit you typed in the Limits window, or your Max price. \"(low "
             .. "value)\": the band's rule is not measured on Forever, so the limit rests on its pessimistic value, "
             .. "not the average." } },
-        { "Time to sell", 90, "RIGHT", help = { "Time to sell", "How long its materials take to sell, from the post "
+        { "Time to sell", 90, help = { "Time to sell", "How long its materials take to sell, from the post "
             .. "to the sale, by their part of the value (counted as 1 day at least). Grey with * = few sales: it leans "
             .. "on all your sales together." } },
-        { "Expected return per day (ER/day %)", 80, "RIGHT", help = { "Avg return per day", "The average return divided by the days "
-            .. "until the materials sell (at least 1)." } } } },
+        { "Expected return per day (ER/day %)", 80, help = { "Expected return per day (ER/day %)", "ER / "
+            .. "days: the expected return divided by the days until the materials sell (at least 1)." } } } },
     build = { title = "What one disenchant gives", columns = {
         { "Outcome", 170, help = { "Outcome", "One disenchant gives whole units of one material: each line is one "
             .. "outcome, the lowest value first; the pessimistic and the optimistic one say so. The last row is the "
             .. "average over many pieces, which no single disenchant gives." } },
-        { "Chance", 50, "RIGHT", help = { "Chance", "How often one disenchant of this band gives exactly this: the "
-            .. "table blended with your own results of the band (the Salvager bonus in it when buying counts it)." } },
-        { "Expected value", 80, "RIGHT", key = "Value", help = { "Value now", "What it is worth to the forecast at today's "
+        { "Chance", 50, help = { "Chance", "How often one disenchant of this band gives exactly this: the "
+            .. "table blended with your own disenchants of the band (the Salvager bonus in it when buying counts it)." } },
+        { "Expected value", 80, key = "Value", help = { "Expected value", "What it is expected to be worth at today's "
             .. "prices: its units at the price times the "
             .. "sell price ratio, after the auction house cut, less the deposits lost per unit sold." } },
-        { "Expected profit", 80, "RIGHT", help = { "Profit", "Value minus the buyout of this auction: green a gain, red a "
-            .. "loss." } } } },
+        { "Expected profit", 80, help = { "Expected profit", "Expected value minus the purchase price (PP) of this "
+            .. "auction: green a gain, red a loss." } } } },
     history = { title = "Your history with this gear and its band", columns = { { "Gear or band", 200 },
-        { "Disenchanted", 70, "RIGHT", help = { "Disenchanted", "Pieces you bought and disenchanted, with a recorded "
+        { "Disenchanted", 70, help = { "Disenchanted", "Pieces you bought and disenchanted, with a recorded "
             .. "price. Grey: fewer than 20, too few to trust." } },
-        { "Purchase price (PP)", 80, "RIGHT" },
-        { "Actual disenchant value (ADV)", 80, "RIGHT", help = { "Sold value", "Their materials at what one unit really sold for on "
+        { "Purchase price (PP)", 80, help = { "Purchase price (PP)", "What you paid for them." } },
+        { "Actual disenchant value (ADV)", 80, help = { "Actual disenchant value (ADV)", "Their materials at what one unit really "
+            .. "sold for on "
             .. "average, after the cut (at their disenchant value while a material has not sold yet)." } },
-        { "Actual profit (AP)", 80, "RIGHT", help = { "Profit", "Sold value minus Paid." } },
-        { "Actual return (AR %)", 50, "RIGHT", help = { "Return", "Profit as a share of Paid." } } } },
+        { "Actual profit (AP)", 80, help = { "Actual profit (AP)", "ADV - PP: the actual disenchant value minus the purchase price." } },
+        { "Actual return (AR %)", 50, help = { "Actual return (AR %)", "AP / PP: the actual profit as a share of the "
+            .. "purchase price." } } } },
     -- (The state first: a text column takes the spare width, so no money column stands alone at the left, 0.4.8.)
     others = { title = "Other auctions of this gear in the list", columns = {
-        { "State", 90, "LEFT", help = { "State", "For sale: in the list as of the last scan. Being bought: your "
+        { "State", 90, help = { "State", "For sale: in the list as of the last scan. Being bought: your "
             .. "purchase of it is on its way." } },
-        { "Purchase price (PP)", 90, "RIGHT" },
-        { "Expected profit (EP)", 90, "RIGHT", help = { "Avg profit", "The average value minus its buyout, over many pieces." } },
-        { "Under the limit by", 100, "RIGHT", help = { "Under the limit by", "The buy limit minus the buyout: how much "
+        { "Purchase price (PP)", 90, help = { "Purchase price (PP)", "Its buyout." } },
+        { "Expected profit (EP)", 90, help = { "Expected profit (EP)", "The expected disenchant value minus its "
+            .. "purchase price, an average over many pieces." } },
+        { "Under the limit by", 100, help = { "Under the limit by", "The buy limit minus the purchase price: how much "
             .. "dearer it could be and still be a deal. Green with +: under the limit; red with -: over it." } } } },
 }
 local ORDER = { "deal", "measures", "build", "history", "others" }
 
 function Gear.DealRows(d)
     return {
-        { cells = { "Average value of one disenchant", est(d.value) }, indent = SUB, tip = { "Average value",
+        { cells = { "Expected disenchant value (EDV)", est(d.value) }, indent = SUB, tip = { "Expected disenchant value (EDV)",
             "What one disenchant of this gear is worth on average over many pieces, after the cut. One disenchant "
             .. "gives one of the outcomes below, not this." } },
-        { cells = { "Buyout", real(-d.buyout) }, indent = SUB, tip = { "Buyout",
-            "What this auction costs: it goes out." } },
-        { cells = { "Average profit", est(d.profit) }, rule = "final", bold = true, tip = { "Average profit",
-            "The average value minus the buyout: the average over many pieces, not what one gives." } },
+        { cells = { "Purchase price (PP)", real(-d.buyout) }, indent = SUB, tip = { "Purchase price (PP)",
+            "What this auction costs (its buyout): it goes out." } },
+        { cells = { "Expected profit (EP)", est(d.profit) }, rule = "final", bold = true, tip = { "Expected profit (EP)",
+            "EDV - PP: the average over many pieces, not what one gives." } },
     }
 end
 
@@ -281,7 +284,7 @@ function Gear.Refresh()
         part.title:SetHeight(textH)
         titleH[i] = math.max(18, textH + 6)
         if i < #ORDER then
-            -- (The title band as tall as its last refresh drew it: wrapped titles, SDD 157.)
+            -- (The title band as tall as its last refresh drew it: wrapped titles, SDD 159.)
             usedHead[i] = tonumber(rawget(part.list, "headHeight")) or ROW_H
             want[i] = #rows[key] * ROW_H + usedHead[i] + 4
             sum = sum + want[i]
@@ -405,7 +408,7 @@ local function build()
             if rawget(self, "quiet") then GameTooltip:Hide() return end
             GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true)
         else
-            W.AddHelp(GameTooltip, nil, "Buys this auction for " .. ns.Money(Gear.deal.buyout) .. ", as its Buy in the Gear tab "
+            W.AddHelp(GameTooltip, nil, "Buys this auction for " .. ns.Money(Gear.deal.buyout) .. ", as its Buy in the Scan tab "
                 .. "does.")
         end
         GameTooltip:Show()

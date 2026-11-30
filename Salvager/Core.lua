@@ -1233,6 +1233,15 @@ ns.On("ADDON_LOADED", function(name)
                 profitAfter = r.profitAfter })
         end
     end
+    -- The craft records from before 0.4.28 get the reagents' value at the craft, once (SDD 157).
+    local valued = ns.Crafted.ValueOld(ns.db.ledger, function(id, t)
+        return Model.UnitValue(id, function(x) return ns.History.At(ns.db.history, x, t) or ns.PriceOf(x) end,
+            ns.ValueOptions())
+    end)
+    if valued and valued > 0 then
+        ns.Log("INFO", "ledger", string.format("%d craft records valued at the price before each craft (Gold statement: "
+            .. "materials reinvested at value = cost)", valued), { crafts = valued })
+    end
     -- The books' check (SDD 125): opened once on an older ledger, with what it holds from before the records.
     local opened = Ledger.OpenBooks(ns.db.ledger)
     if opened and opened ~= 0 then
@@ -1391,7 +1400,7 @@ SlashCmdList.SALVAGER = function(msg)
             charts = ns.Market.pops })[(args[2] or ""):lower()]
         local tab = (args[3] or ""):lower()
         if not (pops and pops.Title(tab)) then
-            ns.Print("usage: /salv popout main|ledger|reports|charts <tab> (main: materials, salvager)")
+            ns.Print("usage: /salv popout main|ledger|reports|charts <tab> (main: materials, salvager, limits)")
             return
         end
         local can, why = pops.CanPop(tab)
@@ -1409,7 +1418,7 @@ SlashCmdList.SALVAGER = function(msg)
     elseif cmd == "charts" or cmd == "market" then
         ns.Market.Toggle()
     elseif cmd == "limits" then
-        ns.LimitsWindow.Toggle()
+        ns.UI.ShowView("limits")   -- (the main window on its Limits tab, or the Limits window to the front)
     elseif cmd == "tracker" then
         ns.Tracker.Toggle()
     elseif cmd == "macros" then

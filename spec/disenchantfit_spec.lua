@@ -143,6 +143,10 @@ describe("The Disenchant panel at its default and smallest size, grouped, with r
 
     it("logs a column left out at the window's own width (the self-check, Widgets.CheckLayout)", function()
         smallest()
+        -- (Narrower than its smallest: its titles wrap since SDD 159, so the smallest width fits every column.)
+        rawset(win, "userW", 300)
+        win:SetSize(300, rawget(win, "_bounds")[2])
+        sized(win)
         P.Refresh()
         local out = rawget(P.results, "leftOut") or {}
         assert.is_true(#out > 0)                              -- (the smallest width leaves some out: allowed there)

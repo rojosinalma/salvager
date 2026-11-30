@@ -617,8 +617,8 @@ function Post.BuildPanel(w, top)
         { "Price each", 190, help = { "Price each", "The other sellers' listings, cheapest first. The game shows the "
             .. "auctions of one price as one line. Red = under your break-even. Grey = dearer than your price.\n\n"
             .. "Click a line to set your price to exactly that price." } },
-        { "Units", 84, "CENTER" },
-        { "Units up to here", 96, "CENTER", help = { "Units up to here", "How many units are listed at this price or "
+        { "Units", 84 },
+        { "Units up to here", 96, help = { "Units up to here", "How many units are listed at this price or "
             .. "cheaper. The number on the last line above \"Your price\" is what must sell before yours does." } },
     }, "post.market")
     d.list:SetPoint("TOPLEFT", d, "TOPLEFT", 382, -86)

@@ -12,11 +12,11 @@ ns.Stand = Stand
 local GREY, GOLD, GREEN, RED = "|cff808080", "|cffffd100", "|cff40ff40", "|cffff4040"
 
 local COLUMNS = {
-    { "Price each", 100, "RIGHT", help = { "Price each", "One price line of the other sellers. Red: under your "
+    { "Price each", 100, help = { "Price each", "One price line of the other sellers. Red: under your "
         .. "break-even. Grey: dearer than yours, so it sells after yours." } },
-    { "Units", 70, "RIGHT", help = { "Units", "The other sellers' units at that price (+ yours, when you list at it "
+    { "Units", 70, help = { "Units", "The other sellers' units at that price (+ yours, when you list at it "
         .. "too)." } },
-    { "Units up to here", 100, "RIGHT", help = { "Units up to here", "Every unit of the other sellers at this price "
+    { "Units up to here", 100, help = { "Units up to here", "Every unit of the other sellers at this price "
         .. "or cheaper: what a buyer takes before reaching the next line." } },
 }
 

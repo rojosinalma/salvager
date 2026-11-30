@@ -128,8 +128,8 @@ end
 
 ------------------------------------------------------------------ Materials
 
-local Material = { title = "Materials", columns = { { "Material", 150 }, { "Now", 70, "RIGHT" },
-    { "Price change", 54, "RIGHT", key = "Change", help = { "Price change", "How much the price moved over the time "
+local Material = { title = "Materials", columns = { { "Material", 150 }, { "Now", 70 },
+    { "Price change", 54, key = "Change", help = { "Price change", "How much the price moved over the time "
         .. "picked (Time)." } } } }
 
 function Material.Rows()
@@ -186,10 +186,11 @@ end
 
 ------------------------------------------------------------------ Disenchant value
 
-local Value = { title = "Bands", columns = { { "Band", 190 }, { "EDV now", 76, "RIGHT", key = "Avg value now", help = { "Avg value now",
-    "What one disenchant of the band is worth on average over many pieces at today's prices, after the cut. One "
+local Value = { title = "Bands", columns = { { "Band", 190 }, { "EDV now", 76, key = "Avg value now", help = { "EDV now",
+    "Expected disenchant value (EDV) now: what one disenchant of the band is worth on average over many pieces at today's prices, "
+        .. "after the cut. One "
         .. "disenchant gives one of its outcomes (the Scan List's profit shows them)." } },
-    { "Value change", 54, "RIGHT", key = "Change", help = { "Value change", "How much the value of one disenchant "
+    { "Value change", 54, key = "Change", help = { "Value change", "How much the value of one disenchant "
         .. "moved over the time picked (Time)." } } } }
 
 local function valueOptions()
@@ -259,7 +260,8 @@ end
 ------------------------------------------------------------------ Profit
 
 local Profit = { title = "Profit", columns = { { "Day", 110, help = ns.TimeHelp("Day", "The day of the sales.") },
-    { "Sales", 50, "CENTER" }, { "Actual profit", 90, "RIGHT", key = "Profit" } } }
+    { "Sales", 50 }, { "Actual profit", 90, key = "Profit", help = { "Actual profit",
+        "What the day's sales made: what you got after the cut minus what the materials cost you." } } } }
 
 --- The sales with a known cost, and the deposits lost, from `from` on (up to `to`), oldest first. A sale's profit
 --- counts only its units with a known cost.
@@ -333,7 +335,7 @@ function Hour.Chart(matID)
     end
     local text = #byHour < 2 and (GREY .. "Prices from one hour of the day only so far. This chart needs scans at "
         .. "different hours, best over several days.|r")
-        or string.format("%sCheapest at|r %02d:00 (%s)    %sDearest at|r %02d:00 (%s)    %sHours with a price|r %d of 24",
+        or string.format("%sLowest at|r %02d:00 (%s)    %sHighest at|r %02d:00 (%s)    %sHours with a price|r %d of 24",
             GOLD, low[1], ns.Money(low[2]), GOLD, high[1], ns.Money(high[2]), GOLD, #byHour)
     return {
         from = 0, to = 23, xFormat = function(h) return string.format("%02d:00", h) end,

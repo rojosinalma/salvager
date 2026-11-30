@@ -4,6 +4,12 @@ local wow = require("spec.wow")
 -- (6 px a character; in the totals' 12 pt font, BOLD_FONT, 7.)
 local function shownWidth(text, font)
     if not text then return 0 end
+    -- (A title wrapped onto more lines, SDD 159: its widest line.)
+    if text:find("\n", 1, true) then
+        local most = 0
+        for line in (text .. "\n"):gmatch("([^\n]*)\n") do most = math.max(most, shownWidth(line, font)) end
+        return most
+    end
     local plain = text:gsub("|T.-|t", "\1\1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     return #plain * (font == "GameFontHighlight" and 7 or 6)
 end
@@ -286,22 +292,22 @@ describe("Salvager in a simulated client", function()
         -- Weighted (results by age, SDD 118: "(few)" under the floor) and Loss chance, each with its help; the "?" has
         -- the rest. The labels light grey on the gold band (contrast 4.5:1, 0.4.8), no red or green on a count.
         assert.are.equal(4, #card.facts)
-        assert.are.equal(1, card.facts[1][1]:find("|cffc0c0c0Results|r |cffffffff1|r", 1, true))   -- (the dust)
+        assert.are.equal(1, card.facts[1][1]:find("|cffc0c0c0Materials|r |cffffffff1|r", 1, true))   -- (the dust)
         assert.is_truthy(card.facts[2][1]:find("Disenchants|r |cffffffff1|r|cffc0c0c0/|r|cffffffff0|r|cffc0c0c0/|r"
             .. ns.SALVAGER_COLOR .. "1|r", 1, true))
         assert.is_truthy(card.facts[3][1]:find("Weighted|r |cffffffff", 1, true))
         assert.is_nil(card.facts[3][1]:find("|cffff4040", 1, true))
         assert.is_truthy(card.facts[3][1]:find("(few)", 1, true))
-        assert.is_truthy(card.facts[4][1]:find("Loss chance", 1, true))
+        assert.is_truthy(card.facts[4][1]:find("Loss risk", 1, true))
         for n = 1, 4 do assert.is_table(card.facts[n].help) end
         assert.is_truthy(table.concat(card.facts[3].help, " "):find("30", 1, true))
         -- The headings sum up the bands under them: Results, Disenchants without / with; their help on hover.
         assert.are.same({ 1, 0, 1 }, { cards[1].results, cards[1].dWithout, cards[1].dWith })
         assert.are.same({ 1, 0, 1 }, { cards[2].results, cards[2].dWithout, cards[2].dWith })
-        assert.is_truthy(cards[1].summary:find("Results", 1, true))
+        assert.is_truthy(cards[1].summary:find("Materials", 1, true))
         assert.is_truthy(cards[1].help[1]:find("All the bands", 1, true))
         local more = table.concat(card.more(), "\n")
-        for _, word in ipairs({ "Avg value now", "Range now", "Rule: ", "Buy below", "Your average", "Rates used from", "Price now",
+        for _, word in ipairs({ "EDV now", "Range now", "Rule: ", "Buy below", "Your average", "Rates used from", "Price now",
             "Learning: ", "Recent results weigh more", "Salvager shape, " }) do
             assert.is_truthy(more:find(word, 1, true), word)
         end
@@ -310,7 +316,7 @@ describe("Salvager in a simulated client", function()
         local oc = ns.Odds.Columns()
         assert.are.same({ true, true }, { oc[2].sep, oc[4].sep })
         assert.are.same({ "Game rates", "Your rates" }, { oc[2].group, oc[4].group })
-        assert.are.same({ "Rate", "Qty", "Rate", "Avg qty" }, { oc[2][1], oc[3][1], oc[4][1], oc[5][1] })
+        assert.are.same({ "Rate", "Units", "Rate", "Avg units" }, { oc[2][1], oc[3][1], oc[4][1], oc[5][1] })
         -- The headings open and close, remembered; the bands have no toggle of their own.
         assert.is_nil(card.open)
         cards[2].onClick()                                         -- the Uncommon heading closes its bands
@@ -872,15 +878,17 @@ describe("Salvager window and options", function()
         ns.UI.view = "deals"
         ns.db.settings.dealSort = "return"
         ns.UI.Refresh()
-        assert.are.equal(want("deals", 7, "Avg return" .. ARROW), widths[7])      -- the title with its arrow
-        local RANGE = "Profit"
-        local SUB = "low - avg - high"
+        -- (the title with its arrow, wrapped to its values: "Expected / return", "ER %" under it, SDD 159)
+        assert.is_truthy(ns.UI.headers[7].text:find(ARROW, 1, true))
+        assert.are.equal(want("deals", 7, ns.UI.headers[7].text, ns.UI.subs[7].text), widths[7])
+        local RANGE = "Expected profit"
+        local SUB = "EP: low - avg - high"
         assert.are.equal(want("deals", 5, RANGE, SUB), widths[5])                -- as wide as its values now
-        assert.are.equal("low - avg - high", ns.UI.subs[5].text)                  -- the range's parts under it
+        assert.are.equal(SUB, ns.UI.subs[5].text)              -- the range's parts under it, its abbreviation first
         ns.db.settings.dealSort = "profit"
         ns.UI.Refresh()
         assert.are.equal(want("deals", 5, RANGE .. ARROW, SUB), widths[5])
-        assert.are.equal(want("deals", 7, "Avg return"), widths[7])
+        assert.are.equal(want("deals", 7, ns.UI.headers[7].text, ns.UI.subs[7].text), widths[7])
         -- The Materials tab's Age grows while it shows: its width stays that of "88m" (8 the widest digit here).
         ns.Widgets.TextWidth = function(text)
             return text and (shownWidth(text) + select(2, text:gsub("8", "")) * 4) or 0
@@ -2501,7 +2509,7 @@ describe("Salvager column chooser", function()
 
     local function shownTitles(list)
         local out = {}
-        -- (A title on two lines, col.wrap, as one line.)
+        -- (A title wrapped onto more lines, SDD 159, as one line.)
         for _, h in ipairs(list.headers) do if h:IsShown() then out[#out + 1] = (h:GetText():gsub("\n", " ")) end end
         return out
     end
@@ -2584,9 +2592,11 @@ describe("Salvager column chooser", function()
         function()
         load(nil)
         local byBand = openAccuracy()
-        assert.are.same({ "Band", "Disenchanted", "Average purchase price (APP)", "Average expected disenchant value (EDV)",
-            "Average disenchant value (DV)", "EDV/DV %", "Average expected loss (EL)", "Average actual loss (AL)", "EL/AL %",
-            "Average expected profit (EP)", "Average actual profit (AP)", "EP/AP %" }, shownTitles(byBand))
+        -- (Each wrapped to its values, its abbreviation on the grey line under it, SDD 159.)
+        assert.are.same({ "Band", "Disenchanted", "Average purchase price", "Average expected disenchant value",
+            "Average actual disenchant value", "Average disenchant value deviation", "Average expected loss",
+            "Average actual loss", "Average loss deviation", "Average expected profit", "Average actual profit",
+            "Average profit deviation" }, shownTitles(byBand))
         local wide = byBand.neededWidth
         assert.is_number(wide)
         local chooser = byBand.chooser
@@ -2928,7 +2938,7 @@ describe("Sessions and the statement in a simulated client", function()
             -- A section: its heading holds its total (the user, 2026-11-29), bold, opening and closing.
             if (r.indent or 0) == 0 and (plain == "Trading profit" or plain == "Other sources"
                 or plain == "Total" or plain == "Check against your gold: change in gold and mail"
-                or plain == "Explained by the records" or plain == "Not explained: none") then
+                or plain == "Summary" or plain == "Not explained: none") then
                 assert.is_true(r.group, plain)
                 assert.is_true(r.bold, plain)                            -- totals are bold
                 assert.is_nil(r.rule, plain)                             -- no total row of its own
@@ -2958,16 +2968,16 @@ describe("Sessions and the statement in a simulated client", function()
             if r.cells[1] ~= "" and not r.cells[1]:find("^|cff808080") then assert.is_table(r.tip, r.cells[1]) end
         end
         for _, want in ipairs({ "Trading profit", "Other sources", "Total",
-            "Check against your gold: change in gold and mail", "Explained by the records", "Not explained: none" }) do
+            "Check against your gold: change in gold and mail", "Summary", "Not explained: none" }) do
             assert.is_true(seen[want], want)
         end
-        -- The order (SDD 152, the user 2026-11-29): Trading profit, Explained by the records, Other sources, Total,
+        -- The order (SDD 152, the user 2026-11-29): Trading profit, Summary, Other sources, Total,
         -- then the check; no title rows: the first row is the Trading profit's heading.
         local order = {}
         for _, r in ipairs(rows) do
             if r.group then order[#order + 1] = (r.cells[1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
         end
-        assert.are.same({ "Trading profit", "Explained by the records", "Other sources", "Total",
+        assert.are.same({ "Trading profit", "Summary", "Other sources", "Total",
             "Check against your gold: change in gold and mail", "Not explained: none" }, { unpack(order, 1, 6) })
         -- A heading closes: its lines go, its total stays.
         local n, head = #rows, nil
@@ -3000,7 +3010,8 @@ describe("Sessions and the statement in a simulated client", function()
         assert.are.equal(want + ns.Widgets.CELL_PAD, widths[2])
         assert.are.equal(right, x2 + widths[2])                          -- the amounts end at the right edge
         assert.are.equal(right, list.amountsRight)
-        assert.are.equal(x2 - ns.Widgets.ColumnGap("LEFT", "RIGHT") - 4, widths[1])   -- the labels fill the free width
+        -- (the labels fill the free width; the first title starts where the top-level rows' text does, SDD 159)
+        assert.are.equal(x2 - ns.Widgets.ColumnGap("LEFT", "RIGHT") - 4 - list.titleLead, widths[1])
         assert.is_true(widths[1] > 600)
         -- A table that is not a statement does the same: its label column takes the free width, so its last
         -- column ends at the right edge (UI.md Tables 2), here the Gear Bands table of a wide window.
@@ -3383,7 +3394,7 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
     it("names the main window's tabs Scan and Materials, the scans Gear, Materials, Both, and Buy Top", function()
         local names = {}
         for _, t in ipairs(ns.UI.tabBar.items) do names[#names + 1] = t:GetText() end
-        assert.are.same({ "Scan", "Materials", "Arcane Salvager" }, names)   -- (Gear until 0.4.22, SDD 152)
+        assert.are.same({ "Scan", "Materials", "Arcane Salvager", "Limits" }, names)   -- (Gear until 0.4.22; Limits SDD 158)
         assert.are.equal("Gear", ns.UI.headers[1]:GetText())                  -- the first column: the gear
         local b = ns.UI.scanButtons
         assert.are.same({ "Gear", "Materials", "Both" }, { b[1]:GetText(), b[2]:GetText(), b[3]:GetText() })
@@ -3426,10 +3437,10 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         head.scripts.OnEnter(head)
         local fromRow = tip()
         head.scripts.OnLeave(head)
-        for _, want in ipairs({ "Item level = 28", "Buyout = ", "Pessimistic (9 in 10 get this or more) = ",
-            "Optimistic (1 in 10 gets this or more) = ", "Average value (over many pieces) = ",
-            "Average profit (over many pieces) = ", "Loss chance = ", "Avg return = ", "Time to sell (its materials) = ",
-            "Avg return per day = ", "Rule: documented" }) do
+        for _, want in ipairs({ "Item level = 28", "Purchase price (PP) = ", "Pessimistic (9 in 10 get this or more) = ",
+            "Optimistic (1 in 10 gets this or more) = ", "Expected disenchant value (EDV, over many pieces) = ",
+            "Expected profit (EP, over many pieces) = ", "Loss risk = ", "Expected return (ER %) = ",
+            "Time to sell (its materials) = ", "Expected return per day (ER/day %) = ", "Rule: documented" }) do
             assert.is_truthy(fromTop:find(want, 1, true), want)
         end
         -- The row's deal lines are the same (the gear above Buy Top says first why it is the one, SDD 145f); each
@@ -3481,7 +3492,7 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
     it("shows the deal as a statement, every outcome of one disenchant, your history and the other auctions", function()
         local g, d = ns.GearWindow, ns.GearWindow.deal
         local deal = g.DealRows(d)
-        assert.are.same({ "Average value of one disenchant", "Buyout", "Average profit" },
+        assert.are.same({ "Expected disenchant value (EDV)", "Purchase price (PP)", "Expected profit (EP)" },
             { deal[1].cells[1], deal[2].cells[1], deal[3].cells[1] })
         assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(d.value) .. "|r", deal[1].cells[2])  -- comes in: green, +
         assert.are.equal("|cffff4040-" .. ns.MoneyColumn(d.buyout) .. "|r", deal[2].cells[2])  -- goes out: red, -

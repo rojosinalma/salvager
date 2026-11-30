@@ -1,5 +1,37 @@
 # Changelog
 
+## Salvager 0.4.29
+
+A /reload is enough for this update.
+
+- New column names in every window: Expected for what is not sold yet, Actual for what is, with short forms (PP
+  purchase price, EDV, EMV, ADV, EP, AP, ER %, AR %). Loss chance is now Loss risk; Charts say Lowest at / Highest
+  at; "materials" everywhere instead of "reagents" and "results".
+- A title wider than its values wraps onto up to three lines, its short form in grey under it. Every tooltip starts
+  with the full name; a percent's tooltip gives its formula.
+- The first column of every table starts at one edge: its title, its rows and its total line up; rows under a
+  heading are one step in.
+- Ledger, Open and sold: the money of auctions not sold yet is grey ("expected" on hover).
+- The saved sort and hidden columns of the main window's Scan and Materials tabs may reset once.
+
+## Salvager 0.4.28
+
+- Crafting Arcane Salvagers counts as reinvestment, not lost profit: the Gold statement's stock change no longer drops for the materials, a grey line says what went into crafts, the Materials hover says how many units were used, and the Batch counts crafted materials as gone.
+
+## Salvager 0.4.27
+
+A /reload is enough for this update.
+
+- Limits is a tab of the main window again, after Arcane Salvager. It pops out into the Limits window as the other
+  tabs do; /salv limits opens it.
+- Highest at and Lowest at show their hours as your game clock does: "4 AM-7 AM" on a 12-hour clock.
+
+## Salvager 0.4.26
+
+- Reports, Gold, Statement: "Explained by the records" is now "Summary" (the user's rename of 2026-11-29).
+
+- Log: a long message wraps at the Message column's width (it follows the window while you resize it), no longer cut with "...".
+
 ## Salvager 0.4.25
 
 A /reload is enough for this update.

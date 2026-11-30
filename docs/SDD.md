@@ -2014,7 +2014,7 @@ kind from all bands (118).
        filter becomes ERROR) and Category (any of them, at least one). The Message column is last: Widgets.List lets
        only its first column take the spare width and cut, so the message is cut to the room the other three columns
        leave (their widest words, measured) with "...", and its hover shows the level, category and time, the whole
-       message, then its data, one field per line. The window's smallest width is 560 (its filter row: Search, Level, Category).
+       message, then its data, one field per line. (Since 0.4.26 the message wraps instead of the cut: SDD 156.) The window's smallest width is 560 (its filter row: Search, Level, Category).
 
 130. **The Disenchant panel opens by itself only when a batch arrives** (0.4.1, the user, 2026-11-28: "The disenchant
     window opens seemingly random after I close it"). Cause: it opened whenever a gear's count of purchased pieces in
@@ -3130,3 +3130,96 @@ kind from all bands (118).
        no longer followed, so its repost is not counted either), even when the material was undercut at the time.
        A cancel by Cancel undercut, or from the game's own window, is counted as before (109e).
     `spec/cancelselected_spec.lua`.
+156. **The Log's Message wraps at the column's width** (0.4.26, branch logwrap; the user, 2026-11-30: "Add word wrap to
+    the log to whatever its size is"). A message too long for the Message column takes more lines instead of the
+    "..." cut of 129f; its row is as tall as its text. The width is the room the other three columns leave
+    (`View.MessageRoom`), read at every redraw, so the wrap follows the window's width live (its OnSizeChanged).
+    - a. `Widgets.List` has variable row heights for one kind of column: `col.room = function(list) -> px` (with
+       `col.prose`). The column is as wide as its widest text, at most the room; `textNeed` too, so the self-check
+       places it in its box. Each row is `ROW_H + Widgets.WrapExtra(text, font, width)`: the height a hidden font
+       string of the cells' font gives the text at that width, less one line, rounded up (never short: the client
+       drops a line that does not fit). Cached per font, width and text (20000 texts, emptied past it). A heading or
+       a note (`span`) and a row with the column left out are ROW_H. Every other table keeps one height and its code
+       path; `View.Cut` and its memo are gone.
+    - b. The offset still counts rows; the wheel moves 3 rows, the scroll bar runs from 0 to `list.maxOffset`: the
+       first row of the last screen that fits in full, found by walking back from the last row. So the last row is
+       whole at the bottom (a gap under it is less than a row). Only the rows on screen and that last screen are
+       measured (at most 2 x 60 rows a redraw, whatever the count: the 5000-line log stays as fast as before).
+       Rows on screen are whole too: a row that does not fit under the others waits for the next scroll. A row taller
+       than the whole list shows alone, cut by the list's edge (its hover has the whole line).
+    - c. Following: `atBottom` as before (the Log sets its offset to the end while it is true). At the end before (the
+       offset not moved since the last redraw), a redraw stays at the end, so a resize keeps a log that follows its
+       last line there. Scrolled up, a resize keeps the first row on screen (the offset), only clamped to the new end.
+    - d. Time, Level and Category stay one line at the row's top; the message's box starts (ROW_H - line height) / 2
+       under the row's top, its text at the top of the box (`JustifyV` TOP), so its first line is level with them.
+       Rows are anchored TOPLEFT and TOPRIGHT (a RIGHT anchor would give them the height to the list's middle).
+       Rows and cells are placed again only where their place or height changed.
+    - e. The hover is unchanged (level, category and time, the whole message, its data); the help of the Message
+       title says it wraps. Other columns are as before (only the first may still cut, UI.md Tables 2).
+    - f. The sim (wow-ui-sim 0.1.41) gives a wrapped text about 15 px a line in `GetStringHeight` but draws 12, so
+       there the wrapped rows have room to spare under their last line; its one-line height is right (12) and its
+       cut and gap checks pass. The game measures what it draws.
+    - g. Specs: `spec/log_spec.lua` (two widths give different line counts and heights, nothing cut, the
+       bottom-follow, the wheel, a resize keeps the first row, a 5000-line log measures at most two screens);
+       `spec/perf_spec.lua` times a 5000-line log: a redraw, a step of the wheel and a resize.
+
+157. **Crafting reagents are reinvested at cost, not lost** (0.4.28, branch reinvest; the user, 2026-11-30, option 1
+    "neutral at cost" of the reinvestment proposal: "we take them as reinvestment ... we shouldn't also count these as
+    lost profit"). A craft of the Arcane Salvager stays a transfer at cost (SDD 132): no sale, no new column.
+    - a. Each `ledger.crafts` record gets `value`: the reagents' worth at the craft (`ns.UnitValue` x units, as the
+       statement counts the stock; a reagent with no price at its cost). The Gold statement's stock change adds back
+       value - cost of the crafts between its two snapshots (`Statement.Reinvested`), so a craft does not lower the
+       Total. A grey line under it, "Reinvested in N Arcane Salvager crafts: reagents worth X, cost Y", shows only
+       when there were crafts and is not added. Crafts older than the 500 records kept are not known there.
+    - b. Old records are valued once (`craftsValued`, `Crafted.ValueOld`): the price before the craft (`db.history`),
+       else now, through `Model.UnitValue`; no price at all: value = cost (neutral). `ledger.craftedUnits[id]`
+       counts every unit used (filled from the records then, added at each craft).
+    - c. Reports, Sales, Materials: the material's hover says "N used in Arcane Salvager crafts" (in the time picked;
+       all time from `craftedUnits`). No column; the numbers are unchanged.
+    - d. Ledger, Batch: a craft's reagents are a gone event, first in, first out, as a post (`goneEvents`, also in the
+       roll-up's head).
+    - e. Accuracy and Profit by band keep their numbers (crafted units are valued like the others); their help says
+       so. The Arcane Salvager tab's "Reagents if sold instead" line (proposal 3) is not built: left for the user.
+158. **Limits a tab of the main window again; best hours on the game clock** (0.4.27, branch limitstab, the user,
+    2026-11-30: "Put Limits back to the main window as a tab."; "Highest at and Lowest at follow the in-game clock
+    setup").
+    - a. Limits is the main window's fourth tab, after Arcane Salvager (`UI.TABS`). The tab shows the Limits table
+       itself (`LimitsWindow.Content`: its filter row with the status at the left, Collapse all / Expand all and the
+       help at the right end, the table with its money boxes under it), not a copy in the window's own rows: the
+       boxes are the table's. `LimitsWindow.Fill` fills both places. The Limits window is now the tab's pop-out
+       (`ns.UI.pops` "limits", `SalvagerLimitsFrame`, its saved key "limits" as before), as the Materials window is
+       the Materials tab's. The tab's footer is the Arcane Salvager tab's (status, gold, bags, Buy Top; no Play).
+       `/salv limits` opens the main window on the tab (`UI.ShowView`; popped out, its window comes to the front).
+       Reverses 0.3.128 (Limits a window) and the "no button" of 143a: the tab is the way in.
+    - b. "Highest at" / "Lowest at" (128g, 131): the hours were on the Times option's clock already; their text now
+       follows its 12 or 24 hours too, `Util.FormatHour` ("04:00", or "4 AM": the minutes are always 00, so the
+       short form), in the cells, the row hovers and the Arcane Salvager tab. They still sort by the hour.
+    `spec/limitstab_spec.lua`.
+159. **Column names: Expected / Actual, abbreviations, titles that wrap, one left edge** (0.4.29, branch naming; the
+    user, 2026-11-30: the draft renders approved as drawn, with the draft defaults).
+    - a. Names (UI.md Words 2): "Expected" = not realized yet, "Actual" = realized; prices paid, costs and counts
+       plain. Purchase price (PP) for Buyout and Paid; Expected disenchant value (EDV) for Avg value; Expected
+       materials value (EMV) and Expected materials profit (EMP) for the Ledger's Disenchant value and Profit so
+       far; Actual disenchant value (ADV) for Sold value; Expected / Actual profit (EP, AP), Expected / Actual return
+       (ER %, AR %), Expected return per day (ER/day %), Loss risk (was Loss chance); the percent columns by full
+       name with their parts' abbreviations (Expected materials deviation EDV/EMV %, the Accuracy's Average
+       disenchant value / loss / profit deviation EDV/ADV %, EL/AL %, EP/AP %). Results -> Materials where it means
+       what a disenchant gave; "reagents" -> "materials" in every text; the Charts' Cheapest at / Dearest at ->
+       Lowest at / Highest at (the hour format unchanged). "Gear tab" -> "Scan tab" in the helps. Every help's first
+       line is the full name; a percent's help gives its formula. The Ledger's Open auctions: their money in grey,
+       "expected" on the row's hover (option 3a). Column keys stay where the code had `key =`; the main window's
+       Scan and Materials columns are keyed by title, so their saved sort and hidden columns reset once.
+    - b. Titles (UI.md Tables 12, `Widgets.TitleLayout`, `Widgets.FitTitled`): the values are measured first; a title
+       wider than them wraps its name to their width (greedy word wrap; over 3 lines, the narrowest 3-line split),
+       its abbreviation on the grey line, with a range's parts ("EP: low - avg - high"). One that fits stays "Name
+       (ABBR)". The first column and statements never wrap. The band is HEAD_H + (lines - 1) x TITLE_LINE_H (+ SUB_H),
+       the titles bottom-aligned so their last lines line up. `col.wrap` and `Widgets.WrapTitle` are gone. Windows
+       that size a table by its band follow it (`list.onHeadChanged`: Materials window, Disenchant panel; the Gear
+       details, Tracker and Arcane Salvager tab read the band drawn and lay out once more). The Gear details open
+       880 px tall (was 780): with the taller bands its five tables need it. The Disenchant panel 470 (was 440).
+    - c. One left edge (UI.md Tables 27): `list.textX(row)` = the top-level rows' lead (icon, arrow) + one STEP (22
+       px) under a heading, never deeper; no indent in a table without headings; the first title starts at the lead.
+       The cards' first title starts where their rows' text does; the main window's Materials tab no longer puts it
+       over the icons. The self-check and spec/layoutcheck place the first column's texts from there.
+    - d. The columns' third field ("RIGHT", "LEFT", "CENTER", SDD 153a) is removed: nothing read it.
+    `spec/columns_spec.lua`.
