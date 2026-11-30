@@ -6,7 +6,8 @@ local wow = require("spec.wow")
 
 local WINDOWS = { "SalvagerFrame", "SalvagerMiniFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
     "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLogFrame", "SalvagerLimitsFrame", "SalvagerOptionsFrame",
-    "SalvagerAuctionFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame" }
+    "SalvagerAuctionFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame",
+    "SalvagerTrackerFrame" }
 local layoutcheck = require("spec.layoutcheck")
 -- Every tab's pop-out (SDD 138): a window of its own, with its subtabs.
 local popouts = require("spec.popouts")
@@ -212,6 +213,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
             SalvagerMarketFrame = function() if not (_G.SalvagerMarketFrame or {}).shown then ns.Market.Toggle() end end,
             SalvagerReportsFrame = function() ns.Reports.Show() end,
             SalvagerLogFrame = function() ns.LogWindow.Show() end,
+            SalvagerTrackerFrame = function() ns.Tracker.Show() ns.Tracker.SetOpen(true) end,
             SalvagerLimitsFrame = function() ns.LimitsWindow.Show() end,
             SalvagerOptionsFrame = function() ns.Options.Open() end,
             SalvagerAuctionFrame = function() ns.Post.Open(mat) answer() end,
@@ -336,17 +338,17 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         -- (0.3.149): a width set from outside goes back to the view's on the next refresh.
         ns.UI.Show()
         local main = _G.SalvagerFrame
-        tab(main, "Gear")
+        tab(main, "Scan")
         local gearW = rawget(main, "minWidth")
         tab(main, "Materials")
         local matW = main:GetWidth()
         assert.is_true(matW ~= gearW, matW .. " " .. gearW)
         tab(main, "Materials")
         assert.are.equal(matW, main:GetWidth())
-        tab(main, "Gear")
+        tab(main, "Scan")
         assert.are.equal(gearW, main:GetWidth())
         main:SetWidth(gearW + 300)
-        tab(main, "Gear")
+        tab(main, "Scan")
         assert.are.equal(gearW, main:GetWidth())
         local lo, _, hi = main:GetResizeBounds()
         if lo then assert.are.same({ gearW, gearW }, { lo, hi }) end   -- only the height can be dragged
@@ -360,25 +362,25 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         assert.is_true(ledger:GetWidth() > historyW)
         sub(ledger, "History")
         assert.are.equal(historyW, ledger:GetWidth())
-        -- The Reports: Competition, then Gold (its smallest); narrowed by the player, the next tab is as wide as it needs.
+        -- The Reports: Sales, Competition, then Gold (its smallest); narrowed by the player, the next tab is as wide as it needs.
         ns.Reports.Show()
         local reports = _G.SalvagerReportsFrame
         rawset(reports, "userW", nil)
         tab(reports, "Gold")
         local goldW = reports:GetWidth()
-        tab(reports, "Competition")
+        tab(reports, "Sales") sub(reports, "Competition")
         local compW = reports:GetWidth()
         assert.is_true(compW > goldW, compW .. " " .. goldW)
         tab(reports, "Gold")
         assert.are.equal(goldW, reports:GetWidth())
-        tab(reports, "Competition")
+        tab(reports, "Sales") sub(reports, "Competition")
         local least = reports:GetResizeBounds()
         rawset(reports, "userW", least)
         reports:SetWidth(least)
         sized(reports)
         assert.are.equal(least, reports:GetWidth())
         tab(reports, "Gold")
-        tab(reports, "Competition")
+        tab(reports, "Sales") sub(reports, "Competition")
         assert.are.equal(compW, reports:GetWidth())
         -- The Charts: Bands has a width of its own; back on Materials it is Materials' again.
         if not _G.SalvagerMarketFrame or not _G.SalvagerMarketFrame:IsShown() then ns.Market.Toggle() end
@@ -585,7 +587,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
                     assert.is_true(gr.b >= hr.t - EPS, where .. ": " .. want[n] .. " above its titles")
                     assert.is_true(g:GetStringWidth() <= gr.w + EPS, where .. ": " .. want[n] .. " fits its group")
                 end
-                assert.is_truthy(a.parts[1]:GetText():find("Results", 1, true))
+                assert.is_truthy(a.parts[1]:GetText():find("Materials", 1, true))
                 if case[1] == "SalvagerOddsFrame" then ns.Odds.PutBack() end
             end
         end
@@ -626,9 +628,11 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
     it("keeps the Gear list's profit range as wide as its widest value now, every range cell in full (SDD 116, 120)", function()
         ns.UI.Show()
         local win = _G.SalvagerFrame
-        for _, t in ipairs(tabsOf(win, "tab")) do if t.text == "Gear" then t:Click() end end
+        for _, t in ipairs(tabsOf(win, "tab")) do if t.text == "Scan" then t:Click() end end
         local h = ns.UI.headers[5]
-        assert.is_truthy(h.text:find("Profit: low - avg - high", 1, true))
+        assert.is_truthy(h.text:find("^Expected profit"))
+        assert.are.equal("EP: low - avg - high", ns.UI.subs[5].text)   -- the range's parts on a second line (SDD 153)
+        assert.is_false(wow.isCut(ns.UI.subs[5]))
         local n = 0
         for _, row in ipairs(ns.UI.rows) do
             local cell = row.cells[5]
@@ -776,6 +780,7 @@ describe("Every window fits its texts with no data at all (an empty table says w
             SalvagerMarketFrame = function() if not (_G.SalvagerMarketFrame or {}).shown then ns.Market.Toggle() end end,
             SalvagerReportsFrame = function() ns.Reports.Show() end,
             SalvagerLogFrame = function() ns.LogWindow.Show() end,
+            SalvagerTrackerFrame = function() ns.Tracker.Show() ns.Tracker.SetOpen(true) end,
             SalvagerBreakdownFrame = function() ns.Breakdown.Open(mat) end,
             SalvagerDisenchantFrame = function() ns.DisenchantPanel.Show() end,
         }

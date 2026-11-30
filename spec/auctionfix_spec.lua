@@ -116,7 +116,7 @@ describe("The Auction window after the picture review (SDD 132i)", function()
         assert.are.same({ "Price each", "Yours", "Units", "Units up to here" }, titles)   -- (no Seller, 0.4.14)
         local row = buy.list.getRow(1)
         assert.are.same({ plain(ns.Money(1500)), "5", "24" }, { plain(row.cells[1]), plain(row.cells[2]), plain(row.cells[3]) })
-        assert.are.equal("RIGHT", buy.list.columns[1][3])      -- (money, right-aligned, the first column too)
+        assert.are.equal("LEFT", ns.Widgets.ColumnJustify(1, buy.list.columns))   -- (the first column, SDD 153)
         for r = 1, buy.list.count do
             assert.is_nil(plain(buy.list.getRow(r).cells[3]):find("yours", 1, true))
             for _, c in ipairs(buy.list.getRow(r).cells) do

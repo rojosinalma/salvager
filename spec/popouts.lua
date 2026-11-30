@@ -9,7 +9,6 @@ M.LIST = {
     { "SalvagerReportsGoldPopOut", "reports", "gold" },
     { "SalvagerReportsGearPopOut", "reports", "gear" },
     { "SalvagerReportsMaterialsPopOut", "reports", "materials" },
-    { "SalvagerReportsCompetitionPopOut", "reports", "competition" },
     { "SalvagerReportsAccuracyPopOut", "reports", "accuracy" },
     { "SalvagerChartsProfitPopOut", "charts", "profit" },
     { "SalvagerChartsMaterialPopOut", "charts", "material" },

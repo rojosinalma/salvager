@@ -10,17 +10,16 @@ ns.LogView = View
 
 local GOLD, GREY = "|cffffd100", "|cff808080"
 View.COLOR = { ERROR = "|cffff4040", WARN = "|cffff8040", INFO = "|cffffffff", DEBUG = GREY }
-local CUT_MEMO_MAX = 4000   -- cut messages kept (emptied past it)
 
 View.COLUMNS = {
-    { "Time", 60, "RIGHT", help = ns.TimeHelp("Time", "When it happened.") },
-    { "Level", 50, "LEFT", help = { "Level", "ERROR: a Lua error or an action that failed. WARN: something dropped, "
+    { "Time", 60, help = ns.TimeHelp("Time", "When it happened.") },
+    { "Level", 50, help = { "Level", "ERROR: a Lua error or an action that failed. WARN: something dropped, "
         .. "limited, given up or without an answer. INFO: what you did and what the addon did for you. DEBUG: the "
         .. "detail of each search and page." } },
-    { "Category", 80, "LEFT", help = { "Category", "The part of the trade a line is about: session, scan, search, buy, "
+    { "Category", 80, help = { "Category", "The part of the trade a line is about: session, scan, search, buy, "
         .. "mail, disenchant, post, sale, ledger, books, gold, competition, layout, ui, options." } },
-    { "Message", 300, "LEFT", help = { "Message", "What happened. A line too long for the window ends with \"...\": "
-        .. "hover it for the whole line and its data." } },
+    { "Message", 300, prose = true, help = { "Message", "What happened. A long line wraps onto more lines at the "
+        .. "column's width. Hover a line for its time, level and category and its data." } },
 }
 
 View.LEVEL_OPTIONS = {
@@ -48,66 +47,51 @@ function View.Matches(rec, flt)
     return W.Matches(rec.msg, flt.search)
 end
 
--- The widest text of a column of fixed words (its title too), in px; nil where the client cannot measure.
+-- The widest text of a column of fixed words (its title too), in px, and its widest word; nil where the client
+-- cannot measure.
 local function widest(title, words)
     local w = W.TextWidth(title, W.TITLE_FONT)
     if not w then return nil end
-    for _, word in ipairs(words) do
-        local x = W.TextWidth(word, W.CELL_FONT)
-        if not x then return nil end
-        w = math.max(w, x)
+    local most, word
+    for _, x in ipairs(words) do
+        local xw = W.TextWidth(x, W.CELL_FONT)
+        if not xw then return nil end
+        if not most or xw > most then most, word = xw, x end
+        w = math.max(w, xw)
     end
-    return w
+    return w, word
 end
 
---- The room the Message column has in `list` now, in px: the list's width less the other three columns (at their
---- widest texts) and the gaps. nil where the client cannot measure text.
+--- The room the Message column has in `list` now, in px (its lines wrap at it): the list's width less the other
+--- three columns (at their widest texts) and the gaps. nil where the client cannot measure text.
 function View.MessageRoom(list)
     -- (The widest time ns.Clock can give: "00:00:00", or with AM / PM on a 12-hour game clock.)
     local samples = ns.Clock12() and { "00:00:00 AM", "00:00:00 PM" } or { "00:00:00" }
     for i, x in ipairs(samples) do samples[i] = W.WidestDigits(x) end
-    local time = samples[1] and widest("Time", samples)
-    local level = widest("Level", Book.LEVELS)
-    local cat = widest("Category", Book.CATEGORIES)
+    local time, timeWord = widest("Time", samples)
+    local level, levelWord = widest("Level", Book.LEVELS)
+    local cat, catWord = widest("Category", Book.CATEGORIES)
     if not (time and level and cat) then return nil end
+    -- The three columns keep the widths this room is made for (their widest possible text, `sample`): measured from
+    -- the lines on show they were narrower, and the first column (Time, left-aligned since SDD 153) took the rest as
+    -- a gap of 15 px before Level (the sim's Log: "wider by 15").
+    View.COLUMNS[1].sample, View.COLUMNS[2].sample, View.COLUMNS[3].sample = timeWord, levelWord, catWord
     local pad = W.CELL_PAD
     local fixed = 4 + math.ceil(time) + pad + math.ceil(level) + pad + math.ceil(cat) + pad
-        + W.ColumnGap("RIGHT", "LEFT") + 2 * W.ColumnGap("LEFT", "LEFT")
+        + W.ColumnGap(W.ColumnJustify(1, View.COLUMNS), W.ColumnJustify(2, View.COLUMNS))
+        + W.ColumnGap(W.ColumnJustify(2, View.COLUMNS), W.ColumnJustify(3, View.COLUMNS))
+        + W.ColumnGap(W.ColumnJustify(3, View.COLUMNS), W.ColumnJustify(4, View.COLUMNS))
     -- (Widgets.List: 18 px of scroll bar and 8 px of margins; then the Message column's own pad, and 2 px to spare.)
     return math.floor((tonumber((list:GetWidth())) or 0) - 18 - 8 - fixed - pad - 2)
 end
+-- The Message wraps at that room (Widgets.List, `col.room`), so it follows the window's width live.
+View.COLUMNS[4].room = View.MessageRoom
 
-local cutMemo, cutCount = {}, 0
---- `text` as it fits in `room` px of the cells' font: in full, or cut with "..." (its plain text: no codes cut open).
-function View.Cut(text, room)
-    if not room then return text end
-    local key = room .. "\0" .. text
-    local done = cutMemo[key]
-    if done then return done end
-    local w = W.TextWidth(text, W.CELL_FONT)
-    local out = text
-    if w and w > room then
-        local plain = Book.Plain(text)
-        local lo, hi = 0, #plain
-        while lo < hi do
-            local mid = math.floor((lo + hi + 1) / 2)
-            local x = W.TextWidth(plain:sub(1, mid) .. "...", W.CELL_FONT) or 0
-            if x <= room then lo = mid else hi = mid - 1 end
-        end
-        -- (Never in the middle of a character of more than one byte.)
-        while lo > 0 and plain:byte(lo + 1) and plain:byte(lo + 1) >= 128 and plain:byte(lo + 1) < 192 do lo = lo - 1 end
-        out = plain:sub(1, lo) .. "..."
-    end
-    if cutCount >= CUT_MEMO_MAX then cutMemo, cutCount = {}, 0 end
-    cutMemo[key], cutCount = out, cutCount + 1
-    return out
-end
-
---- One record as a row: its four cells (the message cut to `room`), and its hover: level, category and time, the
---- whole message, then its data, one field per line.
-function View.Row(rec, room)
+--- One record as a row: its four cells (the whole message: it wraps in its column, SDD 156), and its hover: level,
+--- category and time, the whole message, then its data, one field per line.
+function View.Row(rec)
     local color = View.COLOR[rec.lvl] or "|cffffffff"
-    local msg = View.Cut(rec.msg, room)
+    local msg = rec.msg
     local tip = { string.format("%s %s, %s", rec.lvl, rec.cat, ns.Util.FormatDateTime(rec.t, true)),
         Book.Plain(rec.msg) }
     for _, line in ipairs(Book.Fields(rec)) do tip[#tip + 1] = line end
@@ -140,9 +124,9 @@ function View.Shown(records, flt)
 end
 
 --- The row of one entry of View.Shown.
-function View.Entry(e, room)
+function View.Entry(e)
     if e.day then return { cells = { GOLD .. ns.Util.FormatDate(e.day) .. "|r" }, span = true } end
-    return View.Row(e, room)
+    return View.Row(e)
 end
 
 --- Why nothing shows (UI.md Tables 6).

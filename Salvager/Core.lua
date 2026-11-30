@@ -54,6 +54,7 @@ local DEFAULTS = {
         logLines = 5000,           -- log records kept (Log.lua; 0 = unlimited), Options, Data (SDD 133)
         fullDays = 30,             -- days the records are kept in full before the roll-up (Ledger.Archive; 0 = never
                                    -- rolled up), Options, Data (SDD 133)
+        tipPlace = "edge",         -- where the addon's tooltips show: "edge" | "free" (at tipSpot) | "mouse" (SDD 151)
     },
     prices = {},                   -- [matID] = { p = copper each, units, listings, t }
     history = {},                  -- [matID] = { { t, p, lo, n }, ... }: the price at each scan (History.lua)
@@ -809,12 +810,38 @@ function ns.GroupState(id)
     return all[id]
 end
 
+--- Collapse all / Expand all (SDD 149): `mode` "closed" or "open" for every heading of the table whose state this is.
+--- Kept in the state under GROUP_ALL, { mode, done = { [key] = true } }: each heading takes the mode once, the first
+--- time it is drawn after the click (ns.GroupOpen), so the headings under a closed one follow it when they show, and
+--- a later click on one heading flips it as before and is kept.
+local GROUP_ALL = "__all"
+ns.GROUP_ALL = GROUP_ALL
+function ns.GroupAll(state, mode)
+    assert(mode == "open" or mode == "closed", "ns.GroupAll: mode open or closed")
+    state[GROUP_ALL] = { mode = mode, done = {} }
+end
+
+--- Is the heading `key` of `state` open (`closedFirst`: it starts closed)? The one reader of a heading's state: it
+--- applies a Collapse all / Expand all not yet applied to it first (ns.GroupAll).
+function ns.GroupOpen(state, key, closedFirst)
+    local all = state[GROUP_ALL]
+    if type(all) == "table" and (all.mode == "open" or all.mode == "closed") and key ~= GROUP_ALL then
+        if type(all.done) ~= "table" then all.done = {} end
+        if not all.done[key] then
+            all.done[key] = true
+            -- (Flipped from the first state: open where it starts closed, closed where it starts open.)
+            state[key] = ((all.mode == "open") == (closedFirst and true or false)) or nil
+        end
+    end
+    local flipped = state[key] and true or false
+    return (closedFirst and flipped) or (not closedFirst and not flipped)
+end
+
 --- Makes `row` a heading that opens and closes: `row.open` (its arrow: Widgets.GroupArrow) and `row.onClick` (a click
 --- anywhere on the row flips it in `state`, then `changed()`). `closedFirst`: the heading starts closed.
 --- @return boolean open
 function ns.HeadingToggle(row, state, key, changed, closedFirst)
-    local flipped = state[key] and true or false
-    local open = (closedFirst and flipped) or (not closedFirst and not flipped)
+    local open = ns.GroupOpen(state, key, closedFirst)
     row.open = open
     row.onClick = function()
         state[key] = (not state[key]) or nil
@@ -1206,6 +1233,15 @@ ns.On("ADDON_LOADED", function(name)
                 profitAfter = r.profitAfter })
         end
     end
+    -- The craft records from before 0.4.28 get the reagents' value at the craft, once (SDD 157).
+    local valued = ns.Crafted.ValueOld(ns.db.ledger, function(id, t)
+        return Model.UnitValue(id, function(x) return ns.History.At(ns.db.history, x, t) or ns.PriceOf(x) end,
+            ns.ValueOptions())
+    end)
+    if valued and valued > 0 then
+        ns.Log("INFO", "ledger", string.format("%d craft records valued at the price before each craft (Gold statement: "
+            .. "materials reinvested at value = cost)", valued), { crafts = valued })
+    end
     -- The books' check (SDD 125): opened once on an older ledger, with what it holds from before the records.
     local opened = Ledger.OpenBooks(ns.db.ledger)
     if opened and opened ~= 0 then
@@ -1262,13 +1298,14 @@ local HELP = {
     "/salv stock <material> <quantity> <cost each> - opening stock, e.g. /salv stock 11137 40 6s",
     "/salv report - disenchant results by band",
     "/salv gold 24 - what happened to your gold in the last 24 hours (or any number of hours)",
-    "/salv reports - the reports window (gold; gear by band and piece by piece; materials; competition; odds)",
+    "/salv reports - the reports window (gold; purchases by band and piece by piece; sales and competition; accuracy; odds)",
     "/salv auras - list your buffs (to find the Salvager's)",
     "/salv materials - the materials list in its own window (again: put it back)",
     "/salv popout <window> <tab> - a tab in its own window (again: back); main, ledger, reports, charts",
     "/salv ledger - the ledger window (sales, purchases)",
     "/salv charts - the charts window (profit, materials, bands, time of day); /salv market works too",
     "/salv limits - the buy limits window",
+    "/salv tracker - the gold on its way in the mail (the Tracker window)",
     "/salv macros - create the Salvager Buy and Salvager DE macros again (a deleted one)",
     "/salv disenchant - the Disenchant panel: each click on its Disenchant button (or the key bound to it) is one cast",
     "/salv breakdown <material> - where a material came from, e.g. /salv breakdown 11083",
@@ -1363,7 +1400,7 @@ SlashCmdList.SALVAGER = function(msg)
             charts = ns.Market.pops })[(args[2] or ""):lower()]
         local tab = (args[3] or ""):lower()
         if not (pops and pops.Title(tab)) then
-            ns.Print("usage: /salv popout main|ledger|reports|charts <tab> (main: materials, salvager)")
+            ns.Print("usage: /salv popout main|ledger|reports|charts <tab> (main: materials, salvager, limits)")
             return
         end
         local can, why = pops.CanPop(tab)
@@ -1381,7 +1418,9 @@ SlashCmdList.SALVAGER = function(msg)
     elseif cmd == "charts" or cmd == "market" then
         ns.Market.Toggle()
     elseif cmd == "limits" then
-        ns.LimitsWindow.Toggle()
+        ns.UI.ShowView("limits")   -- (the main window on its Limits tab, or the Limits window to the front)
+    elseif cmd == "tracker" then
+        ns.Tracker.Toggle()
     elseif cmd == "macros" then
         ns.Macros.Create(true)
     elseif cmd == "log" and (args[2] or ""):lower() == "export" then

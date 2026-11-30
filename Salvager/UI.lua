@@ -1,4 +1,4 @@
--- Salvager: the main window: the Gear and Materials tabs, the scan settings, and the footer with the other windows.
+-- Salvager: the main window: the Scan, Materials, Arcane Salvager and Limits tabs, the scan settings, and the footer.
 local _, ns = ...
 
 local W = ns.Widgets
@@ -15,6 +15,7 @@ local LIST_MARGIN = 10 + 2 + 20 + 10   -- the window's width less the list's (in
 -- Under the title bar: the tabs (24 to 54 px), then the view: the Gear view's settings block, or the Materials
 -- view's filter row; the list under it. The footer: two lines of text and the row of buttons (UI.md Controls 1).
 local TABS_TOP, SETTINGS_TOP, SETTINGS_H, FILTERS_TOP, LIST_BOTTOM = 24, 58, 108, 58, 68
+local SALV_ALL_H = 30   -- the Arcane Salvager tab: from the items' table to Craft Cost, the line of its Collapse all
 local ROWS = 15          -- rows that fit now (set from the list height)
 local CLASS_NAME = { [2] = "Weapon", [4] = "Armor" }
 
@@ -25,33 +26,38 @@ local VIEWS = {
         indent = 46,
         actionTitle = "Buy",
         -- (Loss chance before Avg return: the risk next to the profit range, the user, 2026-11-28.)
-        header = { "Gear", "Type", "Item level", "Buyout", "Profit: low - avg - high", "Loss chance", "Avg return" },
+        header = { "Gear", "Type", "Item level", "Purchase price (PP)", "Expected profit (EP)", "Loss risk",
+            "Expected return (ER %)" },
+        subs = { [5] = "low - avg - high" },   -- (a title's second line, grey: the range's parts, SDD 153)
         sortable = { [5] = "profit", [7] = "return" },
         -- Shown when the mouse is over a column's title.
         help = {
-            [4] = { "Buyout", "What this auction costs. \"!\" after it, on an orange row: an unusually high average "
+            [4] = { "Purchase price (PP)", "What this auction costs: its buyout. \"!\" after it, on an orange row: an unusually "
+                .. "high average "
                 .. "return (from the percent set in the options): check the gear before you buy." },
-            [5] = { "Profit: pessimistic - average - optimistic", "What one disenchant of this gear makes against its "
-                .. "buyout. One disenchant gives whole units of one material, so there are three numbers: pessimistic "
+            [5] = { "Expected profit (EP): pessimistic - average - optimistic", "What one disenchant of this gear is "
+                .. "expected to make against its purchase price (PP). One disenchant gives whole units of one material, so there "
+                    .. "are three numbers: pessimistic "
                 .. "(9 in 10 disenchants give this or more), the average over many pieces, and optimistic (1 in 10 "
                 .. "gives this or more). Each is a material's value at the scanned price times its sell price ratio, "
                 .. "after the 5% auction house cut, less the deposits you lose per unit sold. Green: a gain, red: a "
                 .. "loss. A grey \"?\" after the optimistic one: not proven on Forever.\n\n"
                 .. "Hover a value for every outcome of one disenchant. The average is over many pieces; one disenchant "
                 .. "gives one of the outcomes.\n\nClick to list the deals by the average profit." },
-            [6] = { "Loss chance", "The chance that ONE disenchant of this gear is worth less than its buyout, after the cut.\n\n"
+            [6] = { "Loss risk", "The chance that ONE disenchant of this gear is worth less than its buyout, after the cut.\n\n"
                 .. "Example: you pay 10s for a piece of gear. 3 times out of 4 it gives dust worth 5s: you lose 5s. 1 time "
-                .. "out of 4 it gives an essence worth 30s: you gain 20s. Loss chance is 75%. Over many pieces you still "
+                .. "out of 4 it gives an essence worth 30s: you gain 20s. Loss risk is 75%. Over many pieces you still "
                 .. "gain: the average is 11s 25c per piece, so 1s 25c of profit each.\n\n"
                 .. "Green: under 30%. Yellow: 30% or more. Red: 60% or more.\n\n"
-                .. "A high Loss chance with a good average profit needs many pieces before the average shows. A low "
-                .. "Loss chance is safe even for a few pieces." },
-            [7] = { "Avg return", "The average profit as a share of the buyout: what each gold you pay brings back on top, "
+                .. "A high Loss risk with a good average profit needs many pieces before the average shows. A low "
+                .. "Loss risk is safe even for a few pieces." },
+            [7] = { "Expected return (ER %)", "EP / PP: the average expected profit as a share of the purchase price: "
+                .. "what each gold you pay brings back on top, "
                 .. "on average over many pieces. When your gold is what limits you, buy the highest first.\n\n"
                 .. "Click to list the deals by the average return." },
         },
-        cols = { { 205, "LEFT" }, { 46, "CENTER" }, { 34, "CENTER" }, { 80, "RIGHT" }, { 240, "RIGHT" },
-            { 54, "CENTER" }, { 44, "RIGHT" } },
+        cols = { { 205 }, { 46 }, { 34 }, { 80 }, { 240 },
+            { 54 }, { 44 } },
     },
     materials = {
         id = "materials",   -- (the same set as the Materials window's list: one choice for both)
@@ -59,11 +65,11 @@ local VIEWS = {
         titleOverIcon = true,   -- (its help is at the filter row's right end, as in the Materials window)
         actionTitle = "Auction",   -- (its Sell buttons, the Salvager Auction window, SDD 132g; as Materials.ACTION_TITLE)
         ahTab = "sell",
-        header = { "Material", "Price", "Age", "Bags", "Listed", "Sold", "Avg cost", "Break-even", "Profit",
-            "Sell price ratio", "Time to sell", "Highest at", "Lowest at" },
-        cols = { { 160, "LEFT" }, { 80, "RIGHT" }, { 36, "CENTER" }, { 40, "CENTER" }, { 46, "CENTER" }, { 46, "CENTER" },
-            { 85, "RIGHT" }, { 85, "RIGHT" }, { 85, "RIGHT" }, { 90, "RIGHT" }, { 80, "RIGHT" }, { 80, "RIGHT" },
-            { 80, "RIGHT" } },   -- (as Materials.COLUMNS)
+        header = { "Material", "Price each", "Age", "Bags", "Listed", "Sold", "Avg cost each", "Break-even",
+            "Expected profit each", "Sell price ratio", "Time to sell", "Highest at", "Lowest at" },
+        cols = { { 160 }, { 80 }, { 36 }, { 40 }, { 46 }, { 46 },
+            { 85 }, { 85 }, { 85 }, { 90 }, { 80 }, { 80 },
+            { 80 } },   -- (as Materials.COLUMNS)
         help = "materials",                        -- (the titles' help is Materials.HELP)
     },
     -- The Arcane Salvager tab (SalvagerTab.lua, SDD 131c): its items' table here, its statement under it.
@@ -77,13 +83,19 @@ local VIEWS = {
         samples = ns.SalvagerTab.SAMPLES,
         help = ns.SalvagerTab.HELP,
     },
+    -- The Limits tab (SDD 158): not this window's own table but the Limits table (LimitsWindow.lua, `P.limits`), as
+    -- in its pop-out. No columns here: the window's own list hides on it.
+    limits = { header = {}, cols = {} },
 }
+
+-- The tabs in their order (the row of tabs and its pop-outs): Limits a tab again after Arcane Salvager (SDD 158).
+UI.TABS = { { "deals", "Scan" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" }, { "limits", "Limits" } }
 
 local f, rows, headers, status, footer, minProfit, playButton, gearChoice, tabs =
     nil, {}, {}, nil, nil, nil, nil, nil, {}
 local maxPrice, cautious, bandDrop, ilvlMin, ilvlMax, levelHint, materialsOnly, scanOwned, gold, maxChecks
 local qualityDrop, minReturn, helpButton
-local headerHelp = {}
+local headerHelp, subTexts = {}, {}
 local columnsButton, columnsView   -- the column chooser, and the view its menu was filled for
 local actionHeader
 local REFRESH_GAP, lastRefresh, refreshQueued = 0.25, 0, false
@@ -185,7 +197,7 @@ end
 
 local SOURCES = { deals = dealRows, materials = function() return ns.Materials.Rows() end,
     salvager = function() return ns.SalvagerTab.Rows() end,
-    limits = function() return ns.LimitsWindow.Rows() end }   -- (Limits: its own window, LimitsWindow.lua)
+    limits = function() return ns.LimitsWindow.Rows() end }   -- (the Limits tab's table, LimitsWindow.lua)
 
 local sortOf   -- (below: the column a view is sorted by)
 
@@ -343,19 +355,20 @@ local function helpLines()
     if UI.view == "materials" then return ns.Materials.HelpLines() end
     if UI.view == "salvager" then return ns.SalvagerTab.HelpLines() end
     local cut = math.floor(ns.Cut() * 100 + 0.5) .. "%"
-    local by = ns.db.settings.dealSort == "return" and "the average return" or "the average profit"
+    local by = ns.db.settings.dealSort == "return" and "the expected return" or "the expected profit"
     return {
                 "A click on a title sorts the list by it (the arrow), again the other way round. Each scan checks the gear by "
-            .. by .. " (a click on Profit or Avg return picks it), and Buy Top buys in that order.",
+            .. by .. " (a click on Expected profit or Expected return picks it), and Buy Top buys in that order.",
         "Arcane Salvager (Scan settings): ticked, the gear is valued with the Salvager's bonus.",
         "The other windows open from the mini panel (Shift + click the minimap button shows or hides it); the gear "
             .. "icon in the title bar opens the options.",
         "One disenchant gives whole units of one material: hover the profit for every outcome and its chance.",
-        "Profit: pessimistic (9 in 10 give this or more) - average (over many pieces) - optimistic (1 in 10), "
+        "Expected profit (EP): pessimistic (9 in 10 give this or more) - average (over many pieces) - optimistic "
+            .. "(1 in 10), against the purchase price (PP), "
             .. "after the " .. cut .. " cut.",
         "A grey ? after the optimistic profit: that outcome rests on a rule not measured on Forever.",
-        "Avg return: the average profit as a share of the buyout.",
-        "Loss chance: the chance that one disenchant is worth less than its buyout.",
+        "Expected return (ER %): EP / PP, the average expected profit as a share of the purchase price.",
+        "Loss risk: the chance that one disenchant is worth less than its purchase price.",
         "An orange row with ! after its buyout: an unusually high average return. Check it before you buy.",
         "A name with x3 stands for three auctions of the same gear. Its numbers and its Buy are for the cheapest one.",
         "Click such a row to open or close it (the arrow shows which); it stays as you left it.",
@@ -409,14 +422,18 @@ end
 -- 0 after the last one.
 local function gapAfter(view, i)
     for n = i + 1, #view.cols do
-        if colShown(view, n) then return W.ColumnGap(view.cols[i][2], view.cols[n][2]) end
+        if colShown(view, n) then return W.ColumnGap(W.ColumnJustify(i), W.ColumnJustify(n)) end
     end
     return 0
 end
 
 local function widths(view, data)
-    local titles = {}
-    for i, title in ipairs(view.measure or view.header) do titles[i] = shownTitle(view, i, title) end
+    if #view.cols == 0 then UI.textNeed = nil return {} end   -- (the Limits tab: its table is its own)
+    local cols, shown = {}, {}
+    for i, title in ipairs(view.header) do
+        cols[i] = { title, sub = view.subs and view.subs[i] }
+        shown[i] = colShown(view, i)
+    end
     -- (A column of live values is as wide as its widest possible value: the Materials tab's Age.)
     local samples = view.samples
     if view.help == "materials" then
@@ -424,7 +441,14 @@ local function widths(view, data)
         for i, col in ipairs(ns.Materials.COLUMNS) do samples[i] = col.sample end
     end
     local need, text
-    if data then need, text = W.FitColumns(titles, #data, function(r) return data[r].cells end, nil, samples) end
+    -- The titles by the one rule (Widgets.TitleLayout, SDD 159): wrapped to their values, the abbreviation under them.
+    if data then
+        local by, desc = sortOf(view)
+        local titles, subs, lines
+        need, text, titles, subs, lines = W.FitTitled(cols, #data, function(r) return data[r].cells end, samples, by,
+            desc, shown)
+        view.shownTitles, view.shownSubs, view.titleLines = titles, subs, lines or 1
+    end
     UI.textNeed = text   -- (the widest text of each column in the data: the self-check places it in the box)
     local w = {}
     if need then
@@ -456,21 +480,50 @@ local groupTitles, dividers, titleBand = {}, {}, nil
 
 --- The room a view takes over its column titles: one more row for titles over groups of columns.
 local function topOf(view) return view.groupHeader and ROW_H or 0 end
+--- The room a title's second line adds under the titles (a view with `subs`, SDD 153).
+local function subOf(view)
+    local any = false
+    for i in pairs(view.shownSubs or view.subs or {}) do if colShown(view, i) then any = true end end
+    return (any and W.SUB_H or 0) + ((view.titleLines or 1) - 1) * W.TITLE_LINE_H
+end
+UI.HeadExtra = subOf   -- (the title band's room over one line: the Arcane Salvager tab sizes its items' table by it)
 
 
 local function layout(view, data)
     local x = view.indent or (view.icon and 30 or 4)
     local w = widths(view, data)
-    local top = topOf(view)
+    local top, sub = topOf(view), subOf(view)
     local xs = {}
-    if titleBand then titleBand:SetHeight(ROW_H + top) end
+    if titleBand then titleBand:SetHeight(ROW_H + top + sub) end
     for r, row in ipairs(rows) do
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", UI.list, "TOPLEFT", 0, -r * ROW_H - top)
+        row:SetPoint("TOPLEFT", UI.list, "TOPLEFT", 0, -r * ROW_H - top - sub)
         row:SetPoint("RIGHT", UI.list, "RIGHT", 0, 0)
     end
+    if UI.bar then
+        UI.bar:ClearAllPoints()
+        UI.bar:SetPoint("TOPRIGHT", UI.bar:GetParent(), "TOPRIGHT", -3, -ROW_H - top - sub - 3)
+        UI.bar:SetPoint("BOTTOMRIGHT", UI.bar:GetParent(), "BOTTOMRIGHT", -3, 3)
+    end
+    -- A band of more title lines (SDD 159): every title's last line at the same height, right over its second line.
+    local wrapH = ((view.titleLines or 1) - 1) * W.TITLE_LINE_H
+    local titleH = ROW_H + wrapH
+    local headH = wrapH > 0 and titleH - 5 or ROW_H
+    for i, h in ipairs(headers) do
+        h:SetHeight(headH)
+        h:SetJustifyV(wrapH > 0 and "BOTTOM" or "MIDDLE")
+        subTexts[i]:ClearAllPoints()
+        subTexts[i]:SetPoint("TOPLEFT", h, "TOPLEFT", 0, -(titleH - 5))
+        subTexts[i]:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, -(titleH - 5))
+    end
+    -- (The titles' help areas cover their second lines too.)
+    for i, area in ipairs(headerHelp) do
+        area:ClearAllPoints()
+        area:SetPoint("TOPLEFT", headers[i], "TOPLEFT", 0, 0)
+        area:SetPoint("BOTTOMRIGHT", headers[i], "BOTTOMRIGHT", 0, -(ROW_H + sub - headH))
+    end
     -- (A view whose help is in its filter row has its first title over the icons, as the Materials window's list.)
-    UI.titleShift = view.titleOverIcon and (x - 4) or 0
+    UI.titleShift = 0   -- (the first title where its rows' text starts, after the icons: one left edge, 2026-11-30)
     for i = 1, MAX_COLS do
         local col = view.cols[i]
         xs[i] = x
@@ -521,7 +574,7 @@ local function layout(view, data)
     -- warning sign and its button. (Where text cannot be measured, it stays at the right edge.)
     if view.actionTitle and W.TextWidth("x") then
         actionHeader:ClearAllPoints()
-        actionHeader:SetPoint("TOPLEFT", actionHeader:GetParent(), "TOPLEFT", x + 22, 0)
+        actionHeader:SetPoint("TOPLEFT", actionHeader:GetParent(), "TOPLEFT", x + 22, -wrapH)
         for _, row in ipairs(rows) do
             row.warn:ClearAllPoints()
             row.warn:SetPoint("LEFT", row, "LEFT", x, 0)
@@ -536,7 +589,7 @@ end
 --- places the list, and lags its new anchors for a frame after a tab change: the first view showed one row until a
 --- scroll drew it again, the user 2026-11-29; Widgets.SettledHeight.)
 local function fitRows()
-    local h = (UI.list and W.SettledHeight(UI.list) or 0) - topOf(VIEWS[UI.view] or {})
+    local h = (UI.list and W.SettledHeight(UI.list) or 0) - topOf(VIEWS[UI.view] or {}) - subOf(VIEWS[UI.view] or {})
     return math.max(1, math.min(MAX_ROWS, math.floor(h / ROW_H) - 1))
 end
 
@@ -592,7 +645,7 @@ function UI.AddDealLines(tip, d)
     local function line(label, value) tip:AddDoubleLine(label, value, 1, 0.82, 0, 1, 1, 1) end
     tip:AddLine(" ")
     line("Item level", tostring(d.ilvl or "-"))
-    line("Buyout", ns.Money(d.buyout))
+    line("Purchase price (PP)", ns.Money(d.buyout))
     if UI.HighReturn(d) then tip:AddLine(ORANGE .. "! |r" .. highHelp(), 1, 0.5, 0.25, true) end
     local sp = d.spread
     if sp and #sp.list > 0 then
@@ -612,16 +665,16 @@ function UI.AddDealLines(tip, d)
         outcome("Pessimistic (9 in 10 get this or more)", sp.low)
         outcome("Optimistic (1 in 10 gets this or more)", sp.high, sp.unproven and ns.NOT_PROVEN or nil)
     end
-    line("Average value (over many pieces)", ns.Money(d.value))
-    line("Average profit (over many pieces)", profitText(d))
-    line("Loss chance", ns.LoseText(d.lose))
-    line("Avg return", returnText(d))
+    line("Expected disenchant value (EDV, over many pieces)", ns.Money(d.value))
+    line("Expected profit (EP, over many pieces)", profitText(d))
+    line("Loss risk", ns.LoseText(d.lose))
+    line("Expected return (ER %)", returnText(d))
     -- Return per day (SDD 100): in the tooltip, not a column, while it equals Return for nearly every deal.
     local perDay = ns.Scanner.ReturnPerDay(d)
     local few = d.daysFew and " (few sales)" or ""
     line("Time to sell (its materials)", d.days and (ns.DurationText(d.sellSeconds)
         .. string.format(", counted as %.1f %s", d.days, d.days == 1 and "day" or "days") .. few) or "not known yet")
-    line("Avg return per day", perDay and (string.format("%s%+.1f%%|r", GREY, perDay * 100) .. few) or "not known yet")
+    line("Expected return per day (ER/day %)", perDay and (string.format("%s%+.1f%%|r", GREY, perDay * 100) .. few) or "not known yet")
     if sp then
         tip:AddLine("Rule: " .. ns.EVIDENCE_TEXT[sp.evidence], 0.5, 0.5, 0.5, true)
         tip:AddLine("Rests on " .. ns.WeightedResultsText(sp.weight, sp.few) .. " of this band (recent ones weigh "
@@ -632,7 +685,7 @@ end
 
 --- The tooltip of a deal's profit cell: the gear, then its deal lines (the outcomes first of all).
 function UI.RangeTooltip(owner, d)
-    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    W.TipOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:SetText(d.link or dealName(d), 1, 1, 1)
     UI.AddDealLines(GameTooltip, d)
     GameTooltip:Show()
@@ -644,10 +697,10 @@ local function topItemTooltip(self)
     local d, _, skipped = topDeal()
     d = d or self.deal
     if not d then return end
-    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    W.TipOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText(d.link or dealName(d), 1, 1, 1)
     W.AddHelp(GameTooltip, nil, "Buy Top buys this one: the auction with the highest " .. (byReturn() and "average return"
-        or "average profit") .. " in the Gear tab (the sort), from any row. Each click buys the next best one.")
+        or "average profit") .. " in the Scan tab (the sort), from any row. Each click buys the next best one.")
     if skipped then
         GameTooltip:AddLine(string.format("The best one, %s (%s), is skipped: not enough gold.", dealName(skipped),
             ns.Money(skipped.buyout)), 1, 0.3, 0.3, true)
@@ -663,7 +716,7 @@ end
 local function buyTopTooltip(self)
     local reason = rawget(self, "reason")
     if self:IsEnabled() or not reason or rawget(self, "quiet") then GameTooltip:Hide() return end
-    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    W.TipOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText("Buy Top", 1, 1, 1)
     GameTooltip:AddLine(reason, 1, 0.3, 0.3, true)
     GameTooltip:Show()
@@ -732,8 +785,8 @@ end
 local popTab
 local UI_KEYS = { "list", "bar", "offset", "view", "listBottom", "textNeed", "tableNeed", "leastHeight", "leastWidth",
     "fitReadouts", "scanButtons", "footerBar", "tabBar", "materialsBar", "salvagerBar", "listArea", "playButton", "gold",
-    "bags", "buyTop", "topItem", "footerLines", "columnsButton", "headers", "actionHeader", "rows", "optionsButton",
-    "minimizeButton", "shownView", "status", "materialsFooter" }
+    "bags", "buyTop", "topItem", "footerLines", "columnsButton", "headers", "subs", "actionHeader", "rows",
+    "optionsButton", "minimizeButton", "shownView", "status", "materialsFooter", "salvagerAll", "gearBar", "gearAll" }
 local inst = W.Instances(function(t)
     t.f, t.rows, t.headers, t.status, t.footer, t.minProfit, t.playButton, t.gearChoice, t.tabs = f, rows, headers,
         status, footer, minProfit, playButton, gearChoice, tabs
@@ -741,6 +794,7 @@ local inst = W.Instances(function(t)
         cautious, bandDrop, ilvlMin, ilvlMax, levelHint, materialsOnly, scanOwned
     t.gold, t.maxChecks, t.qualityDrop, t.minReturn, t.helpButton, t.headerHelp = gold, maxChecks, qualityDrop,
         minReturn, helpButton, headerHelp
+    t.subTexts = subTexts
     t.columnsButton, t.columnsView, t.actionHeader, t.spinner, t.bigSpinner, t.bigSpinnerText = columnsButton,
         columnsView, actionHeader, spinner, bigSpinner, bigSpinnerText
     t.buyTop, t.topItem, t.footer2, t.bags, t.P, t.groupTitles, t.dividers, t.titleBand, t.ROWS = buyTop, topItem,
@@ -755,6 +809,7 @@ end, function(t)
         t.cautious, t.bandDrop, t.ilvlMin, t.ilvlMax, t.levelHint, t.materialsOnly, t.scanOwned
     gold, maxChecks, qualityDrop, minReturn, helpButton, headerHelp = t.gold, t.maxChecks, t.qualityDrop,
         t.minReturn, t.helpButton, t.headerHelp
+    subTexts = t.subTexts or {}
     columnsButton, columnsView, actionHeader, spinner, bigSpinner, bigSpinnerText = t.columnsButton,
         t.columnsView, t.actionHeader, t.spinner, t.bigSpinner, t.bigSpinnerText
     buyTop, topItem, footer2, bags, P, groupTitles, dividers, titleBand, ROWS = t.buyTop, t.topItem,
@@ -790,7 +845,7 @@ function UI.Refresh() inst.Each(function() draw() end) end
 -- Draws the instance whose widgets are loaded.
 function draw()
     if not f or not f:IsShown() then return end
-    if not VIEWS[UI.view] then UI.view, UI.offset = "deals", 0 end   -- (Limits was a tab before 0.3.128)
+    if not VIEWS[UI.view] then UI.view, UI.offset = "deals", 0 end
     -- A tab in its own window: the window shows the first tab still in it (not remembered), the tab dims.
     if not popTab then
         local v = UI.pops.FirstIn(UI.view)
@@ -805,10 +860,14 @@ function draw()
     bags:SetText(ns.LedgerWindow.BagText())
     UI.fitReadouts()
     -- The view under the tabs: Gear has the settings block, Materials its filter row; the list starts under it.
-    local materials, salvager = UI.view == "materials", UI.view == "salvager"
-    local filtered = materials or salvager   -- (a filter row under the tabs, not the settings block)
+    local materials, salvager, limits = UI.view == "materials", UI.view == "salvager", UI.view == "limits"
+    local filtered = materials or salvager or limits   -- (a filter row under the tabs, not the settings block)
     P.settingsBox:SetShown(not filtered)
     P.materialsBar:SetShown(materials)
+    -- The Limits tab: its filter row and its table instead of the window's own list (its footer as Arcane Salvager's).
+    P.limits.bar:SetShown(limits)
+    P.limits.list:SetShown(limits)
+    P.inset:SetShown(not limits)
     -- The footer per tab: Play only on Gear (the user, 2026-11-29); the Materials tab has the Materials window's
     -- footer (its scans), no gold, bags or Buy Top.
     for _, x in ipairs({ gold, bags, buyTop }) do x:SetShown(not materials) end
@@ -821,28 +880,38 @@ function draw()
     P.salvagerBar:SetShown(salvager)
     P.statement:SetShown(salvager)
     P.profit:SetShown(salvager)
-    local insetTop = (filtered and (FILTERS_TOP + W.BAR_H.filters + 4) or (SETTINGS_TOP + SETTINGS_H + 6)) - shift()
+    -- The Gear tab: under the settings, the row of its table's Collapse all / Expand all (SDD 149), then the table.
+    local gear = UI.view == "deals"
+    P.gearBar:SetShown(gear)
+    local insetTop = (filtered and (FILTERS_TOP + W.BAR_H.filters + 4)
+        or (SETTINGS_TOP + SETTINGS_H + 4 + W.BAR_H.filters + 4)) - shift()
     P.inset:ClearAllPoints()
     P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -insetTop)
     if salvager then
         -- The items' table as tall as its rows; under it Craft Cost as tall as its rows, then Craft Profit taking
         -- the rest (it scrolls when short). A closed one is its title band only.
         local n = #ns.SalvagerTab.Items()
-        local h = ROW_H * (n + 1) + 6
+        -- (Its title band as tall as its wrapped titles were drawn, SDD 159; drawn once more below where it changed.)
+        UI.salvagerHead = UI.HeadExtra(VIEWS.salvager)
+        local h = ROW_H * (n + 1) + 6 + UI.salvagerHead
         P.inset:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -10, -(insetTop + h))
         ns.SalvagerTab.UpdateScan()
         local costH
+        -- (Between the items' table and Craft Cost: the line of the Collapse all / Expand all of both insets.)
         local st = ns.SalvagerTab.RefreshStatement(function(x)
             costH = (#x.cost.rows + 1) * 22 + 4
             P.statement:ClearAllPoints()
-            P.statement:SetPoint("TOPLEFT", P.inset, "BOTTOMLEFT", 0, -6)
-            P.statement:SetPoint("BOTTOMRIGHT", P.inset, "BOTTOMRIGHT", 0, -(6 + costH))
+            P.statement:SetPoint("TOPLEFT", P.inset, "BOTTOMLEFT", 0, -SALV_ALL_H)
+            P.statement:SetPoint("BOTTOMRIGHT", P.inset, "BOTTOMRIGHT", 0, -(SALV_ALL_H + costH))
             P.profit:ClearAllPoints()
             P.profit:SetPoint("TOPLEFT", P.statement, "BOTTOMLEFT", 0, -6)
             P.profit:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
         end)
         -- (Tall enough for both whole insets: its least height, Layout 6; the other tabs keep MIN_H.)
-        UI.leastHeight = math.min(math.floor(UIParent:GetHeight()), insetTop + h + 6 + costH + 6
+        -- One Collapse all / Expand all for both insets: they are one statement, their state one (SDD 149).
+        local any, open = W.HeadingsOf({ st.cost, st.profit })
+        P.salvAll:Sync(any, open, { ns.SalvagerTab.Closed() }, UI.Refresh)
+        UI.leastHeight = math.min(math.floor(UIParent:GetHeight()), insetTop + h + SALV_ALL_H + costH + 6
             + (#st.profit.rows + 1) * 22 + 4 + (UI.listBottom or LIST_BOTTOM))
     else
         UI.leastHeight = nil
@@ -854,9 +923,25 @@ function draw()
     ROWS = fitRows()
     -- (Texts the width is measured from, before the fit.)
     levelHint:SetText((ns.db.settings.ilvlMin > 0 or ns.db.settings.ilvlMax > 0) and "" or "0 = any")
-    local data = SOURCES[UI.view]()
+    local data = limits and {} or SOURCES[UI.view]()   -- (the Limits tab fills its own table)
+    if gear then
+        local any, open = W.HeadingsOf(data)
+        P.gearAll:Sync(any, open, { ns.GroupState("main.gear") }, UI.Refresh)
+    end
+    if not salvager then P.salvAll:Hide() end
     UI.tableNeed = nil
     local w = layout(view, data)
+    local limitsW
+    if limits then
+        -- (Its table under its filter row, down to the footer; filled first: the width below is its need.)
+        local l = P.limits.list
+        l:ClearAllPoints()
+        l:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -insetTop)
+        l:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, UI.listBottom or LIST_BOTTOM)
+        ns.LimitsWindow.Fill(P.limits)
+        local need = rawget(l, "neededWidth")
+        limitsW = type(need) == "number" and math.ceil(need + 24) or nil
+    end
     -- A fixed width (0.3.149, the user): as wide as the view's table needs, never narrower than MIN_W, up to the
     -- screen; only the height can be changed. The width follows the view on show, wider or narrower.
     if not UI.fitting then
@@ -874,7 +959,7 @@ function draw()
         if stmt == 0 then stmt = nil end
         local want = math.min(math.floor(W.ScreenWidth()),
             math.max(least, UI.tableNeed and math.ceil(UI.tableNeed + 4 + LIST_MARGIN) or least,
-                stmt and math.ceil(stmt + P.statement.margin) or 0))
+                stmt and math.ceil(stmt + P.statement.margin) or 0, limitsW or 0))
         f.contentNeed = want
         local minH = math.max(MIN_H, UI.leastHeight or 0)
         if want ~= f.minWidth or minH ~= f.minHeight then
@@ -898,6 +983,7 @@ function draw()
             UI.fitting = false
             w = layout(view, data)
             if salvager then P.statement:Refresh() P.profit:Refresh() end
+            if limits then ns.LimitsWindow.Fill(P.limits) end   -- (its columns and boxes at the new width)
         end
     end
     UI.offset = math.max(0, math.min(UI.offset, #data - ROWS))
@@ -908,11 +994,14 @@ function draw()
     for i, h in ipairs(headers) do
         local col = view.cols[i] and colShown(view, i) and view.cols[i]
         if col then
-            local title = shownTitle(view, i, view.header[i] or "")
-            h:SetWidth(w[i] + (i == 1 and UI.titleShift or 0)) h:SetJustifyH(col[2]) h:SetText(title) h:Show()
+            local title = view.shownTitles and view.shownTitles[i] or shownTitle(view, i, view.header[i] or "")
+            h:SetWidth(w[i] + (i == 1 and UI.titleShift or 0)) h:SetJustifyH(W.ColumnJustify(i)) h:SetText(title) h:Show()
         else
             h:Hide()
         end
+        local sub = col and (view.shownSubs or view.subs or {})[i]
+        if sub then subTexts[i]:SetJustifyH(W.ColumnJustify(i)) subTexts[i]:SetText(sub) end
+        subTexts[i]:SetShown(sub and true or false)
         local help = view.help == "materials" and ns.Materials.HELP or view.help
         headerHelp[i].help = col and help and help[i] or nil
         headerHelp[i].sortKey = col and view.sortable and view.sortable[i] or nil
@@ -928,7 +1017,7 @@ function draw()
         for i, fs in ipairs(row.cells) do
             local col = view.cols[i]
             if col and item and colShown(view, i) then
-                fs:SetWidth(w[i]) fs:SetJustifyH(col[2]) fs:SetText(W.CellText(item.cells[i])) fs:Show()
+                fs:SetWidth(w[i]) fs:SetJustifyH(W.ColumnJustify(i)) fs:SetText(W.CellText(item.cells[i])) fs:Show()
             else
                 fs:Hide()
             end
@@ -1001,6 +1090,12 @@ function draw()
     updateBuyTop()
     lastRefresh = GetTime()
     -- (Lines that need more room move the list's bottom up: drawn again once with it.)
+    if salvager and UI.salvagerHead ~= UI.HeadExtra(VIEWS.salvager) and not UI.reheading then
+        UI.reheading = true
+        draw()
+        UI.reheading = false
+        return
+    end
     local bottom = layoutFooter()
     if bottom ~= (UI.listBottom or LIST_BOTTOM) and not UI.refooting then
         UI.listBottom = bottom
@@ -1011,7 +1106,8 @@ function draw()
     end
     -- The self-check (SDD 120): no wider than the content, normal gaps.
     if not UI.fitting then
-        W.CheckLayout(f, salvager and { UI.mainTable, P.statement, P.profit } or { UI.mainTable }, UI.view)
+        W.CheckLayout(f, salvager and { UI.mainTable, P.statement, P.profit } or (limits and { P.limits.list })
+            or { UI.mainTable }, UI.view)
     end
 end
 
@@ -1024,7 +1120,9 @@ UI.mainTable = {
             if h:IsShown() and view.cols[i] then
                 local cells = {}
                 for _, row in ipairs(rows) do if row:IsShown() then cells[#cells + 1] = row.cells[i] end end
-                cols[#cols + 1] = { title = view.header[i], header = h, cells = cells, need = need[i] }
+                if subTexts[i] and subTexts[i]:IsShown() then cells[#cells + 1] = subTexts[i] end
+                cols[#cols + 1] = { title = view.header[i], header = h, cells = cells, need = need[i],
+                    justify = W.ColumnJustify(i) }
             end
         end
         return cols
@@ -1072,7 +1170,7 @@ local function rowTooltip(self)
     local item = self.item
     local link = item and (item.link or (item.itemID and ("item:" .. item.itemID)))
     if not link then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    W.TipOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetHyperlink(link)
     local hint = UI.view == "materials" and ns.RowHint(item)
     if hint then GameTooltip:AddLine(hint, 0.5, 0.8, 1) end
@@ -1452,6 +1550,7 @@ end
 -- fresh widgets; a pop-out is the window on that tab, without the tabs and the title bar's own buttons.
 local function build(host)
     rows, headers, headerHelp, tabs, P, groupTitles, dividers, ROWS = {}, {}, {}, {}, {}, {}, {}, 15
+    subTexts = {}
     popTab = host and host.tab or nil
     local me = inst.Current()
     local function own(fn) return inst.On(me, fn) end
@@ -1485,7 +1584,7 @@ local function build(host)
     end))
     playButton:SetMotionScriptsWhileDisabled(true)
     playButton:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        W.TipOwner(self, "ANCHOR_RIGHT")
         if UI.Running() then
             GameTooltip:SetText("Stop", 1, 1, 1)
             W.AddHelp(GameTooltip, nil, "Ends auto scanning and cancels the scan that is running. The gear found so far stays "
@@ -1637,7 +1736,7 @@ local function build(host)
     -- Materials view's filter row, the gold in the footer.
     P.tabBar = W.Bar(f, "tabs"):Place(TABS_TOP)
     UI.tabBar = P.tabBar
-    for _, t in ipairs({ { "deals", "Gear" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } }) do
+    for _, t in ipairs(UI.TABS) do
         local b = W.Tab(P.tabBar, t[2], own(function()
             scrollOf()[UI.view] = UI.offset   -- (kept for the way back)
             UI.view = t[1]
@@ -1647,13 +1746,15 @@ local function build(host)
         tabs[t[1]] = b
         P.tabBar:Add(b, 90)
     end
-    W.Tooltip(tabs.deals, "Gear", "The gear on the auction house that costs no more than its buy limit, best profit "
+    W.Tooltip(tabs.deals, "Scan", "The gear on the auction house that costs no more than its buy limit, best profit "
         .. "first, with the scan settings. Click a row for its Gear details.")
     W.Tooltip(tabs.materials, "Materials", "Prices, stock and break-even of the disenchanting materials.")
     -- (A pop-out has no tabs: its view starts right under the title bar.)
     if host then P.tabBar:Hide() else UI.tabs = tabs end   -- (the specs read them)
     W.Tooltip(tabs.salvager, "Arcane Salvager", "The Arcane Salvager recipe's items with their prices and best times, "
         .. "and one craft in money: its cost, craft or buy, the profit of crafting and selling one.")
+    W.Tooltip(tabs.limits, "Limits", "The buy limits per item level band, for armor and for weapons: the recommended "
+        .. "one, or your own.")
 
     -- The Materials view's filter row: the filter at the left, its actions at the right end.
     P.materialsBar = W.Bar(f, "filters"):Place(FILTERS_TOP - shift())
@@ -1671,16 +1772,30 @@ local function build(host)
     UI.salvagerBar = P.salvagerBar
     P.salvagerBar:AddRight(ns.SalvagerTab.ScanButton(P.salvagerBar), 64)
     P.salvagerBar:Hide()
+    -- The Limits view: the Limits table with its filter row (LimitsWindow.lua; its pop-out is the Limits window).
+    P.limits = ns.LimitsWindow.Content(f, FILTERS_TOP - shift(), own(function() UI.Refresh() end))
+    P.limits.bar:Hide()
+    P.limits.list:Hide()
+    if not host then UI.limits = P.limits end   -- (the specs read it)
     P.statement, P.profit = ns.SalvagerTab.BuildStatement(f)
     P.statement:Hide()
     P.profit:Hide()
+    -- One Collapse all / Expand all for Craft Cost and Craft Profit, on the line over Craft Cost (SDD 149).
+    P.salvAll = W.GroupAllButton(f):Over(P.statement, 4)
+    UI.salvagerAll = P.salvAll
+    -- The Gear tab's row under its settings: its table's Collapse all / Expand all at the right end.
+    P.gearBar = W.Bar(f, "filters"):Place(SETTINGS_TOP + SETTINGS_H + 4 - shift())
+    P.gearAll = W.GroupAllButton(P.gearBar)
+    P.gearBar:AddRight(P.gearAll, P.gearAll:GetWidth())
+    UI.gearBar, UI.gearAll = P.gearBar, P.gearAll
+    P.gearBar:Hide()
 
     ---------------------------------------------------------------- the list, in its own sunken panel
     -- (Its top follows the view: under the settings block or the filter row. Its bottom leaves room for the
     -- footer's two lines and its row of buttons.)
     P.inset = W.Panel(f, 0, 0, 0, 0.5)
     UI.listArea = P.inset   -- (the specs put the mouse on it)
-    P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -(SETTINGS_TOP + SETTINGS_H + 6 - shift()))
+    P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -(SETTINGS_TOP + SETTINGS_H + 4 + W.BAR_H.filters + 4 - shift()))
     P.inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
     titleBand = P.inset:CreateTexture(nil, "BACKGROUND", nil, 1)
     titleBand:SetPoint("TOPLEFT", P.inset, "TOPLEFT", 1, -1)
@@ -1700,7 +1815,7 @@ local function build(host)
     if list.SetClipsChildren then list:SetClipsChildren(true) end
     -- What the list's columns and marks mean: the first thing on the row of column titles.
     helpButton = W.HelpButton(list, own(function()
-        return UI.view == "materials" and "Materials" or (UI.view == "salvager" and "Arcane Salvager") or "Gear"
+        return UI.view == "materials" and "Materials" or (UI.view == "salvager" and "Arcane Salvager") or "Scan"
     end), own(helpLines), { left = true })
     helpButton:SetSize(20, 20)
 
@@ -1734,13 +1849,23 @@ local function build(host)
     actionHeader:SetPoint("TOPRIGHT", list, "TOPRIGHT", -4, 0)
     UI.actionHeader, UI.rows = actionHeader, rows   -- (the fit spec measures them)
     -- (The checks outside the addon read the table from its frame: the sim gate, the layout dump.)
-    list.tableParts = { headers = headers, rows = rows, action = actionHeader, view = UI.view }
+    list.tableParts = { headers = headers, rows = rows, action = actionHeader, view = UI.view, subs = subTexts }
+    UI.subs = subTexts
     for i = 1, MAX_COLS do
         local h = list:CreateFontString(nil, "OVERLAY", W.TITLE_FONT)
         h.measureFont = W.TITLE_FONT
         h:SetHeight(ROW_H)
         h:SetWordWrap(true)   -- (a long title takes two lines)
         headers[i] = h
+        -- A title's second line (view.subs: the range's "low - avg - high"), grey, under it.
+        local s = list:CreateFontString(nil, "OVERLAY", W.SUB_FONT)
+        s.measureFont = W.SUB_FONT
+        s:SetHeight(W.SUB_H)
+        s:SetWordWrap(false)
+        s:SetPoint("TOPLEFT", h, "TOPLEFT", 0, -(ROW_H - 5))
+        s:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, -(ROW_H - 5))
+        s:Hide()
+        subTexts[i] = s
         -- An invisible area over the title, for its help text.
         local area = CreateFrame("Frame", nil, list)
         area:SetAllPoints(h)
@@ -1748,7 +1873,7 @@ local function build(host)
         area:SetScript("OnEnter", function(self)
             local help, col = rawget(self, "help"), rawget(self, "sortCol")
             if not (help or col) then return end
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            W.TipOwner(self, "ANCHOR_TOP")
             W.AddHelp(GameTooltip, help and help[1] or tostring(rawget(self, "title") or ""), help and help[2])
             if col then W.AddHelp(GameTooltip, nil, W.SORT_HINT, 0.5, 0.8, 1) end
             GameTooltip:Show()
@@ -1840,7 +1965,7 @@ local function build(host)
         end)
         row.buyoutArea = cellArea(4, function(self, item)
             if not (itemDeal(item) and item.high) then return false end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            W.TipOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText("Unusually high return", 1, 0.5, 0.25)
             W.AddHelp(GameTooltip, nil, highHelp())
             GameTooltip:Show()
@@ -1862,7 +1987,7 @@ local function build(host)
             local tip = row.item and row.item.ah and self.tip or nil   -- (Sell or Buy: which tab it opens)
             local reason = not rawget(self, "quiet") and self.reason or nil   -- (on its way: no red line, UI.BuyLook)
             if not (reason or tip) then return end
-            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            W.TipOwner(self, "ANCHOR_LEFT")
             GameTooltip:SetText(self:GetText() or "", 1, 1, 1)
             if tip then GameTooltip:AddLine(tip, 1, 0.82, 0, true) end
             if reason then GameTooltip:AddLine(reason, 1, 0.3, 0.3, true) end
@@ -1879,7 +2004,7 @@ local function build(host)
         row.warn:SetScript("OnEnter", function(self)
             local sug = row.item and row.item.suggest
             if not sug then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            W.TipOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText("Below your break-even", 1, 0.3, 0.3)
             W.AddHelp(GameTooltip, nil, ns.Materials.WarnText(sug))
             GameTooltip:Show()
@@ -1981,7 +2106,7 @@ function UI.RestoreWindows()
     ns.Reports.pops.Restore()
     ns.LedgerWindow.pops.Restore()
     ns.Market.pops.Restore()
-    ns.LimitsWindow.Restore()
+    ns.Tracker.Restore()
 end
 
 --- Only the auction house window (the game's, or another addon's): the Salvager windows close, scans and
@@ -2046,16 +2171,19 @@ local function ensure()
     end
 end
 
--- Every tab but Gear pops out into a window of its own (SDD 138): Arcane Salvager into an instance of this window,
--- Materials into the Materials window (MaterialsWindow.lua; its name and place from before). Gear is the main window's
--- own tab (the user, 2026-11-29): its pop-out icon is off with the reason (UI.md Actions 3; the icon keeps its place).
-UI.GEAR_STAYS = "Gear is the main window's own tab: it stays here."
-UI.pops = W.PopOuts({ name = "", key = "main", keys = { materials = "materials" },
-    globals = { materials = "SalvagerMaterialsFrame", salvager = "SalvagerSalvagerPopOut" },
+-- Every tab but Scan (key "deals", "Gear" before 0.4.22) pops out into a window of its own (SDD 138): Arcane Salvager
+-- into an instance of this window, Materials into the Materials window (MaterialsWindow.lua), Limits into the Limits
+-- window (LimitsWindow.lua; both with their names and places from before). Scan is the main window's own tab (the
+-- user, 2026-11-29): its pop-out icon is off with the reason (UI.md Actions 3; the icon keeps its place).
+UI.GEAR_STAYS = "Scan is the main window's own tab: it stays here."
+UI.pops = W.PopOuts({ name = "", key = "main", keys = { materials = "materials", limits = "limits" },
+    globals = { materials = "SalvagerMaterialsFrame", salvager = "SalvagerSalvagerPopOut",
+        limits = "SalvagerLimitsFrame" },
     fixed = { deals = UI.GEAR_STAYS },
-    tabs = { { "deals", "Gear" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } },
+    tabs = UI.TABS,
     build = function(h)
         if h.tab == "materials" then return ns.Materials.Build(h) end
+        if h.tab == "limits" then return ns.LimitsWindow.Build(h) end
         return inst.New({ tab = h.tab }, function() build(h) end).f
     end,
     show = function(tab) UI.ShowView(tab) end,
@@ -2063,6 +2191,7 @@ UI.pops = W.PopOuts({ name = "", key = "main", keys = { materials = "materials" 
     refresh = function()
         UI.Refresh()
         if ns.Materials.Refresh then ns.Materials.Refresh() end
+        if ns.LimitsWindow.IsPoppedOut() then ns.LimitsWindow.Refresh() end
     end })
 
 -- The pop-outs' status (the Live countdown) and Buy Top follow the auction house as the window's do (below).
@@ -2081,7 +2210,8 @@ ns.OnTick(function()
     end
 end)
 
---- Shows the window on a tab ("deals": Gear, "materials", "salvager"); a tab in its own window comes to the front.
+--- Shows the window on a tab ("deals": Gear, "materials", "salvager", "limits"); a tab in its own window comes to the
+--- front.
 function UI.ShowView(tab)
     if UI.pops.IsOut(tab) then UI.pops.frames[tab]:Raise() return end
     ensure()

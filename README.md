@@ -33,7 +33,7 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
 
 1. Open the auction house. The main window, Salvager Scan, opens with it (also: minimap button or `/salv`). The
    other windows open from the mini panel, always on: Scan, Materials, Salvager (the Arcane Salvager tab in its own
-   window), Ledger; Charts, Reports, Log, Options; Disenchant under them (Shift + click the
+   window), Ledger, Auctions; Charts, Reports, Log, Options, Tracker; Disenchant under them (Shift + click the
    minimap button, or its X, to hide or show it). The **_** button in the main window's title bar minimizes it; the
    gear icon next to it opens the options.
 2. Under **Scan once**, click **Both**: material prices first (about 20 seconds), then the gear.
@@ -45,7 +45,7 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    session, and the status says so.
    Tick **Arcane Salvager** in the Scan settings when you disenchant near the Arcane Salvager: the gear is then
    valued with its bonus.
-4. **Gear** lists every auction of gear below its buy limit, best average profit first. Its profit shows as
+4. **Scan** (the main window's first tab) lists every auction of gear below its buy limit, best average profit first. Its profit shows as
    "low - avg - high": the pessimistic outcome (9 in 10 disenchants give this or more), the average over many
    pieces and the optimistic outcome (1 in 10 gives this or more); point at it for every outcome of one
    disenchant with its chance. A grey "?" after the optimistic one: that outcome is not proven on Forever. An
@@ -103,16 +103,21 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    often, on which materials, by how much, and what it cost you) and the sales already paid with their
    profit (each Sales title says whether it is one unit's or the row's: Price each, Price total, Profit total,
    Profit each).
+   **Auctions** (mini panel) opens the Ledger straight on Sales, Open and sold (or that tab's own window when it is
+   popped out); click it again to close it. **Tracker** (mini panel, or `/salv tracker`) is a small window with the
+   gold on its way: what you get after the cut for what sold and is not taken from the mail yet, what is in the mail
+   already, and the time until the next and the last money arrive. Click its table's title row to open it: each sold
+   material with its units, gold and time left, and each sale under it.
    Point at a column title for what it means. **Log** opens the activity log: time, level (ERROR, WARN, INFO,
    DEBUG), category and message, with filters for each; point at a line for its details. `/salv log export` writes
    the whole log as text lines to the saved data (on disk after `/reload`, in
    `WTF/Account/<account>/SavedVariables/Salvager.lua`, `logExport`): attach it to a bug report.
    **Reports** shows what your trading made, for this session (login to logout, a /reload keeps it), a past
-   session or the last hours or days: sales, the cost of what you sold, the change in your stock and how much
-   richer you are, then a check against your gold. It also lists every change of your gold; Gear shows the
-   profit by band (Bands) and piece by piece (History); Materials what each material gave and sold for;
-   Competition who undercut you in the period, what it cost you and how you answered, per competitor and material;
-   Odds the game's disenchant table of every band against your own disenchants (tick "Show with and without the
+   session or the last hours or days. Gold: the Statement (the trading profit, what the records explain, other
+   sources, the Total, then a check against your gold), Sessions (each session with its trading profit and Total)
+   and All (every change of your gold). Purchases shows the profit by band (Bands) and piece by piece (History);
+   Sales what each material gave and sold for (Materials) and who undercut you in the period, what it cost you and
+   how you answered, per competitor and material (Competition); Odds the game's disenchant table of every band against your own disenchants (tick "Show with and without the
    Salvager" for the dust and essence with its bonus apart), with the chance to lose at the buy limit; point at a
    band's "?" for its value, buy limit and prices.
    Accuracy shows per item level band how good the values were when you bought: the average price, the expected
@@ -121,8 +126,8 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    **Search** (first on the filter row of Reports, Charts and the Ledger's Purchases) shows the rows whose name has
    the text you type; the X in the box or Escape clears it. Every list of materials is in the Materials window's
    order: dust, essences, shards, each from the lowest level up.
-   **Pop out**: every tab of every window but Gear (Materials, Arcane Salvager; the Ledger's, the Reports', the
-   Charts') can go to a window of its own (Gear is the main window's own tab and stays there): the pop-out icon in the title bar, left of the X. The tab stays dimmed in
+   **Pop out**: every tab of every window but Scan (Materials, Arcane Salvager; the Ledger's, the Reports', the
+   Charts') can go to a window of its own (Scan is the main window's own tab and stays there): the pop-out icon in the title bar, left of the X. The tab stays dimmed in
    its window; click it, or the pop-out's X or its icon, to put it back. Several can be out at once, and they stay
    out after a /reload; filters, sort and scroll are the same in both places. `/salv popout ledger sales` does it
    from the chat.

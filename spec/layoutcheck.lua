@@ -321,14 +321,19 @@ local function tablesOf(win, ns)
                             local d = getRow(r)
                             if d and not d.span and d.cells and d.cells[i] and d.cells[i] ~= "" then
                                 -- (The first column's text sits after the row's indent, open sign and icon.)
-                                local extra = i == 1 and ((d.indent or 0) + (d.itemID and 22 or 0)
-                                    + (d.open ~= nil and 22 or 0)) or 0
+                                -- (The first title starts where the top-level rows' text does, `titleLead` in, SDD 159.)
+                                local textX, lead = rawget(obj, "textX"), rawget(obj, "titleLead") or 0
+                                local extra = i == 1 and (textX and (textX(d) - lead) or ((d.indent or 0)
+                                    + (d.itemID and 22 or 0) + (d.open ~= nil and 22 or 0))) or 0
                                 texts[#texts + 1] = { w = wow.textWidth(short(d.cells[i]), d.bold and 12 or 10) + extra }
                             end
                         end
                     end
+                    -- (A title's second line, `col.sub`, is text of the column too.)
+                    local sub = rawget(obj, "subs") and obj.subs[i]
+                    if sub and sub:IsVisible() then cells[#cells + 1] = sub end
                     cols[#cols + 1] = { header = h, cells = cells, controls = controls, texts = texts,
-                        live = obj.columns[i].sample ~= nil, justify = obj.columns[i][3] or "LEFT" }
+                        live = obj.columns[i].sample ~= nil, justify = ns and ns.Widgets.ColumnJustify(i, obj.columns) or "LEFT" }
                 end
             end
             local action = rawget(obj, "actionTitle")
@@ -352,13 +357,15 @@ local function tablesOf(win, ns)
         end
         -- (The main window's table, or a pop-out's of its tabs, SDD 138: its parts on the list frame.)
         local parts = ns and ns.UI and (obj == ns.UI.list and { headers = ns.UI.headers, rows = ns.UI.rows,
-            action = ns.UI.actionHeader, view = ns.UI.view } or rawget(obj, "tableParts"))
+            action = ns.UI.actionHeader, view = ns.UI.view, subs = ns.UI.subs } or rawget(obj, "tableParts"))
         if parts then
             local cols = {}
             for i, h in ipairs(parts.headers) do
                 if h:IsShown() and hasText(h) then
                     local cells = {}
                     for _, row in ipairs(parts.rows) do if row:IsVisible() then cells[#cells + 1] = row.cells[i] end end
+                    local sub = parts.subs and parts.subs[i]
+                    if sub and sub:IsVisible() then cells[#cells + 1] = sub end
                     -- (The Materials tab's live column, Age: its sample's width.)
                     local mc = parts.view == "materials" and ns.Materials.COLUMNS[i]
                     cols[#cols + 1] = { header = h, cells = cells, live = mc and mc.sample ~= nil or nil }

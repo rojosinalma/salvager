@@ -638,7 +638,7 @@ end
 function World:scanOnce(limit)
     local ns = self.ns
     if not (rawget(_G, "SalvagerFrame") and _G.SalvagerFrame:IsShown()) then ns.UI.Show() end
-    local tab = self:find("SalvagerFrame", "tab", "Gear")
+    local tab = self:find("SalvagerFrame", "tab", "Scan")
     if tab and ns.UI.view ~= "deals" then self:click(tab) end
     local b = self:find("SalvagerFrame", "button", "Gear")
     if not b then return false, "no Scan once: Gear button" end
@@ -705,7 +705,8 @@ end
 
 P.WINDOWS = { "SalvagerFrame", "SalvagerMiniFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
     "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLogFrame", "SalvagerLimitsFrame", "SalvagerOptionsFrame",
-    "SalvagerPostFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame" }
+    "SalvagerPostFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame",
+    "SalvagerTrackerFrame" }
 
 --- The Salvager windows on screen, by global name.
 function World.shown(_)
@@ -739,7 +740,8 @@ function World:menus()
     return out
 end
 
-local CLICKABLE = { button = true, tab = true, subtab = true, dropdown = true, option = true, check = true, radio = true, clear = true,
+local CLICKABLE = { button = true, tab = true, subtab = true, dropdown = true, option = true, day = true, nav = true,
+    check = true, radio = true, clear = true,
     minimize = true, titlebutton = true, close = true }
 
 --- What the player can act on now: { kind, region, window, label }. kind = "click" (a button of any look, a row),

@@ -287,18 +287,136 @@ describe("The Log window", function()
         assert.are.equal("INFO", View.Filter().level)
     end)
 
-    it("cuts a message too long for the window, in full on its hover", function()
+    -- The row frame on screen that shows `msg` (nil: none).
+    local function rowOf(msg)
+        for _, row in ipairs(ns.LogWindow.list.rows) do
+            if row:IsShown() and row.data and not row.data.span and ns.LogBook.Plain(row.data.cells[4]) == msg then
+                return row
+            end
+        end
+    end
+    -- The window resized as the player does it: its width, then its OnSizeChanged (and the list's).
+    local function resize(w)
+        local f = _G.SalvagerLogFrame
+        f:SetWidth(w)
+        f.scripts.OnSizeChanged(f)
+        local list = ns.LogWindow.list
+        list.scripts.OnSizeChanged(list)
+    end
+
+    it("wraps a message too long for the column onto more lines at its width, in full, the row as tall (SDD 156)", function()
         local long = string.rep("a very long message ", 40)
         ns.Log("INFO", "scan", long)
+        ns.Log("INFO", "scan", "short")
         ns.LogWindow.Show()
         local r = rows()[2]
-        assert.is_truthy(r.cells[4]:find("%.%.%.$"))
-        assert.is_true(#r.cells[4] < #long)
-        assert.are.equal(long, r.tip[2])
-        local room = View.MessageRoom(ns.LogWindow.list)
-        assert.is_true(ns.Widgets.TextWidth(r.cells[4], ns.Widgets.CELL_FONT) <= room)
-        -- Every column shows: none is left out for the long message.
-        assert.are.same({}, ns.LogWindow.list.leftOut)
+        assert.are.equal(long, r.cells[4])                         -- no "..." cut
+        assert.are.equal(long, r.tip[2])                           -- the hover keeps the whole line and its data
+        local list = ns.LogWindow.list
+        local function measure()
+            local row = assert(rowOf(long), "the long line is not on screen")
+            local msg, time = row.cells[4], row.cells[1]
+            assert.is_true(msg:GetWordWrap())
+            assert.is_true(msg:GetNumLines() > 1)
+            assert.is_true(msg:GetStringHeight() <= msg:GetHeight() + 0.5, "its lines need more height than the row")
+            -- Time, Level and Category one line, at the top, level with the message's first line: theirs is centred
+            -- in the 15 px of a line, the message's starts as far down, at the top of its box (10 pt: 2.5 px).
+            assert.are.equal(15, time:GetHeight())
+            assert.are.equal(row:GetTop(), time:GetTop())
+            assert.are.equal("TOP", msg:GetJustifyV())
+            assert.are.equal(row:GetTop() - 2.5, msg:GetTop())
+            assert.are.equal(row:GetBottom(), msg:GetBottom())
+            assert.is_false(row.cells[2]:GetWordWrap())
+            -- The Message is no wider than its room: the text wraps, no column is left out.
+            assert.is_true(msg:GetWidth() <= View.MessageRoom(list) + ns.Widgets.CELL_PAD + 0.5)
+            assert.are.same({}, list.leftOut)
+            -- A one-line row keeps the one height.
+            assert.are.equal(15, assert(rowOf("short")):GetHeight())
+            return row:GetHeight(), msg:GetNumLines()
+        end
+        resize(640)
+        local h1, n1 = measure()
+        resize(1100)
+        local h2, n2 = measure()
+        assert.is_true(n2 < n1, n1 .. " lines at 640 px, " .. n2 .. " at 1100")
+        assert.is_true(h2 < h1)
+        assert.are.equal(15 + (n1 - 1) * 12, h1)                   -- one line more: 12 px more (10 pt and 2 of spacing)
+        -- Nothing cut in the window, and the self-check finds no problem.
+        assert.are.same({}, ns.Widgets.CutTexts(_G.SalvagerLogFrame))
         for _, m in ipairs(env.chat) do assert.is_nil(m:find("error", 1, true), m) end
+        for _, rec in ipairs(ns.db.log) do assert.is_nil(rec.cat == "layout" and rec.msg or nil) end
+    end)
+
+    it("follows the last line, whole at the bottom, unless you scrolled up; a resize keeps what you looked at", function()
+        local long = string.rep("words that wrap ", 30)
+        for i = 1, 120 do ns.Log("INFO", "buy", i % 5 == 0 and (i .. " " .. long) or ("line " .. i)) end
+        ns.LogWindow.Show()
+        local list = ns.LogWindow.list
+        local function lastShown()
+            local last
+            for _, row in ipairs(list.rows) do if row:IsShown() then last = row end end
+            return last
+        end
+        local function bottomOk()
+            local row = lastShown()
+            assert.are.equal(list.count, list.offset + select(2, (function()
+                local n = 0
+                for _, x in ipairs(list.rows) do if x:IsShown() then n = n + 1 end end
+                return nil, n
+            end)()))
+            assert.is_true(row:GetBottom() >= list:GetBottom() - 0.5, "the last row is not whole")
+        end
+        assert.is_true(list.atBottom)
+        bottomOk()
+        -- New lines: still at the end.
+        ns.Log("INFO", "buy", "a new line " .. long)
+        ns.LogWindow.Refresh()
+        assert.is_true(list.atBottom)
+        bottomOk()
+        assert.is_truthy(rowOf("a new line " .. long))
+        -- A resize at the end: still at the end (narrower: taller rows, the end moves).
+        resize(600)
+        assert.is_true(list.atBottom)
+        bottomOk()
+        resize(1000)
+        assert.is_true(list.atBottom)
+        bottomOk()
+        -- The wheel up: three rows; new lines do not move it; a resize keeps the first row on screen.
+        local before = list.offset
+        list.scripts.OnMouseWheel(list, 1)
+        assert.are.equal(before - 3, list.offset)
+        assert.is_false(list.atBottom)
+        local top = list.rows[1].data
+        ns.Log("INFO", "buy", "one more")
+        ns.LogWindow.Refresh()
+        assert.are.equal(before - 3, list.offset)
+        resize(640)
+        assert.are.equal(before - 3, list.offset)
+        assert.are.equal(top.cells[4], list.rows[1].data.cells[4])
+        -- The scroll bar counts rows: its end is the first row of the last screen.
+        list.scripts.OnMouseWheel(list, -100)
+        assert.is_true(list.atBottom)
+        assert.are.equal(list.maxOffset, list.offset)
+        bottomOk()
+    end)
+
+    it("draws a full log (5000 lines) measuring only the rows on screen and the last screen", function()
+        wipe(ns.db.log)
+        local long = string.rep("a line long enough to wrap ", 12)
+        for i = 1, ns.LogBook.MAX do ns.Log("INFO", "buy", i % 4 == 0 and (i .. " " .. long) or ("line " .. i)) end
+        ns.LogWindow.Show()
+        local W = ns.Widgets
+        local wrapExtra, calls = W.WrapExtra, 0
+        W.WrapExtra = function(...) calls = calls + 1 return wrapExtra(...) end
+        resize(700)
+        local list = ns.LogWindow.list
+        assert.is_true(list.count > 5000)
+        -- At most two screens of rows (60 rows each at most), per redraw: the Window's and the list's own.
+        assert.is_true(calls <= 4 * 60, calls .. " rows measured")
+        calls = 0
+        list.offset, list.atBottom = 0, false
+        list:Refresh()
+        assert.is_true(calls <= 2 * 60, calls .. " rows measured")
+        W.WrapExtra = wrapExtra
     end)
 end)

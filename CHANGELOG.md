@@ -1,5 +1,135 @@
 # Changelog
 
+## Salvager 0.4.29
+
+A /reload is enough for this update.
+
+- New column names in every window: Expected for what is not sold yet, Actual for what is, with short forms (PP
+  purchase price, EDV, EMV, ADV, EP, AP, ER %, AR %). Loss chance is now Loss risk; Charts say Lowest at / Highest
+  at; "materials" everywhere instead of "reagents" and "results".
+- A title wider than its values wraps onto up to three lines, its short form in grey under it. Every tooltip starts
+  with the full name; a percent's tooltip gives its formula.
+- The first column of every table starts at one edge: its title, its rows and its total line up; rows under a
+  heading are one step in.
+- Ledger, Open and sold: the money of auctions not sold yet is grey ("expected" on hover).
+- The saved sort and hidden columns of the main window's Scan and Materials tabs may reset once.
+
+## Salvager 0.4.28
+
+- Crafting Arcane Salvagers counts as reinvestment, not lost profit: the Gold statement's stock change no longer drops for the materials, a grey line says what went into crafts, the Materials hover says how many units were used, and the Batch counts crafted materials as gone.
+
+## Salvager 0.4.27
+
+A /reload is enough for this update.
+
+- Limits is a tab of the main window again, after Arcane Salvager. It pops out into the Limits window as the other
+  tabs do; /salv limits opens it.
+- Highest at and Lowest at show their hours as your game clock does: "4 AM-7 AM" on a 12-hour clock.
+
+## Salvager 0.4.26
+
+- Reports, Gold, Statement: "Explained by the records" is now "Summary" (the user's rename of 2026-11-29).
+
+- Log: a long message wraps at the Message column's width (it follows the window while you resize it), no longer cut with "...".
+
+## Salvager 0.4.25
+
+A /reload is enough for this update.
+
+- Ledger, Sales, Open and sold: select your open auctions and cancel them with the new "Cancel selected", undercut or
+  not. Click an auction to select it alone (it still shows where it stands), Ctrl-click to add or remove one,
+  Shift-click to add every auction from the last one you clicked. The title of Open auctions says how many are
+  selected.
+- Cancel selected cancels one auction per click (the game wants a click for each) and says "Cancelling..." while one
+  is on its way. Its tooltip shows the deposits you lose.
+- These cancels are booked as cancelled in the Ledger, as the ones of Cancel undercut, but never as profit lost to
+  competitors: you chose them.
+
+## Salvager 0.4.24
+
+Restart the game for this update: it adds a file (a /reload does not load it).
+
+- Reports (Period), Ledger, Sales, History (Period) and Charts (Time) have a calendar in their list. All time is
+  first, then the presets, then the month. A gold number on a day is how many sessions (Reports, Ledger) or material
+  scans (Charts) it has.
+- Click a day with one entry to pick that day. A day with more opens its entries at the right: Whole day, or one
+  session or scan.
+- Tick "Range (from - to)", then click the first and the last day to pick the days between them.
+- The 15 past sessions are no longer rows of the Reports' Period list: find each one on its day. A session you
+  picked before stays picked.
+- In Charts, a day, a range or a scan shows only that time. The presets still go from then to now.
+- "All" is now "All time" in the Ledger and in Charts.
+
+## Salvager 0.4.23
+
+A /reload is enough for this update.
+
+### Tables
+- Every table aligns its columns the same way: the first column (the names) at the left, every other column centred,
+  its title and its values. A statement keeps its amounts at the right; the Log's messages stay at the left.
+- A column that shows a range has its title alone ("Profit") and "low - avg - high" in grey on a line under it.
+- Reports, Accuracy: each value's title is its full name with its short form, on two lines: "Average expected
+  disenchant value (EDV)", "Average purchase price (APP)" and so on. The comparisons keep their short names
+  ("EDV/DV %").
+- The line under a totals row now runs across the whole table.
+- Odds: a line under the column titles of every band.
+- If you had hidden or sorted by a renamed column (the profit range, the Accuracy columns), choose it again once.
+
+### Charts
+- The last point of a chart sits 12 px in from the right edge of the plot, so it is easy to point at.
+
+## Salvager 0.4.22
+
+A /reload is enough for this update.
+
+### Reports
+- The tabs are Gold, Purchases (was Gear), Sales (was Materials), Accuracy and Odds. Competition is now a subtab of
+  Sales, next to Materials. The tab you had open is the one you get.
+- Gold has three subtabs: Statement, Sessions and All (was "All gold changes"). Sessions is its own table now: each
+  session of the period with its trading profit and Total, the totals first. Click a session to see its statement.
+- The Statement starts right away with Trading profit, then Explained by the records, Other sources (was "Gold not
+  from trading") and Total (was "Total: how much richer you are"), then the check against your gold. The character
+  and the period are on the hover of Trading profit.
+- Competition starts with its first section too: the "Undercuts of your auctions" line is gone.
+- Purchases fits its tables: its Gear, Quality, Bands and Salvager filters moved to a second row, so the window is
+  no longer wider than the table.
+- Odds: Disenchants shows three numbers, all of them / without the Arcane Salvager / with it.
+
+### Main window
+- The Gear tab is now called Scan.
+
+## Salvager 0.4.21
+
+A /reload is enough for this update.
+
+- Options, Windows: "Tooltips show" picks where Salvager's tooltips open. Window edge (the default): beside the
+  window you point at, level with the row. Free floating: always at one place; "Set place" shows a sample tooltip to
+  drag there. At mouse: at the mouse pointer. The game's tooltips and other addons' stay where they are.
+- An open dropdown list stays inside its window when the window gets narrower (the Ledger's Show list after a
+  search).
+
+## Salvager 0.4.20
+
+This update adds a new file: restart the game (a /reload is not enough).
+
+- Mini panel: a new row above Disenchant, Auctions and Tracker.
+- Auctions opens the Ledger on Sales, Open and sold (or that tab's own window when you popped it out). Click it
+  again to close it; on another Ledger view it switches to Open and sold.
+- Tracker is a new small window: the gold on its way in the mail (after the cut), what is in the mail already, and
+  the time until the next and the last money arrive. Click its table's title row to see each sold material with its
+  units, gold and time left, and each sale under it. It remembers whether the table is open, and it opens again
+  with your other windows if you left it open. Also `/salv tracker`.
+
+## Salvager 0.4.19
+
+A /reload is enough for this update.
+
+- Every table with headings that open and close has a Collapse all / Expand all button above it, at its right end:
+  the Scan window's Gear and Arcane Salvager tabs, the Ledger, the Reports (Odds too), Limits, Charts (Bands),
+  Breakdown and Disenchant. It says "Collapse all" while any heading is open, else "Expand all". Expand all opens
+  the headings that start closed too (History's days, the competitors) and those under them. A click on one heading
+  still opens or closes it alone, and Salvager remembers it all.
+
 ## Salvager 0.4.18
 
 A /reload is enough for this update.

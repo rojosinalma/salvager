@@ -143,12 +143,28 @@ local function endSnap(snaps, t)
     return found
 end
 
+--- The crafts of the Arcane Salvager after `after` and up to `upTo` (SDD 157): how many, what their reagents were
+--- worth at the craft (`value`; a record with none counts at its cost) and what they cost.
+--- @return table { n, value, cost }
+function Statement.Reinvested(ledger, after, upTo)
+    local r = { n = 0, value = 0, cost = 0 }
+    for _, c in ipairs(ledger.crafts or {}) do
+        local t = c.t or 0
+        if t > after and t <= upTo then
+            r.n, r.cost = r.n + 1, r.cost + (c.cost or 0)
+            r.value = r.value + (c.value or c.cost or 0)
+        end
+    end
+    return r
+end
+
 --- The statement of `char` from `from` to `to` (both included, seconds).
 --- args = { ledger, journal (SalvagerDB.money), char, from, to, now, snaps, stockNow (StockValue now) }
 --- @return table {
 ---   sales, salesN, cost, depositsLost, cancel (<= 0), trading,                          the trading
 ---   away = { net, cost, profit, n },                                                     sold while you were away
 ---   stock = { known, since, v0, c0, v1, c1, change } or nil (no snapshot),              stock change
+---   reinvest = { n, value, cost } or nil (no craft in the stock change),                 crafts at value = cost
 ---   total,
 ---   other = { { k, name, amount, n }, ... }, otherSum,                                   gold not from trading
 ---   check = { g0, m0, g1, m1, change, sales, back, buy, deposit, cancel, auction, other, explained, missing, ok }
@@ -199,12 +215,15 @@ function Statement.Compute(a)
     st.cancel = k("cancel")
     st.trading = st.sales - st.cost - st.depositsLost + st.cancel
 
-    -- Stock change: (value - cost) at the end minus (value - cost) at the start.
+    -- Stock change: (value - cost) at the end minus (value - cost) at the start. The reagents crafted in between
+    -- (SDD 157) count at value = cost: their margin went into an Arcane Salvager, it was not lost.
     local s0, known = startSnap(a.snaps, from, to)
     local s1 = to >= a.now and a.stockNow or endSnap(a.snaps, to)
     if s0 and s1 then
         st.stock = { known = known, since = s0.t, v0 = s0.v, c0 = s0.c, v1 = s1.v, c1 = s1.c }
-        st.stock.change = (s1.v - s1.c) - (s0.v - s0.c)
+        local r = Statement.Reinvested(L, s0.t, s1.t or a.now)
+        st.stock.change = (s1.v - s1.c) - (s0.v - s0.c) + (r.value - r.cost)
+        if r.n > 0 then st.reinvest = r end
     end
     st.total = st.trading + st.away.profit + (st.stock and st.stock.change or 0)
 

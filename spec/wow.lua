@@ -104,6 +104,8 @@ local function newMethods()
         GetFont = function() return "Fonts\\FRIZQT__.TTF", 10, "" end,
         SetJustifyH = function(self, j) self.justifyH = j end,
         GetJustifyH = function(self) return rawget(self, "justifyH") or "CENTER" end,
+        SetJustifyV = function(self, j) self.justifyV = j end,
+        GetJustifyV = function(self) return rawget(self, "justifyV") or "MIDDLE" end,
         SetTextColor = function(self, r, g, b, a) self.textColor = { r, g, b, a or 1 } end,
         GetTextColor = function(self)
             local c = rawget(self, "textColor") or { 1, 1, 1, 1 }
@@ -604,6 +606,7 @@ function M.install(opts)
     _G.InCombatLockdown = function() return env.combat or false end
     _G.GetCVarBool = function(name) return env.cvars[name] end
     _G.IsShiftKeyDown = function() return env.shift or false end
+    _G.IsControlKeyDown = function() return env.ctrl or false end
     -- The macros (env.macros: { { name, icon, body } }, the account's; env.macroMax: its slots).
     env.macros = {}
     _G.Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120, MAX_CHARACTER_MACROS = 30 } }

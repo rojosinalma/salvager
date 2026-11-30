@@ -509,12 +509,20 @@ end
 function Ledger.Waiting(state)
     local total, n = 0, 0
     for _, s in ipairs(state.sales) do
-        if (s.unpaid or 0) > 0 and not s.lost then
-            total = total + math.floor((s.net or 0) * s.unpaid / math.max(1, s.count or 1) + 0.5)
+        local share = Ledger.WaitingShare(s)
+        if share then
+            total = total + share
             n = n + 1
         end
     end
     return total, n
+end
+
+--- One sale's part of Ledger.Waiting: its unpaid units' share of the net, in copper; nil when it waits for nothing
+--- (collected, or an auction that expired or was cancelled). The Tracker window sums it per material (SDD 150).
+function Ledger.WaitingShare(s)
+    if (s.unpaid or 0) <= 0 or s.lost then return nil end
+    return math.floor((s.net or 0) * s.unpaid / math.max(1, s.count or 1) + 0.5)
 end
 
 Ledger.GONE_GRACE = 600   -- a sale's mail counts as late, not gone, this long after its money was due (SDD 146)
@@ -1582,11 +1590,11 @@ end
 
 --- The current batch (SDD 107): the gear you bought and picked up that is not disenchanted yet, and the
 --- disenchants of bought gear whose materials are not all posted yet.
---- Gone units: each post through Salvager (`posted`: itemID, qty, t), and each sale that came from no such post
---- (posted another way: at the sale), in time order, takes that material's units of the disenchants made at or
---- before it, first in, first out. Then `held` caps it: a material's units left, newest disenchant first, are at
---- most what you hold of it (converted, mailed, posted another way and not sold yet: gone too); a gear's purchases
---- left, newest first, at most the pieces you hold. A post that expires or is cancelled stays posted.
+--- Gone units: each post through Salvager (`posted`: itemID, qty, t), each sale that came from no such post
+--- (posted another way: at the sale), and each craft's reagents (SDD 157), in time order, takes that material's units
+--- of the disenchants made at or before it, first in, first out. Then `held` caps it: a material's units left, newest
+--- disenchant first, are at most what you hold of it (converted, mailed, posted another way and not sold yet: gone
+--- too); a gear's purchases left, newest first, at most the pieces you hold. A post that expires or is cancelled stays posted.
 --- @param posted table|nil  SalvagerDB.posted
 --- @param held function|nil  (itemID) -> units in the bags and the bank, or nil where not known (no cap)
 --- `mail`: the purchases made with Buy whose "Auction won" mail is not taken yet (0.3.153, the user): part of the
@@ -1636,7 +1644,8 @@ function Ledger.Batch(state, posted, held)
         end)
     end
     -- What is gone since the archive's end: the rolled-up disenchants' units no post or sale took yet go first.
-    local gone = goneEvents(state.sales, posted, state.archive and state.archive.upTo or 0, math.huge)
+    local gone = goneEvents(state.sales, posted, state.archive and state.archive.upTo or 0, math.huge,
+        state.crafts)
     local head = {}
     for id, n in pairs(state.archive and state.archive.head or {}) do head[id] = n end
     -- (First in, first out: the disenchants used up are always the first of their material's list, so each
@@ -1681,11 +1690,17 @@ function Ledger.Batch(state, posted, held)
 end
 
 --- What is gone of each material from `from` to `to` (not included), in time order: every post made through Salvager
---- (`posted`: itemID, qty, t), and every sale that came from no such post (posted another way: at the sale).
+--- (`posted`: itemID, qty, t), every sale that came from no such post (posted another way: at the sale), and the
+--- reagents of every Arcane Salvager craft (`crafts`, ledger.crafts; SDD 157: reinvested, gone as a post).
 --- @return table { { id, n, t }, ... }
-function goneEvents(sales, posted, from, to)
+function goneEvents(sales, posted, from, to, crafts)
     local gone = {}
     local function inTime(t) return t >= from and t < to end
+    for _, c in ipairs(crafts or {}) do
+        if inTime(c.t or 0) then
+            for id, qty in pairs(c.used or {}) do gone[#gone + 1] = { id = id, n = qty, t = c.t or 0 } end
+        end
+    end
     for _, p in ipairs(posted) do
         if p.itemID and p.qty and inTime(p.t or 0) then gone[#gone + 1] = { id = p.itemID, n = p.qty, t = p.t or 0 } end
     end
@@ -2153,7 +2168,7 @@ function Ledger.Archive(state, now, opts)
             end
         end
         local head = A.head
-        for _, g in ipairs(goneEvents(state.sales, posted, A.upTo or 0, C)) do
+        for _, g in ipairs(goneEvents(state.sales, posted, A.upTo or 0, C, state.crafts)) do
             local n = g.n
             local h = math.min(n, head[g.id] or 0)
             head[g.id], n = (head[g.id] or 0) - h, n - h

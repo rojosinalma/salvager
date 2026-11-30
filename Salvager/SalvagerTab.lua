@@ -19,7 +19,7 @@ local function grey(t) return GREY .. t .. "|r" end
 
 Tab.HEADER = { "Item", "Price now", "Age of the price", "Highest at", "Lowest at" }
 -- (As the main window's views: width, justification. Age grows while it shows: as wide as "00m", the Materials' Age.)
-Tab.COLS = { { 200, "LEFT" }, { 80, "RIGHT" }, { 50, "RIGHT" }, { 80, "RIGHT" }, { 80, "RIGHT" } }
+Tab.COLS = { { 200 }, { 80 }, { 50 }, { 80 }, { 80 } }
 Tab.SAMPLES = { nil, nil, "00m" }
 Tab.HELP = {
     [2] = { "Price now", "The price of one now. Arcane Salvager, Vision Dust and Lesser Nether Essence are sold as "
@@ -147,7 +147,7 @@ function Tab.Statement(s)
             .. "The Blueprint teaches it.", recipe.skill, ns.MaterialName(recipe.tool)) })
     local costPart = { key = "cost", title = costName, amount = costAmount, value = cost.total and -cost.total,
         all = rows, help = { costName, who,
-        "The reagents one craft uses, together. Each at your stock's average cost when you hold as many as the craft "
+        "The materials one craft uses, together. Each at your stock's average cost when you hold as many as the craft "
             .. "needs with a known cost, else at its price now. The tool is not used up."
             .. (avg and " An average: it rests on your stock's average cost." or ""),
         "A click on the title opens and closes the table." } }
@@ -224,12 +224,12 @@ end
 function Tab.HelpLines()
     return {
         "The items of the Arcane Salvager recipe: the Blueprint that teaches it, the Arcane Salvager it makes, its "
-            .. "reagents (2 Vision Dust, 1 Lesser Nether Essence) and its tool.",
+            .. "materials (2 Vision Dust, 1 Lesser Nether Essence) and its tool.",
         "Price now: the price of one on the auction house. Scan (above the table) searches these items again; a "
             .. "material scan searches them too.",
         "Highest at / Lowest at: the 3 hours of the day when its price is highest (sell then) or lowest (buy then), "
             .. "from the last 14 days, in " .. ns.TimesName() .. ".",
-        "Under the table, two tables of one craft in money: Craft Cost (its reagents, craft or buy) and Craft Profit "
+        "Under the table, two tables of one craft in money: Craft Cost (its materials, craft or buy) and Craft Profit "
             .. "(crafting and selling one). Each total is in its title; a click on a title closes or opens its table.",
         "Avg: a value from your stock's average cost, an average over many.",
         "Hover a line or a column title for how it is worked out.",
@@ -242,7 +242,7 @@ function Tab.BuildStatement(parent)
     local out = {}
     for n = 1, 2 do
         local l = W.List(parent, { rowHeight = 22 })
-        l:SetColumns({ { "What", 260, key = "What" }, { "Amount", 90, "RIGHT", key = "Amount" }, statement = true })
+        l:SetColumns({ { "What", 260, key = "What" }, { "Amount", 90, key = "Amount" }, statement = true })
         l.margin = 20   -- (the room around it in the window: 10 px each side)
         l:SetSource(0, function() return nil end)
         out[n] = l
@@ -263,7 +263,7 @@ function Tab.RefreshStatement(place)
         local help = AMOUNT_HELP
         if part.value then help = { AMOUNT_HELP[1], "Exactly " .. ns.Money(part.value) .. ".", AMOUNT_HELP[2] } end
         l:SetColumns({ { part.title, 260, key = "What", help = part.help },
-            { W.CellText(part.amount), 90, "RIGHT", key = "Amount", help = help }, statement = true })
+            { W.CellText(part.amount), 90, key = "Amount", help = help }, statement = true })
         l.titleOpen = part.open
         l.onTitleClick = part.onClick
         local rows = part.rows

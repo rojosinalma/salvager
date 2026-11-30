@@ -250,7 +250,7 @@ end
 --- Shows a title and text when the mouse is over `frame`.
 function Widgets.Tooltip(frame, title, text)
     frame:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        Widgets.TipOwner(self, "ANCHOR_RIGHT")
         Widgets.AddHelp(GameTooltip, title, text)
         GameTooltip:Show()
     end)
@@ -264,7 +264,7 @@ function Widgets.ReasonTip(b)
     b:HookScript("OnEnter", function(self)
         if not self.reason then return end
         if not GameTooltip:IsOwned(self) then
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            Widgets.TipOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(self:GetText() or "", 1, 1, 1)
         end
         GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true)
@@ -276,6 +276,61 @@ end
 
 --- The reason a control that needs the auction house is off, or nil when it is open.
 Widgets.AH_CLOSED = "Open the auction house first."
+
+--- Collapse all / Expand all of a table with group headings (UI.md Tables 15, SDD 149): one toggle button above the
+--- table, at its right end. "Collapse all" while any heading of the table is open, else "Expand all"; shown only while
+--- the table has a heading that opens and closes. `b:Sync(any, open, states, changed)` sets it from the table (a
+--- Widgets.List does it at each Refresh: list:SetGroupAll); a click sets every heading of `states` (the tables of
+--- ns.GroupState its headings are kept in) closed or open (ns.GroupAll), the headings under them too, then `changed()`.
+--- `b:Over(list, dy, dx)`: placed on the line over `list`, at its right end (a table under a title of its own).
+Widgets.COLLAPSE_ALL, Widgets.EXPAND_ALL = "Collapse all", "Expand all"
+function Widgets.GroupAllButton(parent)
+    local function tw(t) return Widgets.TextWidth(t, "GameFontNormal") or (#t * 7) end
+    local width = math.ceil(math.max(tw(Widgets.COLLAPSE_ALL), tw(Widgets.EXPAND_ALL))) + 24
+    local b = Widgets.Button(parent, Widgets.EXPAND_ALL, width)
+    b.groupAll = true
+    b:SetScript("OnClick", function(self) self:Apply() end)
+    b:SetScript("OnEnter", function(self)
+        Widgets.TipOwner(self, "ANCHOR_RIGHT")
+        Widgets.AddHelp(GameTooltip, self:GetText() or "", {
+            self.anyOpen and "Closes every heading of this table: only the headings with their totals stay."
+                or "Opens every heading of this table, and the headings under them.",
+            "A click on one heading still opens or closes it alone." })
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    function b.Sync(self, any, open, states, changed)
+        self.states, self.changed, self.anyOpen = states, changed, open and true or false
+        self:SetText(self.anyOpen and Widgets.COLLAPSE_ALL or Widgets.EXPAND_ALL)
+        self:SetShown((any and type(states) == "table" and #states > 0) and true or false)
+    end
+    function b.Apply(self)
+        local mode = self.anyOpen and "closed" or "open"
+        for _, st in ipairs(self.states or {}) do ns.GroupAll(st, mode) end
+        if self.changed then self.changed() end
+    end
+    function b.Over(self, list, dy, dx)
+        self:ClearAllPoints()
+        self:SetPoint("BOTTOMRIGHT", list, "TOPRIGHT", dx or 0, dy or 1)
+        -- (Over a split bar that lies on that line: the bar keeps its handle in the middle, the button its click.)
+        self:SetFrameLevel((tonumber((list:GetFrameLevel())) or 1) + 10)
+        return self
+    end
+    b:Hide()
+    return b
+end
+
+--- Sync's numbers from an array of rows (or parts): any heading (`open` ~= nil), and any open one.
+function Widgets.HeadingsOf(rows)
+    local any, open = false, false
+    for _, r in ipairs(rows or {}) do
+        if type(r) == "table" and r.open ~= nil then
+            any = true
+            if r.open then open = true end
+        end
+    end
+    return any, open
+end
 
 --- One button for play and stop (a media toggle): the play arrow while it is off, the stop square while it runs.
 --- `onClick()` decides what the click does; b:SetRunning(on) sets the look. The tooltip is the caller's (it says
@@ -368,7 +423,7 @@ function Widgets.Search(parent, width, get, set, tooltip)
     e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     if tooltip then
         e:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            Widgets.TipOwner(self, "ANCHOR_TOP")
             GameTooltip:SetText("Search", 1, 1, 1)
             Widgets.AddHelp(GameTooltip, nil, tooltip)
             GameTooltip:Show()
@@ -657,6 +712,28 @@ end
 --- d.list, d.checks: the list and its check boxes (its rows). `single` (UI.md Controls 2): one choice: the list is
 --- plain rows, no check boxes, the current value tinted with a marker; a click picks it and closes the list. Check
 --- boxes are for a dropdown of many choices only (and a lone on/off setting is one check box, not a dropdown).
+-- Every dropdown made (frames live as long as the UI), so a window that changes its width places their open lists
+-- again (Widgets.PlaceOpenLists).
+Widgets.dropdowns = {}
+
+-- The window a region is in: its ancestor right under UIParent.
+local function windowOf(r)
+    local win = r
+    while true do
+        local p = win:GetParent()
+        if type(p) ~= "table" or p == UIParent or not p.GetParent then return win end
+        win = p
+    end
+end
+
+--- Places the open list of each dropdown in `f` again, inside the window: the window got narrower (or its field
+--- moved) while the list was open, and the list, placed at its opening, would stand out past the window's edge.
+function Widgets.PlaceOpenLists(f)
+    for _, d in ipairs(Widgets.dropdowns) do
+        if d.list:IsShown() and windowOf(d) == f then d.Place() end
+    end
+end
+
 function Widgets.Dropdown(parent, width, options, get, set, tooltip, title, summary, single)
     local b = fromTemplate("DropdownButton", parent, "WowStyle1DropdownTemplate", { "Text", "Arrow" })
     local label
@@ -800,12 +877,7 @@ function Widgets.Dropdown(parent, width, options, get, set, tooltip, title, summ
     -- The list opens inside its window (the frame under UIParent): from the field's left end, or leftwards from its
     -- right end when there is no room at the right (a dropdown at a row's right end, a list wider than the field).
     local function place()
-        local win = b
-        while true do
-            local p = win:GetParent()
-            if type(p) ~= "table" or p == UIParent or not p.GetParent then break end
-            win = p
-        end
+        local win = windowOf(b)
         local left, right, wr = b:GetLeft(), b:GetRight(), win:GetRight()
         list:ClearAllPoints()
         if left and right and wr and left + list:GetWidth() > wr + 0.5 then
@@ -820,6 +892,8 @@ function Widgets.Dropdown(parent, width, options, get, set, tooltip, title, summ
         if not list:IsShown() then place() end
         list:SetShown(not list:IsShown())
     end)
+    b.Place = place
+    Widgets.dropdowns[#Widgets.dropdowns + 1] = b
     b:HookScript("OnHide", function() list:Hide() end)
     function b.Close() list:Hide() end
     -- A click anywhere else closes the list. The click still does what it was aimed at.
@@ -1395,7 +1469,7 @@ function Widgets.PopOuts(o)
                 b:HookScript("OnEnter", function(self)
                     if not rawget(self, "poppedOut") then return end
                     if not GameTooltip:IsOwned(self) then
-                        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                        Widgets.TipOwner(self, "ANCHOR_RIGHT")
                         GameTooltip:SetText(titles[key], 1, 1, 1)
                     end
                     GameTooltip:AddLine(" ")
@@ -1425,7 +1499,7 @@ function Widgets.PopOuts(o)
         if rightOf then b:SetPoint("RIGHT", rightOf, "LEFT", -2, 0) else b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -2) end
         b:SetMotionScriptsWhileDisabled(true)
         b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            Widgets.TipOwner(self, "ANCHOR_RIGHT")
             local name = "Salvager" .. (o.name ~= "" and (" " .. o.name) or "")
             if tab then
                 Widgets.AddHelp(GameTooltip, "Put back " .. titles[tab], "Closes this window and shows " .. titles[tab]
@@ -1518,6 +1592,20 @@ Widgets.NORMAL_GAP = Widgets.CELL_PAD + Widgets.COL_GAP
 local function padRight(j) return (j == "RIGHT") and 0 or (j == "CENTER" and Widgets.CELL_PAD / 2 or Widgets.CELL_PAD) end
 local function padLeft(j) return (j == "RIGHT") and Widgets.CELL_PAD or (j == "CENTER" and Widgets.CELL_PAD / 2 or 0) end
 function Widgets.ColumnGap(a, b) return Widgets.NORMAL_GAP - padRight(a or "LEFT") - padLeft(b or "LEFT") end
+
+--- The one rule of a table's justification (the user, 2026-11-29, SDD 153, UI.md Tables 8): the first column (the
+--- row's name) left, every other column centred, its title and its cells alike. Two kinds keep their own: a
+--- statement (`cols.statement`) its amounts flush right (UI.md Statements 2), a column of running text cut to the room
+--- left (`col.prose`: the Log's Message, UI.md Tables 18) left. No column sets its own justification.
+function Widgets.ColumnJustify(i, cols)
+    if i == 1 then return "LEFT" end
+    if type(cols) == "table" then
+        if rawget(cols, "statement") then return "RIGHT" end
+        local col = cols[i]
+        if type(col) == "table" and rawget(col, "prose") then return "LEFT" end
+    end
+    return "CENTER"
+end
 Widgets.SLACK, Widgets.GAP_TOL = 8, 4
 
 --- The text a table cell shows: money of 1 gold or more as gold and silver (Util.ShortMoneyText; the full amount is
@@ -1597,6 +1685,7 @@ function Widgets.FitTables(f, lists, view, extra)
     f.contentNeed, f.fitLists = w, lists
     f.FitWidth(w, view, math.min(least, w))
     local changed = math.abs((tonumber((f:GetWidth())) or 0) - before) >= 1
+    Widgets.PlaceOpenLists(f)
     local trimmed = Widgets.TrimTables(f, lists)
     -- (A new width lays the tables out again here, so the check reads them as drawn.)
     for _, l in ipairs(lists) do if changed or trimmed[l] then l:Refresh() end end
@@ -1647,7 +1736,16 @@ end
 --- title, its cells on show, and `need`, the widest text of the data the width authority measured, on show or not,
 --- placed in the column's box by its justification). `columns` = { { header = fs, cells = { fs, ... }, need = px,
 --- title = text, box = true (a column of controls: the whole box) }, ... }.
-local function drawnWidth(fs) return tonumber(((fs.GetUnboundedStringWidth or fs.GetStringWidth)(fs))) or 0 end
+-- (A text of two lines, a wrapped title: its widest line, each measured by a font string of its font. The sim gives
+-- the width of such a text by its first line only (it drew "Average\nexpected loss (EL)" 38.9 px wide), SDD 153.)
+local function drawnWidth(fs)
+    local text, font = fs.GetText and fs:GetText(), rawget(fs, "measureFont")
+    if font and type(text) == "string" and text:find("\n", 1, true) then
+        local w = Widgets.TextWidth(text, font)
+        if w then return w end
+    end
+    return tonumber(((fs.GetUnboundedStringWidth or fs.GetStringWidth)(fs))) or 0
+end
 local function placed(fs, tw, justify)
     local l, r = fs:GetLeft(), fs:GetRight()
     if not (l and r) then return nil end
@@ -1714,9 +1812,12 @@ function Widgets.ListColumns(list)
             for _, row in ipairs(rows) do
                 if row:IsShown() and row.data and not row.data.span then cells[#cells + 1] = row.cells[i] end
             end
+            -- (A title's second line is text of the column too.)
+            local subs = rawget(list, "subs")
+            if subs and subs[i] and subs[i]:IsShown() then cells[#cells + 1] = subs[i] end
             -- (A column of controls, `least`: its content is the whole box.)
             cols[#cols + 1] = { title = tostring(Widgets.ColumnKey(col)), header = headers[i], cells = cells,
-                box = col.least ~= nil, need = need[i], justify = col[3] or "LEFT" }
+                box = col.least ~= nil, need = need[i], justify = Widgets.ColumnJustify(i, list.columns) }
         end
     end
     return cols
@@ -1771,7 +1872,14 @@ function Widgets.CutTexts(f)
         local lines = fs.GetNumLines and tonumber((fs:GetNumLines())) or 1
         local wraps = fs.GetWordWrap and fs:GetWordWrap()
         local cut
-        if l and r and (r - l) > 1 and (not wraps or lines <= 1) then
+        local breaks = rawget(fs, "measureFont") and select(2, text:gsub("\n", "")) or 0
+        if l and r and (r - l) > 1 and breaks > 0 then
+            -- (Lines the addon breaks itself, a title wrapped to its values (SDD 159): each as wide as its widest line,
+            -- each line the font's size and 2 px. The sim reports 15 px a line for a 10 px font and draws 12.)
+            local _, size = fs:GetFont()
+            local h = tonumber((fs:GetHeight())) or 0
+            cut = drawnWidth(fs) > (r - l) + 1 or (h > 1 and (breaks + 1) * ((size or 10) + 2) > h + 1)
+        elseif l and r and (r - l) > 1 and (not wraps or lines <= 1) then
             cut = drawnWidth(fs) > (r - l) + 1
         elseif l and r and (r - l) > 1 then
             local h = tonumber((fs:GetHeight())) or 0
@@ -1838,6 +1946,8 @@ function Widgets.CheckLayout(f, lists, view)
             local own = math.max(cols, field("neededWidth") or 0) + margin
             local room = math.max(controls, need or 0, own)
             local spare = math.max(0, room - cols - margin)
+            -- (A table as wide as the controls over it need, not its window: the Charts' list under its filter row.)
+            spare = math.max(spare, (field("controlsWidth") or 0) - cols)
             -- (A table too narrow for its columns leaves some out, and its first column takes what is left of them.)
             local out = rawget(l, "leftOut")
             if type(out) == "table" and #out > 0 then spare = math.max(spare, field("spare") or 0) end
@@ -1951,9 +2061,119 @@ end
 --- has its scale), so what the width authority measures is what the cell of that font draws (SDD 123): a table's
 --- titles in TITLE_FONT, its cells in CELL_FONT, a total's in BOLD_FONT.
 Widgets.TITLE_FONT, Widgets.CELL_FONT, Widgets.BOLD_FONT = "GameFontNormalSmall", "GameFontHighlightSmall", "GameFontHighlight"
+--- A title's second line (a range's "low - avg - high", SDD 153): grey, under the title.
+Widgets.SUB_FONT = "GameFontDisableSmall"
+--- The room a title's second line adds to the title band (its text sits SUB_H px lower than the title's).
+Widgets.SUB_H = 12
+--- The room each more line of a wrapped title (Widgets.TitleLayout) adds to the title band.
+Widgets.TITLE_LINE_H = 12
+
+--- The most lines a title wraps onto (SDD 159).
+Widgets.TITLE_LINES = 3
+
+--- "Name (ABBR)" -> "Name", "ABBR"; a title without an abbreviation -> itself, nil.
+function Widgets.TitleParts(text)
+    if type(text) ~= "string" then return text, nil end
+    local name, abbr = text:match("^(.-)%s*%(([^()]+)%)$")
+    if name and name ~= "" then return name, abbr end
+    return text, nil
+end
+
+-- Words of `text` greedily on lines of at most `w` px; returns the lines.
+local function greedyLines(words, w)
+    local lines, cur = {}, nil
+    for _, word in ipairs(words) do
+        local try = cur and (cur .. " " .. word) or word
+        if cur and (Widgets.TextWidth(try) or 0) > w then
+            lines[#lines + 1] = cur
+            cur = word
+        else
+            cur = try
+        end
+    end
+    if cur then lines[#lines + 1] = cur end
+    return lines
+end
+
+--- The narrowest widest line of `words` split onto at most `n` lines (no word broken).
+local function bestSplit(words, n)
+    local best
+    local function line(a, b) return table.concat(words, " ", a, b) end
+    local function walk(from, left)
+        if left == 1 then return Widgets.TextWidth(line(from, #words)) or 0 end
+        local most = Widgets.TextWidth(line(from, #words)) or 0
+        for cut = from, #words - 1 do
+            local w = math.max(Widgets.TextWidth(line(from, cut)) or 0, walk(cut + 1, left - 1))
+            if w < most then most = w end
+        end
+        return most
+    end
+    best = walk(1, n)
+    return best
+end
+
+--- A column's title as it shows (the user, 2026-11-30, SDD 159): a title wider than the column's widest value
+--- (`valueW`, px) wraps its full name to that width (word wrap, up to TITLE_LINES lines, never inside a word; wider
+--- only as far as its widest word, its second line or the TITLE_LINES need), and its abbreviation ("Name (ABBR)")
+--- goes on the grey second line under it, with a range's parts as "EP: low - avg - high". A title that fits its
+--- values stays one line, "Name (ABBR)". The first column never wraps.
+--- @return string title (its lines joined by "\n"), string|nil second line, number lines
+function Widgets.TitleLayout(text, sub, valueW, first)
+    if type(text) ~= "string" then return text, sub, 1 end
+    local name, abbr = Widgets.TitleParts(text)
+    if first then return text, sub, 1 end
+    local title = text
+    if abbr and sub then title, sub = name, abbr .. ": " .. sub end
+    valueW = valueW or 0
+    local tw = Widgets.TextWidth(title) or 0
+    if tw <= valueW + 0.5 then return title, sub, 1 end
+    if abbr and not sub then sub, title = abbr, name end
+    local words = {}
+    for word in title:gmatch("%S+") do words[#words + 1] = word end
+    if #words < 2 then return title, sub, 1 end
+    local w = valueW
+    for _, word in ipairs(words) do w = math.max(w, Widgets.TextWidth(word) or 0) end
+    if sub then w = math.max(w, Widgets.TextWidth(sub, Widgets.SUB_FONT) or 0) end
+    local lines = greedyLines(words, w + 0.5)
+    if #lines > Widgets.TITLE_LINES then lines = greedyLines(words, bestSplit(words, Widgets.TITLE_LINES) + 0.5) end
+    return table.concat(lines, "\n"), sub, #lines
+end
+
+--- The widths of a table's columns with their titles laid out by Widgets.TitleLayout: the values are measured
+--- first, each title wraps to them, then the columns fit the wider of their title, second line and values.
+--- `cols`: { { title, sub = second line }, ... }; `sortedBy`, `desc`: the sort arrow's column and way.
+--- @return need, textNeed (as Widgets.FitColumns), titles, subs, lines (the most lines of a title on show:
+---         `shown[i]` false leaves column i out of it)
+function Widgets.FitTitled(cols, count, cellsOf, samples, sortedBy, desc, shown)
+    local blank = {}
+    for i = 1, #cols do blank[i] = "" end
+    local _, values = Widgets.FitColumns(blank, count, cellsOf, 0, samples)
+    local titles, subs, most = {}, {}, 1
+    -- (A statement's titles are its heading: they never wrap, UI.md Statements 1.)
+    local statement = rawget(cols, "statement")
+    for i, col in ipairs(cols) do
+        local t, s, n = col[1], col.sub, 1
+        if values then t, s, n = Widgets.TitleLayout(col[1], col.sub, values[i], i == 1 or statement) end
+        titles[i], subs[i] = Widgets.SortTitle(t, i, sortedBy, desc), s
+        if not shown or shown[i] then most = math.max(most, n) end
+    end
+    local need, textNeed = Widgets.FitColumns(titles, count, cellsOf, nil, samples, subs)
+    return need, textNeed, titles, subs, most
+end
+
 local meters, widthOf, cached = {}, {}, 0
 function Widgets.TextWidth(text, font)
     if text == nil or text == "" then return 0 end
+    -- (A text of more lines, a title wrapped by Widgets.TitleLayout: its widest line.)
+    if type(text) == "string" and text:find("\n", 1, true) then
+        local most = 0
+        for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+            local lw = Widgets.TextWidth(line, font)
+            if not lw then return nil end
+            most = math.max(most, lw)
+        end
+        return most
+    end
     font = font or Widgets.TITLE_FONT
     local of = widthOf[font]
     if not of then of = {} widthOf[font] = of end
@@ -1971,6 +2191,59 @@ function Widgets.TextWidth(text, font)
     if cached > 60000 then widthOf, cached = {}, 0 of = {} widthOf[font] = of end
     of[text], cached = w or false, cached + 1
     return w
+end
+
+--- How much taller than one line `text` is when it wraps in `width` px of `font` (0: it fits on one line), in whole
+--- px, as a font string of that font measures it (SDD 156: the Log's Message). Cached per font, width and text.
+--- (Never short: the client drops a line that does not fit its box. The sim gives a wrapped text more height than it
+--- draws, about 15 px a line for 12: there the row has room to spare under its text, never too little.)
+local wrapMeters, wrapOf, wrapCached, oneLineH = {}, {}, 0, {}
+local WRAP_CACHE_MAX = 20000   -- texts kept (emptied past it)
+local function wrapMeter(font)
+    local meter = wrapMeters[font]
+    if not meter then
+        meter = UIParent:CreateFontString(nil, "OVERLAY", font)
+        meter:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+        meter:SetWordWrap(true)
+        meter:Hide()
+        wrapMeters[font] = meter
+    end
+    return meter
+end
+--- The height of one line of `font`, in px, as its font strings measure it.
+function Widgets.LineHeight(font)
+    font = font or Widgets.CELL_FONT
+    local h = oneLineH[font]
+    if h then return h end
+    local meter = wrapMeter(font)
+    meter:SetWidth(400)
+    meter:SetText("X")
+    h = tonumber((meter:GetStringHeight())) or 0
+    oneLineH[font] = h
+    return h
+end
+function Widgets.WrapExtra(text, font, width)
+    if text == nil or text == "" or not width or width <= 1 then return 0 end
+    font = font or Widgets.CELL_FONT
+    width = math.floor(width + 0.5)
+    local byWidth = wrapOf[font]
+    if not byWidth then byWidth = {} wrapOf[font] = byWidth end
+    local of = byWidth[width]
+    if not of then of = {} byWidth[width] = of end
+    local done = of[text]
+    if done then return done end
+    local one = Widgets.LineHeight(font)
+    local meter = wrapMeter(font)
+    meter:SetWidth(width)
+    meter:SetText(text)
+    local h = tonumber((meter:GetStringHeight())) or 0
+    local extra = math.max(0, math.ceil(h - one - 0.01))
+    if wrapCached >= WRAP_CACHE_MAX then
+        wrapOf, wrapCached, of = {}, 0, {}
+        wrapOf[font] = { [width] = of }
+    end
+    of[text], wrapCached = extra, wrapCached + 1
+    return extra
 end
 
 --- A sample text with every digit made the widest digit of the font: "00:00:00" -> the widest countdown.
@@ -1996,7 +2269,7 @@ end
 -- Every row of the data is measured (UI.md Tables 2, BUG-05: the first 400 only cut wider rows after them), up to
 -- this many: the Log keeps 5000, a table more than this is a bug of its own. The widths are cached per text.
 Widgets.MEASURE_ROWS = 20000
-function Widgets.FitColumns(titles, count, cellsOf, pad, samples)
+function Widgets.FitColumns(titles, count, cellsOf, pad, samples, subs)
     local need = {}
     count = math.min(count or 0, Widgets.MEASURE_ROWS)
     -- (A live column keeps its sample's width while it has rows; an empty table is as wide as its titles.)
@@ -2006,6 +2279,9 @@ function Widgets.FitColumns(titles, count, cellsOf, pad, samples)
     for i, title in ipairs(titles) do
         local w = Widgets.TextWidth(title, Widgets.TITLE_FONT)
         if not w then return nil end
+        -- (A title's second line, `subs[i]` ("low - avg - high"): the column fits the wider of the two.)
+        local sub = subs and subs[i]
+        if sub then w = math.max(w, Widgets.TextWidth(sub, Widgets.SUB_FONT) or 0) end
         local sample = samples and samples[i] and Widgets.WidestDigits(samples[i])
         local s = sample and Widgets.TextWidth(sample, Widgets.CELL_FONT) or 0
         if not s then return nil end

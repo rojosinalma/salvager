@@ -377,7 +377,7 @@ flipping is out of scope for now.
 71. **A click that cannot run now runs by itself** (`ns.Defer`): a gear scan clicked during a material scan,
     a material scan during a gear scan or an undercut check, and an undercut check during a material scan
     start when the other is done (dropped if the auction house closes). The chat says when it starts.
-72. **Gold view** (Reports window, 79; rewritten 0.3.123: the user found the old one very hard to understand; 0.3.126:
+72. **Gold view** (Reports window, 79; subtabs, order and names since 0.4.22: 152b, c; rewritten 0.3.123: the user found the old one very hard to understand; 0.3.126:
     the Sessions subtab became a choice of the period, the user, 2026-11-26): two subtabs on the subtab row, kept with
     the window (`goldTab`; a saved "sessions" falls back to Statement). "Statement" first (97). "All gold changes":
     every change of gold in the period picked, newest first (What, Time, Change, Kind, Gold after). A session is picked
@@ -452,7 +452,7 @@ flipping is out of scope for now.
     ForeverForge hides that one on purpose. Facts read from ForeverForge Auction (no code taken): its
     "ForeverForge AH" button hangs below the game's window, bottom right, and can be dragged (kept in its own
     saved data), so its overlaps can be fixed by dragging it, with no patch.
-79. **Reports window** (`ReportsWindow.lua`, the main window's Reports button, `/salv reports`): one period for all
+79. **Reports window** (tabs since 0.4.22: 152a; `ReportsWindow.lua`, the main window's Reports button, `/salv reports`): one period for all
     views, remembered (`range`), picked in the "Period" filter (0.3.126, UI.md Controls 1-5: it left the tab row, where it
     read "Time", for the filter row of every view): This session (0.3.123, 97), each past session of this character
     ("11-26 18:49, 1 h 10 min", newest first, the newest 15 (`Reports.MENU_SESSIONS`); older ones are picked from the
@@ -696,7 +696,7 @@ flipping is out of scope for now.
     - g. Words and colors: no trading jargon in the statement; every line has its help on hover (`row.tip` of
        `Widgets.List`) and reads without it. Green or red only for real gold (Trading profit, Total, Gold not from
        trading, Change in gold and mail, each change of gold); the stock's change is green or red too (0.3.133; it was grey as it rests on today's prices).
-    - h. Layout (0.3.126, the user: "align the table to the right like a regular statement"; UI.md Statements, from
+    - h. (No heading rows since 0.4.22, 152c.) Layout (0.3.126, the user: "align the table to the right like a regular statement"; UI.md Statements, from
        established practice): a two-line heading, what it is and for whom ("Gold statement of <character>"), then the
        period ("This session: 11-26 18:49 to now (1 h 10 min)", a past session, a range, or "All time: every record
        kept"). The label column takes the free width and the amount column ends at the table's right edge
@@ -1058,9 +1058,9 @@ flipping is out of scope for now.
        first price of the chain (the price before any undercut) and every competitor of the chain. Units of a
        followed post that sell (`Listings.Read`, seen sold) below their first price lose (first price − sale price) ×
        units to the chain's competitors. Each record is split evenly over its names (Unknown seller gets its share).
-       Not counted: units not sold (they are "at stake"), cancels and price moves with no undercut seen, sales known
+       Not counted: units not sold (they are "at stake"), cancels and price moves with no undercut seen, cancels the player chose (Cancel selected, 155), sales known
        only from mail, posts not made through Salvager. Shown red with "-" (UI.md Tables 7).
-    - f. Reports, fourth tab "Competition", over the Period filter, with a Material filter (All, then each material
+    - f. (Since 0.4.22 the Sales tab's Competition subtab, no title rows: 152a, d.) Reports, fourth tab "Competition", over the Period filter, with a Material filter (All, then each material
        seen undercut) in the place of the Gear filters: a statement (Undercuts: seen, competitors, material most
        undercut; Profit lost to competitors: cancel fees and deposits, deposits of the reposts, lower sale prices, the
        total; At stake now: undercut auctions (units × gap to the cheapest line of the last search) and reposted units
@@ -1494,7 +1494,8 @@ flipping is out of scope for now.
        under an "average" title. Now every value is the sum divided by the row's pieces: the average of one piece; the
        headings and the totals likewise over their section.
     - c. Columns (`Reports.COLUMNS.accuracy`): `Band | Disenchanted | APP | Avg EDV: low - avg - high | Avg DV | EDV/DV
-       % | Avg EL | Avg AL | EL/AL % | Avg EP: low - avg - high | Avg AP | EP/AP %`. APP = paid ÷ pieces. EDV = the
+       % | Avg EL | Avg AL | EL/AL % | Avg EP: low - avg - high | Avg AP | EP/AP %` (the titles since 153: the full
+       names with the abbreviations, the ranges' parts on a second line). APP = paid ÷ pieces. EDV = the
        value when bought (`evAtBuy`), the range from `judged.lo`/`hi` (the pessimistic and optimistic value of the
        purchase, 116); a piece without them (before 0.3.152, rolled up) counts its average in all three parts. DV =
        the results at what each material's units really sold for on average after the cut, at the disenchant's value
@@ -1532,10 +1533,10 @@ The TOC's order: pure modules first (no game API, the specs load them alone: `Ut
 the forecast glue, slash commands), `Log` (the activity log, 129), the game glue (`Queue` searches, `Items` item levels, `Prices`, `Scanner` the
 gear scan and buying, `Buy` buying from a price list (128), `Live` Play's Live scan (122), `Disenchant`, `Mail`, `Gold`
 the journal's glue, `Report` the chat report, `Backup`,
-`Tooltip`, `Listings` your auctions, `Convert` essences), the widgets (`Widgets`, `Slider` (133), `Tables`, `Chart`), and the
+`Tooltip`, `Listings` your auctions, `Convert` essences), the widgets (`Widgets`, `TipPlace` where tooltips show (151), `Slider` (133), `Tables`, `Chart`), and the
 windows (`Post` the Auction window's Sell tab, `MaterialsWindow`, `LimitsWindow`, `UI` the main window, `LedgerWindow`, `StandWindow`,
 `BreakdownWindow`, `GearWindow` Gear Details, `MarketWindow`, `OddsWindow`, `ReportsWindow`, `DisenchantWindow`,
-`LogView` the Log's table and filters, `LogWindow`, `Options`, `Macros` the two macros (127k), `MiniPanel`, `Minimap`, `Layout` the layout dump, 94); last `LastScan` (the last scan per item), `AuctionWindow` (Sell, Buy) and
+`LogView` the Log's table and filters, `LogWindow`, `Options`, `Macros` the two macros (127k), `TrackerWindow` (150), `MiniPanel`, `Minimap`, `Layout` the layout dump, 94); last `LastScan` (the last scan per item), `AuctionWindow` (Sell, Buy) and
 `Crafted` (crafting booked), 132.
 `Bindings.xml`: the Disenchant key (112g).
 
@@ -2013,7 +2014,7 @@ kind from all bands (118).
        filter becomes ERROR) and Category (any of them, at least one). The Message column is last: Widgets.List lets
        only its first column take the spare width and cut, so the message is cut to the room the other three columns
        leave (their widest words, measured) with "...", and its hover shows the level, category and time, the whole
-       message, then its data, one field per line. The window's smallest width is 560 (its filter row: Search, Level, Category).
+       message, then its data, one field per line. (Since 0.4.26 the message wraps instead of the cut: SDD 156.) The window's smallest width is 560 (its filter row: Search, Level, Category).
 
 130. **The Disenchant panel opens by itself only when a batch arrives** (0.4.1, the user, 2026-11-28: "The disenchant
     window opens seemingly random after I close it"). Cause: it opened whenever a gear's count of purchased pieces in
@@ -2696,7 +2697,10 @@ kind from all bands (118).
        pass (`spec/monkey_spec.lua`), `spec/offreason_spec.lua` reads the button's own reason.
     - b. `Widgets.Dropdown`: the list opens inside its window (the frame under UIParent): from the field's left end
        where it fits, else leftwards from its right end, at the window's left edge when it is wider than that room.
-       The Ledger's Show list had its own fix (0.4.11): out. `spec/dropdownplace_spec.lua`.
+       The Ledger's Show list had its own fix (0.4.11): out. `spec/dropdownplace_spec.lua`. 0.4.21 (the merge of
+       0.4.19-0.4.21, the random player's seed 101): a window that fits its tables (`Widgets.FitTables`) places the
+       open lists of its dropdowns again (`Widgets.PlaceOpenLists`): a list opened while the window was wide stood out
+       past its edge after the window got narrower. `spec/groupall_spec.lua`.
     - c. Every plain table cell (a list's, a live cell's, a card's) gets its own white colour code in Tables.lua
        (`Widgets.OwnColour`): a reused font string never draws it in the colour of the text before (SDD 132h, 139c).
        Kept where they add something: a grey "-" (`Materials.OwnColours`), a value after a coloured label (the Odds'
@@ -2894,3 +2898,358 @@ kind from all bands (118).
     0.7, 625.9999 for 626), and `Widgets.List` floored its rows from it, so the last row went to the scroll bar.
     The list (and the Market's own list) now counts its rows with `Widgets.FIT_SLACK` (0.5 px) added: a row is
     never 0.5 px short of fitting, so no list shows a row less. `spec/materialsfit_spec.lua`.
+
+149. **Collapse all / Expand all above every table with headings** (0.4.19, the user, 2026-11-29: "Add a
+    collapse/expand all button above any inset table that has collapsible/expansible groups").
+    - a. One button per table (`Widgets.GroupAllButton`, an action button): "Collapse all" while any heading of the
+       table is open, else "Expand all"; its tooltip says what the click does and that a click on one heading still
+       opens or closes it alone. It shows only while the table has a heading that opens and closes (a row with
+       `open` ~= nil, or a title band that does, `list.titleOpen`). A `Widgets.List` keeps it in step at each Refresh
+       (`list:SetGroupAll(button, states, changed)`); the main window's own table, the Odds' cards and the Arcane
+       Salvager tab's two insets call `button:Sync` with their rows.
+    - b. The state: a click sets `state.__all = { mode = "closed" | "open", done = {} }` in each `ns.GroupState`
+       table of that table (`ns.GroupAll`; the Ledger's Purchases has two: its days and statuses, and its items).
+       `ns.GroupOpen`, the one reader of a heading's state (`ns.HeadingToggle` and `ns.GroupedRows` through it, the
+       Disenchant panel's order too), applies the mode to a heading the first time it is drawn after the click and
+       marks it done: headings under a closed one follow it when they show, headings that start closed open too
+       (History's days, the competitors), and a later click on one heading flips it as before and is kept. The next
+       Collapse all / Expand all starts again. Saved data from before has no `__all` and reads as before. The
+       History by item and by date are one table (one state): an Expand all of one opens the other's headings too.
+    - c. Where it is: at the right end of the filter row over the table where the view has one (Reports, the
+       Ledger's All purchases and History, the Odds' second row); on the table's title line, at its right end, where
+       the table has a title of its own (the Ledger's Sold, the Reports' Per competitor and Per material, the
+       Breakdown's bands, the Disenchant panel's In your bags, left of its "?"; the title and the button are content:
+       the window is as wide as both); a row of its own where the table had none over it (the Limits, the Ledger's
+       Pending and Competition, the main window's Gear tab under its settings); the Charts' Bands: in the filter row
+       at the list's right end, the list as wide as the filters and the button (`list.controlsWidth`, which the
+       self-check lets the first column take).
+    - d. The Arcane Salvager tab: one button for Craft Cost and Craft Profit, on a line over Craft Cost: the two
+       insets are one statement with one saved state (`salvager.statement`), and a button over each would split the
+       tab's height for no gain.
+    - e. `spec/groupall_spec.lua`: for each of the 19 tables (the History in both groupings), the button over its
+       table and over no text or control; a click closes every heading, the next opens every one (and the ones
+       under them), one heading still flips alone, the state is the same after a /reload of the saved data; old
+       saved data reads unchanged.
+150. **The Tracker window and the mini panel's Auctions** (0.4.20, branch tracker; the user, 2026-11-29: "Add another
+    button to the mini panel called Tracker ... When collapsed it shows how much gold is coming in the mail and the
+    time left to pick it up. When expanded it shows the materials that were sold that are bringing this gold, grouped
+    per material"; and "Column 1 Auctions, Column 2 Tracker" above Disenchant).
+    - a. Mini panel: a row of two directly above Disenchant, Auctions (left) and Tracker (right); the other rows as
+       they were (UI.md Controls 13).
+    - b. Auctions = `LedgerWindow.ToggleOpenAndSold`: the Ledger on Sales, subtab Open and sold. While Sales is popped
+       out (138) its pop-out takes it (the subtab set to Open and sold, raised). A click while that view shows closes
+       its window (the pop-out closed is the tab put back, the mechanism's rule); on another view or subtab it
+       switches to Open and sold.
+    - c. The Tracker window (`TrackerWindow.lua`, `SalvagerTrackerFrame`, `windows.tracker`): fixed, its width the
+       content's (`Widgets.FitTables`), its height its rows'. Two insets. The top one, always: its title band "Gold to
+       collect" with the sum in the amount title: `Ledger.Waiting` (the Sales footer's Waiting, after the cut, not
+       collected); its rows "In the mail now" (the sales whose money is due: ready to take), "Next arrives in" and
+       "Last arrives in" (one sale or one time left: "Arrives in"); with nothing waiting one line, "No gold is on its
+       way: no sale waits for its mail." Under it the table Sold materials | Units | Gold | Time left, whose title
+       band opens and closes it (`list.titleOpen`, UI.md Tables 15; closed at first, `ns.GroupState("tracker.window")`):
+       closed, the window is the summary and that band (the collapsed view); open, the totals row first (pinned), a
+       heading per material in the materials' order (its units, gold, the time to its last arrival; opens and closes,
+       `ns.GroupState("tracker")`), its sales under it (when sold, units, gold, time left or "in the mail"), the first
+       to arrive first. Not sortable: the order is the arrival order, and a click on the band opens and closes.
+    - d. One sum: `Ledger.WaitingShare(s)` is a sale's part of `Ledger.Waiting` (its unpaid units' share of the
+       net); the Tracker sums it per material. Times from `Ledger.MoneyDue` (146a), counted down with the Ledger's
+       countdown (`LedgerWindow.Countdown`, sample "00:00:00"), once a second while it shows, their cells only
+       (`RefreshLive`); one at 0 draws the window again. It draws again on `SALVAGER_LEDGER` (a sale seen, paid or
+       gone from the mailbox) and `SALVAGER_LISTINGS`.
+    - e. It opens from the mini panel or `/salv tracker`, comes back with the other windows (`UI.RestoreWindows`),
+       closes with Escape, is in the layout dump (94, "tracker") and in the gates (tight, fit, perf, the monkey's
+       windows). A new file in the .toc: the game needs a restart.
+    - f. The gates' layout check places a first column's rows from the column's left where a title band opens and
+       closes (its first title starts after the arrow); the monkey counts a Disenchant panel that opens during a tick
+       from that tick's start (the timer of the event just before it).
+    - g. `spec/tracker_spec.lua`.
+151. **Where the addon's tooltips show: Window edge, Free floating, At mouse** (0.4.21, branch tipplace, the user,
+    2026-11-29: "Add an option to configure where the tooltips for our addon will be").
+    - a. One way in: `Widgets.TipOwner(owner, anchor)` (`TipPlace.lua`) owns GameTooltip for every tooltip the addon
+       opens (the 36 `GameTooltip:SetOwner` calls of 0.4.18, the game's item tooltips our rows show with
+       `SetHyperlink` too). `anchor` (the control's old one) is used only while the window has no place yet.
+       `spec/tipplace_spec.lua` fails on any other `SetOwner` in the addon, so new code is caught. The game's own
+       tooltips and other addons' are not touched; the game puts its comparison tooltips next to GameTooltip itself.
+    - b. `settings.tipPlace`: "edge" (Window edge, the default), "free" (Free floating), "mouse" (At mouse).
+       Default "edge": nearly every old call anchored the tooltip right of or over the control, and a table row
+       spans its window, so right of the window is where most of them already showed.
+    - c. Window edge: the window is the control's last parent under UIParent (`TipPlace.WindowOf`: a Salvager window,
+       the mini panel, the minimap's frame for its button, the game's settings for the AddOns page). The tooltip
+       sits 2 px outside its right edge, or its left edge where the left of the screen has more room; its top level
+       with the control's top (the hovered row); the client keeps it on the screen (the tooltip template is clamped).
+    - d. Free floating: `settings.tipSpot` = `{ point, x, y }`, a corner of UIParent and the offsets of the tooltip's
+       same corner from it, so the tooltip grows away from that corner and the place keeps its corner when the
+       resolution or the UI scale changes. Until one is set: bottom right, -100, 120 (near the game's own default
+       place). The placer (`TipPlace.Open`, `SalvagerTipPlacer`): a sample in the tooltip's look, "Drag me where the
+       tooltips should show", Done; on drop and on hide (Done, Escape) it saves the corner nearest its center
+       (`TipPlace.SpotOf`). Picking Free floating opens it; "Set place" next to the dropdown opens it again.
+    - e. At mouse: `ANCHOR_CURSOR_RIGHT`, 16 px right of the cursor, following it.
+    - f. Options, Windows tab, heading "Tooltips": "Tooltips show", a one-choice dropdown (Window edge, Free
+       floating, At mouse) with its help; "Set place" (a red button, an action) only while Free floating is picked.
+152. **Reports of 2026-11-29, round 2: tabs Purchases and Sales, Sessions a subtab, the statement reordered, the
+    main window's Scan tab** (0.4.22, branch reports2, the user's requests of 2026-11-29).
+    - a. Reports tabs: Gold, Purchases (was Gear), Sales (was Materials), Accuracy, Odds. The keys stay ("gear",
+       "materials"): the saved tab, the column sets, the searches, the scrolls and the pop-outs' names
+       (`SalvagerReportsGearPopOut`, `SalvagerReportsMaterialsPopOut`) are those of before. Competition is no tab:
+       it is the Sales tab's second subtab (`Reports.salesTab` "materials" | "competition", saved as `salesTab`);
+       the first is "Materials" (the materials' table of before). A saved view "competition" (and
+       `Reports.ShowView("competition")`) opens Sales, Competition; its search keeps its key "competition". Its
+       pop-out is gone with the tab (a saved one is not opened: `PopOuts.Restore` reads the tabs there are). The
+       window's least height adds the Sales subtab row under the Competition view's three tables (SDD 113).
+    - b. Gold subtabs: Statement, Sessions, All (was "All gold changes", key "changes"). Sessions left the statement
+       (it was its last section for a period longer than a session): a table of its own (`Reports.SessionRows`,
+       `COLUMNS.sessions`: Session | Trading profit | Total), the sessions of the period newest first, its totals
+       first (pinned, UI.md Tables 13); a click on a session picks it as the period and shows its Statement (the
+       row's `showsView`: the scenario's "a click never reorders" walk skips such a row). No search (a session is a
+       time). A saved `goldTab` "sessions" opens it (before 0.4.22 it fell back to Statement, 72).
+    - c. The Statement has no title rows (the user: no "Gold statement of <char>" line and no period line under it):
+       who and which time (with the clock, UI.md Data 3) are the last line of the first heading's hover
+       (`Reports.SpanText`). Its sections in order: Trading profit; Explained by the records (moved up from the
+       check; only with gold recorded in the period); Other sources (was "Gold not from trading"); Total (was
+       "Total: how much richer you are", the same sum: trading profit, sold while away, the stock's change; other
+       sources are not in it); then Check against your gold, Not explained, Books check. Each section's total stays
+       in its heading, its first row (UI.md Statements 3). Every help names the new names ("The total of the Other
+       sources section below").
+    - d. The Competition summary has no title rows either ("Undercuts of your auctions..." and its period line): the
+       period, the character and the material picked are on the Undercuts heading's hover.
+    - e. Why Purchases (Gear) was not sized to fit: every other Reports tab is as wide as its table (the sim:
+       tight=table), Purchases was as wide as its filter row (Search, Period, Gear, Quality, Bands, Salvager: 791 px
+       in the sim, 840 in the stand-in), wider than both its tables, so the first column (Band, Gear) took 100-200 px
+       of room no text needs. Its four filters of the gear now stand on a second filter row under Search and Period
+       (`bars.gearFilters`, UI.md Layout 6: a full filter row wraps to a second one): Bands 840 -> 794 px, History
+       840 -> 646, empty 840 -> 703 / 508 (stand-in numbers; the ratchet keeps them).
+    - f. The Odds' Disenchants fact (cards and headings): "Disenchants t/a/b": all of them, without the Arcane
+       Salvager, with it (the last in the Salvager's light blue). The split is recorded: each disenchant has
+       `salvager` true when the Salvager's bonus was on (`Ledger.Report` passes without / with); t = a + b. Its
+       help says the three numbers (`Odds.HELP.disenchants`).
+    - g. The main window's Gear tab is "Scan" (tab, its tooltip, its "?" title, the pop-outs' list; its key stays
+       "deals"; it never pops out: "Scan is the main window's own tab: it stays here."). The Gear column, the Scan
+       once button "Gear" and the word gear for what you buy stay. Help texts of other windows that say "the Gear
+       tab" are left to a later sweep (they share lines with column titles another stream changes).
+    - h. Specs: `spec/reports2_spec.lua`; the gates walk the new tabs and subtabs; the ratchet dropped the old views'
+       keys (reports/Gear, reports/Materials, reports/Competition, Gold/All gold changes, main/Gear, the Competition
+       pop-out) and took the Sales pop-out's first view as its saved subtab (Competition, wider).
+153. **Columns: one justification rule, a range's parts under its title, full names in Accuracy, the totals line, the
+    Odds' title line, room after a chart's last point** (0.4.23, the user's requests of 2026-11-29; branch columns).
+    - a. Justification: one rule, `Widgets.ColumnJustify(i, cols)`, read by `Widgets.List`, `Widgets.CardList` and the
+       main window's own table for titles and cells alike: the first column left, every other column centred
+       (money, numbers, percentages, times, dates, names). Two kinds keep theirs: a statement (`cols.statement`) its
+       amounts flush right (UI.md Statements 2: amounts in one column at the panel's edge), a column of running text
+       cut to the room (`col.prose`: the Log's Message) left. Was: each column's third field ("RIGHT", "LEFT",
+       "CENTER") and the Limits' `titleJustify`; `titleJustify` is gone, the third field is left in the definitions
+       and read by nothing (removed later in one sweep, so the parallel branches merge without conflicts). The gaps
+       follow from the rule (`Widgets.ColumnGap`), so two texts stay 16 px apart.
+    - b. A range's parts: a column that holds "low - avg - high" has its plain title ("Profit") and the parts as a
+       second line in grey under it (`col.sub`, `Widgets.SUB_FONT` = GameFontDisableSmall), never "Profit: low - avg -
+       high". The title band grows by `Widgets.SUB_H` (12 px) while such a column shows (`list.headHeight`; the rows,
+       the scroll bar, the help areas move with it); `Widgets.FitColumns` makes the column as wide as the wider of
+       its title and its second line. The Scan List (`view.subs`), the Ledger's Current batch and the Disenchant
+       panel's bags (its "ep" column), the Accuracy's EDV and EP.
+    - c. The Accuracy's titles: the full name with the abbreviation in parentheses, as their helps named them:
+       Average purchase price (APP), Average expected disenchant value (EDV), Average disenchant value (DV),
+       Average expected loss (EL), Average actual loss (AL), Average expected profit (EP), Average actual profit
+       (AP). On one line they made the table 1706 px wide with typical data (it left EP/AP % out at 1920 px), so
+       each takes two lines (`col.wrap`: `Widgets.WrapTitle` breaks at the space that keeps the wider line
+       narrowest; the band grows by `Widgets.TITLE_LINE_H`, 12 px): 1403 px (was 1252). The comparisons keep their
+       abbreviations: EDV/DV %, EL/AL %, EP/AP % (Accuracy) and DV/EV % (the Ledger's Current batch) are the
+       columns computed from others; no other window has one (Return and Avg return are trading terms of their own,
+       UI.md Words 2, over columns without abbreviations).
+    - d. A totals row's line (`rule = "under"`) spans the whole table, from the list's left edge to its right one,
+       its first column too (was: from the second column on).
+    - e. The Odds' cards: a line under the column titles (gold, as the group separators), in every card.
+    - f. A chart's plot keeps `PAD` = 12 px free right of its last moment (`to` at the plot's width - 12; the hover
+       maps back the same way; the end label moves with it): the last point is easy to mouse over.
+    - g. With it: the Sell tab runs its self-check after its height fit (it ran inside `FitTables`, before the
+       convert hint's new height moved the window's bottom: a cut text in the monkey's seed 202).
+    - h. Specs: `spec/columns_spec.lua`; the gates (`spec/layoutcheck.lua`, the self-check's `Widgets.ListColumns`)
+       count a title's second line as text of its column.
+154. **A date picker in the three time filters** (0.4.24, the user, 2026-11-29: the draft approved with one change,
+    All time first). Reports' Period, the Ledger History's Period and the Charts' Time are one widget,
+    `Widgets.DatePicker` (`Salvager/DatePicker.lua`): a one-choice dropdown (`Widgets.Dropdown` with `single`,
+    UI.md Controls 2) whose list has All time first (UI.md Controls 5 stays), then the presets (the Charts' 16 in
+    three columns), then a calendar of one month. It replaces the Reports' 15 past-session rows and 146e's Period
+    list; "All" is "All time" in all three.
+    - a. The calendar: month and year arrows ("<<", "<", ">", ">>"), never past the month of today nor before 2004;
+       the week starts on Monday; today has a grey edge; a day with entries shows their number in gold, a day with
+       none is grey and off (its reason on hover; in a range every past day is on). Days on the Times option's
+       clock (`Util.DayStart`, `Util.DaySpan`: 00:00 to the day's last second). The month heading and the weekday
+       initials are the one place a month name and weekday show (UI.md Data 3); a picked value reads YYYY-MM-DD.
+    - b. A day with one entry is picked at once as the whole day; a day with more opens its entries at the right of
+       the calendar (at its left where the screen has no room): "Whole day" first, then each entry with its time on
+       the addon's clock. Many entries take more columns, up to the screen; the oldest that do not fit are left
+       out with a line saying how many ("Whole day" takes them in).
+    - c. "Range (from - to)": a check box under the calendar; the first click is From, the second To (either
+       order; the same day twice is that day).
+    - d. Entries: Reports and the Ledger History, a session of this character (`Statement.Sessions`; Reports: its
+       Total, the History: its sales, expiries and cancels); the Charts, a material scan (`History.Scans`: points of
+       the materials less than 5 min apart).
+    - e. Values (saved as before, one string): "all", a preset's key, "day:YYYY-MM-DD",
+       "range:YYYY-MM-DD:YYYY-MM-DD", a session "s:<start>" (the open one: "session", This session), a scan
+       "scan:<from>:<to>". The old saved values keep working: the Reports' past-session rows were "s:<start>"
+       already, the presets keep their keys; a session no longer kept reads All time.
+    - f. What they cover: Reports, a day or range from its first 00:00 to its last second (to now while that is to
+       come); the History, the entries in that time; the Charts, a day, a range or a scan is ONLY that time, a
+       preset still from then to now (`History.Points` and `History.Times` take an end).
+    - g. Field text: "2026-11-26", "2026-11-26 18:49, 1 h 10 min", "2026-11-18 to 2026-11-26", "All time"; the
+       field is as wide as its text, at most 250 px (a session on a 12-hour clock). The list opens as every
+       dropdown's (inside its window, SDD 142b), then is kept on the screen (upwards where there is no room under
+       it); a click outside it and its entries, or Escape (its window closes), closes it.
+    `spec/datepicker_spec.lua`.
+155. **Cancel selected in Open and sold** (0.4.25, branch cancelsel, the user, 2026-11-30: "We need to add a Cancel
+    selected to the Open and sold window so we can cancel auctions when we want to, not just when it's undercut.").
+    - a. Selection: the Ledger's Open auctions (Sales, Open and sold, and its pop-out) lists only auctions still for
+       sale, so only those can be selected (`Listings.Select` refuses a sold or missing auction). A plain click selects
+       that auction alone and shows where it stands (the Stand window, as before); a plain click on the only one
+       selected clears it; Ctrl-click adds or removes it; Shift-click adds every auction from the last one clicked to
+       it, in the order the table shows. Selected rows have the picked band (UI.md Tables 21); the title of Open
+       auctions says "N selected" (else the grey hint "click to select, Ctrl-click for more"); each row's hover has
+       the three clicks. No check box column (UI.md Controls 2 keeps check boxes for dropdowns and lone settings);
+       the table has no material headings, so there is no "select a heading".
+    - b. The selection is `Listings.selected` (memory only): [auctionID] = the item, units and price each when picked.
+       `Listings.Selected()` returns the selected rows of the last read that still match all three, in the list's
+       order, and drops the rest: an auction that sold, ended, was cancelled, or had a part sold leaves the selection,
+       so a cancel never takes an auction that is not the one the player picked. The auction house closing clears it;
+       a subtab change keeps it (the window and its pop-out share it).
+    - c. The footer button "Cancel selected", left of "Cancel undercut" (Cancel undercut stays the last, UI.md
+       Actions 5), as wide as its longest label. One cancel per click: `C_AuctionHouse.CancelAuction` has
+       `HasRestrictions = true` in `Blizzard_APIDocumentationGenerated/AuctionHouseDocumentation.lua` (branch
+       forever), a hardware event each. It takes the owned auction's ID (`ownedAuctionID`), not an index into the
+       owner list, so a shifted list cannot move a cancel to another auction; the match of item, units and price (b)
+       guards a changed one. `Listings.CancelSelected` shares the send with `CancelNext` (`sendCancel`: the cancel
+       cost, the Gold journal's expected fee, the log line, `Listings.pending`). While its cancel is on its way it
+       reads "Cancelling..." and Cancel undercut is off ("A cancel is on its way."), and the other way round; what is
+       left shows as "N selected" in the title and the tooltip. Off with the reason: the auction house closed, a
+       purchase on its way, a cancel on its way, nothing selected. No confirmation: the selection is the choice, each
+       click is one cancel, and the tooltip says the cost.
+    - d. Its tooltip: "N selected: each click cancels the next one."; "Deposits lost: <sum>" (the deposits recorded
+       at the posts of the selection, in proportion to the units; the auctions posted without Salvager counted as
+       not known; the cancel fees the game names added when there are any); and how it is booked.
+    - e. Books: a cancel by Cancel selected is booked as Cancel undercut's (`cancelDone`: the deposit lost, a Ledger
+       record with `lost = "cancelled"`, the chat and log lines). It is never counted as caused by a competitor
+       (`Competition.NoteCancel` with `chosen`: no "cancel" loss, no undercut cancel in "How you answered", the post
+       no longer followed, so its repost is not counted either), even when the material was undercut at the time.
+       A cancel by Cancel undercut, or from the game's own window, is counted as before (109e).
+    `spec/cancelselected_spec.lua`.
+156. **The Log's Message wraps at the column's width** (0.4.26, branch logwrap; the user, 2026-11-30: "Add word wrap to
+    the log to whatever its size is"). A message too long for the Message column takes more lines instead of the
+    "..." cut of 129f; its row is as tall as its text. The width is the room the other three columns leave
+    (`View.MessageRoom`), read at every redraw, so the wrap follows the window's width live (its OnSizeChanged).
+    - a. `Widgets.List` has variable row heights for one kind of column: `col.room = function(list) -> px` (with
+       `col.prose`). The column is as wide as its widest text, at most the room; `textNeed` too, so the self-check
+       places it in its box. Each row is `ROW_H + Widgets.WrapExtra(text, font, width)`: the height a hidden font
+       string of the cells' font gives the text at that width, less one line, rounded up (never short: the client
+       drops a line that does not fit). Cached per font, width and text (20000 texts, emptied past it). A heading or
+       a note (`span`) and a row with the column left out are ROW_H. Every other table keeps one height and its code
+       path; `View.Cut` and its memo are gone.
+    - b. The offset still counts rows; the wheel moves 3 rows, the scroll bar runs from 0 to `list.maxOffset`: the
+       first row of the last screen that fits in full, found by walking back from the last row. So the last row is
+       whole at the bottom (a gap under it is less than a row). Only the rows on screen and that last screen are
+       measured (at most 2 x 60 rows a redraw, whatever the count: the 5000-line log stays as fast as before).
+       Rows on screen are whole too: a row that does not fit under the others waits for the next scroll. A row taller
+       than the whole list shows alone, cut by the list's edge (its hover has the whole line).
+    - c. Following: `atBottom` as before (the Log sets its offset to the end while it is true). At the end before (the
+       offset not moved since the last redraw), a redraw stays at the end, so a resize keeps a log that follows its
+       last line there. Scrolled up, a resize keeps the first row on screen (the offset), only clamped to the new end.
+    - d. Time, Level and Category stay one line at the row's top; the message's box starts (ROW_H - line height) / 2
+       under the row's top, its text at the top of the box (`JustifyV` TOP), so its first line is level with them.
+       Rows are anchored TOPLEFT and TOPRIGHT (a RIGHT anchor would give them the height to the list's middle).
+       Rows and cells are placed again only where their place or height changed.
+    - e. The hover is unchanged (level, category and time, the whole message, its data); the help of the Message
+       title says it wraps. Other columns are as before (only the first may still cut, UI.md Tables 2).
+    - f. The sim (wow-ui-sim 0.1.41) gives a wrapped text about 15 px a line in `GetStringHeight` but draws 12, so
+       there the wrapped rows have room to spare under their last line; its one-line height is right (12) and its
+       cut and gap checks pass. The game measures what it draws.
+    - g. Specs: `spec/log_spec.lua` (two widths give different line counts and heights, nothing cut, the
+       bottom-follow, the wheel, a resize keeps the first row, a 5000-line log measures at most two screens);
+       `spec/perf_spec.lua` times a 5000-line log: a redraw, a step of the wheel and a resize.
+
+157. **Crafting reagents are reinvested at cost, not lost** (0.4.28, branch reinvest; the user, 2026-11-30, option 1
+    "neutral at cost" of the reinvestment proposal: "we take them as reinvestment ... we shouldn't also count these as
+    lost profit"). A craft of the Arcane Salvager stays a transfer at cost (SDD 132): no sale, no new column.
+    - a. Each `ledger.crafts` record gets `value`: the reagents' worth at the craft (`ns.UnitValue` x units, as the
+       statement counts the stock; a reagent with no price at its cost). The Gold statement's stock change adds back
+       value - cost of the crafts between its two snapshots (`Statement.Reinvested`), so a craft does not lower the
+       Total. A grey line under it, "Reinvested in N Arcane Salvager crafts: reagents worth X, cost Y", shows only
+       when there were crafts and is not added. Crafts older than the 500 records kept are not known there.
+    - b. Old records are valued once (`craftsValued`, `Crafted.ValueOld`): the price before the craft (`db.history`),
+       else now, through `Model.UnitValue`; no price at all: value = cost (neutral). `ledger.craftedUnits[id]`
+       counts every unit used (filled from the records then, added at each craft).
+    - c. Reports, Sales, Materials: the material's hover says "N used in Arcane Salvager crafts" (in the time picked;
+       all time from `craftedUnits`). No column; the numbers are unchanged.
+    - d. Ledger, Batch: a craft's reagents are a gone event, first in, first out, as a post (`goneEvents`, also in the
+       roll-up's head).
+    - e. Accuracy and Profit by band keep their numbers (crafted units are valued like the others); their help says
+       so. The Arcane Salvager tab's "Reagents if sold instead" line (proposal 3) is not built: left for the user.
+158. **Limits a tab of the main window again; best hours on the game clock** (0.4.27, branch limitstab, the user,
+    2026-11-30: "Put Limits back to the main window as a tab."; "Highest at and Lowest at follow the in-game clock
+    setup").
+    - a. Limits is the main window's fourth tab, after Arcane Salvager (`UI.TABS`). The tab shows the Limits table
+       itself (`LimitsWindow.Content`: its filter row with the status at the left, Collapse all / Expand all and the
+       help at the right end, the table with its money boxes under it), not a copy in the window's own rows: the
+       boxes are the table's. `LimitsWindow.Fill` fills both places. The Limits window is now the tab's pop-out
+       (`ns.UI.pops` "limits", `SalvagerLimitsFrame`, its saved key "limits" as before), as the Materials window is
+       the Materials tab's. The tab's footer is the Arcane Salvager tab's (status, gold, bags, Buy Top; no Play).
+       `/salv limits` opens the main window on the tab (`UI.ShowView`; popped out, its window comes to the front).
+       Reverses 0.3.128 (Limits a window) and the "no button" of 143a: the tab is the way in.
+    - b. "Highest at" / "Lowest at" (128g, 131): the hours were on the Times option's clock already; their text now
+       follows its 12 or 24 hours too, `Util.FormatHour` ("04:00", or "4 AM": the minutes are always 00, so the
+       short form), in the cells, the row hovers and the Arcane Salvager tab. They still sort by the hour.
+    `spec/limitstab_spec.lua`.
+159. **Column names: Expected / Actual, abbreviations, titles that wrap, one left edge** (0.4.29, branch naming; the
+    user, 2026-11-30: the draft renders approved as drawn, with the draft defaults).
+    - a. Names (UI.md Words 2): "Expected" = not realized yet, "Actual" = realized; prices paid, costs and counts
+       plain. Purchase price (PP) for Buyout and Paid; Expected disenchant value (EDV) for Avg value; Expected
+       materials value (EMV) and Expected materials profit (EMP) for the Ledger's Disenchant value and Profit so
+       far; Actual disenchant value (ADV) for Sold value; Expected / Actual profit (EP, AP), Expected / Actual return
+       (ER %, AR %), Expected return per day (ER/day %), Loss risk (was Loss chance); the percent columns by full
+       name with their parts' abbreviations (Expected materials deviation EDV/EMV %, the Accuracy's Average
+       disenchant value / loss / profit deviation EDV/ADV %, EL/AL %, EP/AP %). Results -> Materials where it means
+       what a disenchant gave; "reagents" -> "materials" in every text; the Charts' Cheapest at / Dearest at ->
+       Lowest at / Highest at (the hour format unchanged). "Gear tab" -> "Scan tab" in the helps. Every help's first
+       line is the full name; a percent's help gives its formula. The Ledger's Open auctions: their money in grey,
+       "expected" on the row's hover (option 3a). Column keys stay where the code had `key =`; the main window's
+       Scan and Materials columns are keyed by title, so their saved sort and hidden columns reset once.
+    - b. Titles (UI.md Tables 12, `Widgets.TitleLayout`, `Widgets.FitTitled`): the values are measured first; a title
+       wider than them wraps its name to their width (greedy word wrap; over 3 lines, the narrowest 3-line split),
+       its abbreviation on the grey line, with a range's parts ("EP: low - avg - high"). One that fits stays "Name
+       (ABBR)". The first column and statements never wrap. The band is HEAD_H + (lines - 1) x TITLE_LINE_H (+ SUB_H),
+       the titles bottom-aligned so their last lines line up. `col.wrap` and `Widgets.WrapTitle` are gone. Windows
+       that size a table by its band follow it (`list.onHeadChanged`: Materials window, Disenchant panel; the Gear
+       details, Tracker and Arcane Salvager tab read the band drawn and lay out once more). The Gear details open
+       880 px tall (was 780): with the taller bands its five tables need it. The Disenchant panel 470 (was 440).
+    - c. One left edge (UI.md Tables 27): `list.textX(row)` = the top-level rows' lead (icon, arrow) + one STEP (22
+       px) under a heading, never deeper; no indent in a table without headings; the first title starts at the lead.
+       The cards' first title starts where their rows' text does; the main window's Materials tab no longer puts it
+       over the icons. The self-check and spec/layoutcheck place the first column's texts from there.
+    - d. The columns' third field ("RIGHT", "LEFT", "CENTER", SDD 153a) is removed: nothing read it.
+    `spec/columns_spec.lua`.
+
+160. **The pipeline: code first, test after** (branch pipeline, the user, 2026-11-30: "Code first, test after, correct
+    after the results"). Measured on 0.4.25 (eeafe86), host of 32 cores: `make check` 464 s, `make sim-check` 7-19 min
+    (1143 s while another stream held the sim's lock), `make install` = both + the copy. Now:
+    - a. `make test` (`scripts/test.sh`): one job per spec file, one per monkey seed, the two slow files in parts by
+       test name (`SPLITS`: tight_spec's first block in four window parts, each with the tests it needs before it;
+       scenario_spec by journey), spread over 12 containers by the last run's times (`.ratchet/times.txt`); the draw
+       times (perf_spec) alone after them (beside the busy containers they measured twice as long). Each job has its
+       own folder (`.ratchet/jobs/<job>/`, links to the tree) and writes its sets there; `ratchet.lua merge` joins them
+       key by key. One line per shard, the first three failing jobs in full. 808 specs (784 before: the four summary
+       tests of the monkey run once per seed, tight's slow test in four parts), 65 s.
+    - b. The ratchet (121) gates only cut text, overlaps, the spec count going down and luacheck warnings; widths,
+       gaps and timings are a report (`.ratchet/ratchet-report.txt`, "ratchet-summary changed=..."). `tighten` takes
+       a report number past its noise (a width 1 px, a timing 1.5x and 10 ms) and a gating one only when better;
+       ALLOW_WORSE/REASON still loosen a gating one. A key no longer measured leaves the baseline (a report).
+    - c. The sim (local tool): `render.sh` has a work folder per run and no global lock (a shared hold on
+       `.assets.lock` with `wow-local/`, the local asset copy; one at a time only over a mount); `WOW_SIM_MAX_CORES=0`,
+       because the sim pins itself to cores 0 and 1 and parallel sims shared those two. `check.sh` = `check-par.sh`:
+       8 draws at once, one sim run per draw (no crop), 186 views in 36 s, the same numbers as the serial run. Its
+       gate: cut text, the addon's self-check, errors; wider than the content and gaps off normal are a report.
+    - d. `make quick` (`scripts/quick.sh`): luacheck and the specs of the files changed since the branch base
+       (`QUICK_BASE`, default main) and in the tree; jobs slower than 20 s last time left out and listed; 5-20 s.
+    - e. `make check-all` (`scripts/check-all.sh`): test, luacheck and sim-check at once, then the ratchet; one line
+       ("0.4.25: 808 specs ok, lint ok, sim 186 views ok, 77 s" or the first failure), also in
+       `.ratchet/last-check.txt` with the commit and a hash of the files checked (all but `spec/ratchet.json`); log
+       in `.ratchet/check-all.log`, report in `.ratchet/report.txt`. Green: both baselines take the new numbers.
+       75-80 s.
+    - f. `make install`: quick, the copy, then check-all in the background (the result in `.ratchet/last-check.txt`).
+       `make install-gated`: check-all first, the copy only when green. `make release` needs a green check-all whose
+       file hash is HEAD's, on a clean tree (`make release-ready`).

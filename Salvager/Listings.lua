@@ -191,18 +191,23 @@ local function freshLowest(itemID)
     return low
 end
 
+--- The deposit recorded at the post of a row, for its units (nil: not posted through Salvager).
+local function rowDeposit(row)
+    local p = postedEntry(row.auctionID)
+    return p and p.deposit and math.floor(p.deposit * row.qty / math.max(1, p.qty) + 0.5)
+end
+
+--- The cancel cost the game names for an auction (nil: none given).
+local function cancelCost(auctionID)
+    if not AH.GetCancelCost then return nil end
+    local ok, c = pcall(AH.GetCancelCost, auctionID)
+    return ok and tonumber(c) or nil
+end
+
 --- What a cancel and a new post of a row cost: the deposit the auction house keeps (the cancel cost the
 --- game names, else the deposit recorded at the post) and the deposit of the new post.
 function Listings.RepostCost(row)
-    local lost
-    if AH.GetCancelCost then
-        local ok, c = pcall(AH.GetCancelCost, row.auctionID)
-        if ok then lost = tonumber(c) end
-    end
-    if not lost then
-        local p = postedEntry(row.auctionID)
-        lost = p and p.deposit and math.floor(p.deposit * row.qty / math.max(1, p.qty) + 0.5)
-    end
+    local lost = cancelCost(row.auctionID) or rowDeposit(row)
     local again
     if AH.CalculateCommodityDeposit then
         local ok, d = pcall(AH.CalculateCommodityDeposit, row.itemID, ns.db.settings.postDuration, row.qty)
@@ -345,6 +350,34 @@ function Listings.Cancelling()
     return false
 end
 
+--- Sends the cancel of one row (CancelAuction: in the click, SDD 155). `chosen`: picked by the player (Cancel
+--- selected), not counted as caused by a competitor. Returns true when it was sent.
+local chosenCancel = {}   -- [auctionID] = true: a cancel the player chose (Cancel selected)
+local function sendCancel(row, chosen)
+    local cost = cancelCost(row.auctionID)
+    ns.NoteRequest("cancel")
+    local sent, busy = ns.Queue.CancelAuction(ns.MaterialName(row.itemID), row.auctionID)
+    if not sent then
+        ns.Print("%s", busy)
+        return false
+    end
+    Listings.pending = { row = row, t = GetTime(), cost = cost, chosen = chosen or nil }
+    chosenCancel[row.auctionID] = chosen or nil
+    if cost and cost > 0 then ns.Gold.Expect("cancel", -cost, ns.MaterialName(row.itemID), 15) end
+    ns.Log("INFO", "post", string.format("cancelling %dx %s at %s each%s%s", row.qty,
+        ns.MaterialName(row.itemID), ns.Money(row.each), cost and (", cost " .. ns.Money(cost)) or "",
+        chosen and " (selected)" or ""),
+        { item = row.itemID, auction = row.auctionID, qty = row.qty, each = row.each, cost = cost,
+            selected = chosen or nil })
+    ns.Fire("SALVAGER_LISTINGS")
+    return true
+end
+
+local function canCancel(row)
+    local ok, can = pcall(AH.CanCancelAuction, row.auctionID)
+    return ok and can
+end
+
 --- Cancels the next undercut listing. Must run from a click. Returns true when one was sent.
 function Listings.CancelNext()
     if not ns.Queue.open then ns.Print("open the auction house first") return false end
@@ -352,31 +385,118 @@ function Listings.CancelNext()
     -- (The button is off while a purchase is on its way: CancelAuction needs the click, it cannot wait.)
     if ns.Scanner.Buying() then return false end
     for _, row in ipairs(db().rows) do
-        if Listings.Undercut(row) then
-            local ok, can = pcall(AH.CanCancelAuction, row.auctionID)
-            if ok and can then
-                local cost
-                if AH.GetCancelCost then
-                    local okCost, c = pcall(AH.GetCancelCost, row.auctionID)
-                    cost = okCost and c or nil
-                end
-                ns.NoteRequest("cancel")
-                local sent, busy = ns.Queue.CancelAuction(ns.MaterialName(row.itemID), row.auctionID)
-                if not sent then
-                    ns.Print("%s", busy)
-                    return false
-                end
-                Listings.pending = { row = row, t = GetTime(), cost = cost }
-                if cost and cost > 0 then ns.Gold.Expect("cancel", -cost, ns.MaterialName(row.itemID), 15) end
-                ns.Log("INFO", "post", string.format("cancelling %dx %s at %s each%s", row.qty,
-                    ns.MaterialName(row.itemID), ns.Money(row.each), cost and (", cost " .. ns.Money(cost)) or ""),
-                    { item = row.itemID, auction = row.auctionID, qty = row.qty, each = row.each, cost = cost })
-                ns.Fire("SALVAGER_LISTINGS")
-                return true
-            end
-        end
+        if Listings.Undercut(row) and canCancel(row) then return sendCancel(row) end
     end
     ns.Print("no undercut listing that can be cancelled")
+    return false
+end
+
+------------------------------------------------------------------ the selection (Cancel selected, SDD 155)
+
+-- The open auctions the player selected in the Ledger's Open auctions: [auctionID] = { itemID, qty, each } as they
+-- were when picked. Only for this visit: a read drops what is gone or changed, the auction house closing clears it.
+Listings.selected = {}
+Listings.anchor = nil   -- the auction a Shift-click's range starts from (the last one clicked)
+
+local function openRow(auctionID)
+    for _, r in ipairs(db().rows) do
+        if r.auctionID == auctionID and not r.sold then return r end
+    end
+end
+
+--- Is this auction selected?
+function Listings.IsSelected(auctionID) return Listings.selected[auctionID] ~= nil end
+
+--- Selects by a click on an open auction. `how`: "only" (a plain click: it alone; the only one selected: none),
+--- "toggle" (Ctrl-click: in or out), "range" (Shift-click: every auction of `order`, the IDs as the table shows
+--- them, from the last one clicked to this one, added). Sold rows and rows not in the list are never selected.
+function Listings.Select(auctionID, how, order)
+    local sel = Listings.selected
+    local row = openRow(auctionID)
+    if not row then return end
+    local function add(r) sel[r.auctionID] = { itemID = r.itemID, qty = r.qty, each = r.each } end
+    if how == "toggle" then
+        if sel[auctionID] then sel[auctionID] = nil else add(row) end
+    elseif how == "range" and Listings.anchor and order then
+        local from, to
+        for i, id in ipairs(order) do
+            if id == Listings.anchor then from = i end
+            if id == auctionID then to = i end
+        end
+        if from and to then
+            for i = math.min(from, to), math.max(from, to) do
+                local r = openRow(order[i])
+                if r then add(r) end
+            end
+        else
+            add(row)
+        end
+    else
+        local alone = sel[auctionID] and next(sel, nil) and not next(sel, next(sel, nil))
+        for k in pairs(sel) do sel[k] = nil end
+        if not alone then add(row) end
+    end
+    if how ~= "range" then Listings.anchor = auctionID end
+    ns.Fire("SALVAGER_LISTINGS")
+end
+
+--- Clears the selection.
+function Listings.ClearSelection()
+    for k in pairs(Listings.selected) do Listings.selected[k] = nil end
+    Listings.anchor = nil
+end
+
+--- The selected auctions still for sale as they were picked (item, units and price each), in the list's order.
+--- One that sold, ended or changed since (a part sold) leaves the selection: a cancel never takes another auction.
+function Listings.Selected()
+    local out, keep = {}, {}
+    for _, r in ipairs(db().rows) do
+        local s = Listings.selected[r.auctionID]
+        if s and not r.sold and r.itemID == s.itemID and r.qty == s.qty and r.each == s.each then
+            out[#out + 1] = r
+            keep[r.auctionID] = true
+        end
+    end
+    for id in pairs(Listings.selected) do
+        if not keep[id] then Listings.selected[id] = nil end
+    end
+    return out
+end
+
+function Listings.CountSelected() return #Listings.Selected() end
+
+--- What cancelling these rows costs: the deposits the auction house keeps (recorded at the post), the cancel fees
+--- the game names, and how many rows have no recorded deposit.
+function Listings.CancelCosts(rows)
+    local deposit, fee, unknown = 0, 0, 0
+    for _, r in ipairs(rows) do
+        local d = rowDeposit(r)
+        if d then deposit = deposit + d else unknown = unknown + 1 end
+        fee = fee + (cancelCost(r.auctionID) or 0)
+    end
+    return deposit, fee, unknown
+end
+
+--- Is the cancel on its way one of Cancel selected?
+function Listings.CancellingSelected()
+    return Listings.Cancelling() and Listings.pending ~= nil and Listings.pending.chosen == true
+end
+
+--- Cancels the next selected auction (one per click: CancelAuction needs a hardware event). Returns true when one
+--- was sent.
+function Listings.CancelSelected()
+    if not ns.Queue.open then ns.Print("open the auction house first") return false end
+    if Listings.Cancelling() then return false end
+    if ns.Scanner.Buying() then return false end
+    local rows = Listings.Selected()
+    if #rows == 0 then
+        ns.Print("nothing selected: click one of your open auctions in the Ledger first")
+        return false
+    end
+    for _, row in ipairs(rows) do
+        if canCancel(row) then return sendCancel(row, true) end
+    end
+    ns.Print("none of the selected auctions can be cancelled")
     return false
 end
 
@@ -400,6 +520,9 @@ local function cancelDone(auctionID, rows)
     if not (asked and GetTime() - asked <= CANCEL_ANSWER) then return false end
     local p = Listings.pending
     local mine = p and p.row.auctionID == auctionID
+    local chosen = chosenCancel[auctionID]
+    chosenCancel[auctionID] = nil
+    Listings.selected[auctionID] = nil
     for _, r in ipairs(rows) do
         if r.auctionID == auctionID and not r.sold then
             -- The fee is the cancel cost the game named (a cancel of ours); the deposit the one recorded at the post.
@@ -407,9 +530,10 @@ local function cancelDone(auctionID, rows)
             local fee = mine and p.cost or 0
             local deposit = depositLost(auctionID, r.itemID, r.qty, "cancelled", mine and p.cost or nil)
             if not (known and known.deposit) then deposit = 0 end
-            -- Undercut when it was cancelled: what it cost goes to the competitors under it (SDD 109).
+            -- Undercut when it was cancelled: what it cost goes to the competitors under it (SDD 109). A cancel the
+            -- player chose (Cancel selected) is his, not theirs (SDD 155).
             if ns.Competition.NoteCancel(ns.db.competition, { t = time(), id = r.itemID, auctionID = auctionID,
-                qty = r.qty, each = r.each, fee = fee, deposit = deposit or 0 }) then
+                qty = r.qty, each = r.each, fee = fee, deposit = deposit or 0, chosen = chosen }) then
                 ns.Log("INFO", "competition", string.format("%dx %s cancelled while undercut", r.qty,
                     ns.MaterialName(r.itemID)), { item = r.itemID, auction = auctionID, qty = r.qty })
             end
@@ -474,6 +598,7 @@ ns.On("AUCTION_HOUSE_SHOW_ERROR", function()
     local p = Listings.pending
     if not p or not ns.ErrorIs("cancel") then return end
     Listings.pending = nil
+    chosenCancel[p.row.auctionID] = nil   -- (still for sale, still selected: the next click tries it again)
     ns.Print("could not cancel %s", ns.MaterialName(p.row.itemID))
     ns.Log("ERROR", "post", string.format("could not cancel %s", ns.MaterialName(p.row.itemID)),
         { item = p.row.itemID, auction = p.row.auctionID })
@@ -490,6 +615,7 @@ end)
 ns.On("AUCTION_HOUSE_SHOW", function() Listings.Refresh() end)
 ns.On("AUCTION_HOUSE_CLOSED", function()
     Listings.checking, Listings.pending, Listings.afterRead, Listings.soonAt = nil, nil, nil, nil
+    Listings.ClearSelection()   -- (the list stays as it was read; a selection is for one visit, SDD 155)
     -- The repeated check is off when the auction house closes; the next visit starts with it off (SDD 108).
     if Listings.auto then ns.Log("INFO", "post", "repeated undercut check off (auction house closed)") end
     Listings.auto, Listings.autoNext = false, nil

@@ -101,6 +101,28 @@ describe("Draw times at ten times a heavy ledger (the ratchet, SDD 121)", functi
         measure("limits", function() ns.LimitsWindow.Refresh() end)
         ns.LogWindow.Show()
         measure("log", function() ns.LogWindow.Refresh() end)
+        -- A full log (Log.MAX lines, one in four long enough to wrap, SDD 156): a redraw, a step of the wheel and a
+        -- resize, each at the bottom.
+        wipe(ns.db.log)
+        local words = "bought Gear piece for 1g 37s from the auction house and sent it to the bank alt "
+        for i = 1, ns.LogBook.Max() or ns.LogBook.MAX do
+            ns.Log(i % 3 == 0 and "WARN" or "INFO", "buy", i % 4 == 0 and (i .. " " .. words:rep(3)) or ("line " .. i))
+        end
+        local logList = ns.LogWindow.list
+        measure("log/5000 lines", function() ns.LogWindow.Refresh() end)
+        measure("log/5000 lines wheel", function()
+            logList.scripts.OnMouseWheel(logList, 1)
+            logList.scripts.OnMouseWheel(logList, -1)
+        end)
+        local frame, wide = _G.SalvagerLogFrame, true
+        measure("log/5000 lines resize", function()
+            wide = not wide
+            frame:SetWidth(wide and 900 or 700)
+            frame.scripts.OnSizeChanged(frame)
+        end)
+        ns.Tracker.Show()
+        ns.Tracker.SetOpen(true)
+        measure("tracker", function() ns.Tracker.Refresh() end)
         -- The Ledger's countdowns: one tick at the second (their cells only).
         ns.LedgerWindow.Show()
         ns.LedgerWindow.tabs.sales:Click()

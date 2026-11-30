@@ -15,11 +15,12 @@ local popouts = require("spec.popouts")
 
 local WINDOWS = { "SalvagerFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
     "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLimitsFrame", "SalvagerAuctionFrame", "SalvagerGearFrame",
-    "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame" }
+    "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame", "SalvagerTrackerFrame" }
 local SHORT = { SalvagerFrame = "main", SalvagerLedgerFrame = "ledger", SalvagerOddsFrame = "odds",
     SalvagerMaterialsFrame = "materials", SalvagerMarketFrame = "market", SalvagerReportsFrame = "reports",
     SalvagerLimitsFrame = "limits", SalvagerAuctionFrame = "auction", SalvagerGearFrame = "gear",
-    SalvagerBreakdownFrame = "breakdown", SalvagerStandFrame = "stand", SalvagerDisenchantFrame = "disenchant" }
+    SalvagerBreakdownFrame = "breakdown", SalvagerStandFrame = "stand", SalvagerDisenchantFrame = "disenchant",
+    SalvagerTrackerFrame = "tracker" }
 -- Every tab's pop-out (SDD 138): a window of its own, with its subtabs.
 popouts.Add(nil, WINDOWS, SHORT)
 
@@ -163,6 +164,8 @@ local function openers(ns)
         SalvagerAuctionFrame = function() ns.Post.Open(mat) answer() end,
         SalvagerBreakdownFrame = function() ns.Breakdown.Open(mat) end,
         SalvagerDisenchantFrame = function() ns.DisenchantPanel.Show() end,
+        -- (Its table open: the widest it gets; tracker_spec checks it closed too.)
+        SalvagerTrackerFrame = function() ns.Tracker.Show() ns.Tracker.SetOpen(true) end,
         SalvagerStandFrame = function()
             local row
             for _, r in ipairs(ns.db.listings.rows) do if not r.sold and r.commodity then row = r end end
@@ -341,39 +344,44 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         assert.is_true(shrank >= 1, "no window shrank when its table emptied")
     end)
 
-    it("keeps every view's width over 10 refreshes and after a round of its tabs", function()
-        local found = {}
-        local open = openers(ns)
-        for _, global in ipairs(WINDOWS) do
-            ns.UI.Show()
-            if open[global]() ~= false then
-                local win = _G[global]
-                local widths = {}
-                for round = 1, 2 do
-                    eachView(win, function(view)
-                        default(win)
-                        local w = win:GetWidth()
-                        for _ = 1, 10 do
-                            ns.Fire("SALVAGER_LEDGER")
-                            sized(win)
-                        end
-                        if math.abs(win:GetWidth() - w) > 0.5 then
-                            found[#found + 1] = string.format("%s/%s: %.0f, then %.0f after 10 refreshes", global, view, w,
-                                win:GetWidth())
-                        end
-                        if round == 2 and widths[view] and math.abs(widths[view] - w) > 0.5 then
-                            found[#found + 1] = string.format("%s/%s: %.0f, %.0f after a round of the tabs", global, view,
-                                widths[view], w)
-                        end
-                        widths[view] = w
-                    end)
+    -- (In four parts, a quarter of the windows each, so scripts/test.sh can run them at once: 100 s in one.)
+    local PARTS = 4
+    for part = 1, PARTS do
+        it("keeps every view's width over 10 refreshes and after a round of its tabs (windows " .. part .. " of " .. PARTS
+            .. ")", function()
+            local found = {}
+            local open = openers(ns)
+            for i, global in ipairs(WINDOWS) do
+                ns.UI.Show()
+                if i % PARTS == part - 1 and open[global]() ~= false then
+                    local win = _G[global]
+                    local widths = {}
+                    for round = 1, 2 do
+                        eachView(win, function(view)
+                            default(win)
+                            local w = win:GetWidth()
+                            for _ = 1, 10 do
+                                ns.Fire("SALVAGER_LEDGER")
+                                sized(win)
+                            end
+                            if math.abs(win:GetWidth() - w) > 0.5 then
+                                found[#found + 1] = string.format("%s/%s: %.0f, then %.0f after 10 refreshes", global, view, w,
+                                    win:GetWidth())
+                            end
+                            if round == 2 and widths[view] and math.abs(widths[view] - w) > 0.5 then
+                                found[#found + 1] = string.format("%s/%s: %.0f, %.0f after a round of the tabs", global, view,
+                                    widths[view], w)
+                            end
+                            widths[view] = w
+                        end)
+                    end
+                    if global == "SalvagerOddsFrame" then ns.Odds.PutBack() end
+                    popouts.Close(ns, global)
                 end
-                if global == "SalvagerOddsFrame" then ns.Odds.PutBack() end
-                popouts.Close(ns, global)
             end
-        end
-        assert.are.equal("", table.concat(found, "\n"))
-    end)
+            assert.are.equal("", table.concat(found, "\n"))
+        end)
+    end
 
     it("runs the Sales countdowns by drawing only their cells, not the whole view, each second", function()
         ns.LedgerWindow.Show()
@@ -550,7 +558,7 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         inOrder(false)
         ns.db.sorts.odds = nil
         ns.Reports.Toggle()
-        -- The main window's Gear list: Buyout, lowest first after two clicks; the scan's order stays Profit.
+        -- The main window's Gear list: Purchase price, lowest first after two clicks; the scan's order stays Profit.
         ns.UI.Show()   -- (first: showing it checks the deals again)
         local kept = ns.Scanner.deals
         ns.Scanner.deals = {}
@@ -577,7 +585,7 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         for k = 2, #rows do
             if not rows[k].child and not rows[k - 1].child then assert.is_true(rows[k - 1].sort[4] <= rows[k].sort[4]) end
         end
-        assert.are.equal("Buyout", ns.db.sorts["main.deals"].key)
+        assert.are.equal("Purchase price (PP)", ns.db.sorts["main.deals"].key)
         assert.are.equal("profit", ns.db.settings.dealSort)
         ns.db.sorts["main.deals"] = nil
         assert.are.equal(4, #rows)

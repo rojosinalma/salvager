@@ -68,7 +68,7 @@ function Widgets.Radio(parent, choices, get, set, tooltip, title)
         end)
         b:SetMotionScriptsWhileDisabled(true)
         b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            Widgets.TipOwner(self, "ANCHOR_RIGHT")
             Widgets.AddHelp(GameTooltip, title or ch[2], tooltip)
             if r.reason then GameTooltip:AddLine(r.reason, 1, 0.3, 0.3, true) end
             GameTooltip:Show()

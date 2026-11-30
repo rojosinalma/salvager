@@ -152,22 +152,22 @@ function LastScan.Columns(opts)
     -- column, the one that takes the spare width, right-aligned as money, Tables 2. Elsewhere the seller is first.)
     if opts and opts.yours then
         return {
-            { "Price each", 90, "RIGHT", help = { "Price each", "One price line of the last scan: the game shows the "
+            { "Price each", 90, help = { "Price each", "One price line of the last scan: the game shows the "
                 .. "auctions of one price as one line." } },
-            { "Yours", 50, "RIGHT", help = { "Yours", "Your own units at that price: you cannot buy them." } },
-            { "Units", 60, "RIGHT", help = { "Units", "The other sellers' units at that price: the ones you can buy." } },
-            { "Units up to here", 100, "RIGHT", help = { "Units up to here", "The other sellers' units at this price "
+            { "Yours", 50, help = { "Yours", "Your own units at that price: you cannot buy them." } },
+            { "Units", 60, help = { "Units", "The other sellers' units at that price: the ones you can buy." } },
+            { "Units up to here", 100, help = { "Units up to here", "The other sellers' units at this price "
                 .. "or cheaper, at the last scan: what a purchase of that many costs at most this price each." } },
         }
     end
     return {
         { "Seller", 100, help = { "Seller", "Who lists it, as the auction house names them: Unknown seller where it "
             .. "gave no name. You = your own auctions." } },
-        { "Price each", 90, "RIGHT", help = { "Price each", "One price line of the last scan: the game shows the "
+        { "Price each", 90, help = { "Price each", "One price line of the last scan: the game shows the "
             .. "auctions of one price as one line." } },
-        { "Units", 60, "RIGHT", help = { "Units", "The other sellers' units at that price: the ones you can buy.",
+        { "Units", 60, help = { "Units", "The other sellers' units at that price: the ones you can buy.",
             "\"+N yours\": your own units at that price too (you cannot buy them)." } },
-        { "Units up to here", 100, "RIGHT", help = { "Units up to here", "The other sellers' units at this price or "
+        { "Units up to here", 100, help = { "Units up to here", "The other sellers' units at this price or "
             .. "cheaper, at the last scan: what a purchase of that many costs at most this price each." } },
     }
 end

@@ -12,7 +12,7 @@ ns.DisenchantPanel = Panel
 
 local GREY, GOLD = "|cff808080", "|cffffd100"
 local BUTTON = "SalvagerDisenchantButton"
-local W0, H0, MIN_W, MIN_H = 640, 440, 520, 320   -- the size it opens with (Widgets.FitTables sets the width)
+local W0, H0, MIN_W, MIN_H = 640, 470, 520, 320   -- the size it opens with (Widgets.FitTables sets the width)
 local TOP, TITLE_H, FOOT = 28, 20, 44              -- under the title bar; a table's title; over the footer
 local BUTTON_W, CLOSE_W = 120, 64
 local CHECK_LABEL = "Arcane Salvager Check"
@@ -115,7 +115,7 @@ function Panel.Order(pieces)
     for pass = 1, 2 do
         for _, g in ipairs(groups) do
             -- (A name of one piece has no heading to close: always open.)
-            if (pass == 1) == not (closed[g.name] and #g.pieces > 1) then
+            if (pass == 1) == (#g.pieces < 2 or ns.GroupOpen(closed, g.name)) then
                 for _, piece in ipairs(g.pieces) do out[#out + 1] = piece end
             end
         end
@@ -240,7 +240,7 @@ local function buildButton(parent)
     button:SetScript("OnEnter", function(self)
         local reason = rawget(self, "reason")
         if not reason or rawget(self, "quiet") then return end
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        W.TipOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(reason, 1, 0.3, 0.3, 1, true)
         GameTooltip:Show()
     end)
@@ -258,12 +258,12 @@ local function columns(names, titles)
     local out = {}
     for i, key in ipairs(names) do
         local c = LW.BATCH_COLUMNS[LW.BATCH[key]]
-        out[i] = { (titles and titles[key]) or c[1], c[2], c[3], key = key, help = c.help and { (titles and titles[key])
+        out[i] = { (titles and titles[key]) or c[1], c[2], key = key, sub = c.sub, help = c.help and { (titles and titles[key])
             or c.help[1], c.help[2] } or nil }
     end
     return out, names
 end
-local BAG_COLS, BAG_KEYS = columns({ "gear", "ilvl", "paid", "ev", "ep" }, { ev = "Avg value" })
+local BAG_COLS, BAG_KEYS = columns({ "gear", "ilvl", "paid", "ev", "ep" })
 local RESULT_COLS, RESULT_KEYS = columns({ "gear", "paid", "got", "dv", "profit", "dvev" })
 Panel.BAG_COLS, Panel.RESULT_COLS = BAG_COLS, RESULT_COLS
 
@@ -340,10 +340,11 @@ function Panel.Rows(pieces, batch)
             cells[2] = ilvl or ""
             -- (`item`: a heading that sorts with the others by its totals, its pieces inside it, Widgets.SortRows.)
             local head = { group = true, item = true, itemID = g.first.itemID, link = g.first.link, cells = cells,
-                picked = g.pieces[1] == pieces[1] and closed[g.name] and true or nil,
                 sort = { g.name:lower() } }
             top[#top + 1] = head
-            if ns.HeadingToggle(head, closed, g.name, refresh) then
+            local open = ns.HeadingToggle(head, closed, g.name, refresh)
+            head.picked = g.pieces[1] == pieces[1] and not open or nil
+            if open then
                 for _, r in ipairs(g.rows) do
                     if ilvl then r.cells[2] = "" end
                     top[#top + 1] = r
@@ -371,9 +372,9 @@ function Panel.Rows(pieces, batch)
         local cells = pick(LW.BatchTotals("Total: " .. d.n .. (d.n == 1 and " piece" or " pieces"),
             { paid = 0, ev = 0 }, d), RESULT_KEYS)
         cells[2] = ns.Money(d.paid)
-        bottom[1] = { bold = true, rule = "under", pinned = true, cells = cells, tip = { "Results", "The disenchants "
-            .. "of the pending purchases (their materials not all posted yet): Paid, Disenchant value, Profit so far and "
-            .. "DV/EV % of all of them. The Ledger's Purchases, Pending has the rest." } }
+        bottom[1] = { bold = true, rule = "under", pinned = true, cells = cells, tip = { "Materials", "The disenchants "
+            .. "of the pending purchases (their materials not all posted yet): PP, EMV, EMP and EDV/EMV % of all of them. The "
+                .. "Ledger's Purchases, Pending has the rest." } }
     end
     return top, bottom, pieces
 end
@@ -423,7 +424,7 @@ function Panel.Layout()
     Panel.room = room
     -- The top table as tall as its rows, up to 45% of the room; the bar between the tables moves it (SDD 113).
     local hTop = f.saved.split and W.SplitHeight(room, f.saved.split)
-        or math.max(W.TABLE_MIN, math.min(W.SplitHeight(room, 0.45), (#top + 1) * 22 + 6))
+        or math.max(W.TABLE_MIN, math.min(W.SplitHeight(room, 0.45), #top * 22 + (tonumber(rawget(bags, "headHeight")) or 22) + 6))
     bagsTitle:SetText(GOLD .. "In your bags|r" .. GREY .. "  " .. #pieces .. (#pieces == 1 and " piece" or " pieces")
         .. ", the next one first|r")
     -- (Anchored again only where the Auto Loot note came or went: the anchors follow the size by themselves.)
@@ -432,6 +433,7 @@ function Panel.Layout()
         bagsTitle:ClearAllPoints()
         bagsTitle:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -y)
         bagsTitle:SetPoint("RIGHT", f, "RIGHT", -40, 0)   -- (cut before the "?", which is level with the title)
+        Panel.anchoredAll = nil
         bags:ClearAllPoints()
         bags:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -(y + TITLE_H))
         bags:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -(y + TITLE_H))
@@ -442,7 +444,14 @@ function Panel.Layout()
         results:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, FOOT)
     end
         bags:SetHeight(hTop)
+    bags:SetGroupAll(Panel.bagsAll, { ns.GroupState("disenchant.bags") }, Panel.Refresh)
     bags:Refresh()
+    -- (The title ends before the "?" and the Collapse all left of it, while that shows: anchored again only then.)
+    local allShown = Panel.bagsAll:IsShown()
+    if Panel.anchoredAll ~= allShown then
+        Panel.anchoredAll = allShown
+        bagsTitle:SetPoint("RIGHT", f, "RIGHT", -(40 + (allShown and (Panel.bagsAll:GetWidth() + 8) or 0)), 0)
+    end
     results:Refresh()
     -- (A new width wraps the Auto Loot note again: laid out once more in it, 0.4.0.)
         if W.FitTables(f, { bags, results }, "disenchant") and not Panel.relaying then
@@ -487,6 +496,11 @@ local function build()
     resultsTitle = W.Label(f, GOLD .. "Results|r" .. GREY .. "  the disenchants of this batch, the last one at the top|r",
         "GameFontNormal")
     results = W.List(f, { rowHeight = 22 })
+    -- (A title band of another height, its titles wrapped (SDD 159): the tables laid out again.)
+    bags.onHeadChanged = function() Panel.Refresh() end
+    results.onHeadChanged = bags.onHeadChanged
+    -- The bags table's Collapse all / Expand all on its title's line, left of the "?" (SDD 149).
+    Panel.bagsAll = W.GroupAllButton(f):Over(bags, 0, -28)
     for _, l in ipairs({ bags, results }) do l.onColumnsChanged = function() Panel.Refresh() end end
     Panel.splitBar = W.SplitBar(f, bags, function() return Panel.room or 0 end, function(part)
         f.saved.split = part
@@ -524,7 +538,8 @@ local function build()
     -- The tables' titles are content too (SDD 120): the bags' one ends before the "?" (40 px). The Auto Loot note wraps.
     f.extraNeed = function()
         local function sw(fs) return tonumber((fs:GetStringWidth())) or 0 end
-        return math.ceil(math.max(14 + sw(resultsTitle) + 14, 14 + sw(bagsTitle) + 40))
+        local all = Panel.bagsAll:IsShown() and (8 + (tonumber((Panel.bagsAll:GetWidth())) or 0)) or 0
+        return math.ceil(math.max(14 + sw(resultsTitle) + 14, 14 + sw(bagsTitle) + 40 + all))
     end
     Panel.bags, Panel.results, Panel.lootNote, Panel.nextLabel, Panel.leftLabel = bags, results, lootNote, nextLabel,
         leftLabel

@@ -67,9 +67,11 @@ reply must say so.
 12. Text contrast 4.5:1 or more; control edges 3:1; one color means one thing everywhere.
 13. Buttons that open other windows are one group, never where they read as tabs. The main window has none (the user,
     2026-11-28): they are on the mini panel, always on (shown or hidden as the player left it: its X, Shift + left
-    click on the minimap button), only such buttons, two columns (Scan, Materials, Salvager, Ledger; Charts,
-    Reports, Log, Options; the user, 2026-11-29), Disenchant across both under them. Scan opens the main window,
-    Salvager the Arcane Salvager tab in its own window (its pop-out); Limits has no button (/salv limits). The main
+    click on the minimap button), only such buttons, two columns (Scan, Materials, Salvager, Ledger, Auctions;
+    Charts, Reports, Log, Options, Tracker; the user, 2026-11-29), Disenchant across both under them. Scan opens the
+    main window, Salvager the Arcane Salvager tab in its own window (its pop-out), Auctions the Ledger's Sales on Open
+    and sold (its pop-out while Sales is out), Tracker the Tracker window (SDD 150); Limits has no button (the main
+    window's Limits tab, /salv limits, SDD 158). The main
     window's Options is a gear icon in its title bar, left of Minimize.
 14. Checked by the specs (rows of tabs hold tabs only; filters under the subtabs; every row fits the smallest width;
     `spec/fit_spec.lua`: no cut text, no overlap in a row, nothing outside its window, at the smallest and the
@@ -84,13 +86,18 @@ reply must say so.
     rest is its help on hover (Words 4). A number is a slider (`Widgets.Slider`: its value in words next to it; the
     right end "Unlimited" or "Never" where none is a choice, the left end "Off"), or a one-choice dropdown; a number
     box only for an exact value (item levels, required levels, copper). No line about what the addon is.
+17. A time filter (Reports' Period, the Ledger History's Period, the Charts' Time) is the date picker
+    (`Widgets.DatePicker`, SDD 154): All time first, then the presets, then a calendar of the month whose days show
+    their number of entries (sessions, scans) in gold. One entry: a click picks the whole day; more: their list opens
+    at the right ("Whole day" first). "Range (from - to)": two clicks. A picked day, scan or range is only that time.
+    The calendar's month heading and weekday initials are the one exception to Data 3's "no month name, no weekday".
 
 ## Tables
 
 1. One value per cell. A number and its percentage, or a rate and a quantity, are two columns. One exception (the
-   user, 2026-11-27): the Scan List's profit is one range cell, "pessimistic - average - optimistic" (title "Profit:
-   low - avg - high", its help in full), each part green or red by its sign; the column sorts by the average, and
-   the cell's hover lists every outcome. A range is never a single number in disguise: its parts are real outcomes
+   user, 2026-11-27): the Scan List's profit is one range cell, "pessimistic - average - optimistic" (title "Expected
+   profit" with "EP: low - avg - high" on a grey line under it, Tables 12; its help in full), each part green or red by its
+   sign; the column sorts by the average, and the cell's hover lists every outcome. A range is never a single number in disguise: its parts are real outcomes
    and the average, each named.
 2. Tight, measured, never a constant (the user, 2026-11-28; SDD 120). A column is as wide as the widest text it shows
    now: its title (with its sort arrow) and its rows (on show and in the data), plus 2 px; an empty table is as wide as
@@ -136,17 +143,19 @@ reply must say so.
 5. A marker that belongs to a row (your price, your break-even) is on that row, not on a line
    next to it.
 6. An empty table says why it is empty and what fills it, in full: the note spans the row, never cut.
-7. Money has coin icons, right-aligned. An unusually high average return (Options, Buying, "Highlight returns from",
+7. Money has coin icons, centred as every value (Tables 8). An unusually high average return (Options, Buying, "Highlight returns from",
    default 50) tints the Gear row orange with "!" after its buyout and its reason on hover (orange: a warning, as
    everywhere). Every signed number (gold, a profit, a forecast, a gap from a forecast,
    a percent change) is green when it is good (a gain, more than planned) and red when it is bad, with its + or -
    (the user, 2026-11-26: grey forecasts read as "nothing there"). Grey is only for what is not known, rests on
    too few samples, or is a note. Color is never the only signal: the sign or a word says it too.
-8. Text, names and dates left-aligned. Numbers, money, percentages and times right-aligned. A title aligns like its
-   column. One exception (the user, 2026-11-28): the Limits' titles are centred over their columns (a pair per gear
-   type, Recommended price and Override), the cells keep their own alignment.
+8. One justification rule for every table (the user, 2026-11-29, SDD 153): the first column (the row's name) is
+   left-aligned, its title too; every other column is centred, its title and its cells, whatever they hold (numbers,
+   money, percentages, times, dates, names). One place decides it, `Widgets.ColumnJustify`; no column sets its own.
+   Two kinds keep theirs: a statement's amounts are flush right (Statements 2), and a column of running text that
+   wraps in the room left (the Log's Message, `col.prose`, Tables 18) is left-aligned.
 9. The numbers of a column have the same decimals and unit. Silver and copper show two digits after a larger coin,
-   so the coins line up. A percentage keeps its "%".
+   so the amounts of a column read alike. A percentage keeps its "%".
 10. Every column that can be sorted is sorted by a click on its title (the user, 2026-11-28), a second click reverses
     it; one sort arrow, on the sorted column (counted in its width). The sort is remembered per table. It sorts by the
     value, never the text (money in copper, percents as numbers, times in order; unknown last both ways; ties keep the
@@ -154,9 +163,16 @@ reply must say so.
     sortable: a statement, a column of controls or buttons, a list whose order is its meaning (the Post and Stand
     price ladders). The Scan List's profit range sorts by its average. One implementation: `Widgets.SortRows`.
 11. Rows are told apart by space and a highlight under the pointer, faint stripes in wide tables. No grid.
-12. The titles stay in view when the table scrolls. Titles and rows have one height in every table.
-13. A totals row is the first row, right under the titles, fixed while the rows scroll, with a line under it
-    (`row.pinned`, `rule = "under"`, bold); it does not sort (the user, 2026-11-29: "totals rows are always the first
+12. The titles stay in view when the table scrolls. Rows have one height in every table but the Log, whose rows are
+    as tall as their wrapped message (Tables 18). One title rule, measured, in every table (the user, 2026-11-30, SDD
+    159; `Widgets.TitleLayout`): a title that fits its column's widest value is one line, "Name (ABBR)"; a title wider
+    than its values wraps its full name to their width (word wrap, up to 3 lines, never inside a word), and its
+    abbreviation goes on a grey line under it (`Widgets.SUB_FONT`). A range's parts join it there: "EP: low - avg -
+    high" (`col.sub`). The first column and a statement's titles never wrap. A column is as wide as the widest of its
+    values, its title's widest line or word and its grey line, plus the pad; the title band is as tall as the tallest
+    title on show (every title's last line at one height); no line is cut.
+13. A totals row is the first row, right under the titles, fixed while the rows scroll, with a line under it across
+    the whole table, its first column too (`row.pinned`, `rule = "under"`, bold; SDD 153); it does not sort (the user, 2026-11-29: "totals rows are always the first
     row"; the Disenchant panel's Results first). A table whose headings carry the totals (a statement, a grouped
     table) needs no totals row for them; every heading with totals opens and closes (Tables 15).
 14. A column computed from others is at their right. While a table loads it says so, not "nothing".
@@ -165,20 +181,31 @@ reply must say so.
     the click target, with the hover highlight; a closed heading keeps its totals. One implementation for every table
     with groupings: `ns.HeadingToggle`, `ns.GroupedRows` with `ns.GroupState(<table>)` (saved data). A table with its
     totals in its title band opens and closes by that band the same way (`list.titleOpen`, the Arcane Salvager tab's
-    insets); closed, it is its title band alone.
+    insets); closed, it is its title band alone. Every table with such headings has one Collapse all / Expand all
+    toggle button over it, at its right end (SDD 149, `Widgets.GroupAllButton`, `list:SetGroupAll`): in the filter row
+    over the table, else on the table's title line, else on a row of its own; "Collapse all" while any heading is
+    open, else "Expand all", its tooltip says what the click does; shown only while the table has a heading that
+    opens and closes. It closes or opens every heading, the ones that start closed and the ones under a closed one
+    too; a click on one heading afterwards still flips it alone. The Arcane Salvager tab has one for both insets.
 16. Every list of materials is in one order, the Materials window's (dust, essences, shards, each from the lowest
     level up): `Data.SortMaterials`. A click on a column title may re-sort it; with none, that order.
 17. A stack of small tables of the same kind (the Odds' bands) sets two next to each other where both fit, each half
     the width, else one per row; a heading row stays across the whole width. Their columns line up in every card.
     Groups of columns (the Odds: Game rates, Your rates, Salvager rates) have a line before them and a heading row
-    over their titles, each heading centred over its group, the group as wide as its heading needs.
+    over their titles, each heading centred over its group, the group as wide as its heading needs. A line under the
+    column titles of every card sets them apart from the rows (the user, 2026-11-29, SDD 153).
 18. The Log window (SDD 129f): Time | Level | Category | Message, oldest first, a heading row per day. The level's
     word in its color (ERROR red, WARN orange, INFO white, DEBUG grey; the message in that color but for INFO).
     Filters: Search (the message), Level (the least level shown, a one-choice list, Info and up at first),
-    Category (tick or untick each, at least one stays). The message is the last column, cut with "..." to the room
-    the other three leave; its hover shows the level, category and time, the whole message and its data, one field
-    per line. Its smallest width is its filter row's, measured. A message is one short sentence in the player's words:
-    names, never IDs (the IDs are in its data).
+    Category (tick or untick each, at least one stays). The message is the last column, as wide as the room the
+    other three leave; a longer message wraps onto more lines at that width, never cut, and its row is as tall as
+    its lines (the user, 2026-11-30: "Add word wrap to the log to whatever its size is"; SDD 156). The wrap follows
+    the window's width while the player resizes it. Time, Level and Category stay one line, level with the
+    message's first line. The last row is whole at the bottom; the list follows the last line unless the player
+    scrolled up, and a resize keeps the row he looked at. The hover shows the level, category and time, the whole
+    message and its data, one field per line. The Message is left-aligned (running text, Tables 8). Its smallest
+    width is its filter row's, measured. A message is one short sentence in the player's words: names, never IDs
+    (the IDs are in its data).
 19. The main window's Arcane Salvager tab (SDD 131c): the items' table (Item | Price now | Age of the price | Highest
     at | Lowest at; the four items the auction house sells, no Runed Golden Rod: the user, 2026-11-29) as tall as its
     rows, the statement of one craft under it in two insets (the user, 2026-11-29): Craft Cost as tall as its rows,
@@ -194,7 +221,7 @@ reply must say so.
 21. A picked row (the Charts' picked one, the Disenchant panel's next piece) has the band of a heading but is no
     heading (`picked`, not `group`): it sorts with the other rows, and a click on a row never changes their order.
 22. Money columns that can be one unit's or a row's say which in the title (the Ledger's Sales: "Price each", "Price
-    total", "Profit total", "Profit each"); "You get" and "Cost" are the row's, and their help says so. A comparison of
+    total", "Actual profit total", "Actual profit each"); "You get" and "Cost total" are the row's, and their help says so. A comparison of
     values sits next to the comparison of profits it explains. No record is set apart as "bought under a pricing fault"
     (the user, 2026-11-29, SDD 147a).
 
@@ -202,7 +229,7 @@ reply must say so.
     | Units up to here, cheapest first and sortable; the age of the scan in the heading ("Auction house  last scan 3
     min ago", live); your units at a price as "+N yours" and "You" among its sellers. The Buy tab has no Seller (the
     user, 2026-11-29: a buyer does not care who sells): Price each | Yours | Units | Units up to here, Price each first
-    (right-aligned money; it takes the spare width) and your units in "Yours". Never scanned: "No scan of <material> yet: click Scan <material> at the auction house." Under it in the Breakdown window, the market depth
+    (the first column: left-aligned, it takes the spare width) and your units in "Yours". Never scanned: "No scan of <material> yet: click Scan <material> at the auction house." Under it in the Breakdown window, the market depth
     of that scan: "Units within 5% 920   Within 10% 1288   of the cheapest 4s 37c" (SDD 139b).
 24. Market depth (SDD 139b): a line under the Breakdown window's last-scan table, "Units within 5% 920   Within 10%
     1288   of the cheapest 4s 37c": the other sellers' units at most that much over the cheapest of their listings at
@@ -210,9 +237,24 @@ reply must say so.
     its cheapest lines and all are within, "-" with no scan. No columns in the Materials tab or window (the user,
     2026-11-29: "We dont need the units within 5% and units within 10% columns").
 
+25. A chart keeps 12 px of its plot free right of its last moment (SDD 153, the user 2026-11-29): the last point is
+    never at the frame's edge, and the mouse finds it without leaving the plot.
+
+26. Rows the player selects for an action (the Ledger's Open auctions, SDD 155): a click selects the row alone (a click
+    on the only one selected clears it), Ctrl-click adds or removes it, Shift-click adds every row from the last one
+    clicked to it, in the order shown. Selected rows have the picked band (Tables 21), never a column of check boxes;
+    the table's title says how many are selected; the action that uses them is off with "Nothing selected" while
+    none is, and its tooltip says what it costs. Rows that cannot take the action are not selectable.
+27. One left edge for the first column (the user, 2026-11-30, SDD 159): its title, its top-level rows and its totals
+    row start at one x, after the icon and the open/close arrow of the top-level rows; a row under a heading (and a
+    heading under a heading) is one step (22 px) right of it, never deeper; a table without headings has no indent.
+    One place decides it: `Widgets.List` (`list.textX`, `list.titleLead`), the cards and the main window alike.
+
 ## Statements
 
-1. The heading says what it is, for which character and for which time.
+1. The heading says what it is, for which character and for which time. One exception (the user, 2026-11-29, SDD
+   152): the Reports' Gold statement and Competition summary have no heading rows: their tab and subtab say what
+   they are, the first section heading's hover for which character and which time.
 2. Labels at the left; amounts in one column flush with the right edge of the panel. The label column takes the
    spare width. Faint stripes or a highlight carry the eye across.
 3. A section is a heading row with its total in it (bold; no amount where it has no total); its lines are indented
@@ -229,29 +271,35 @@ reply must say so.
 
 1. The game's own words: Uncommon, Rare, Epic; Armor, Weapons; disenchant; buyout; auction; item level.
    Never the color names for qualities.
-   Gear = what you buy and disenchant (armor, weapons): "gear", "a piece of gear", "the Gear tab". Materials = what a
+   Gear = what you buy and disenchant (armor, weapons): "gear", "a piece of gear", "the Gear filter". Materials = what a
    disenchant gives (dust, essence, shard). Never "item" for gear ("All gear you bought", not "Every item you
    bought"), never "mats" or "resources" for materials. "Item" stays for a game item in general (a tooltip, a link).
-2. Trading terms, the same everywhere: Average value (Avg value in a tight title), Disenchant value, Sold value,
-   Average profit (Avg profit), Avg return, Profit, Loss chance, Break-even, Result rate, Avg quantity (the average
-   units when a result came), Pessimistic and Optimistic (the outcomes 9 in 10 and 1 in 10 disenchants reach), Sell
+2. Trading terms, the same everywhere (the user, 2026-11-30, SDD 159). "Expected" = not realized yet (a forecast,
+   materials not sold); "Actual" = realized (sold); prices paid, costs and counts have no prefix. Purchase price (PP:
+   the buyout or what you paid), Expected disenchant value (EDV: what one disenchant is worth on average when you
+   buy), Expected materials value (EMV: the materials you got, at their prices then), Actual disenchant value (ADV:
+   what they really sold for), Expected profit (EP = EDV - PP), Expected materials profit (EMP = EMV - PP), Actual
+   profit (AP = ADV - PP), Expected return (ER % = EP / PP), Actual return (AR % = AP / PP), Expected return per day
+   (ER/day %), Expected loss and Actual loss (EL, AL), Loss risk (the chance one disenchant is worth less than its
+   price), Break-even, Result rate, Avg units (the average units when a material came), Pessimistic and Optimistic (the outcomes 9 in 10 and 1 in 10 disenchants reach), Sell
    price ratio (what a unit really sold for against its price when posted), Time to
    sell (from the post to the sale), Weighted results (the weight of your results, recent ones counting more),
-   Salvager shape (how the Salvager's extra unit falls, learned per material kind), Avg return per day (Avg return ÷ the days until the materials sell, at least 1). One
-   thing has one name in every window.
-   What a disenchant gives is a result, never a "drop".
+   Salvager shape (how the Salvager's extra unit falls, learned per material kind), Lowest at and Highest at (the
+   hours of the lowest and highest price, the Charts too). One thing has one name in every window.
+   What a disenchant gives is materials (never a "drop", never "reagents", the user 2026-11-30); a money value of
+   what is not sold yet (an open auction) is grey and its hover says "expected".
    An average is never shown without saying it is one (the user, 2026-11-27: "never show average numbers without
    reflecting that they are averages"): its title or label says "average" or "avg", and its help says it is the
    average over many pieces while one disenchant gives one of the outcomes; a sum of averages is an average too. A
-   quantity is whole units; an average of units says "Avg quantity". "Expected" is used only with "average" (the
-   Reports' Accuracy: EDV, EL, EP, the user's names of 2026-11-29); a spec scans for it.
-   Their abbreviations: EV (Average value), DV (Disenchant value), SV (Sold value), EP (Average profit),
-   AP (Actual profit); in the Reports' Accuracy (SDD 147c): APP (Average purchase price), EDV (Expected disenchant
-   value), EL and AL (expected and actual loss), EP and AP (expected and actual profit), its comparisons named
-   expected first ("EDV/DV %"). A column that compares two values is named for them, with the abbreviations:
-   "SV/DV %" (percent), "SV - DV" (coins), never "Diff" or a nickname. A value title shows its abbreviation in
-   parentheses ("Sold value (SV)") where a comparison column of the same table uses it, and only there. The
-   help on a comparison title says it in full and names both terms.
+   quantity is whole units; an average of units says "Avg units". The old names (Avg value, Disenchant value, Sold
+   value, Avg return, Loss chance, Gear tab) are gone; a spec scans for them.
+   A value's title is its full name with its abbreviation ("Purchase price (PP)"); a percent or ratio column is its
+   full name with the abbreviations of its parts: Expected return (ER %), Actual return (AR %), Expected materials
+   deviation (EDV/EMV %), and in the Reports' Accuracy (SDD 147c) Average purchase price (APP), Average expected
+   disenchant value (EDV), Average actual disenchant value (ADV), Average disenchant value deviation (EDV/ADV %),
+   Average loss deviation (EL/AL %), Average profit deviation (EP/AP %). Never "Diff" or a nickname. Where the
+   title wraps, the abbreviation is its grey line (Tables 12). The help's first line is the full name; a percent's
+   help gives the formula ("Expected return (ER %)": "EP / PP: ...").
 3. A title says what the column holds ("Price now", not "Price"). No verbs as titles ("Got",
    "Came").
 4. Every title that is not obvious has help on hover. Static explanations are behind the "?"
@@ -294,14 +342,20 @@ reply must say so.
 13. Every main tab of every window pops out into a window of its own (SDD 138, the user 2026-11-28), one mechanism
     (`Widgets.PopOuts`): the pop-out icon in the window's title bar, left of its close button (and of the main
     window's Options), pops out the tab on show ("Pop out <Tab>"); the last tab stays, its button off with the reason.
-    One exception (the user, 2026-11-29): the main window's Gear is the main window's own tab and never pops out;
-    on Gear the icon is off with "Gear is the main window's own tab: it stays here."
+    One exception (the user, 2026-11-29): the main window's Scan tab (Gear until 0.4.22, SDD 152) is the main
+    window's own tab and never pops out; on Scan the icon is off with "Scan is the main window's own tab: it stays
+    here."
     The popped window is titled "Salvager <Window> – <Tab>" ("Salvager – Materials" for the main window's), has the tab's
     subtabs, filters and content and no tabs, its own place and size, and its parent's width rules (fixed width where
     the parent has one). In the parent the tab is dimmed, "(popped out)" on its hover; a click on it, the pop-out's X
     or its Put back icon (the same place) puts the tab back. Several are out at once; each stays out after a /reload.
     The tab's state (subtab, filters, sort, scroll) is one object, read in both places. A row of tabs never holds the
     icon (Controls 3): many views have no filter row, and an icon that moved with the subtab would jump.
+
+14. Tooltips show where the player set (Options, Windows, "Tooltips show", SDD 151): at the edge of the window the
+    hovered control is in (the default), at one place he chose, or at the mouse. Every tooltip the addon opens goes
+    through `Widgets.TipOwner`, never `GameTooltip:SetOwner` (a spec checks it); the game's and other addons' tooltips
+    are left where they are.
 
 ## Data
 
@@ -312,7 +366,8 @@ reply must say so.
    sales" compares the weight with the floor.
 3. Times follow the Times option (Options, "Times shown in": Follow clock settings (the default: the game clock's
    local or server time and its 12 or 24 hours), local or server time, SDD 110, 143): every shown time and day goes
-   through `ns.Date`, and where the clock matters (a time column's help, a statement's period line) it says which one.
+   through `ns.Date`, and where the clock matters (a time column's help, a statement's period on its first heading's
+   hover) it says which one.
    A date is always YYYY-MM-DD ("2026-11-29"), from one formatter, `Util.FormatDate(t)`; a time of day `ns.Clock(t)`
    ("14:05", "2:05 PM" on a 12-hour game clock), both `Util.FormatDateTime(t)`. No weekday, no month name, no "11-29"
    (the user, 2026-11-29; `spec/times_spec.lua` fails on any other date format).
