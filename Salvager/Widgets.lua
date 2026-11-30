@@ -2180,6 +2180,52 @@ function Widgets.TextWidth(text, font)
     return w
 end
 
+--- A cell of parts: "low - avg - high" (ns.RangeText, the Accuracy's ranges), each " - " in its own colour code.
+--- Its parts, each with the separator after it trimmed to " -" (the last one without).
+local PART_SEP = "|c%x%x%x%x%x%x%x%x %- |r"
+local function partsOf(text)
+    local parts, from = {}, 1
+    while true do
+        local a, b = text:find(PART_SEP, from)
+        if not a then parts[#parts + 1] = { text:sub(from) } break end
+        parts[#parts + 1] = { text:sub(from, a - 1), text:sub(a, b) }
+        from = b + 1
+    end
+    return parts
+end
+--- The widest part of a column of parts (with its " -"), in px: the narrowest it can be with no part split.
+function Widgets.WidestPart(count, cellOf)
+    local most = 0
+    for r = 1, math.min(count, Widgets.MEASURE_ROWS) do
+        local text, font = cellOf(r)
+        if type(text) == "string" and text ~= "" then
+            for _, p in ipairs(partsOf(text)) do
+                local tail = p[2] and p[2]:gsub(" |r$", "|r") or ""
+                most = math.max(most, Widgets.TextWidth(p[1] .. tail, font) or 0)
+            end
+        end
+    end
+    return most
+end
+--- A cell of parts packed into lines of at most `width` px of `font`, a part never split: "low -\navg - high".
+function Widgets.PackParts(text, width, font)
+    if type(text) ~= "string" or not width or not text:find(PART_SEP) then return text end
+    local lines, line = {}, nil
+    for _, p in ipairs(partsOf(text)) do
+        if not line then
+            line = p[1]
+        elseif (Widgets.TextWidth(line .. p[1], font) or 0) <= width + 0.5 then
+            line = line .. p[1]
+        else
+            lines[#lines + 1] = line:gsub(PART_SEP .. "$", function(sep) return (sep:gsub(" |r$", "|r")) end)
+            line = p[1]
+        end
+        if p[2] then line = line .. p[2] end
+    end
+    lines[#lines + 1] = line
+    return table.concat(lines, "\n")
+end
+
 --- How much taller than one line `text` is when it wraps in `width` px of `font` (0: it fits on one line), in whole
 --- px, as a font string of that font measures it (SDD 156: the Log's Message). Cached per font, width and text.
 --- (Never short: the client drops a line that does not fit its box. The sim gives a wrapped text more height than it

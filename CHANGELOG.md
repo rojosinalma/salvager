@@ -3,6 +3,7 @@
 ## Salvager (next)
 
 - Every amount of money shows in full, gold, silver and copper (`2g 07s 29c`, `5s 00c`), in every table, statement, range, chart, tooltip and chat line. Nothing is rounded to the silver any more.
+- Reports, Accuracy: where the window is too narrow for all columns, the two low - avg - high ranges go on two or three lines instead of columns being left out.
 
 ## Salvager 0.4.37
 

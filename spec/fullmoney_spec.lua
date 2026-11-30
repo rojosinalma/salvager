@@ -62,3 +62,35 @@ describe("Money in full", function()
         assert.are.equal("", table.concat(found, "\n"))
     end)
 end)
+
+describe("A cell of parts (low - avg - high) on more lines where its table does not fit", function()
+    local wow = require("spec.wow")
+    local ns
+    setup(function()
+        wow.install({ layout = true })
+        ns = wow.loadAddon()
+        wow.fire(ns, "ADDON_LOADED", "Salvager")
+    end)
+
+    it("packs whole parts into lines, never splits an amount, and keeps a text that fits on one line", function()
+        local W, M = ns.Widgets, ns.Money
+        local sep = "|cff808080 - |r"
+        local text = M(123456789) .. sep .. M(234567890) .. sep .. M(345678901)
+        local one = W.TextWidth(text, W.CELL_FONT)
+        assert.are.equal(text, W.PackParts(text, one + 1, W.CELL_FONT))
+        local widest = W.WidestPart(1, function() return text, W.CELL_FONT end)
+        local packed = W.PackParts(text, widest, W.CELL_FONT)
+        local lines = {}
+        for line in (packed .. "\n"):gmatch("([^\n]*)\n") do lines[#lines + 1] = line end
+        assert.are.equal(3, #lines)
+        assert.are.equal(M(123456789) .. "|cff808080 -|r", lines[1])
+        assert.are.equal(M(345678901), lines[3])
+        for _, line in ipairs(lines) do assert.is_true(W.TextWidth(line, W.CELL_FONT) <= widest + 0.5) end
+        -- Two parts fit a line: "low - avg -" then "high".
+        local two = W.TextWidth(M(123456789) .. sep .. M(234567890) .. "|cff808080 -|r", W.CELL_FONT)
+        local _, n = W.PackParts(text, two, W.CELL_FONT):gsub("\n", "")
+        assert.are.equal(1, n)
+        assert.are.equal("plain", W.PackParts("plain", 10, W.CELL_FONT))
+    end)
+end)
+

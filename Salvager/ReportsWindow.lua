@@ -238,7 +238,7 @@ local COLUMNS = {
             .. "one piece of that section." } },
         { "Average purchase price (APP)", 70,
             help = { "Average purchase price (APP)", "What you paid for one piece, on average." } },
-        { "Average expected disenchant value (EDV)", 120, sub = "low - avg - high",
+        { "Average expected disenchant value (EDV)", 120, sub = "low - avg - high", parts = true,
             help = { "Average expected disenchant value (EDV)",
             "What one piece's materials were worth at the material prices when you bought it, after the auction house "
                 .. "cut, the sell price ratio and the deposits lost (the Scan tab's value). The materials were not known "
@@ -284,7 +284,7 @@ local COLUMNS = {
             .. "of the row. + = the gear returned more than the Scan tab said when you bought it.",
             "Materials not sold yet count at their value when you disenchanted. Grey with * = fewer than 20 pieces, or "
             .. "more than half of the row's materials not sold yet." } },
-        { "Average expected profit (EP)", 120, sub = "low - avg - high",
+        { "Average expected profit (EP)", 120, sub = "low - avg - high", parts = true,
             help = { "Average expected profit (EP)", "The average expected "
             .. "disenchant value minus the price, part by part: pessimistic, average, optimistic, as the Scan tab "
             .. "showed it when you bought. Averaged over the pieces of the row.", "Sorted by the average." } },

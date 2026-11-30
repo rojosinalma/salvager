@@ -3275,3 +3275,6 @@ kind from all bands (118).
     - c. Guards: `spec/fullmoney_spec.lua` (the formatter, and no other file builds coin text) and
        `spec/moneycheck.lua` in fit_spec (largest amounts, every row hovered) and tight_spec (typical data): every
        money text drawn, in a cell, a tooltip or the chat, has its copper.
+    - d. A column of parts (`col.parts`: the Accuracy's two "low - avg - high" ranges) gives way where the columns do
+       not fit: down to its widest part, its cells packed on more lines (`Widgets.PackParts`, a part never split),
+       the row as tall as its lines. Every value stays on show (the user, 2026-11-30: nothing hidden in a hover).
