@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.43
+
+A /reload is enough for this update.
+
+- Group headings are easier to tell from their rows, in every table: each heading is a dark strip with no gold fill (a gold line under the top level, a dimmer one under the next, a day under its month a little lighter with no line), its numbers grey; the rows under it lie on lighter stripes and keep their colours. The totals row is unchanged.
+
 ## Salvager 0.4.42
 
 A /reload is enough for this update.

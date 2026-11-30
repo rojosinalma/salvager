@@ -227,8 +227,14 @@ reply must say so.
 20. Highest at / Lowest at (Materials tab and window, Arcane Salvager tab): the window's hours ("18:00-21:00") on the
     Times option's clock, sorted by the start hour, grey "few data" or "no clear time" (sorted last); the row's hover
     says how much higher or lower than the day's average, on how many prices; the titles' help names the clock.
-21. A picked row (the Charts' picked one, the Disenchant panel's next piece) has the band of a heading but is no
-    heading (`picked`, not `group`): it sorts with the other rows, and a click on a row never changes their order.
+21. A group heading row is a dark strip (the user, 2026-11-30, "Dim headings"), every level and every table, darker
+    than any row under it and lighter than the totals: level 1 (Armor, a year) with a gold rule under it, level 2
+    (Uncommon, a month) a dimmer rule, level 3 (a day) a dimmer strip and no rule. Its first cell keeps its colour
+    and its arrow; its numbers are grey, so only the rows under it are bright. The rows of a table with headings lie
+    on opaque light stripes; the totals row and the title bands (a statement inset's, an Odds band card's) keep their
+    look. One place: `Widgets.List` (`Widgets.IsHeading`, `HeadingLevel`), the cards and the main window alike.
+    A picked row (the Charts' picked one, the Disenchant panel's next piece) has the gold band but is no heading
+    (`picked`, not `group`): it sorts with the other rows, and a click on a row never changes their order.
 22. Money columns that can be one unit's or a row's say which in the title (the Ledger's Sales: "Price each", "Price
     total", "Actual profit total", "Actual profit each"); "You get" and "Cost total" are the row's, and their help says so. A comparison of
     values sits next to the comparison of profits it explains. No record is set apart as "bought under a pricing fault"

@@ -5,6 +5,9 @@ local W = ns.Widgets
 
 local UI = { view = "deals", offset = 0 }   -- (view "deals": the Gear tab)
 ns.UI = UI
+-- An unusually high average return (UI.HighReturn): the orange tint of its row; [2] on a light stripe under a
+-- heading (UI.md Tables 21): lighter and fainter, so it does not read brown.
+UI.HIGH_TINT = { { 1, 0.5, 0.15, 0.16 }, { 1, 0.72, 0.4, 0.09 } }
 
 local MAX_ROWS, ROW_H = 40, 24
 local MAX_COLS = 13
@@ -1050,13 +1053,16 @@ function draw()
     end
     actionHeader:SetText(view.actionTitle or "")
     for r = ROWS + 1, MAX_ROWS do rows[r]:Hide() end
+    local anyGroup = false   -- (a list with headings draws its other rows on the light stripes, UI.md Tables 21)
+    for _, it in ipairs(data) do if it.group then anyGroup = true break end end
     for r = 1, ROWS do
         local row, item = rows[r], data[r + UI.offset]
         row.item = item
+        W.ChildStripe(row, anyGroup and item ~= nil and not item.group, r)
         for i, fs in ipairs(row.cells) do
             local col = view.cols[i]
             if col and item and colShown(view, i) then
-                local text = W.CellText(item.cells[i])
+                local text = (item.group and i > 1) and W.GreyText(item.cells[i]) or W.CellText(item.cells[i])
                 fs:SetWidth(w[i]) fs:SetJustifyH(W.ColumnJustify(i)) fs:SetText(text) fs:Show()
             else
                 fs:Hide()
@@ -1076,8 +1082,15 @@ function draw()
             if rawget(fs, "multi") ~= multi then fs:SetWordWrap(multi) fs.multi = multi end
             fs:SetJustifyV("MIDDLE")
         end
+        W.ShowHeading(row, (item and item.group) and 1 or nil)   -- (a group's heading: the strip, UI.md Tables 21)
         local deals = UI.view == "deals" and item ~= nil
-        row.tint:SetShown(deals and item.high and true or false)
+        local tint = deals and item.high and true or false
+        -- (On a light stripe under a heading the full tint reads brown: there a lighter, fainter one.)
+        if tint then
+            local c = UI.HIGH_TINT[(anyGroup and not item.group) and 2 or 1]
+            row.tint:SetColorTexture(c[1], c[2], c[3], c[4])
+        end
+        row.tint:SetShown(tint)
         row.rangeArea:SetShown(deals and colShown(view, 5))
         row.buyoutArea:SetShown(deals and colShown(view, 4))
         row.nameArea:SetShown(W.RowLink(item) ~= nil)
@@ -1984,12 +1997,14 @@ local function build(host)
             local stripe = row:CreateTexture(nil, "BACKGROUND")
             stripe:SetAllPoints()
             stripe:SetColorTexture(1, 1, 1, 0.035)
+            row.stripe = stripe
         end
         -- An unusually high average return (UI.HighReturn): an orange tint over the row, with "!" after its buyout.
         row.tint = row:CreateTexture(nil, "BACKGROUND", nil, 1)
         row.tint:SetAllPoints()
-        row.tint:SetColorTexture(1, 0.5, 0.15, 0.16)
+        row.tint:SetColorTexture(unpack(UI.HIGH_TINT[1]))
         row.tint:Hide()
+        W.HeadingStrip(row)   -- (a group's heading strip; the light stripes under it)
         row.icon = row:CreateTexture(nil, "ARTWORK")
         row.icon:SetSize(20, 20)
         row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)

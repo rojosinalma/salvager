@@ -2053,8 +2053,11 @@ end
 local GROUP_ARROW = "Interface\\ChatFrame\\ChatFrameExpandArrow"
 function Widgets.GroupArrow(t, open)
     t:SetTexture(GROUP_ARROW)
-    -- Down: the right arrow turned a quarter clockwise (the corners' texture points: UL, LL, UR, LR).
-    if open then t:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0) else t:SetTexCoord(0, 1, 0, 1) end
+    -- Down: the right arrow turned a quarter clockwise. By SetRotation, not by the eight corner points of SetTexCoord:
+    -- wow-ui-sim draws no texture with turned corner points inside a frame that clips its children (every table's
+    -- rows), so the open arrows were missing from its pictures (2026-11-30); the client draws both.
+    t:SetTexCoord(0, 1, 0, 1)
+    if t.SetRotation then t:SetRotation(open and -math.pi / 2 or 0) end
     t.open = open and true or false
 end
 

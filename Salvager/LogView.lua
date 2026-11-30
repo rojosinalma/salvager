@@ -125,7 +125,7 @@ end
 
 --- The row of one entry of View.Shown.
 function View.Entry(e)
-    if e.day then return { cells = { GOLD .. ns.Util.FormatDate(e.day) .. "|r" }, span = true } end
+    if e.day then return { cells = { GOLD .. ns.Util.FormatDate(e.day) .. "|r" }, span = true, dayHead = true } end
     return View.Row(e)
 end
 

@@ -392,8 +392,9 @@ end
 ---         the Disenchant panel's Results totals, the user 2026-11-29; give it `bold` so a sort keeps it first),
 ---         bold = true (a total: its texts in the larger font, BOLD_FONT),
 ---         span = true (a note, an empty table's why: its first cell spans the row; it sets no column's width) }
---- row.group = true marks the first row of a group (an item with its materials under it): it gets a band, and the
---- sort keeps it in place (a heading). row.picked = true: the band only (the row picked, the next one): it sorts.
+--- row.group = true marks the first row of a group (an item with its materials under it): it gets a heading's strip
+--- (UI.md Tables 21), and the sort keeps it in place (a heading). row.picked = true: the gold band only (the row
+--- picked, the next one): it sorts.
 --- opts = { rowHeight = 22, header = true, plain = false }
 --- Unless `plain`, the list is drawn as a sunken table: dark panel, title band, every second row shaded.
 -- The fonts a table draws in, and measures in (Widgets.TextWidth): titles, cells, a total's texts (12 pt).
@@ -407,6 +408,68 @@ local function ownColour(text)
     return "|cffffffff" .. text .. "|r"
 end
 Widgets.OwnColour = ownColour
+
+-- Group headings (UI.md Tables 21, the user 2026-11-30, style "Dim headings"): a heading row is one dark strip,
+-- darker than any row under it and lighter than the totals; level 1 (Armor) with a gold rule under it, level 2
+-- (Uncommon) a dimmer rule, level 3 (a day under a month) no rule. Its first cell keeps its colour and its arrow, its
+-- numbers are grey, so only the rows under it read bright. Those rows: opaque light stripes. The totals as they were.
+local function rgb(hex) return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255,
+    tonumber(hex:sub(5, 6), 16) / 255 } end
+Widgets.HEAD_BG = { rgb("121014"), rgb("161418"), rgb("1b191c") }
+Widgets.HEAD_RULE = { rgb("8a7420"), rgb("5a4c18") }   -- (no rule at level 3)
+Widgets.CHILD_BG = { rgb("24221e"), rgb("2c2a26") }     -- the odd and the even rows under headings
+Widgets.HEAD_GREY = "|cff8f8f8f"
+--- Is `data` a group heading (not the totals, not a picked row)?
+function Widgets.IsHeading(data)
+    return data ~= nil and (data.group == true or data.head == true or data.dayHead == true) and not data.picked
+        and not data.pinned and data.rule == nil
+end
+--- A heading's level: 1 at the top, 2 under a heading, 3 under that (`depth` 2: a day under its month).
+function Widgets.HeadingLevel(data)
+    if (data.indent or 0) <= 0 and (data.depth or 0) <= 0 then return 1 end
+    return math.min(3, 1 + math.max(1, data.depth or 1))
+end
+--- The textures of the look on `row` (hidden until ShowHeading / ChildStripe): the strip, its rule, the light stripe.
+--- `row.stripe` (the faint white one of every second row), if any, gives way to the light stripe.
+function Widgets.HeadingStrip(row)
+    row.headStrip = row:CreateTexture(nil, "BACKGROUND", nil, 2)
+    row.headStrip:SetAllPoints()
+    row.headStrip:Hide()
+    row.headRule = row:CreateTexture(nil, "ARTWORK", nil, 1)
+    row.headRule:SetHeight(1)
+    row.headRule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 1, 0)
+    row.headRule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -1, 0)
+    row.headRule:Hide()
+    row.childBg = row:CreateTexture(nil, "BACKGROUND", nil, -1)
+    row.childBg:SetAllPoints()
+    row.childBg:Hide()
+end
+--- Shows the strip of `level` (1-3) on `row`, or hides it (nil).
+function Widgets.ShowHeading(row, level)
+    if not rawget(row, "headStrip") then return end
+    local bg, rule = Widgets.HEAD_BG[level or 1], Widgets.HEAD_RULE[level or 1]
+    if level then row.headStrip:SetColorTexture(bg[1], bg[2], bg[3], 1) end
+    if level and rule then row.headRule:SetColorTexture(rule[1], rule[2], rule[3], 1) end
+    row.headStrip:SetShown(level ~= nil)
+    row.headRule:SetShown(level ~= nil and rule ~= nil)
+end
+--- A row under headings (`light`): the light stripe of its place `r` (odd, even) instead of the faint white one.
+function Widgets.ChildStripe(row, light, r)
+    if not rawget(row, "childBg") then return end
+    if light then
+        local c = Widgets.CHILD_BG[r % 2 == 0 and 2 or 1]
+        row.childBg:SetColorTexture(c[1], c[2], c[3], 1)
+    end
+    row.childBg:SetShown(light and true or false)
+    local stripe = rawget(row, "stripe")
+    if stripe then stripe:SetShown(not light) end
+end
+--- A heading's number: its own colours taken out, grey.
+function Widgets.GreyText(text)
+    text = Widgets.CellText(text)
+    if text == "" then return text end
+    return Widgets.HEAD_GREY .. text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. "|r"
+end
 --- Rows that fit a height, columns that fit a width: a size may come back this much short (the client's rounding at a
 --- UI scale).
 Widgets.FIT_SLACK = 0.5
@@ -574,11 +637,13 @@ function Widgets.List(parent, opts)
                 local stripe = row:CreateTexture(nil, "BACKGROUND")
                 stripe:SetAllPoints()
                 stripe:SetColorTexture(1, 1, 1, 0.035)
+                row.stripe = stripe
             end
             row.groupBand = row:CreateTexture(nil, "BACKGROUND", nil, 1)
             row.groupBand:SetAllPoints()
             row.groupBand:SetColorTexture(1, 0.82, 0, 0.07)
             row.groupBand:Hide()
+            Widgets.HeadingStrip(row)   -- (a heading's strip; the light stripes under headings)
         end
         -- The rules of a total line, over the amount columns: one above, and a double one under the final total.
         row.rules = {}
@@ -825,6 +890,12 @@ function Widgets.List(parent, opts)
         for r = 1, math.min(self.count, Widgets.MEASURE_ROWS) do
             local data = self.getRow(r)
             if data and (data.open ~= nil or data.group or data.head) then hasHeads = true break end
+        end
+        -- A table with headings (the Log's days too) draws its other rows on the light stripes.
+        self.dimHeads = hasHeads
+        for r = 1, hasHeads and 0 or math.min(self.count, Widgets.MEASURE_ROWS) do
+            local data = self.getRow(r)
+            if data and data.dayHead then self.dimHeads = true break end
         end
         local function ownLead(data)
             return (data.open ~= nil and STEP or 0) + (data.itemID and ROW_H or 0)
@@ -1118,7 +1189,14 @@ function Widgets.List(parent, opts)
             local idx = (pinned and r == 1) and 1 or (r + self.offset)
             local data = r <= fit and idx <= self.count and ((rowsOf and rowsOf[idx]) or self.getRow(idx)) or nil
             row.data = data
-            if SKIN then row.groupBand:SetShown(data ~= nil and (data.group == true or data.picked == true)) end
+            local dim = SKIN and Widgets.IsHeading(data)
+            if SKIN then
+                row.groupBand:SetShown(data ~= nil and not dim and (data.group == true or data.picked == true))
+                Widgets.ShowHeading(row, dim and Widgets.HeadingLevel(data) or nil)
+                local light = data ~= nil and not dim and rawget(self, "dimHeads") == true and not data.pinned
+                    and data.rule == nil
+                Widgets.ChildStripe(row, light, r)
+            end
             if ACTION_W > 0 then
                 local a = data and data.action
                 row.action:SetShown(a ~= nil)
@@ -1200,7 +1278,7 @@ function Widgets.List(parent, opts)
                         fs:SetFontObject(fs.measureFont)
                         -- (After the font: setting a font object sets its own vertical justification. Centred.)
                         fs:SetJustifyV("MIDDLE")
-                        fs:SetText(ownColour(data.cells[i]))
+                        fs:SetText((dim and i > 1) and Widgets.GreyText(data.cells[i]) or ownColour(data.cells[i]))
                         fs:Show()
                     else
                         fs:Hide()
@@ -1625,6 +1703,23 @@ function Widgets.CardList(parent)
         card:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
         card:SetSize(width, height)
         card.band:SetHeight(titleH)
+        -- A heading card's band is a heading's strip (its level by its indent); a band card keeps its gold band.
+        if data.heading then
+            local lvl = (data.indent or 0) > 0 and 2 or 1
+            local bg, rule = Widgets.HEAD_BG[lvl], Widgets.HEAD_RULE[lvl]
+            card.band:SetColorTexture(bg[1], bg[2], bg[3], 1)
+            if not rawget(card, "bandRule") then
+                card.bandRule = card:CreateTexture(nil, "ARTWORK", nil, 1)
+                card.bandRule:SetHeight(1)
+                card.bandRule:SetPoint("TOPLEFT", card.band, "BOTTOMLEFT", 0, 1)
+                card.bandRule:SetPoint("TOPRIGHT", card.band, "BOTTOMRIGHT", 0, 1)
+            end
+            card.bandRule:SetColorTexture(rule[1], rule[2], rule[3], 1)
+            card.bandRule:Show()
+        else
+            card.band:SetColorTexture(1, 0.82, 0, 0.09)
+            if rawget(card, "bandRule") then card.bandRule:Hide() end
+        end
         card.click:SetHeight(titleH)
         -- A heading card has no facts: the whole title band is the click target.
         card.click:ClearAllPoints()
@@ -1648,7 +1743,7 @@ function Widgets.CardList(parent)
             card.summary:ClearAllPoints()
             card.summary:SetPoint("LEFT", card.title, "LEFT", titleWidth(data.title) + 12, 0)
             card.summary:SetWidth(factWidth(data.summary))
-            card.summary:SetText(data.summary)
+            card.summary:SetText(data.heading and Widgets.GreyText(data.summary) or data.summary)
             card.summary:Show()
         else
             card.summary:Hide()

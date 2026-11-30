@@ -112,6 +112,11 @@ local function newMethods()
             return c[1], c[2], c[3], c[4]
         end,
         GetDrawLayer = function(self) return rawget(self, "layer") end,
+        -- A texture's colour, corner points and turn, as set (the headings' look, UI.md Tables 21).
+        SetColorTexture = function(self, r, g, b, a) rawset(self, "color", { r, g, b, a or 1 }) end,
+        SetTexCoord = function(self, ...) rawset(self, "texCoord", { ... }) end,
+        SetRotation = function(self, rad) rawset(self, "rotation", rad) end,
+        GetRotation = function(self) return rawget(self, "rotation") or 0 end,
         GetScale = function() return 1 end,
         -- A slider, as the client's: the value stays in its range, and a change fires OnValueChanged.
         SetMinMaxValues = function(self, lo, hi) self.range = { lo, hi } end,
