@@ -157,6 +157,17 @@ Util.Clock12 = function() return ns.Clock12() end
 --- A shown time (`date` formats) on the clock the Times option picks. `t` defaults to now. A date or a time of day
 --- for the player: Util.FormatDate, ns.Clock (Util.FormatTime), Util.FormatDateTime.
 function ns.Date(fmt, t) return Util.Date(fmt, t or time(), ns.TimeOffset()) end
+--- "This session" in every time filter (the user, 2026-11-30: "since the client launched"): the time the game client
+--- started. GetSessionTime() is the seconds since the client opened (GetTime() is the computer's uptime, not the
+--- client's); a client without it: the start of the login session (Gold.Session), else now.
+function ns.SessionStart()
+    local up = GetSessionTime and tonumber((GetSessionTime()))
+    if up and up >= 0 then return time() - math.floor(up) end
+    local s = ns.Gold and ns.Gold.Session and ns.Gold.Session()
+    return s and s.start or time()
+end
+ns.SESSION_HELP = "this session (since the game client started)"
+
 --- "14:05" (or "2:05 PM" on a 12-hour game clock) of a time on that clock; `seconds`: "14:05:09".
 function ns.Clock(t, seconds) return Util.FormatTime(t or time(), seconds) end
 --- "server time" or "local time": the clock the shown times follow now.

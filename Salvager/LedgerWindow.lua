@@ -835,6 +835,7 @@ local function sessionOf(key)
 end
 --- The time a History Period value covers: from (nil: all), to (nil: now).
 function Window.HistorySpan(key, now)
+    if key == "session" then return ns.SessionStart(), nil end
     if PERIOD[key] then return (now or time()) - PERIOD[key], nil end
     local from, to = ns.Util.DaySpan(key)
     if from then return from, to end
@@ -885,7 +886,9 @@ function Window.CompSessionEntries(from, to)
     end)
 end
 --- A Period value is one the History and Competition know: all, a preset, a day or range, a session.
-local function knownPeriod(key) return key == "all" or PERIOD[key] or ns.Util.DaySpan(key) or sessionOf(key) end
+local function knownPeriod(key)
+    return key == "all" or key == "session" or PERIOD[key] or ns.Util.DaySpan(key) or sessionOf(key)
+end
 --- The Competition subtab's Period (the user, 2026-11-30), its own: "all" until one is picked.
 function Window.CompetitionPeriod()
     local x = ledgerSaved()
@@ -1930,7 +1933,8 @@ local function build(host)
             choice("Show", "kind", 170, { { "all", "All" }, { "sold", "Sold" }, { "lost", "Expired or cancelled" } },
                 "Every entry, only the sales, or only the auctions that expired or were cancelled (their deposit lost).")
             local PERIOD_HELP = "The entries of this time, by when they sold (or expired, or were cancelled): all "
-                .. "time, the last 24 hours, 7 or 30 days, or on the calendar a day, one session or a range of days."
+                .. "time, " .. ns.SESSION_HELP .. ", the last 24 hours, 7 or 30 days, or on the calendar a day, one "
+                .. "session or a range of days."
             local period = W.DatePicker(gbar, Window.PERIOD_W, { title = "Period", tooltip = PERIOD_HELP,
                 presets = { { "day", "Last 24 hours" }, { "week", "Last 7 days" }, { "month", "Last 30 days" } },
                 get = function() return Window.HistoryFilter().period end,
@@ -1968,8 +1972,8 @@ local function build(host)
             .. "sellers of that day under it, Last seen their latest time that day)."
         local cbar = W.Bar(f, "filters")
         -- The Period first (UI.md Controls 6), the shared date picker (SDD 154), then Group by.
-        local PERIOD_HELP = "The undercuts of this time, by when they were seen: all time, the last 24 hours, 7 or "
-            .. "30 days, or on the calendar a day, one session or a range of days."
+        local PERIOD_HELP = "The undercuts of this time, by when they were seen: all time, " .. ns.SESSION_HELP
+            .. ", the last 24 hours, 7 or 30 days, or on the calendar a day, one session or a range of days."
         local period = W.DatePicker(cbar, Window.PERIOD_W, { title = "Period", tooltip = PERIOD_HELP,
             presets = { { "day", "Last 24 hours" }, { "week", "Last 7 days" }, { "month", "Last 30 days" } },
             get = function() return Window.CompetitionPeriod() end,

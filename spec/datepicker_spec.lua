@@ -418,4 +418,40 @@ describe("The time filters in the windows", function()
             if p.title == "Time" then assert.are.equal("All time", tostring(p.text)) end
         end
     end)
+    it("This session in every picker, since the game client started (GetSessionTime), in every span", function()
+        ns.db.windows.market = { range = "all" }
+        ns.Reports.Show()
+        ns.LedgerWindow.ShowView("sales")
+        ns.db.windows.ledger.salesTab = "history"
+        ns.LedgerWindow.Refresh()
+        ns.Market.Toggle()
+        local launched = env.launch
+        assert.are.equal(launched, ns.SessionStart())
+        local n = 0
+        for _, p in ipairs(pickers()) do
+            n = n + 1
+            assert.are.equal("This session", tostring(p.checks[2].label.text), tostring(p.title))
+            for i = 3, #p.checks do assert.are_not.equal("This session", tostring(p.checks[i].label.text)) end
+        end
+        assert.are.equal(3, n)
+        -- The Competition subtab's Period too.
+        ns.db.windows.ledger.salesTab = "competition"
+        ns.LedgerWindow.Refresh()
+        assert.are.equal("This session", tostring(ns.LedgerWindow.bars.compPeriod.checks[2].label.text))
+        -- Each window's span of "session": from the client's start to now.
+        assert.are.same({ launched }, { ns.LedgerWindow.HistorySpan("session") })
+        ns.Market.range = "session"
+        assert.are.same({ launched }, { ns.Market.Span() })
+        ns.Reports.range = "session"
+        assert.are.same({ launched, "This session" }, { ns.Reports.From() })
+        ns.LedgerWindow.SetCompetitionPeriod("session")
+        assert.are.equal("session", ns.LedgerWindow.CompetitionPeriod())
+        ns.LedgerWindow.SetCompetitionPeriod("all")
+        -- A client without GetSessionTime: the login session's start.
+        local orig = _G.GetSessionTime
+        _G.GetSessionTime = nil
+        local s = ns.Gold.Session()
+        assert.are.equal(s and s.start or time(), ns.SessionStart())
+        _G.GetSessionTime = orig
+    end)
 end)

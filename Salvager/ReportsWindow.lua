@@ -100,14 +100,14 @@ function Reports.SessionName(s)
 end
 
 --- The sessions of this character that started from `from` to `to`, oldest first, as the Period's calendar shows
---- them (SDD 154): { key ("s:<start>"; the one on now: "session"), t, text ("18:49, 1 h 10 min"), note (its Total) }.
+--- them (SDD 154): { key ("s:<start>", the one on now too), t, text ("18:49, 1 h 10 min"), note (its Total) }.
 function Reports.SessionEntries(from, to)
     local out = {}
     for _, s in ipairs(ns.Statement.Sessions(sessions(), ns.Gold.Char(true))) do
         if s.start >= from and s.start <= to then
             local total = ns.Gold.SessionSums(s).total
             local c = math.floor((total or 0) + 0.5)
-            table.insert(out, 1, { key = s.stop and ("s:" .. s.start) or "session", t = s.start,
+            table.insert(out, 1, { key = "s:" .. s.start, t = s.start,
                 text = ns.Clock(s.start) .. ", " .. Reports.Length((s.stop or time()) - s.start) .. (s.stop and "" or " (now)"),
                 note = (c > 0 and (GREEN .. "+") or c < 0 and RED or "") .. ns.MoneyColumn(c) .. (c ~= 0 and "|r" or "") })
         end
@@ -117,19 +117,13 @@ end
 
 --- The start of the session a Period value picks (this session, "s:<start>"), or nil.
 function Reports.SessionTime(key)
-    if key == "session" then
-        local s = ns.Gold.Session()
-        return s and s.start or nil
-    end
+    if key == "session" then return ns.SessionStart() end
     return tonumber(tostring(key):match("^s:(%d+)$"))
 end
 
 --- The time picked: its start (nil = all), its name, and its end (nil = now).
 function Reports.From()
-    if Reports.range == "session" then
-        local s = ns.Gold.Session()
-        return s and s.start or time(), "This session", nil
-    end
+    if Reports.range == "session" then return ns.SessionStart(), "This session", nil end
     local s = picked()
     if s then return s.start, "Session " .. Reports.SessionName(s), s.stop end
     -- A day or a range of days (SDD 154): from its first 00:00 to its last second (now, while that is to come).
@@ -424,7 +418,7 @@ function Reports.SessionRows()
             tip = { name, "Trading profit: " .. real(sum.trading), "Total: " .. real(sum.total),
                 "Click: show its statement." },
             onClick = function()
-                Reports.range = open and "session" or ("s:" .. s.start)
+                Reports.range = "s:" .. s.start
                 Reports.goldTab = "statement"
                 Reports.Save()
                 Reports.Refresh()
@@ -1412,8 +1406,8 @@ local function build(host)
     local presets = Reports.PeriodOptions()
     table.remove(presets, 1)   -- (All time: the picker's first row)
     rangeDrop = W.DatePicker(filterRow, Reports.PERIOD_W, { title = "Period", presets = presets, noun = "sessions",
-        tooltip = "The period every report covers: all time, this session (from login to logout; a /reload keeps "
-            .. "it), the last 24 hours, 7 or 30 days, or on the calendar a day, one past session or a range of days.",
+        tooltip = "The period every report covers: all time, " .. ns.SESSION_HELP .. ", the last 24 hours, 7 or 30 "
+            .. "days, or on the calendar a day, one past session or a range of days.",
         get = function() return Reports.range end,
         set = on(function(key)
             Reports.range = key

@@ -2992,7 +2992,7 @@ describe("Sessions and the statement in a simulated client", function()
         -- No title rows (the user, 2026-11-29): for whom and which time is on the first heading's hover.
         assert.are.equal("|cffffd100Trading profit|r", rows[1].cells[1])
         local span = rows[1].tip[#rows[1].tip]
-        assert.is_truthy(span:find("^Tester%-Realm, This session: %d%d%d%d%-%d%d%-%d%d %d%d:%d%d to now %(%d+ min%)"), span)
+        assert.is_truthy(span:find("^Tester%-Realm, This session: %d%d%d%d%-%d%d%-%d%d %d%d:%d%d to now %([%d h]+min%)"), span)
         assert.is_nil(labels(rows):find("Gold statement", 1, true))
         -- A statement: the amount column as wide as its widest text (the stand-in measures 6 px a character) and
         -- flush with the table's right edge; the label column takes the rest.
@@ -3089,7 +3089,9 @@ describe("Sessions and the statement in a simulated client", function()
         assert.are.same({ "all", "session", "24h", "7d", "30d" }, keys)
         assert.are.same({ "all", "All time" }, ns.Reports.PeriodOptions()[1])
         local entries = ns.Reports.SessionEntries(0, 2 ^ 31)
-        assert.are.same({ "s:1700000000", "session" }, { entries[1].key, entries[2].key })
+        -- (The open session has its "s:<start>" key too: "session" is This session, since the client started.)
+        assert.are.equal("s:1700000000", entries[1].key)
+        assert.is_truthy(entries[2].key:match("^s:%d+$"), entries[2].key)
         assert.are.equal(ns.Util.FormatDate(1700000000), ns.Util.FormatDate(entries[1].t))
         -- All time: the statement of every record (no list of sessions in it); the Sessions subtab: the totals
         -- first, then one row per session, newest first, with its trading profit and Total; a click shows its

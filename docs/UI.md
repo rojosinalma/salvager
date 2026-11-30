@@ -86,8 +86,9 @@ reply must say so.
     rest is its help on hover (Words 4). A number is a slider (`Widgets.Slider`: its value in words next to it; the
     right end "Unlimited" or "Never" where none is a choice, the left end "Off"), or a one-choice dropdown; a number
     box only for an exact value (item levels, required levels, copper). No line about what the addon is.
-17. A time filter (Reports' Period, the Ledger History's Period, the Charts' Time) is the date picker
-    (`Widgets.DatePicker`, SDD 154): All time first, then the presets, then a calendar of the month whose days show
+17. A time filter (Reports' Period, the Ledger History's and Competition's Period, the Charts' Time) is the date
+    picker (`Widgets.DatePicker`, SDD 154): All time first, then This session (since the game client started,
+    `ns.SessionStart`, SDD 161; in every picker), then the presets, then a calendar of the month whose days show
     their number of entries (sessions, scans) in gold. One entry: a click picks the whole day; more: their list opens
     at the right ("Whole day" first). "Range (from - to)": two clicks. A picked day, scan or range is only that time.
     The calendar's month heading and weekday initials are the one exception to Data 3's "no month name, no weekday".
