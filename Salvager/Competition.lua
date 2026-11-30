@@ -315,14 +315,17 @@ function Competition.Competitors(state, from, to, id)
     return list, total
 end
 
---- The same events grouped per material, the most undercut first; each with its competitors (most seen first).
-function Competition.Materials(state, from, to, id)
+--- The events grouped by `keyOf(e)` (the Reports' materials; the Ledger's Competition by material or by date): a list
+--- of groups in the order first met, each with its competitors (`byName`, each a group of its own). A key of nil
+--- leaves the event out.
+function Competition.GroupBy(state, keyOf, from, to, id)
     Competition.Init(state)
     local by, list = {}, {}
     for _, e in ipairs(state.events) do
-        if inTime(e.t, from, to) and (not id or e.id == id) then
-            local g = by[e.id]
-            if not g then g = newGroup(e.id) by[e.id] = g list[#list + 1] = g end
+        local key = inTime(e.t, from, to) and (not id or e.id == id) and keyOf(e) or nil
+        if key ~= nil then
+            local g = by[key]
+            if not g then g = newGroup(key) by[key] = g list[#list + 1] = g end
             add(g, e)
             g.byName = g.byName or {}
             local m = g.byName[e.o] or newGroup(e.o)
@@ -334,6 +337,12 @@ function Competition.Materials(state, from, to, id)
         finish(g)
         for _, m in pairs(g.byName) do finish(m) end
     end
+    return list
+end
+
+--- The same events grouped per material, the most undercut first; each with its competitors (most seen first).
+function Competition.Materials(state, from, to, id)
+    local list = Competition.GroupBy(state, function(e) return e.id end, from, to, id)
     table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.key < b.key end)
     return list
 end

@@ -196,7 +196,7 @@ describe("Collapse all / Expand all above every table with headings (SDD 149)", 
                 function() return LW.SoldRows(true) end, function() return LW.list end, true },
             { "Ledger, History by date", ledger("sales", "history", nil, "date"), function() return LW.bars.historyAll end,
                 function() return LW.SoldRows(true) end, function() return LW.list end, true },
-            { "Ledger, Competition", ledger("sales", "competition", nil), function() return LW.bars.groupAll end,
+            { "Ledger, Competition", ledger("sales", "competition", nil), function() return LW.bars.compAll end,
                 function() return LW.CompetitionRows() end, function() return LW.list end, true },
             { "Reports, Gold statement", reports("gold", "statement"), function() return R.bars.groupAll end,
                 function() return R.StatementRows() end, function() return R.list end, true },
@@ -342,6 +342,19 @@ describe("Collapse all / Expand all above every table with headings (SDD 149)", 
 
     -- (The monkey, seed 101 of the merge of 0.4.19-0.4.21: the Show list opened while the Ledger was wide, a search
     -- made the window narrower, the list stood out past its right edge: "cut text: Disenchanted".)
+    it("makes room for the Charts' filters before its Collapse all when Bands follows Profit (monkey seed 505)", function()
+        -- Profit has no search: its Time filter sits at the row's left. Bands has one: the table's room for the
+        -- filters before its button is measured with the Time filter back in its place, the same on the first draw.
+        if not _G.SalvagerMarketFrame:IsShown() then ns.Market.Toggle() end
+        ns.Market.ShowView("profit")
+        ns.Market.ShowView("value")   -- (one draw, as a click on the tab)
+        local list = ns.Market.list
+        assert.is_true(list.marketAll:IsShown())
+        local first = list.controlsWidth
+        ns.Market.Refresh()
+        assert.are.equal(list.controlsWidth, first)
+    end)
+
     it("keeps the Ledger's open Show list inside the window when the window gets narrower", function()
         ledger("purchases", nil, nil)()
         local f, LW = _G.SalvagerLedgerFrame, ns.LedgerWindow

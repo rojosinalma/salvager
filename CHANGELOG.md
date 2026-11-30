@@ -1,5 +1,15 @@
 # Changelog
 
+## Salvager 0.4.37
+
+A /reload is enough for this update.
+
+- Ledger, Sales, Competition: new Group by: Competitor (as before), Material or Date (year, month, day; the sellers of each day under it), each heading with its group's numbers.
+- Charts: on Bands after Profit, Expand all no longer covers the Search and Time filters.
+- Ledger, Sales, Competition: a Period filter (the same date picker as History and Reports); the rows, headings and totals follow it.
+- Every date picker (Reports, Ledger History and Competition, Charts) has This session: since the game client started. Reports' This session used to start at login.
+- An open "?" help box fits its window again when the window gets narrower (columns hidden); it no longer stands past the window's edge.
+
 ## Salvager 0.4.36
 
 A /reload is enough for this update.
