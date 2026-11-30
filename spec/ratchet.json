@@ -1380,7 +1380,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 726
+      "width": 824
     },
     "disenchant/-/smallest": {
       "cut": 0,
@@ -1404,13 +1404,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 787
+      "width": 848
     },
     "ledger/Purchases/All purchases/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 787
+      "width": 848
     },
     "ledger/Purchases/Mail/default": {
       "cut": 0,
@@ -1428,37 +1428,37 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1221
+      "width": 1385
     },
     "ledger/Purchases/Pending/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1221
+      "width": 1385
     },
     "ledger/Purchases/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 787
+      "width": 848
     },
     "ledger/Purchases/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1221
+      "width": 1385
     },
     "ledger/Sales/Auctions/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 812
+      "width": 912
     },
     "ledger/Sales/Auctions/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 812
+      "width": 912
     },
     "ledger/Sales/Competition/default": {
       "cut": 0,
@@ -1488,7 +1488,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 812
+      "width": 912
     },
     "ledger/Sales/smallest": {
       "cut": 0,
@@ -1500,13 +1500,13 @@
       "cut": 0,
       "gap": 15,
       "overlap": 0,
-      "width": 696
+      "width": 700
     },
     "limits/-/smallest": {
       "cut": 0,
       "gap": 15,
       "overlap": 0,
-      "width": 696
+      "width": 700
     },
     "main/Arcane Salvager/default": {
       "cut": 0,
@@ -1524,25 +1524,25 @@
       "cut": 0,
       "gap": 15,
       "overlap": 0,
-      "width": 696
+      "width": 700
     },
     "main/Limits/smallest": {
       "cut": 0,
       "gap": 15,
       "overlap": 0,
-      "width": 696
+      "width": 700
     },
     "main/Materials/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 989
+      "width": 1086
     },
     "main/Materials/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 989
+      "width": 1086
     },
     "main/Scan/default": {
       "cut": 0,
@@ -1570,51 +1570,51 @@
     },
     "market/Materials/default": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
       "width": 900
     },
     "market/Materials/smallest": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
-      "width": 826
+      "width": 853
     },
     "market/Profit/default": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
       "width": 900
     },
     "market/Profit/smallest": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
-      "width": 726
+      "width": 754
     },
     "market/Time of day/default": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
       "width": 900
     },
     "market/Time of day/smallest": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
-      "width": 826
+      "width": 853
     },
     "materials/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 991
+      "width": 1088
     },
     "materials/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 991
+      "width": 1088
     },
     "odds/-/default": {
       "cut": 0,
@@ -1630,39 +1630,39 @@
     },
     "pop.charts.hour/-/default": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
       "width": 900
     },
     "pop.charts.hour/-/smallest": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
-      "width": 826
+      "width": 853
     },
     "pop.charts.material/-/default": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
       "width": 900
     },
     "pop.charts.material/-/smallest": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
-      "width": 826
+      "width": 853
     },
     "pop.charts.profit/-/default": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
       "width": 900
     },
     "pop.charts.profit/-/smallest": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
-      "width": 726
+      "width": 754
     },
     "pop.charts.value/-/default": {
       "cut": 0,
@@ -1680,13 +1680,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 787
+      "width": 848
     },
     "pop.ledger.purchases/-/All purchases/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 787
+      "width": 848
     },
     "pop.ledger.purchases/-/Mail/default": {
       "cut": 0,
@@ -1704,37 +1704,37 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1221
+      "width": 1385
     },
     "pop.ledger.purchases/-/Pending/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1221
+      "width": 1385
     },
     "pop.ledger.purchases/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1221
+      "width": 1385
     },
     "pop.ledger.purchases/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1221
+      "width": 1385
     },
     "pop.ledger.sales/-/Auctions/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 812
+      "width": 912
     },
     "pop.ledger.sales/-/Auctions/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 812
+      "width": 912
     },
     "pop.ledger.sales/-/Competition/default": {
       "cut": 0,
@@ -1788,49 +1788,49 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1469
+      "width": 1769
     },
     "pop.reports.accuracy/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1469
+      "width": 1769
     },
     "pop.reports.gear/-/Bands/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 736
+      "width": 897
     },
     "pop.reports.gear/-/Bands/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 736
+      "width": 897
     },
     "pop.reports.gear/-/History/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 631
+      "width": 696
     },
     "pop.reports.gear/-/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 631
+      "width": 696
     },
     "pop.reports.gear/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 631
+      "width": 696
     },
     "pop.reports.gear/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 631
+      "width": 696
     },
     "pop.reports.gold/-/All/default": {
       "cut": 0,
@@ -1860,13 +1860,13 @@
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 540
+      "width": 567
     },
     "pop.reports.gold/-/Statement/smallest": {
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 540
+      "width": 567
     },
     "pop.reports.gold/-/default": {
       "cut": 0,
@@ -1896,13 +1896,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 735
+      "width": 867
     },
     "pop.reports.materials/-/Materials/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 735
+      "width": 867
     },
     "pop.reports.materials/-/default": {
       "cut": 0,
@@ -1920,13 +1920,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1469
+      "width": 1769
     },
     "reports/Accuracy/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1469
+      "width": 1769
     },
     "reports/Disenchant Odds/default": {
       "cut": 0,
@@ -1968,19 +1968,19 @@
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 540
+      "width": 567
     },
     "reports/Gold/Statement/smallest": {
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 540
+      "width": 567
     },
     "reports/Gold/default": {
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 540
+      "width": 567
     },
     "reports/Gold/smallest": {
       "cut": 0,
@@ -1992,37 +1992,37 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 736
+      "width": 897
     },
     "reports/Purchases/Bands/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 736
+      "width": 897
     },
     "reports/Purchases/History/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 631
+      "width": 696
     },
     "reports/Purchases/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 631
+      "width": 696
     },
     "reports/Purchases/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 736
+      "width": 897
     },
     "reports/Purchases/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 631
+      "width": 696
     },
     "reports/Sales/Competition/default": {
       "cut": 0,
@@ -2040,19 +2040,19 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 735
+      "width": 867
     },
     "reports/Sales/Materials/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 735
+      "width": 867
     },
     "reports/Sales/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 735
+      "width": 867
     },
     "reports/Sales/smallest": {
       "cut": 0,
@@ -2074,15 +2074,15 @@
     },
     "tracker/-/default": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
-      "width": 432
+      "width": 466
     },
     "tracker/-/smallest": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
-      "width": 432
+      "width": 466
     }
   },
   "perf": {
@@ -2150,7 +2150,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 841
+      "specs": 846
     }
   }
 }
