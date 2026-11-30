@@ -778,7 +778,9 @@ function Widgets.List(parent, opts)
         local need, textNeed, lines = nil, nil, 1
         -- One left edge for the first column (the user, 2026-11-30): its title, its top-level rows and its totals start
         -- at one x, after the icon and the open/close arrow of the top-level rows (`lead`); a row under a heading is one
-        -- step (STEP) right of it, never deeper; a table without headings has no indent at all.
+        -- step (STEP) right of it, never deeper; a table without headings has no indent at all. One exception: a row
+        -- with `depth` (the date groups, the user 2026-11-30) is that many steps right of it, each level one step
+        -- right of its parent heading's text.
         local STEP = TOGGLE + 4
         local hasHeads, lead = false, 0
         for r = 1, math.min(self.count, Widgets.MEASURE_ROWS) do
@@ -794,7 +796,7 @@ function Widgets.List(parent, opts)
         end
         if HEAD_H > 0 and rawget(self, "titleOpen") ~= nil then lead = math.max(lead, STEP) end
         local function textX(data)
-            local depth = (hasHeads and (data.indent or 0) > 0) and STEP or 0
+            local depth = (hasHeads and (data.indent or 0) > 0) and STEP * (data.depth or 1) or 0
             return math.max(lead + depth, ownLead(data))
         end
         self.textX, self.titleLead = textX, lead

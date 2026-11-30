@@ -212,10 +212,14 @@ describe("The Reports' gold changes by year, month and day", function()
         local heads = {}
         for _, r in ipairs(rows) do if r.group then heads[#heads + 1] = plain(r.cells[1]) .. " " .. plain(r.cells[3]) end end
         local function m(x) return plain((x > 0 and "+" or "") .. ns.MoneyColumn(x)) end
-        assert.are.same({ "2026 " .. m(200), "2026-11 " .. m(200), "2026-11-29 " .. m(400), "2026-11-28 " .. m(-200),
-            "2025 " .. m(500), "2025-12 " .. m(500), "2025-12-31 " .. m(500) }, heads)
+        -- Each heading only its own part of the date (the user, 2026-11-30), its hover the full date.
+        assert.are.same({ "2026 " .. m(200), "Nov " .. m(200), "29 " .. m(400), "28 " .. m(-200),
+            "2025 " .. m(500), "Dec " .. m(500), "31 " .. m(500) }, heads)
+        assert.are.same({ "2026", "2026-11", "2026-11-29" }, { rows[1].tip[1], rows[2].tip[1], rows[3].tip[1] })
         assert.are.equal(11, #rows)                                       -- 7 headings, 4 changes
         assert.are.equal(3 * 22, rows[4].indent)                          -- a change under its day
+        -- Each level one step right of its parent: year, month, day, its changes.
+        assert.are.same({ 0, 1, 2, 3 }, { rows[1].depth or 0, rows[2].depth, rows[3].depth, rows[4].depth })
         assert.are.equal(ns.Clock(at(2026, 11, 29, 11)), rows[4].cells[2])   -- newest first, its time of day
         -- The month closes: its days go, its sum stays.
         rows[2].onClick()

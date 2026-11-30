@@ -228,6 +228,15 @@ describe("Dates are YYYY-MM-DD, from one formatter (Util.FormatDate)", function(
         end
         assert.are.same({}, stray)
     end)
+    it("labels a date heading with its own part of the date only (the user, 2026-11-30)", function()
+        local Util = helper.load().Util
+        assert.are.equal("2026", Util.DateHeading("2026-11-30", 1))
+        assert.are.equal("Nov", Util.DateHeading("2026-11", 2))
+        assert.are.equal("Jan", Util.DateHeading("2027-01-05", 2))
+        assert.are.equal("30", Util.DateHeading("2026-11-30", 3))
+        assert.are.equal("5", Util.DateHeading("2026-11-05", 3))
+        assert.are.equal("Total", Util.DateHeading("Total", 1))
+    end)
 end)
 
 describe("Every shown time goes through ns.Date", function()

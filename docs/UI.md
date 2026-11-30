@@ -249,6 +249,9 @@ reply must say so.
     row start at one x, after the icon and the open/close arrow of the top-level rows; a row under a heading (and a
     heading under a heading) is one step (22 px) right of it, never deeper; a table without headings has no indent.
     One place decides it: `Widgets.List` (`list.textX`, `list.titleLead`), the cards and the main window alike.
+    One exception (the user, 2026-11-30): in a table grouped by date each level is one step right of its parent
+    heading's text (year, month, day, the rows of the day; `row.depth`), and a heading shows only its own part of the
+    date: "2026", "Nov", "30" (`Util.DateHeading`); its hover keeps the full date (YYYY-MM-DD).
 
 ## Statements
 

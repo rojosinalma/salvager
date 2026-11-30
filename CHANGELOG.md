@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.34
+
+A /reload is enough for this update.
+
+- Tables grouped by date (Ledger Sold and History, Reports Gold All): a heading shows only its own part of the date (2026, Nov, 30; the full date on hover), and each level sits one step right of the one above it.
+
 ## Salvager 0.4.33
 
 A /reload is enough for this update.

@@ -1064,26 +1064,33 @@ function Window.SoldRows(history)
         tip = { "Total", history and "Every sale whose money you collected, and the deposits of the auctions that "
             .. "expired or were cancelled." or "Every sale whose money is on its way or in your mail, and the ones you "
             .. "collected in the last 12 hours." } }
-    local LABEL = { 4, 7, 10 } -- the year, the month, the day of "YYYY-MM-DD"
+    local PART = { 4, 7, 10 } -- the year, the month, the day of "YYYY-MM-DD"
     -- History by date: the years and months open, the days closed (the totals of each day); the Sold table: all open.
     -- By item: History's materials closed, the Sold table's open.
+    -- By date each level is one step right of its parent (`depth`, the user 2026-11-30); its label only its own
+    -- part of the date ("2026", "Nov", "30"), its hover the full one.
     local function emit(g, indent)
-        local label, sold
+        local label, sold, tip
         if byDate then
-            label = GOLD .. ns.Util.FormatDate(g.sum.last):sub(1, LABEL[g.level]) .. "|r"
-            sold = ""
+            local part = ns.Util.FormatDate(g.sum.last):sub(1, PART[g.level])
+            label = GOLD .. ns.Util.DateHeading(part, g.level) .. "|r"
+            sold, tip = "", { part, salesN(g.sum.n) .. "." }
         else
             label = GOLD .. (ns.MaterialName(g.id) or tostring(g.id)) .. "|r"
             sold = stamp(g.sum.last)
         end
         local head = { group = true, item = not byDate or nil, itemID = (not byDate) and g.id or nil, indent = indent,
-            sort = { [2] = g.sum.last },
+            sort = { [2] = g.sum.last }, depth = byDate and g.level > 1 and g.level - 1 or nil, tip = tip,
             cells = sumCells(label .. GREY .. "  " .. salesN(g.sum.n) .. "|r", sold, g.sum) }
         rows[#rows + 1] = head
         local closedFirst = history and (not byDate or g.level == 3)
         if ns.HeadingToggle(head, state, g.key, refresh, closedFirst) then
             for _, kid in ipairs(g.kids) do emit(kid, indent + INDENT) end
-            for _, s in ipairs(g.sales) do rows[#rows + 1] = saleRow(s, indent + INDENT) end
+            for _, s in ipairs(g.sales) do
+                local r = saleRow(s, indent + INDENT)
+                r.depth = byDate and g.level or nil
+                rows[#rows + 1] = r
+            end
         end
     end
     for _, g in ipairs(order) do emit(g, 0) end
