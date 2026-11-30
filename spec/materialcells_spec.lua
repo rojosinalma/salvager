@@ -137,4 +137,26 @@ describe("Materials cells (SDD 139c)", function()
         for i, x in ipairs(c) do cols[i] = colourOf(x) end
         for i = 2, #c do assert.are_not.equal("own", cols[i], "cell " .. i) end
     end)
+
+    -- The user's Nexus Crystal of 2026-12-01: one Ironfeather Leggings, 63g 99s 67c paid, its crystal worth 59g 79s 85c
+    -- after the cut at the disenchant. The source's -4g 19s 82c was titled "Gear profit" next to an Expected profit
+    -- each of -77s 94c (the price now) and a sale's -6g 06s 68c; and the header said "1 units".
+    it("names the source's profit EMP and counts one unit as 1 unit", function()
+        local NEXUS = D.SHARD.nexus
+        ns.db.ledger.disenchants = { { itemID = 252486, quality = 4, classID = 4, band = 999, ilvl = 61, cost = 639967,
+            costKnown = true, value = 597985, got = { [NEXUS] = 1 }, vals = { [NEXUS] = 597985 }, t = env.clock - 3600 } }
+        for _, first in ipairs({ "Gear", "Band" }) do
+            local cols = ns.Breakdown.Columns(first)
+            local last = cols[#cols]
+            assert.are.equal("Expected materials profit (EMP)", last[1])
+            assert.is_truthy(last.help[2]:find("EMV - PP", 1, true))
+        end
+        local rows = ns.Breakdown.Rows(ns.Ledger.Breakdown(ns.db.ledger, NEXUS).items, NEXUS, function() return "x" end)
+        assert.are.equal(plain(ns.Money(597985 - 639967)), plain(rows[1].cells[8]))
+        local line1 = plain((ns.Breakdown.Summary(NEXUS)))
+        assert.is_truthy(line1:find("From your disenchants 1 unit ", 1, true), line1)
+        assert.is_truthy(line1:find("over 1 unit with", 1, true), line1)
+        assert.is_nil(line1:find("1 units", 1, true), line1)
+        ns.db.ledger.disenchants = {}
+    end)
 end)

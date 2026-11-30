@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.48
+
+A /reload is enough for this update.
+
+- Breakdown: the gear's and band's profit is called Expected materials profit (EMP), the materials at the prices of the disenchant minus what you paid (it was "Gear profit" / "Band profit"), and one unit reads "1 unit".
+
 ## Salvager 0.4.47
 
 A /reload is enough for this update.

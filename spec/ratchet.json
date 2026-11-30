@@ -28,7 +28,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 466
+      "width": 485
     },
     "breakdown/-/smallest": {
       "cut": 0,
@@ -1454,7 +1454,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 550
+      "width": 540
     },
     "disenchant/-/default": {
       "cut": 0,
@@ -2216,7 +2216,7 @@
   "perf": {
     "disenchant": 26.319,
     "judge per listing (us)": 0.166,
-    "ledger/Purchases": 71.180,
+    "ledger/Purchases": 45.693,
     "ledger/Purchases/All purchases": 51.089,
     "ledger/Purchases/Mail": 19.609,
     "ledger/Purchases/Pending": 32.160,
@@ -2281,7 +2281,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 885
+      "specs": 886
     }
   }
 }

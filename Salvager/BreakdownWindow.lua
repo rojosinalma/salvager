@@ -31,14 +31,18 @@ local SHARED = {
 local function columns(first)
     local cols = { { first, 190 } }
     for _, c in ipairs(SHARED) do cols[#cols + 1] = c end
-    -- The source's profit with everything it gave: "Gear profit" / "Band profit" (UI.md Words 3: what it holds).
-    local title = first .. " profit"
-    cols[#cols + 1] = { title, 90, help = help(title, "This " .. first:lower() .. " with everything it gave, "
-        .. "not only this material: the value of all its materials at the time of each disenchant, after the cut, "
-        .. "minus what you paid.\n\n+ green: it paid. - red: it has not paid so far.\n\nOnly disenchants with a "
-        .. "recorded purchase count: hover the row for how many.") }
+    -- The source's profit with everything it gave, at the prices of each disenchant: EMP (UI.md Words 2; until 0.4.47
+    -- "Gear profit" / "Band profit", which read as the real result).
+    local title = "Expected materials profit (EMP)"
+    cols[#cols + 1] = { title, 90, help = help(title, "EMV - PP of this " .. first:lower()
+        .. " with everything it gave, not only this material: the value of all its materials at the prices of the "
+        .. "moment of each disenchant, after the cut, minus what you paid. Expected: not what they sold for.\n\n"
+        .. "It differs from Expected profit each, which values this material at the price now.\n\n+ green: it pays "
+        .. "at those prices. - red: it does not.\n\nOnly disenchants with a recorded purchase count: hover the row "
+        .. "for how many.") }
     return cols
 end
+Breakdown.Columns = columns   -- (the specs read them)
 
 local f, parts, summary, icon, name = nil, {}, {}, nil, nil
 local scan = {}   -- the last scan's title, table and split bar; the footer's buttons
@@ -106,10 +110,11 @@ end
 function Breakdown.Summary(matID)
     local l = ns.db.ledger
     local b = Ledger.Breakdown(l, matID)
-    local line1 = string.format("%sFrom your disenchants|r %d units", GOLD, b.units)
+    local function units(n) return n .. (n == 1 and " unit" or " units") end
+    local line1 = string.format("%sFrom your disenchants|r %s", GOLD, units(b.units))
     if b.knownUnits > 0 then
-        line1 = line1 .. string.format("    %sCost|r %s each on average (over %d units with a recorded purchase)", GOLD,
-            ns.Money(b.cost / b.knownUnits), b.knownUnits)
+        line1 = line1 .. string.format("    %sCost|r %s each on average (over %s with a recorded purchase)", GOLD,
+            ns.Money(b.cost / b.knownUnits), units(b.knownUnits))
     end
     local price = ns.PriceOf(matID)
     local sold, net = 0, 0
