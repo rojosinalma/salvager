@@ -307,6 +307,48 @@ local function daysFromCivil(year, month, day)
 end
 Util.DaysFromCivil = daysFromCivil
 
+-- 00:00 of a calendar day on the Times option's clock (a month past 12 or a day past the month's end roll over).
+local function dayStartOf(year, month, day)
+    if month > 12 then year, month = year + 1, month - 12 end
+    local goal = daysFromCivil(year, month, day) * 86400
+    local t = goal
+    for _ = 1, 3 do   -- (the clock's offset at t; again near a daylight saving change)
+        local c = Util.Date("*t", t, Util.ClockOffset())
+        local shown = daysFromCivil(c.year, c.month, c.day) * 86400 + c.hour * 3600 + c.min * 60 + c.sec
+        if shown == goal then break end
+        t = t + (goal - shown)
+    end
+    return t
+end
+
+local function ymd(day)
+    local y, m, d = tostring(day or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
+    if not y then return nil end
+    return tonumber(y), tonumber(m), tonumber(d)
+end
+
+--- 00:00 of a day "YYYY-MM-DD" on the Times option's clock; nil for any other text. `months` (optional) moves it
+--- that many months on (1: the first of the next month, with day 1).
+function Util.DayStart(day, months)
+    local y, m, d = ymd(day)
+    if not y then return nil end
+    if months then m, d = m + months, 1 end
+    return dayStartOf(y, m, d)
+end
+
+--- The time a picked day or range covers (SDD 154): "day:2026-11-26" or "range:2026-11-18:2026-11-26".
+--- @return number|nil from (00:00 of the first day), number to (the last second of the last day), string text
+---   ("2026-11-26", "2026-11-18 to 2026-11-26"); nil for any other key.
+function Util.DaySpan(key)
+    key = tostring(key or "")
+    local a, b = key:match("^range:(%d%d%d%d%-%d%d%-%d%d):(%d%d%d%d%-%d%d%-%d%d)$")
+    if not a then a = key:match("^day:(%d%d%d%d%-%d%d%-%d%d)$") b = a end
+    if not a then return nil end
+    if b < a then a, b = b, a end
+    local by, bm, bd = ymd(b)
+    return Util.DayStart(a), dayStartOf(by, bm, bd + 1) - 1, a == b and a or (a .. " to " .. b)
+end
+
 Util.OFFSET_STEP = 900          -- s: a time zone is a whole number of quarter hours
 Util.OFFSET_MAX = 14 * 3600     -- s: no time zone is further from UTC
 

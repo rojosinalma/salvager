@@ -19,8 +19,9 @@ local RANGES = {
     { "30m", "30 minutes", 30 * MIN }, { "1h", "1 hour", HOUR }, { "6h", "6 hours", 6 * HOUR },
     { "12h", "12 hours", 12 * HOUR }, { "24h", "24 hours", DAY }, { "3d", "3 days", 3 * DAY }, { "5d", "5 days", 5 * DAY },
     { "7d", "7 days", 7 * DAY }, { "10d", "10 days", 10 * DAY }, { "14d", "14 days", 14 * DAY },
-    { "30d", "30 days", 30 * DAY }, { "60d", "60 days", 60 * DAY }, { "90d", "90 days", 90 * DAY }, { "all", "All" },
-}
+    { "30d", "30 days", 30 * DAY }, { "60d", "60 days", 60 * DAY }, { "90d", "90 days", 90 * DAY },
+}   -- (All time, "all", is the picker's first row; days, ranges and scans are on its calendar, SDD 154)
+Market.TIME_W = 250   -- the Time field at most: a range ("2026-11-18 to 2026-11-26"), as the other two
 local f, list, chart, title, facts, rangeDrop, tabs = nil, nil, nil, nil, nil, nil, {}
 local searchBox, searchParts, timeLabel = nil, {}, nil   -- the filter row's search, and the Time label after it
 local filterBar   -- the filter row
@@ -58,11 +59,31 @@ local function restore()
     end
 end
 
+--- The time picked: from (nil: all) and to (nil: now). A preset goes from then to now; a day, a range of days or
+--- one scan ("scan:<from>:<to>") is only that time (SDD 154).
 local function since()
     for _, r in ipairs(RANGES) do
-        if r[1] == Market.range then return r[3] and (time() - r[3]) or nil end
+        if r[1] == Market.range then return time() - r[3], nil end
     end
+    local from, to = ns.Util.DaySpan(Market.range)
+    if from then return from, to end
+    local a, z = tostring(Market.range):match("^scan:(%d+):(%d+)$")
+    if a then return tonumber(a), tonumber(z) end
+    return nil, nil
 end
+Market.Span = since   -- (the specs read it)
+
+--- The material scans that started from `from` to `to`, oldest first, as the Time's calendar shows them.
+function Market.ScanEntries(from, to)
+    local ids, out = {}, {}
+    for _, m in ipairs(Data.MATERIALS) do ids[#ids + 1] = m.id end
+    for _, sc in ipairs(History.Scans(ns.db.history, ids, from, to)) do
+        out[#out + 1] = { key = "scan:" .. sc.from .. ":" .. sc.to, t = sc.from, text = ns.Clock(sc.from) .. " scan",
+            note = GREY .. sc.n .. (sc.n == 1 and " material" or " materials") .. "|r" }
+    end
+    return out
+end
+local function scanStart(key) return tonumber(tostring(key):match("^scan:(%d+):%d+$")) end
 
 local function percent(change)
     if not change then return GREY .. "-|r" end
@@ -112,24 +133,24 @@ local Material = { title = "Materials", columns = { { "Material", 150 }, { "Now"
         .. "picked (Time)." } } } }
 
 function Material.Rows()
-    local rows, from = {}, since()
+    local rows, from, to = {}, since()
     for _, m in ipairs(Data.MATERIALS) do
         if hasHistory(m.id) and matches(ns.MaterialName(m.id)) then
             local price = ns.PriceOf(m.id)
             rows[#rows + 1] = pickRow(m.id, { ns.MaterialName(m.id), price and ns.Money(price) or (GREY .. "-|r"),
-                percent((History.Change(History.Points(ns.db.history, m.id, from)))) }, m.id)
+                percent((History.Change(History.Points(ns.db.history, m.id, from, to)))) }, m.id)
             rows[#rows].key = m.id
             -- (The Material column sorts in the materials' order, as every material list: Data.MaterialRank.)
             rows[#rows].sort = { Data.MaterialRank(m.id), price or -1,
-                (History.Change(History.Points(ns.db.history, m.id, from))) or -math.huge }
+                (History.Change(History.Points(ns.db.history, m.id, from, to))) or -math.huge }
         end
     end
     return rows
 end
 
 function Material.Chart(matID)
-    local from = since()
-    local points = History.Points(ns.db.history, matID, from)
+    local from, to = since()
+    local points = History.Points(ns.db.history, matID, from, to)
     local price, lowest, units = {}, {}, {}
     for _, pt in ipairs(points) do
         price[#price + 1] = { pt.t, pt.p }
@@ -137,7 +158,7 @@ function Material.Chart(matID)
         units[#units + 1] = { pt.t, pt.n or 0 }
     end
     local data = widen({
-        from = points[1] and (from and math.max(from, points[1].t) or points[1].t), to = time(),
+        from = points[1] and (from and math.max(from, points[1].t) or points[1].t), to = to or time(),
         lines = { { points = lowest, color = { 0.6, 0.6, 0.6 }, label = "Lowest listing" },
             { points = price, color = { 1, 0.82, 0 }, label = "Price" } },
         levels = {}, bars = { points = units, label = "Units listed" },
@@ -177,13 +198,13 @@ end
 
 --- What one disenchant of a band was worth at each moment a price of one of its materials was seen.
 --- @return table  { { t = time, p = value }, ... }  (the shape of price points)
-function Market.ValueSeries(quality, classID, up, from)
+function Market.ValueSeries(quality, classID, up, from, to)
     local opts, out = valueOptions(), {}
     local outcomes = ns.Outcomes(quality, classID, up, opts.salvager)
     if not outcomes then return {} end
     local ids = {}
     for _, r in ipairs(outcomes.results) do ids[#ids + 1] = r.id end
-    for _, t in ipairs(History.Times(ns.db.history, ids, from)) do
+    for _, t in ipairs(History.Times(ns.db.history, ids, from, to)) do
         local v = Model.Value(outcomes, function(id) return History.At(ns.db.history, id, t) end, opts)
         if #v.missing == 0 then out[#out + 1] = { t = t, p = v.net } end
     end
@@ -192,13 +213,13 @@ end
 
 --- By gear type, quality under it, and each band by its range (ns.GroupedRows).
 function Value.Rows()
-    local entries, from = {}, since()
+    local entries, from, to = {}, since()
     local opts = valueOptions()
     for _, q in ipairs({ { 2, Data.GREEN }, { 3, Data.BLUE }, { 4, Data.PURPLE } }) do
         for _, classID in ipairs({ Data.CLASS_ARMOR, Data.CLASS_WEAPON }) do
             for _, band in ipairs(q[2]) do
                 local series = matches(ns.BandShort(q[1], classID, band.up))
-                    and Market.ValueSeries(q[1], classID, band.up, from) or {}
+                    and Market.ValueSeries(q[1], classID, band.up, from, to) or {}
                 if #series > 0 then
                     local v = Model.Value(ns.Outcomes(q[1], classID, band.up, opts.salvager), ns.PriceOf, opts)
                     entries[#entries + 1] = { quality = q[1], classID = classID, band = band.up, net = v.net,
@@ -219,8 +240,8 @@ end
 
 function Value.Chart(key)
     local quality, classID, up = Ledger.BandOf(key)
-    local from = since()
-    local series = Market.ValueSeries(quality, classID, up, from)
+    local from, to = since()
+    local series = Market.ValueSeries(quality, classID, up, from, to)
     local line = {}
     for _, pt in ipairs(series) do line[#line + 1] = { pt.t, pt.p } end
     local opts = valueOptions()
@@ -228,7 +249,7 @@ function Value.Chart(key)
     local v = Model.Value(outcomes, ns.PriceOf, opts)
     local limit = ns.BuyLimit(quality, classID, up, (ns.LimitBasis(v, outcomes)))
     return widen({
-        from = series[1] and series[1].t, to = time(),
+        from = series[1] and series[1].t, to = to or time(),
         lines = { { points = line, color = { 1, 0.82, 0 }, label = "Value of one disenchant (average, after the cut)" } },
         levels = limit > 0 and { { value = limit, color = { 0.3, 1, 0.3 }, label = "Buy limit now" } } or {},
         empty = "No value in this time: a material of this band has no price yet. Pick a longer time.",
@@ -240,17 +261,18 @@ end
 local Profit = { title = "Profit", columns = { { "Day", 110, help = ns.TimeHelp("Day", "The day of the sales.") },
     { "Sales", 50, "CENTER" }, { "Profit", 90, "RIGHT" } } }
 
---- The sales with a known cost, and the deposits lost, from `from` on, oldest first. A sale's profit
+--- The sales with a known cost, and the deposits lost, from `from` on (up to `to`), oldest first. A sale's profit
 --- counts only its units with a known cost.
-local function sales(from)
+local function sales(from, to)
     local out = {}
     for _, s in ipairs(ns.db.ledger.sales) do
-        if (s.lost or (s.count - (s.untracked or 0)) > 0) and s.t and (not from or s.t >= from) then out[#out + 1] = s end
+        if (s.lost or (s.count - (s.untracked or 0)) > 0) and s.t and (not from or s.t >= from) and (not to or s.t <= to)
+        then out[#out + 1] = s end
     end
     -- A rolled-up day of sales (Ledger.Archive): at its average time, `n` sales.
     for _, b in ipairs(ns.db.ledger.archive and ns.db.ledger.archive.s or {}) do
         local t = math.floor(b.ts / b.n)
-        if (b.lost or b.count - b.untracked > 0) and (not from or t >= from) then
+        if (b.lost or b.count - b.untracked > 0) and (not from or t >= from) and (not to or t <= to) then
             out[#out + 1] = { t = t, profit = b.profit, n = b.n }
         end
     end
@@ -278,14 +300,15 @@ function Profit.Rows()
 end
 
 function Profit.Chart()
-    local list_, line, total = sales(since()), {}, 0
+    local from, to = since()
+    local list_, line, total = sales(from, to), {}, 0
     for _, s in ipairs(list_) do
         total = total + s.profit
         line[#line + 1] = { s.t, total }
     end
     if list_[1] then table.insert(line, 1, { list_[1].t - 1, 0 }) end
     return widen({
-        from = list_[1] and list_[1].t - 1, to = time(), negative = true,
+        from = list_[1] and list_[1].t - 1, to = to or time(), negative = true,
         lines = { { points = line, color = total >= 0 and { 0.3, 1, 0.3 } or { 1, 0.3, 0.3 },
             label = "Profit of your sales, added up" } },
         levels = { { value = 0, color = { 0.6, 0.6, 0.6 }, label = "Zero" } },
@@ -496,6 +519,7 @@ local function loadState()
     if VIEWS[s.view] then Market.view, ownView = s.view, s.view end
     for key, value in pairs(s.pick or {}) do Market.pick[key] = value end
     for _, r in ipairs(RANGES) do if r[1] == s.range then Market.range = r[1] end end
+    if s.range == "all" or ns.Util.DaySpan(s.range) or scanStart(s.range) then Market.range = s.range end
     -- 0.3.145: the lists of materials start in the materials' order once (a sort picked before is dropped).
     if not s.materialOrder then
         s.materialOrder = true
@@ -566,16 +590,20 @@ local function build(host)
     local searchLabel, searchArea = filters:AddFilter("Search", searchBox, 110, SEARCH_HELP)
     searchParts = { searchLabel, searchArea, searchBox }
     if not host then Market.searchBox = searchBox end   -- (the specs type in it)
-    -- The time the charts cover: one choice.
+    -- The time the charts cover: one choice, or a day, a range of days or one scan on the calendar (SDD 154).
+    local TIME_HELP = "The time the charts and the change columns cover: all time, from a preset's time ago to now, "
+        .. "or on the calendar only a day, one material scan or a range of days."
     local options = {}
     for _, r in ipairs(RANGES) do options[#options + 1] = { r[1], r[2] } end
-    rangeDrop = W.Dropdown(filters, 120, options, function(key) return key == Market.range end, on(function(key)
-        Market.range = key
-        saved().range = key
-        rangeDrop:Close()
-        Market.Refresh()
-        end), "How far back the charts and the change columns go.", "Time", nil, true)
-    timeLabel = filters:AddFilter("Time", rangeDrop, 120, "How far back the charts and the change columns go.")
+    rangeDrop = W.DatePicker(filters, Market.TIME_W, { title = "Time", tooltip = TIME_HELP, presets = options,
+        columns = 3, noun = "scans", get = function() return Market.range end,
+        set = on(function(key)
+            Market.range = key
+            saved().range = key
+            Market.Refresh()
+        end), entries = Market.ScanEntries, entryTime = scanStart,
+        entryName = function(key) local t = scanStart(key) return t and ns.Util.FormatDateTime(t) or nil end })
+    timeLabel = filters:AddFilter("Time", rangeDrop, Market.TIME_W, TIME_HELP)
     list = W.List(f, { rowHeight = 22 })
     if not host then Market.list = list end   -- (the specs scroll it)
     list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -(top + 30))

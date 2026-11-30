@@ -774,14 +774,55 @@ local function ledgerSaved()
     return ns.db.windows.ledger
 end
 --- The History's search and filters (kept with the window): `search` (in the material's name, any case), `kind`
---- ("all" | "sold" | "lost": expired or cancelled), `period` ("all" | "day" | "week" | "month": by the sale's time).
+--- ("all" | "sold" | "lost": expired or cancelled), `period` ("all" | "day" | "week" | "month", or from the calendar
+--- "day:YYYY-MM-DD", "range:YYYY-MM-DD:YYYY-MM-DD", a session "s:<start>": by the sale's time, SDD 154).
 local PERIOD = { day = 86400, week = 7 * 86400, month = 30 * 86400 }
+Window.PERIOD_W = 250   -- the Period field at most: a session on a 12-hour clock ("2026-11-26 10:49 PM, 12 h 10 min")
+local function charSessions() return ns.Statement.Sessions(ns.db.sessions, ns.Gold.Char(true)) end
+local function sessionOf(key)
+    local start = tonumber(tostring(key):match("^s:(%d+)$"))
+    return start and ns.Statement.Find(ns.db.sessions, ns.Gold.Char(true), start) or nil
+end
+--- The time a History Period value covers: from (nil: all), to (nil: now).
+function Window.HistorySpan(key, now)
+    if PERIOD[key] then return (now or time()) - PERIOD[key], nil end
+    local from, to = ns.Util.DaySpan(key)
+    if from then return from, to end
+    local s = sessionOf(key)
+    if s then return s.start, s.stop end
+    return nil, nil
+end
+--- The sessions of this character that started from `from` to `to`, oldest first, with their sales, expiries and
+--- cancels (the History Period's calendar, SDD 154).
+function Window.SessionEntries(from, to)
+    local out, mine = {}, charSessions()
+    for i = #mine, 1, -1 do
+        local s = mine[i]
+        if s.start >= from and s.start <= to then
+            local stop, n = s.stop or time(), { sold = 0, expired = 0, cancelled = 0 }
+            for _, x in ipairs(ns.db.ledger.sales) do
+                if x.t and x.t >= s.start and x.t <= stop then
+                    local k = not x.lost and "sold" or (x.lost == "cancelled" and "cancelled" or "expired")
+                    n[k] = n[k] + 1
+                end
+            end
+            local parts = {}
+            for _, k in ipairs({ "sold", "expired", "cancelled" }) do
+                if n[k] > 0 or k == "sold" then parts[#parts + 1] = n[k] .. " " .. k end
+            end
+            out[#out + 1] = { key = "s:" .. s.start, t = s.start,
+                text = ns.Clock(s.start) .. ", " .. ns.Reports.Length(stop - s.start) .. (s.stop and "" or " (now)"),
+                note = "|cff808080" .. table.concat(parts, ", ") .. "|r" }
+        end
+    end
+    return out
+end
 function Window.HistoryFilter()
     local x = ledgerSaved()
     x.historyFilter = type(x.historyFilter) == "table" and x.historyFilter or {}
     local hf = x.historyFilter
     if hf.kind ~= "sold" and hf.kind ~= "lost" then hf.kind = "all" end
-    if not PERIOD[hf.period] then hf.period = "all" end
+    if not (PERIOD[hf.period] or ns.Util.DaySpan(hf.period) or sessionOf(hf.period)) then hf.period = "all" end
     return hf
 end
 function Window.SalesGroup(history)
@@ -911,13 +952,15 @@ function Window.SoldRows(history)
     -- The History's search and filters: the groups and the totals follow them.
     local hf = history and Window.HistoryFilter() or nil
     local search = hf and (hf.search or ""):lower() or ""
-    local since = hf and PERIOD[hf.period] and (now - PERIOD[hf.period]) or nil
+    local since, till
+    if hf then since, till = Window.HistorySpan(hf.period, now) end
     local names = {}
     local function kept(s)
         if not hf then return true end
         if hf.kind == "sold" and s.lost then return false end
         if hf.kind == "lost" and not s.lost then return false end
         if since and (s.t or 0) < since then return false end
+        if till and (s.t or 0) > till then return false end
         if search ~= "" then
             local name = names[s.id]
             if not name then name = (ns.MaterialName(s.id) or tostring(s.id)):lower() names[s.id] = name end
@@ -954,7 +997,7 @@ function Window.SoldRows(history)
     end
     if #order == 0 and search ~= "" then return { note(W.NoMatch(hf.search)) } end
     if #order == 0 and hf and (hf.kind ~= "all" or since) then
-        return { note("No entry matches Show and Period. Pick All in both to see every entry.") }
+        return { note("No entry matches Show and Period. Pick All in Show and All time in Period to see every entry.") }
     end
     if #order == 0 then
         return { note(history and "No sale collected yet. A sale comes here when you take its mail."
@@ -1624,9 +1667,19 @@ local function build(host)
             end
             choice("Show", "kind", 170, { { "all", "All" }, { "sold", "Sold" }, { "lost", "Expired or cancelled" } },
                 "Every entry, only the sales, or only the auctions that expired or were cancelled (their deposit lost).")
-            choice("Period", "period", 130, { { "all", "All" }, { "day", "Last 24 hours" }, { "week", "Last 7 days" },
-                { "month", "Last 30 days" } }, "The entries of this time, by when they sold (or expired, or were "
-                .. "cancelled).")
+            local PERIOD_HELP = "The entries of this time, by when they sold (or expired, or were cancelled): all "
+                .. "time, the last 24 hours, 7 or 30 days, or on the calendar a day, one session or a range of days."
+            local period = W.DatePicker(gbar, Window.PERIOD_W, { title = "Period", tooltip = PERIOD_HELP,
+                presets = { { "day", "Last 24 hours" }, { "week", "Last 7 days" }, { "month", "Last 30 days" } },
+                get = function() return Window.HistoryFilter().period end,
+                set = function(k)
+                    Window.HistoryFilter().period = k
+                    changed()
+                end, noun = "sessions", entries = Window.SessionEntries,
+                entryTime = function(key) local s = sessionOf(key) return s and s.start or nil end,
+                entryName = function(key) local s = sessionOf(key) return s and ns.Reports.SessionName(s) or nil end })
+            gbar:AddFilter("Period", period, Window.PERIOD_W, PERIOD_HELP)
+            controls[#controls + 1] = period
         end
         local drop
         drop = W.Dropdown(gbar, 80, { { "item", "Item" }, { "date", "Date" } },

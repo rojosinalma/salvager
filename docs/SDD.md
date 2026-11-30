@@ -3063,3 +3063,35 @@ kind from all bands (118).
        convert hint's new height moved the window's bottom: a cut text in the monkey's seed 202).
     - h. Specs: `spec/columns_spec.lua`; the gates (`spec/layoutcheck.lua`, the self-check's `Widgets.ListColumns`)
        count a title's second line as text of its column.
+154. **A date picker in the three time filters** (0.4.24, the user, 2026-11-29: the draft approved with one change,
+    All time first). Reports' Period, the Ledger History's Period and the Charts' Time are one widget,
+    `Widgets.DatePicker` (`Salvager/DatePicker.lua`): a one-choice dropdown (`Widgets.Dropdown` with `single`,
+    UI.md Controls 2) whose list has All time first (UI.md Controls 5 stays), then the presets (the Charts' 16 in
+    three columns), then a calendar of one month. It replaces the Reports' 15 past-session rows and 146e's Period
+    list; "All" is "All time" in all three.
+    - a. The calendar: month and year arrows ("<<", "<", ">", ">>"), never past the month of today nor before 2004;
+       the week starts on Monday; today has a grey edge; a day with entries shows their number in gold, a day with
+       none is grey and off (its reason on hover; in a range every past day is on). Days on the Times option's
+       clock (`Util.DayStart`, `Util.DaySpan`: 00:00 to the day's last second). The month heading and the weekday
+       initials are the one place a month name and weekday show (UI.md Data 3); a picked value reads YYYY-MM-DD.
+    - b. A day with one entry is picked at once as the whole day; a day with more opens its entries at the right of
+       the calendar (at its left where the screen has no room): "Whole day" first, then each entry with its time on
+       the addon's clock. Many entries take more columns, up to the screen; the oldest that do not fit are left
+       out with a line saying how many ("Whole day" takes them in).
+    - c. "Range (from - to)": a check box under the calendar; the first click is From, the second To (either
+       order; the same day twice is that day).
+    - d. Entries: Reports and the Ledger History, a session of this character (`Statement.Sessions`; Reports: its
+       Total, the History: its sales, expiries and cancels); the Charts, a material scan (`History.Scans`: points of
+       the materials less than 5 min apart).
+    - e. Values (saved as before, one string): "all", a preset's key, "day:YYYY-MM-DD",
+       "range:YYYY-MM-DD:YYYY-MM-DD", a session "s:<start>" (the open one: "session", This session), a scan
+       "scan:<from>:<to>". The old saved values keep working: the Reports' past-session rows were "s:<start>"
+       already, the presets keep their keys; a session no longer kept reads All time.
+    - f. What they cover: Reports, a day or range from its first 00:00 to its last second (to now while that is to
+       come); the History, the entries in that time; the Charts, a day, a range or a scan is ONLY that time, a
+       preset still from then to now (`History.Points` and `History.Times` take an end).
+    - g. Field text: "2026-11-26", "2026-11-26 18:49, 1 h 10 min", "2026-11-18 to 2026-11-26", "All time"; the
+       field is as wide as its text, at most 250 px (a session on a 12-hour clock). The list opens as every
+       dropdown's (inside its window, SDD 142b), then is kept on the screen (upwards where there is no room under
+       it); a click outside it and its entries, or Escape (its window closes), closes it.
+    `spec/datepicker_spec.lua`.

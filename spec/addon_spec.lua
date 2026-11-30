@@ -3072,9 +3072,12 @@ describe("Sessions and the statement in a simulated client", function()
         assert.is_truthy(name:match("^%d%d%d%d%-%d%d%-%d%d %d%d:%d%d, %d+ min$"), name)
         local keys = {}
         for _, o in ipairs(ns.Reports.PeriodOptions()) do keys[#keys + 1] = o[1] end
-        assert.are.same({ "session", "s:1700000000", "24h", "7d", "30d", "all" }, keys)
-        assert.are.same({ "all", "All time" }, ns.Reports.PeriodOptions()[6])
-        assert.are.equal(name, ns.Reports.PeriodOptions()[2][2])
+        -- All time first, then the presets; the past session is on the calendar, on its day (SDD 154).
+        assert.are.same({ "all", "session", "24h", "7d", "30d" }, keys)
+        assert.are.same({ "all", "All time" }, ns.Reports.PeriodOptions()[1])
+        local entries = ns.Reports.SessionEntries(0, 2 ^ 31)
+        assert.are.same({ "s:1700000000", "session" }, { entries[1].key, entries[2].key })
+        assert.are.equal(ns.Util.FormatDate(1700000000), ns.Util.FormatDate(entries[1].t))
         -- All time: the statement of every record (no list of sessions in it); the Sessions subtab: the totals
         -- first, then one row per session, newest first, with its trading profit and Total; a click shows its
         -- statement.
