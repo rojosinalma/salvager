@@ -2150,7 +2150,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 819
+      "specs": 823
     }
   }
 }
