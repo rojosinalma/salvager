@@ -230,6 +230,24 @@ describe("Dates are YYYY-MM-DD, from one formatter (Util.FormatDate)", function(
     end)
 end)
 
+describe("Every shown hour of the day goes through Util.FormatHour (0.4.32)", function()
+    it("no hour text of its own in the addon (\"%02d:00\", \"%02d h\"): it would stay 24 hours on a 12-hour clock", function()
+        local stray = {}
+        for line in io.lines("Salvager/Salvager.toc") do
+            local file = line:match("^([%w_]+)%.lua$")
+            if file and file ~= "Util" then
+                local n = 0
+                for text in io.lines("Salvager/" .. file .. ".lua") do
+                    n = n + 1
+                    local code = text:gsub("%-%-.*$", "")
+                    if code:find("%%02d:00") or code:find("\"%%02d h\"") then stray[#stray + 1] = file .. ".lua:" .. n end
+                end
+            end
+        end
+        assert.are.same({}, stray)
+    end)
+end)
+
 describe("Every shown time goes through ns.Date", function()
     it("no other date() in the addon (Util.Date is the one; reading times back is marked \"not shown\")", function()
         local stray = {}

@@ -867,7 +867,7 @@ local function compMaterial() return tonumber(Reports.compMaterial) end
 
 local function hoursText(order)
     local out = {}
-    for i = 1, math.min(2, #order) do out[#out + 1] = string.format("%02d h", order[i].h) end
+    for i = 1, math.min(2, #order) do out[#out + 1] = ns.Util.FormatHour(order[i].h) end
     return table.concat(out, ", ")
 end
 
