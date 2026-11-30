@@ -468,6 +468,14 @@ function draw()
     local need = rawget(list, "neededWidth")
     local lw = type(need) == "number" and math.ceil(need) or list:GetWidth()
     lw = math.min(lw, math.floor(W.ScreenWidth()) - 24 - 10 - CHART_MIN)
+    -- The search first, where the view has one; the Time filter first where it has none. (Before the room for
+    -- the filters is measured: from Profit, which has none, the Time filter moves back right; monkey seed 505.)
+    local searchable = not NO_SEARCH[Market.view]
+    for _, x in ipairs(searchParts) do x:SetShown(searchable) end
+    if searchable then searchBox:Update() end
+    timeLabel:ClearAllPoints()
+    if searchable then timeLabel:SetPoint("LEFT", searchBox, "RIGHT", 16, 0)
+    else timeLabel:SetPoint("LEFT", filterBar, "LEFT", 2, 0) end
     -- (With its Collapse all over its right end, at least as wide as the filters before it, 16 px, and the button.)
     -- (`controlsWidth`: the self-check lets its first column take that, Widgets.CheckLayout.)
     local all = rawget(list, "marketAll")
@@ -486,13 +494,6 @@ function draw()
     -- (A list widened for its Collapse all keeps the chart its least width beside it.)
     W.FitTables(f, { list }, Market.view, list.controlsWidth and (lw + list.margin) or nil)
     rangeDrop:Update()
-    -- The search first, where the view has one; the Time filter first where it has none.
-    local searchable = not NO_SEARCH[Market.view]
-    for _, x in ipairs(searchParts) do x:SetShown(searchable) end
-    if searchable then searchBox:Update() end
-    timeLabel:ClearAllPoints()
-    if searchable then timeLabel:SetPoint("LEFT", searchBox, "RIGHT", 16, 0)
-    else timeLabel:SetPoint("LEFT", filterBar, "LEFT", 2, 0) end
     for key, b in pairs(tabs) do b:SetSelected(key == Market.view) end
     if picked ~= nil or Market.view == "profit" then
         local data, name, text = view.Chart(picked)
