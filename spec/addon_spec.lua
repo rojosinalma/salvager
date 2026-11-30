@@ -327,8 +327,8 @@ describe("Salvager in a simulated client", function()
         assert.are.equal(1, #ns.Odds.Cards())
         cards[1].onClick()
         -- With and without the Salvager: the one disenchant was with it; one more without it (1 dust). The usual
-        -- columns show the one without, the dust and essence have the rate and quantity with it too (the shard none:
-        -- the Salvager does not add to it).
+        -- columns show the one without; every material has its rate and quantity with it too (the shard as well,
+        -- 2026-12-01: 0 of 1 here).
         des[#des + 1] = { quality = 2, classID = ns.Data.CLASS_ARMOR, band = 30, value = 0, got = { [11083] = 1 } }
         ns.Odds.Filter().both = true
         assert.are.equal(7, #ns.Odds.Columns())
@@ -360,8 +360,24 @@ describe("Salvager in a simulated client", function()
         assert.are_not.equal(SALV, "|cff40ff40")   -- (not the green of a gain, UI.md Controls 12)
         local shard
         for i, r in ipairs(both) do if r == dust then shard = both[i + 2] break end end
-        -- ("-" as in every other cell with nothing in it, 0.4.8; it was blank.)
-        assert.are.same({ "|cff808080-|r", "|cff808080-|r" }, { shard.cells[6], shard.cells[7] })
+        -- (None with the Salvager yet: 0%, grey with "*" as few; its quantity "-".)
+        assert.are.same({ "|cff8080800%*|r", "|cff808080-|r" }, { shard.cells[6], shard.cells[7] })
+        -- Shards with the Salvager (the user, 2026-12-01: "no row shows shard data in any band"): almost every
+        -- disenchant is with it, so the Salvager columns show the shards' rate, Uncommon and Rare.
+        des[#des + 1] = { quality = 2, classID = ns.Data.CLASS_ARMOR, band = 30, value = 0, salvager = true,
+            got = { [11084] = 1 } }
+        des[#des + 1] = { quality = 3, classID = ns.Data.CLASS_ARMOR, band = 30, value = 0, salvager = true,
+            got = { [11084] = 1 } }
+        local shardRows, current = {}, nil
+        for _, r in ipairs(ns.Odds.Rows()) do
+            if r.band then current = r.band
+            elseif r.itemID == 11084 and current.band == 30 then shardRows[current.quality] = r end
+        end
+        assert.are.same({ "|cff80808050%*|r", "|cff8080801.00*|r" }, { shardRows[2].cells[6], shardRows[2].cells[7] })
+        assert.are.same({ "|cff808080100%*|r", "|cff8080801.00*|r" }, { shardRows[3].cells[6], shardRows[3].cells[7] })
+        assert.is_truthy(table.concat(shardRows[3].lines, " "):find("Results with the Salvager: 1 of 1", 1, true))
+        des[#des] = nil
+        des[#des] = nil
         -- The Salvager filter has no effect meanwhile: off, with the reason.
         ns.Reports.ShowView("odds")
         assert.is_false(ns.Reports.oddsView.salvagerDrop:IsEnabled())

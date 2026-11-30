@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.46
+
+A /reload is enough for this update.
+
+- Disenchant Odds: with "Show with and without the Salvager" on, the Salvager rates now show every material, shards included; before, the shards you got with the Salvager showed in no column.
+
 ## Salvager 0.4.45
 
 A /reload is enough for this update.

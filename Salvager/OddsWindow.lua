@@ -145,20 +145,15 @@ function Odds.Bands()
                         local lines = { "Results: " .. tostring(m and m.hits or 0) .. " of your " .. n .. " disenchants "
                             .. "of this band gave it" .. (both and " (without the Salvager)" or "") .. "." }
                         if both then
-                            -- Only the materials the Salvager adds to; the game has no table of it.
-                            if expected and r.bonus then
-                                local _, wRate, wQty = seen(mineWith, id, entry.fewWith)
-                                cells[6], cells[7] = salv(wRate), salv(wQty)
-                                local w = mineWith and mineWith.mats[id]
-                                sort[6] = nWith > 0 and (w and w.hits or 0) / nWith or nil
-                                sort[7] = w and w.hits > 0 and w.qty / w.hits or nil
-                                lines[#lines + 1] = "Results with the Salvager: " .. tostring(w and w.hits or 0) .. " of "
-                                    .. nWith .. "."
-                            else
-                                -- (A shard: the Salvager adds nothing to it. "-" as in every cell with nothing in it.)
-                                cells[6], cells[7] = grey("-"), grey("-")
-                                lines[#lines + 1] = "The Salvager adds nothing to shards: no rate with it."
-                            end
+                            -- Every material, shards too: most disenchants are with the Salvager, so without these
+                            -- columns their shards showed nowhere (the user, 2026-12-01). The game has no table of it.
+                            local _, wRate, wQty = seen(mineWith, id, entry.fewWith)
+                            cells[6], cells[7] = salv(wRate), salv(wQty)
+                            local w = mineWith and mineWith.mats[id]
+                            sort[6] = nWith > 0 and (w and w.hits or 0) / nWith or nil
+                            sort[7] = w and w.hits > 0 and w.qty / w.hits or nil
+                            lines[#lines + 1] = "Results with the Salvager: " .. tostring(w and w.hits or 0) .. " of "
+                                .. nWith .. "."
                         end
                         if entry.few or (both and entry.fewWith) then lines[#lines + 1] = Odds.FEW_NOTE end
                         entry.rows[#entry.rows + 1] = { itemID = id, cells = cells, price = ns.PriceOf(id), sort = sort,
@@ -221,8 +216,8 @@ local COLOR_HELP = "In the Salvager's color (light blue): with the Salvager, obs
 local SALVAGER_COLUMNS = {
     { SALV .. "Rate|r", 70, key = "Rate with Salvager", sep = true, group = SALV .. "Salvager rates|r", help = {
         "Rate: rate with the Salvager (Salvager rates, light blue)", "How often it came in your disenchants with the "
-        .. "Arcane Salvager's bonus. Only dust and essence: the Salvager adds to them, not to shards. The game has no "
-        .. "table of it.", FEW_HELP, COLOR_HELP } },
+        .. "Arcane Salvager's bonus, every material (the Salvager adds to dust and essence, not to shards). The game "
+        .. "has no table of it.", FEW_HELP, COLOR_HELP } },
     { SALV .. "Avg units|r", 80, key = "Quantity with Salvager", help = {
         "Avg units: average units with the Salvager (Salvager rates, light blue)",
         "How many came on average with the Salvager's bonus, when a disenchant gave it (an average of whole units).",
@@ -410,7 +405,7 @@ function Odds.NewView(parent, bar, checkBar)
         end)
     row:AddCheck(view.dataOnly)
     view.both = W.Check(row, "Show with and without the Salvager",
-        "Your results without the Arcane Salvager in the usual columns, and two columns more for the dust and essence "
+        "Your results without the Arcane Salvager in the usual columns, and two columns more for every material "
             .. "with it: Rate with Salvager and Avg quantity with Salvager. The Salvager filter has no effect meanwhile.",
         function(on)
             Odds.Filter().both = on or nil

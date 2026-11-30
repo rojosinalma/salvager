@@ -1276,7 +1276,8 @@ flipping is out of scope for now.
        Salvager, and two columns follow, Rate with Salvager and Quantity with Salvager ("Avg quantity with Salvager"
        since 0.3.152), for the materials the
        Salvager adds to (the table's dust and essence, `bonus`; empty for shards and for what the table does not
-       have). Observed only: the game has no table of it. Disenchants then says "n without, m with the Salvager".
+       have; since 0.4.46 every material, shards too: the user's shards were nearly all with the Salvager, 106 of
+       112 on 2026-12-01, and showed in no column). Observed only: the game has no table of it. Disenchants then says "n without, m with the Salvager".
        The Salvager filter is off meanwhile, with the reason (UI.md Actions 3); off, the observed columns follow it
        as before. Its own column set (`odds.salvager`).
     - g. (Since 0.4.0 four rows, Limits and Options added, always on: 127c.) The mini panel: two columns of buttons in three rows, Salvager, Ledger, Materials at the left, Reports,
