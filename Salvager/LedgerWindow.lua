@@ -1120,7 +1120,118 @@ local function matList(order, n)
 end
 Window.MatList = matList
 
+--- How the Competition subtab groups (the user, 2026-11-30): "name" (one heading per competitor, its events under it;
+--- the default, the look before), "material" or "date". Saved for the subtab.
+function Window.CompetitionGroup()
+    local v = ledgerSaved().competitionGroup
+    return (v == "material" or v == "date") and v or "name"
+end
+function Window.SetCompetitionGroup(v)
+    ledgerSaved().competitionGroup = (v == "material" or v == "date") and v or nil
+    Window.Refresh()
+end
+
+local DATE_PART = { 4, 7, 10 } -- the year, the month, the day of "YYYY-MM-DD"
+
+--- Competition by material or by date (Window.CompetitionGroup): a heading per material, or per year, month and
+--- day (newest first), each with its group's numbers and opening and closing (ns.GroupState); under it a row per
+--- competitor with their numbers in that group. By date a competitor sits under each day they were seen, at their
+--- latest event of that day (Last seen: its time of day), the latest first. Sellers the client gave no name for are
+--- left out, as in the totals.
+local function groupedCompetitionRows(rows, state, lost, byDate, groups)
+    local UNKNOWN = ns.Competition.UNKNOWN
+    local refresh = function() Window.Refresh() end
+    local function named(keyOf) return function(e) if e.o ~= UNKNOWN then return keyOf(e) end end end
+    -- The profit lost per group and name: by material from Competition.Lost; by date summed here per day, month, year.
+    local lostIn = {}
+    if byDate then
+        for _, l in ipairs(state.losses or {}) do
+            local day, part = ns.Util.FormatDate(l.t), l.amount / #l.who
+            for level = 1, 3 do
+                local key = day:sub(1, DATE_PART[level])
+                local by = lostIn[key] or {}
+                for _, o in ipairs(l.who) do if o ~= UNKNOWN then by[o] = (by[o] or 0) + part end end
+                lostIn[key] = by
+            end
+        end
+    end
+    local function lostOf(g, name)
+        if byDate then return (lostIn[g.key] or {})[name] or 0 end
+        local by = lost.by[name]
+        return by and by.mats[g.key] or 0
+    end
+    local function heading(g, level, indent)
+        local names, lostSum = {}, 0
+        for name, m in pairs(g.byName) do
+            names[#names + 1] = m
+            lostSum = lostSum + lostOf(g, name)
+        end
+        local label, tip
+        if byDate then
+            label = ns.Util.DateHeading(g.key, level)
+            tip = { g.key, string.format("%d undercuts seen by %d sellers.", g.n, #names) }
+        else
+            label = ns.MaterialName(g.key) or tostring(g.key)
+            tip = { label, string.format("%d undercuts seen by %d sellers.", g.n, #names) }
+        end
+        local head = { group = true, item = not byDate or nil, itemID = (not byDate) and g.key or nil, indent = indent,
+            depth = byDate and level > 1 and level - 1 or nil, tip = tip,
+            cells = { GOLD .. label .. "|r" .. GREY .. "  " .. #names .. (#names == 1 and " seller" or " sellers") .. "|r",
+                tostring(g.n), byDate and "" or stamp(g.last), byDate and matList(g.matOrder) or "", gapText(g.gap),
+                gapPct(g.pct), ns.Money(g.lowest), lostText(lostSum) } }
+        rows[#rows + 1] = head
+        return head, names
+    end
+    local function competitors(g, names, indent, depth)
+        -- Most seen first by material; by date the latest first.
+        table.sort(names, function(a, b)
+            if byDate and a.last ~= b.last then return a.last > b.last end
+            if a.n ~= b.n then return a.n > b.n end
+            return a.key < b.key
+        end)
+        for _, m in ipairs(names) do
+            rows[#rows + 1] = { indent = indent, depth = depth, cells = { m.key, tostring(m.n),
+                byDate and ns.Clock(m.last) or stamp(m.last), byDate and matList(m.matOrder) or "", gapText(m.gap),
+                gapPct(m.pct), ns.Money(m.lowest), lostText(lostOf(g, m.key)) },
+                tip = { m.key, string.format("Lowest price seen: %s each, on %s.", ns.Money(m.lowest),
+                    ns.MaterialName(m.lowestId) or "?") } }
+        end
+    end
+    if not byDate then
+        local mats = ns.Competition.GroupBy(state, named(function(e) return e.id end))
+        Data.SortMaterials(mats, function(g) return g.key end)
+        for _, g in ipairs(mats) do
+            local head, names = heading(g, 1, 0)
+            if ns.HeadingToggle(head, groups, "i" .. tostring(g.key), refresh, true) then
+                competitors(g, names, INDENT)
+            end
+        end
+        return
+    end
+    -- By date: the groups of each level, newest first; a month under its year, a day under its month.
+    local levels = {}
+    for level = 1, 3 do
+        levels[level] = ns.Competition.GroupBy(state, named(function(e)
+            return ns.Util.FormatDate(e.t):sub(1, DATE_PART[level])
+        end))
+        table.sort(levels[level], function(a, b) return a.key > b.key end)
+    end
+    local function emit(level, parent)
+        for _, g in ipairs(levels[level]) do
+            if not parent or g.key:sub(1, #parent) == parent then
+                local head, names = heading(g, level, (level - 1) * INDENT)
+                -- The years and months open, the days closed (their totals), as in the History.
+                if ns.HeadingToggle(head, groups, "d" .. g.key, refresh, level == 3) then
+                    if level < 3 then emit(level + 1, g.key) else competitors(g, names, 3 * INDENT, 3) end
+                end
+            end
+        end
+    end
+    emit(1, nil)
+end
+
 --- One row per competitor (all time), the most seen first: a heading that opens to its undercut events, newest first.
+--- Grouped by material or date (Window.CompetitionGroup): groupedCompetitionRows. The totals first in each.
 function Window.CompetitionRows()
     local state = ns.db.competition
     local comps = ns.Competition.Competitors(state)
@@ -1131,6 +1242,8 @@ function Window.CompetitionRows()
     local lost = ns.Competition.Lost(state)
     -- The totals first (2026-11-29), fixed under the titles; their numbers are known after the rows.
     local rows, groups, total, lostTotal = { {} }, ns.GroupState("ledger.competition"), 0, 0
+    local grouping = Window.CompetitionGroup()
+    local named = 0
     for _, g in ipairs(comps) do
       -- (No Unknown seller, the user 2026-11-29: a seller the client gave no name for is no one to watch.)
       if g.key ~= ns.Competition.UNKNOWN then
@@ -1146,8 +1259,9 @@ function Window.CompetitionRows()
                 "Profit lost to them: cancel fees and deposits " .. lostText(by.cancel) .. ", deposits of the reposts "
                     .. lostText(by.repost) .. ", lower sale prices " .. lostText(by.price) .. ".",
                 "Click: each time they were seen under you, newest first." } }
-        rows[#rows + 1] = head
-        if ns.HeadingToggle(head, groups, name, function() Window.Refresh() end, true) then
+        named = named + 1
+        if grouping == "name" then rows[#rows + 1] = head end
+        if grouping == "name" and ns.HeadingToggle(head, groups, name, function() Window.Refresh() end, true) then
             local shown = 0
             for i = #state.events, 1, -1 do
                 local e = state.events[i]
@@ -1168,10 +1282,11 @@ function Window.CompetitionRows()
         end
       end
     end
-    if #rows == 1 then
+    if named == 0 then
         return { note("No named seller seen under you yet. Check undercuts, the Post window's search and a material "
             .. "scan record who lists under your price.") }
     end
+    if grouping ~= "name" then groupedCompetitionRows(rows, state, lost, grouping == "date", groups) end
     rows[1] = { rule = "under", bold = true, pinned = true, cells = { "Total", tostring(total), "", "", "", "", "",
         lostText(lostTotal) }, tip = { "Total", "Every undercut seen and every copper lost to the sellers listed, all "
         .. "time. Sellers the client gave no name for are left out." } }
@@ -1334,16 +1449,18 @@ function draw()
     bars.sales:SetShown(sales)
     bars.purchases:SetShown(purchases)
     if sales or purchases then top = top + W.BAR_H.subtabs + 4 end
-    -- (Pending and Competition have no filters: their row holds the table's Collapse all, SDD 149.)
+    -- (Pending has no filters: its row holds the table's Collapse all, SDD 149.)
     local filterBar = (purchases and purchaseTab == "all" and bars.purchaseFilters)
         or (sales and history and bars.historyFilters) or (sales and not competition and bars.soldFilters)
-        or ((batchTab or competition) and bars.groupFilters) or nil
-    for _, b in ipairs({ bars.purchaseFilters, bars.soldFilters, bars.historyFilters, bars.groupFilters }) do
+        or (competition and bars.compFilters) or (batchTab and bars.groupFilters) or nil
+    for _, b in ipairs({ bars.purchaseFilters, bars.soldFilters, bars.historyFilters, bars.compFilters,
+        bars.groupFilters }) do
         b:SetShown(b == filterBar)
     end
     for _, c in ipairs((filterBar == bars.purchaseFilters and purchaseControls)
         or (filterBar == bars.soldFilters and bars.soldControls)
         or (filterBar == bars.historyFilters and bars.historyControls)
+        or (filterBar == bars.compFilters and bars.compControls)
         or {}) do
         if c.Update then c:Update() end
     end
@@ -1397,7 +1514,7 @@ function draw()
         salesParts[4]:Refresh()
     elseif competition then
         local rows = Window.CompetitionRows()
-        list:SetGroupAll(bars.groupAll, { ns.GroupState("ledger.competition") }, Window.Refresh)
+        list:SetGroupAll(bars.compAll, { ns.GroupState("ledger.competition") }, Window.Refresh)
         list.sortState, list.presorted = nil, nil
         list:SetColumns(COLUMNS.competition, "competition")
         list:SetSource(#rows, function(i) return rows[i] end)
@@ -1806,7 +1923,27 @@ local function build(host)
         bars[h and "historyControls" or "soldControls"] = controls
         gbar:Hide()
     end
-    -- Pending's and Competition's row: only the table's Collapse all / Expand all (SDD 149).
+    -- Competition's row: how it groups (the user, 2026-11-30), and the table's Collapse all / Expand all.
+    do
+        local COMP_HELP = "How Competition groups the undercuts: by competitor (each seller, their undercuts under "
+            .. "them), by material (a heading per material, its sellers under it) or by date (year, month, day; the "
+            .. "sellers of that day under it, Last seen their latest time that day)."
+        local cbar = W.Bar(f, "filters")
+        local drop
+        drop = W.Dropdown(cbar, 100, { { "name", "Competitor" }, { "material", "Material" }, { "date", "Date" } },
+            function(key) return Window.CompetitionGroup() == key end,
+            on(function(key)
+                drop:Close()
+                list.offset = 0
+                Window.SetCompetitionGroup(key)
+            end), COMP_HELP, "Group by", nil, true)
+        cbar:AddFilter("Group by", drop, 100, COMP_HELP)
+        bars.compAll = W.GroupAllButton(cbar)
+        cbar:AddRight(bars.compAll, bars.compAll:GetWidth())
+        bars.compFilters, bars.compGroup, bars.compControls = cbar, drop, { drop }
+        cbar:Hide()
+    end
+    -- Pending's row: only the table's Collapse all / Expand all (SDD 149).
     bars.groupFilters = W.Bar(f, "filters")
     bars.groupAll = W.GroupAllButton(bars.groupFilters)
     bars.groupFilters:AddRight(bars.groupAll, bars.groupAll:GetWidth())

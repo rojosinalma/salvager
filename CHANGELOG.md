@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.35
+
+A /reload is enough for this update.
+
+- Ledger, Sales, Competition: new Group by: Competitor (as before), Material or Date (year, month, day; the sellers of each day under it), each heading with its group's numbers.
+
 ## Salvager 0.4.34
 
 A /reload is enough for this update.
