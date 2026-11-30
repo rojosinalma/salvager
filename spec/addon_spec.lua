@@ -3562,14 +3562,14 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         ns.Queue.Clear()
     end)
 
-    it("has the Reports tabs Gold, Purchases, Sales, Accuracy, Odds; Purchases has Bands then History; an old Items view "
+    it("has the Reports tabs Gold, Sales, Purchases, Accuracy, Disenchant Odds; Purchases has Bands then History; an old Items view "
         .. "moves over", function()
         ns.db.windows.reports = { view = "items" }                           -- saved by 0.3.128: the Items tab
         ns.Reports.Show()
         assert.are.same({ "gear", "history" }, { ns.Reports.view, ns.Reports.gearTab })
         local names = {}
         for _, t in ipairs(ns.Reports.bars.tabs.items) do names[#names + 1] = t:GetText() end
-        assert.are.same({ "Gold", "Purchases", "Sales", "Accuracy", "Odds" }, names)
+        assert.are.same({ "Gold", "Sales", "Purchases", "Accuracy", "Disenchant Odds" }, names)
         names = {}
         for _, t in ipairs(ns.Reports.bars.gear.items) do names[#names + 1] = t:GetText() end
         assert.are.same({ "Bands", "History" }, names)
