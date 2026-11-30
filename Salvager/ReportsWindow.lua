@@ -450,7 +450,7 @@ function Reports.StatementRows()
                 lines[#lines + 1] = line(x[1], flow(x[2]), { x[1], x[3] })
             end
         end
-        section(rows, state, "explained", "Explained by the records", flow(c.explained), { "Explained by the records",
+        section(rows, state, "explained", "Summary", flow(c.explained), { "Summary",
             "Each change of gold and mail that has its record: sales, purchases, deposits, fees and other sources. The "
                 .. "sum of the lines under it." }, lines)
     end
@@ -522,15 +522,15 @@ function Reports.StatementRows()
         lines = {
             line("Change in gold and mail, from above", flow(c.change), { "Change in gold and mail",
                 "The total of the check against your gold." }),
-            line("Less explained by the records", flow(-c.explained), { "Explained by the records",
-                "The total of Explained by the records, near the top, taken off." }) }
+            line("Less the Summary", flow(-c.explained), { "Summary",
+                "The total of the Summary, near the top, taken off." }) }
         if c.ok then
             section(rows, state, "missing", "Not explained: none", GREY .. flow(c.missing) .. "|r", { "Not explained",
-                "Change in gold and mail, minus Explained by the records. Near 0 (1s or less): every change of your "
+                "Change in gold and mail, minus the Summary. Near 0 (1s or less): every change of your "
                     .. "gold has its record." }, lines)
         else
             section(rows, state, "missing", WARN .. "Not explained: a record is missing|r", WARN .. flow(c.missing)
-                .. " !|r", { "Not explained", string.format("Change in gold and mail, minus Explained by the records, "
+                .. " !|r", { "Not explained", string.format("Change in gold and mail, minus the Summary, "
                     .. "is %s: a record is probably missing. A sale or a purchase the addon did not see (another addon, "
                     .. "another character), or money taken from the mail that was not booked.", flow(c.missing)) }, lines)
         end

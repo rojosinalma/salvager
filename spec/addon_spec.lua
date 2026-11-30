@@ -2928,7 +2928,7 @@ describe("Sessions and the statement in a simulated client", function()
             -- A section: its heading holds its total (the user, 2026-11-29), bold, opening and closing.
             if (r.indent or 0) == 0 and (plain == "Trading profit" or plain == "Other sources"
                 or plain == "Total" or plain == "Check against your gold: change in gold and mail"
-                or plain == "Explained by the records" or plain == "Not explained: none") then
+                or plain == "Summary" or plain == "Not explained: none") then
                 assert.is_true(r.group, plain)
                 assert.is_true(r.bold, plain)                            -- totals are bold
                 assert.is_nil(r.rule, plain)                             -- no total row of its own
@@ -2958,16 +2958,16 @@ describe("Sessions and the statement in a simulated client", function()
             if r.cells[1] ~= "" and not r.cells[1]:find("^|cff808080") then assert.is_table(r.tip, r.cells[1]) end
         end
         for _, want in ipairs({ "Trading profit", "Other sources", "Total",
-            "Check against your gold: change in gold and mail", "Explained by the records", "Not explained: none" }) do
+            "Check against your gold: change in gold and mail", "Summary", "Not explained: none" }) do
             assert.is_true(seen[want], want)
         end
-        -- The order (SDD 152, the user 2026-11-29): Trading profit, Explained by the records, Other sources, Total,
+        -- The order (SDD 152, the user 2026-11-29): Trading profit, Summary, Other sources, Total,
         -- then the check; no title rows: the first row is the Trading profit's heading.
         local order = {}
         for _, r in ipairs(rows) do
             if r.group then order[#order + 1] = (r.cells[1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
         end
-        assert.are.same({ "Trading profit", "Explained by the records", "Other sources", "Total",
+        assert.are.same({ "Trading profit", "Summary", "Other sources", "Total",
             "Check against your gold: change in gold and mail", "Not explained: none" }, { unpack(order, 1, 6) })
         -- A heading closes: its lines go, its total stays.
         local n, head = #rows, nil

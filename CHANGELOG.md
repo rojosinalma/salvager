@@ -2,6 +2,8 @@
 
 ## Salvager 0.4.26
 
+- Reports, Gold, Statement: "Explained by the records" is now "Summary" (the user's rename of 2026-11-29).
+
 - Log: a long message wraps at the Message column's width (it follows the window while you resize it), no longer cut with "...".
 
 ## Salvager 0.4.25
