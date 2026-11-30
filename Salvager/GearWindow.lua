@@ -9,7 +9,7 @@ local Gear = {}
 ns.GearWindow = Gear
 
 local GREY, GOLD, GREEN, RED = "|cff808080", "|cffffd100", "|cff40ff40", "|cffff4040"
-local WIDTH, HEIGHT, MIN_H = 620, 780, 620   -- the size it opens with (Widgets.FitTables sets the width)
+local WIDTH, HEIGHT, MIN_H = 620, 880, 620   -- the size it opens with (Widgets.FitTables sets the width)
 local TOP, ROW_H, FEW, SUB = 78, 22, 20, 14
 local f, icon, nameText, nameArea, facts, buyButton, closeButton
 local parts = {}   -- per section: { title = label, list = Widgets.List }
@@ -86,9 +86,9 @@ local SECTIONS = {
         { "Amount", 90, "RIGHT", help = { "Amount", "Gold, silver and copper; + comes in (green), - goes out "
             .. "(red). The values are forecasts at today's prices, not gold you have." } }, statement = true } },
     measures = { title = "Return and risk", columns = {
-        { "Avg return", 56, "RIGHT", help = { "Avg return", "The average profit as a share of the buyout (over many "
+        { "Expected return (ER %)", 56, "RIGHT", help = { "Avg return", "The average profit as a share of the buyout (over many "
             .. "pieces)." } },
-        { "Loss chance", 60, "RIGHT", help = { "Loss chance", "The chance that ONE disenchant is worth less than "
+        { "Loss risk", 60, "RIGHT", help = { "Loss chance", "The chance that ONE disenchant is worth less than "
             .. "the buyout, after the cut." } },
         { "Buy limit", 80, "RIGHT", help = { "Buy limit", "The most the scan pays for one piece of gear of this band." } },
         { "Limit set by", 80, "LEFT", help = { "Limit set by", "What sets the buy limit: your Min profit, your Min "
@@ -98,7 +98,7 @@ local SECTIONS = {
         { "Time to sell", 90, "RIGHT", help = { "Time to sell", "How long its materials take to sell, from the post "
             .. "to the sale, by their part of the value (counted as 1 day at least). Grey with * = few sales: it leans "
             .. "on all your sales together." } },
-        { "Avg return per day", 80, "RIGHT", help = { "Avg return per day", "The average return divided by the days "
+        { "Expected return per day (ER/day %)", 80, "RIGHT", help = { "Avg return per day", "The average return divided by the days "
             .. "until the materials sell (at least 1)." } } } },
     build = { title = "What one disenchant gives", columns = {
         { "Outcome", 170, help = { "Outcome", "One disenchant gives whole units of one material: each line is one "
@@ -106,25 +106,25 @@ local SECTIONS = {
             .. "average over many pieces, which no single disenchant gives." } },
         { "Chance", 50, "RIGHT", help = { "Chance", "How often one disenchant of this band gives exactly this: the "
             .. "table blended with your own results of the band (the Salvager bonus in it when buying counts it)." } },
-        { "Value now", 80, "RIGHT", key = "Value", help = { "Value now", "What it is worth to the forecast at today's "
+        { "Expected value", 80, "RIGHT", key = "Value", help = { "Value now", "What it is worth to the forecast at today's "
             .. "prices: its units at the price times the "
             .. "sell price ratio, after the auction house cut, less the deposits lost per unit sold." } },
-        { "Profit", 80, "RIGHT", help = { "Profit", "Value minus the buyout of this auction: green a gain, red a "
+        { "Expected profit", 80, "RIGHT", help = { "Profit", "Value minus the buyout of this auction: green a gain, red a "
             .. "loss." } } } },
     history = { title = "Your history with this gear and its band", columns = { { "Gear or band", 200 },
         { "Disenchanted", 70, "RIGHT", help = { "Disenchanted", "Pieces you bought and disenchanted, with a recorded "
             .. "price. Grey: fewer than 20, too few to trust." } },
-        { "Paid", 80, "RIGHT" },
-        { "Sold value", 80, "RIGHT", help = { "Sold value", "Their materials at what one unit really sold for on "
+        { "Purchase price (PP)", 80, "RIGHT" },
+        { "Actual disenchant value (ADV)", 80, "RIGHT", help = { "Sold value", "Their materials at what one unit really sold for on "
             .. "average, after the cut (at their disenchant value while a material has not sold yet)." } },
-        { "Profit", 80, "RIGHT", help = { "Profit", "Sold value minus Paid." } },
-        { "Return", 50, "RIGHT", help = { "Return", "Profit as a share of Paid." } } } },
+        { "Actual profit (AP)", 80, "RIGHT", help = { "Profit", "Sold value minus Paid." } },
+        { "Actual return (AR %)", 50, "RIGHT", help = { "Return", "Profit as a share of Paid." } } } },
     -- (The state first: a text column takes the spare width, so no money column stands alone at the left, 0.4.8.)
     others = { title = "Other auctions of this gear in the list", columns = {
         { "State", 90, "LEFT", help = { "State", "For sale: in the list as of the last scan. Being bought: your "
             .. "purchase of it is on its way." } },
-        { "Buyout", 90, "RIGHT" },
-        { "Avg profit", 90, "RIGHT", help = { "Avg profit", "The average value minus its buyout, over many pieces." } },
+        { "Purchase price (PP)", 90, "RIGHT" },
+        { "Expected profit (EP)", 90, "RIGHT", help = { "Avg profit", "The average value minus its buyout, over many pieces." } },
         { "Under the limit by", 100, "RIGHT", help = { "Under the limit by", "The buy limit minus the buyout: how much "
             .. "dearer it could be and still be a deal. Green with +: under the limit; red with -: over it." } } } },
 }
@@ -266,7 +266,7 @@ function Gear.Refresh()
     -- Top to bottom; each table as tall as its rows, the last one takes the rest and scrolls. Where the window is too
     -- low for that, the upper tables give way in proportion, each down to TABLE_MIN (or its rows), so the last one
     -- keeps TABLE_MIN and nothing overlaps (SDD 113).
-    local titleH, want, sum = {}, {}, 0
+    local titleH, want, sum, usedHead = {}, {}, 0, {}
     for i, key in ipairs(ORDER) do
         local part = parts[key]
         part.title:ClearAllPoints()
@@ -281,7 +281,9 @@ function Gear.Refresh()
         part.title:SetHeight(textH)
         titleH[i] = math.max(18, textH + 6)
         if i < #ORDER then
-            want[i] = (#rows[key] + 1) * ROW_H + 4
+            -- (The title band as tall as its last refresh drew it: wrapped titles, SDD 157.)
+            usedHead[i] = tonumber(rawget(part.list, "headHeight")) or ROW_H
+            want[i] = #rows[key] * ROW_H + usedHead[i] + 4
             sum = sum + want[i]
         end
     end
@@ -317,6 +319,16 @@ function Gear.Refresh()
             part.list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 40)
         end
         show(part, rows[key])
+    end
+    -- (A title band that came out taller or lower than the heights above counted: laid out once more.)
+    for i, key in ipairs(ORDER) do
+        if i < #ORDER and usedHead[i] ~= (tonumber(rawget(parts[key].list, "headHeight")) or ROW_H)
+            and not Gear.relayingHead then
+            Gear.relayingHead = true
+            Gear.Refresh()
+            Gear.relayingHead = false
+            return
+        end
     end
     -- As wide as its tables' columns need, up to the screen (SDD 107).
     local lists = {}

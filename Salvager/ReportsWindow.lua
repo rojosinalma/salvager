@@ -168,27 +168,27 @@ local COLUMNS = {
     profit = { { "Band", 190 }, { "Disenchanted", 70, "RIGHT", help = { "Disenchanted", "Disenchants of gear whose "
             .. "price is known. Grey: fewer than 20, too few to trust." } },
         { "With Salvager", 60, "RIGHT", help = { "With Salvager", "How many of them had the Arcane Salvager's bonus." } },
-        { "Paid", 80, "RIGHT" },
-        { "Disenchant value", 90, "RIGHT", help = { "Disenchant value", "What the materials were worth when you "
+        { "Purchase price (PP)", 80, "RIGHT", key = "Paid" },
+        { "Expected materials value (EMV)", 90, "RIGHT", key = "Disenchant value", help = { "Disenchant value", "What the materials were worth when you "
             .. "disenchanted, after the cut." } },
-        { "Sold value", 90, "RIGHT", help = { "Sold value", "The materials at what one unit really sold for on "
+        { "Actual disenchant value (ADV)", 90, "RIGHT", key = "Sold value", help = { "Sold value", "The materials at what one unit really sold for on "
             .. "average, after the cut (at their disenchant value while that material has not sold yet)." } },
-        { "Profit", 80, "RIGHT", help = { "Profit", "Sold value minus Paid." } },
-        { "Return", 50, "RIGHT", help = { "Return", "Profit as a share of Paid." } },
-        { "Profit each", 70, "RIGHT" } },
+        { "Actual profit (AP)", 80, "RIGHT", key = "Profit", help = { "Profit", "Sold value minus Paid." } },
+        { "Actual return (AR %)", 50, "RIGHT", key = "Return", help = { "Return", "Profit as a share of Paid." } },
+        { "Actual profit each", 70, "RIGHT", key = "Profit each" } },
     materials = { { "Material", 170 },
         { "Got", 44, "RIGHT", help = { "Got", "Units your disenchants gave in this time." } },
         { "Sold", 44, "RIGHT" },
-        { "Sold for", 80, "RIGHT", help = { "Sold for", "What the sales brought, after the cut." } },
-        { "Cost of sold", 80, "RIGHT", help = { "Cost of sold", "The part of what you paid for the gear that went to "
+        { "You got", 80, "RIGHT", key = "Sold for", help = { "Sold for", "What the sales brought, after the cut." } },
+        { "Cost total", 80, "RIGHT", key = "Cost of sold", help = { "Cost of sold", "The part of what you paid for the gear that went to "
             .. "the units sold." } },
         { "Deposits lost", 70, "RIGHT", help = { "Deposits lost", "Deposits of auctions that were cancelled or ran out." } },
-        { "Profit", 80, "RIGHT", help = { "Profit", "Sold for, minus the cost of the units with a known cost, minus "
+        { "Actual profit total", 80, "RIGHT", key = "Profit", help = { "Profit", "Sold for, minus the cost of the units with a known cost, minus "
             .. "the deposits lost." } },
         { "Held", 44, "RIGHT", help = { "Held", "Units in your bags and your bank now." } },
         { "Listed", 44, "RIGHT", help = { "Listed", "Units on the auction house now, not sold yet (as of the last "
             .. "time the addon read your auctions)." } },
-        { "Value", 80, "RIGHT", help = { "Value", "Held and listed units at what one unit is worth now: the price times "
+        { "Expected value", 80, "RIGHT", key = "Value", help = { "Value", "Held and listed units at what one unit is worth now: the price times "
             .. "its sell price ratio, after the cut, less the deposits lost per unit sold (as in the statement's stock)." } } },
     -- Competition (SDD 109): the summary is a statement; then one table per competitor, one per material.
     compNames = { { "Name", 140, help = { "Name", "The seller whose listing was under the price of one of your "
@@ -200,7 +200,7 @@ local COLUMNS = {
         { "Materials", 120, help = { "Materials", "Which of your materials they undercut, the most often first." } },
         { "Typical gap", 70, "RIGHT", help = { "Typical gap", "How far under your price each: the median, in coins." } },
         { "Typical gap %", 50, "RIGHT", help = { "Typical gap %", "The same in percent of your price each." } },
-        { "Lowest price", 70, "RIGHT", help = { "Lowest price", "Their lowest price each seen under yours." } },
+        { "Lowest price each", 70, "RIGHT", key = "Lowest price", help = { "Lowest price", "Their lowest price each seen under yours." } },
         { "First seen", 76, help = ns.TimeHelp("First seen", "Their first undercut in this period.") },
         { "Last seen", 76, help = ns.TimeHelp("Last seen", "Their last undercut in this period.") },
         { "Active hours", 70, help = ns.TimeHelp("Active hours", "The hours of the day they undercut you most (from that "
@@ -219,17 +219,18 @@ local COLUMNS = {
         { "Typical gap %", 50, "RIGHT", help = { "Typical gap %", "The same in percent of your price each." } } },
     items = { { "Gear", 220 }, { "Disenchanted", 70, "RIGHT", help = { "Disenchanted", "Pieces of this gear you "
             .. "bought and disenchanted, with a known price. Grey: fewer than 20, too few to trust." } },
-        { "Paid each", 70, "RIGHT" }, { "Sold value each", 80, "RIGHT" }, { "Profit", 80, "RIGHT" },
-        { "Return", 50, "RIGHT" } },
+        { "Purchase price each (PP)", 70, "RIGHT", key = "Paid each" },
+        { "Actual disenchant value each (ADV)", 80, "RIGHT", key = "Sold value each" },
+        { "Actual profit (AP)", 80, "RIGHT", key = "Profit" }, { "Actual return (AR %)", 50, "RIGHT", key = "Return" } },
     -- Accuracy (SDD 147): every value is the average of one piece of gear of the row; the comparisons at their right.
     accuracy = { { "Band", 150 },
         { "Disenchanted", 70, "RIGHT", help = { "Disenchanted", "Pieces of gear you bought and disenchanted in the "
             .. "row (with a recorded price). Grey: fewer than 20, too few to judge: one lucky shard moves the averages "
             .. "a lot.", "On a heading and the totals: the pieces of its section; every value there is the average of "
             .. "one piece of that section." } },
-        { "Average purchase price (APP)", 70, wrap = true,
+        { "Average purchase price (APP)", 70,
             help = { "Average purchase price (APP)", "What you paid for one piece, on average." } },
-        { "Average expected disenchant value (EDV)", 120, wrap = true, sub = "low - avg - high",
+        { "Average expected disenchant value (EDV)", 120, sub = "low - avg - high",
             help = { "Average expected disenchant value (EDV)",
             "What one piece's results were worth at the material prices when you bought it, after the auction house "
                 .. "cut, the sell price ratio and the deposits lost (the Gear tab's value). The results were not known "
@@ -238,36 +239,36 @@ local COLUMNS = {
             "Each part is averaged over the pieces of the row. A piece bought before 0.3.152, or rolled up after "
                 .. "the days kept in full, has only its average: it counts as that in all three parts.",
             "Sorted by the average." } },
-        { "Average disenchant value (DV)", 70, wrap = true,
+        { "Average actual disenchant value (ADV)", 70, key = "Average disenchant value (DV)",
             help = { "Average disenchant value (DV)", "What one piece's results really sold for, "
             .. "after the auction house cut: each material at the average price its units sold for; a material "
             .. "not sold yet at its value when you disenchanted. Averaged over the pieces of the row." } },
-        { "EDV/DV %", 50, "RIGHT", help = { "EDV/DV %", "The difference between the average disenchant value (DV) and "
+        { "Average disenchant value deviation (EDV/ADV %)", 50, "RIGHT", key = "EDV/DV %", help = { "EDV/DV %", "The difference between the average disenchant value (DV) and "
             .. "the average expected disenchant value (EDV), in percent of the EDV: (DV - EDV) / EDV. + = the results "
             .. "sold for more than the value shown when you bought.", "Grey with * = fewer than 20 pieces, or more than "
             .. "half of the row's materials not sold yet: too few to judge." } },
-        { "Average expected loss (EL)", 70, wrap = true,
+        { "Average expected loss (EL)", 70,
             help = { "Average expected loss (EL)", "What one piece was expected to lose when you "
             .. "bought it: every outcome of its disenchant that is worth less than its price, its shortfall (price "
             .. "minus value) times its chance, added up. Outcomes and chances: the band's results as the forecast "
             .. "counts them now (with the Salvager where the piece had it), their values scaled to the piece's "
             .. "average value when bought. Averaged over the pieces of the row." } },
-        { "Average actual loss (AL)", 70, wrap = true,
+        { "Average actual loss (AL)", 70,
             help = { "Average actual loss (AL)", "What the pieces really lost: for each piece whose "
             .. "disenchant value (DV) is under its price, the price minus the DV; 0 for every other piece. Averaged "
             .. "over all the pieces of the row, so it compares with the average expected loss.",
             "A day rolled up after the days kept in full counts by its sums." } },
-        { "EL/AL %", 50, "RIGHT", help = { "EL/AL %", "The difference between the average actual loss (AL) and the "
+        { "Average loss deviation (EL/AL %)", 50, "RIGHT", key = "EL/AL %", help = { "EL/AL %", "The difference between the average actual loss (AL) and the "
             .. "average expected loss (EL), in percent of the EL: (AL - EL) / EL. + (red) = more lost than "
             .. "expected; - (green) = less.", "Grey with * = fewer than 20 pieces: too few to judge." } },
-        { "Average expected profit (EP)", 120, wrap = true, sub = "low - avg - high",
+        { "Average expected profit (EP)", 120, sub = "low - avg - high",
             help = { "Average expected profit (EP)", "The average expected "
             .. "disenchant value minus the price, part by part: pessimistic, average, optimistic, as the Gear tab "
             .. "showed it when you bought. Averaged over the pieces of the row.", "Sorted by the average." } },
-        { "Average actual profit (AP)", 70, wrap = true,
+        { "Average actual profit (AP)", 70,
             help = { "Average actual profit (AP)", "The average disenchant value (DV) minus the "
             .. "average purchase price (APP): what one piece really made." } },
-        { "EP/AP %", 50, "RIGHT", help = { "EP/AP %", "The difference between the average actual profit (AP) and the "
+        { "Average profit deviation (EP/AP %)", 50, "RIGHT", key = "EP/AP %", help = { "EP/AP %", "The difference between the average actual profit (AP) and the "
             .. "average expected profit (EP, its average), in percent of the EP's size: (AP - EP) / |EP|. + = the gear "
             .. "made more than the Gear tab said when you bought it. - = no average expected profit to compare with.",
             "Grey with * = fewer than 20 pieces, or more than half of the row's materials not sold yet." } } },

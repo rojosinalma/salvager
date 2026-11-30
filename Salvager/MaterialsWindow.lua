@@ -54,9 +54,9 @@ Materials.HELP = {
 
 -- (Age grows while it shows: its column is as wide as "00m" with the widest digit, so it does not change width.)
 Materials.COLUMNS = {
-    { "Material", 160 }, { "Price", 80, "RIGHT" }, { "Age", 36, "CENTER", sample = "00m" }, { "Bags", 40, "CENTER" },
-    { "Listed", 46, "CENTER" }, { "Sold", 46, "CENTER" }, { "Avg cost", 85, "RIGHT" }, { "Break-even", 85, "RIGHT" },
-    { "Profit", 85, "RIGHT" }, { "Sell price ratio", 90, "RIGHT" }, { "Time to sell", 80, "RIGHT" },
+    { "Material", 160 }, { "Price each", 80, "RIGHT" }, { "Age", 36, "CENTER", sample = "00m" }, { "Bags", 40, "CENTER" },
+    { "Listed", 46, "CENTER" }, { "Sold", 46, "CENTER" }, { "Avg cost each", 85, "RIGHT" }, { "Break-even", 85, "RIGHT" },
+    { "Expected profit each", 85, "RIGHT" }, { "Sell price ratio", 90, "RIGHT" }, { "Time to sell", 80, "RIGHT" },
     { "Highest at", 80, "RIGHT" }, { "Lowest at", 80, "RIGHT" },
 }
 for i, help in pairs(Materials.HELP) do Materials.COLUMNS[i].help = help end

@@ -674,7 +674,9 @@ function Widgets.List(parent, opts)
         headH, titleH = h, HEAD_H + wrapH
         list.headHeight = h
         for i, t in ipairs(headers) do
-            t:SetHeight(titleH)
+            -- (A band of more lines: every title's last line at the same height, right over its second line.)
+            t:SetHeight(wrapH > 0 and titleH - 5 or titleH)
+            t:SetJustifyV(wrapH > 0 and "BOTTOM" or "MIDDLE")
             subs[i]:ClearAllPoints()
             subs[i]:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -(titleH - 4))
             subs[i]:SetPoint("TOPRIGHT", t, "TOPRIGHT", 0, -(titleH - 4))
@@ -692,7 +694,7 @@ function Widgets.List(parent, opts)
         for i, area in ipairs(helps) do
             area:ClearAllPoints()
             area:SetPoint("TOPLEFT", headers[i], "TOPLEFT", 0, 0)
-            area:SetPoint("BOTTOMRIGHT", headers[i], "BOTTOMRIGHT", 0, -(h - HEAD_H))
+            area:SetPoint("BOTTOMRIGHT", headers[i], "BOTTOMRIGHT", 0, -(h - (wrapH > 0 and titleH - 5 or titleH)))
         end
     end
     function list:SetColumns(cols, setId)
@@ -761,12 +763,54 @@ function Widgets.List(parent, opts)
         if chooser then chooser:SetShown(setId ~= nil) end
         -- A title on two lines (`col.wrap`) or with a second line (`col.sub`) on show makes the title band taller
         -- (UI.md Tables 12, SDD 153).
-        local anySub, anyWrap = false, false
-        for i, col in ipairs(cols) do
-            if shown[i] and col.sub then anySub = true end
-            if shown[i] and col.wrap then anyWrap = true end
+        -- Every title laid out by the one rule (Widgets.TitleLayout, SDD 157): wrapped to its values' width, its
+        -- abbreviation on the second line; the band is as tall as the tallest title on show.
+        local titles, samples, subTexts = {}, {}, {}
+        for i, col in ipairs(cols) do samples[i] = col.sample end
+        local need, textNeed, lines = nil, nil, 1
+        -- One left edge for the first column (the user, 2026-11-30): its title, its top-level rows and its totals start
+        -- at one x, after the icon and the open/close arrow of the top-level rows (`lead`); a row under a heading is one
+        -- step (STEP) right of it, never deeper; a table without headings has no indent at all.
+        local STEP = TOGGLE + 4
+        local hasHeads, lead = false, 0
+        for r = 1, math.min(self.count, Widgets.MEASURE_ROWS) do
+            local data = self.getRow(r)
+            if data and (data.open ~= nil or data.group or data.head) then hasHeads = true break end
         end
-        if HEAD_H > 0 then placeHead(anyWrap and Widgets.TITLE_LINE_H or 0, anySub and Widgets.SUB_H or 0) end
+        local function ownLead(data)
+            return (data.open ~= nil and STEP or 0) + (data.itemID and ROW_H or 0)
+        end
+        for r = 1, math.min(self.count, Widgets.MEASURE_ROWS) do
+            local data = self.getRow(r)
+            if data and not data.span and (not hasHeads or (data.indent or 0) <= 0) then lead = math.max(lead, ownLead(data)) end
+        end
+        if HEAD_H > 0 and rawget(self, "titleOpen") ~= nil then lead = math.max(lead, STEP) end
+        local function textX(data)
+            local depth = (hasHeads and (data.indent or 0) > 0) and STEP or 0
+            return math.max(lead + depth, ownLead(data))
+        end
+        self.textX, self.titleLead = textX, lead
+        local function cellsOf(r)
+            local data = self.getRow(r)
+            if not data or data.span then return nil end
+            -- (A total's texts are in its larger font, measured in that font.)
+            return data.cells, textX(data), data.bold and BOLD_FONT or CELL_FONT
+        end
+        if opts.fit ~= false and HEAD_H > 0 then
+            need, textNeed, titles, subTexts, lines = Widgets.FitTitled(cols, self.count, cellsOf, samples, sortedBy,
+                sortDesc, shown)
+        else
+            for i, col in ipairs(cols) do
+                titles[i] = Widgets.SortTitle(col[1], i, sortedBy, sortDesc)
+                subTexts[i] = HEAD_H > 0 and col.sub or nil
+            end
+            if opts.fit ~= false then
+                need, textNeed = Widgets.FitColumns(titles, self.count, cellsOf, nil, samples, subTexts)
+            end
+        end
+        local anySub = false
+        for i = 1, #cols do if shown[i] and subTexts[i] then anySub = true end end
+        if HEAD_H > 0 then placeHead((lines - 1) * Widgets.TITLE_LINE_H, anySub and Widgets.SUB_H or 0) end
         -- (Its height as its anchors give it, Widgets.SettledHeight: GetHeight() is 0 before the client places it.)
         -- (+ FIT_SLACK: the client gives sizes back a little short at a UI scale like 0.7, 625.9999 for 626; floored
         -- as they are, a window sized to its rows lost its last row to the scroll bar.)
@@ -784,22 +828,6 @@ function Widgets.List(parent, opts)
         local spanW = avail - 4   -- (a note's width: the whole row up to the scroll bar)
         -- Every column but the first is as wide as its widest text (title or cell), and no wider; the first
         -- takes the room that is left. Where the client cannot measure text, the widths given are used.
-        local titles, samples, subTexts = {}, {}, {}
-        for i, col in ipairs(cols) do
-            titles[i] = Widgets.SortTitle(col.wrap and Widgets.WrapTitle(col[1]) or col[1], i, sortedBy, sortDesc)
-            samples[i] = col.sample
-            subTexts[i] = HEAD_H > 0 and col.sub or nil
-        end
-        local need, textNeed
-        if opts.fit ~= false then
-            need, textNeed = Widgets.FitColumns(titles, self.count, function(r)
-                local data = self.getRow(r)
-                if not data or data.span then return nil end
-                -- (A total's texts are in its larger font, measured in that font.)
-                return data.cells, (data.indent or 0) + (data.itemID and ROW_H or 0) + (data.open ~= nil and TOGGLE + 4 or 0),
-                    data.bold and BOLD_FONT or CELL_FONT
-            end, nil, samples, subTexts)
-        end
         -- A column that holds a control (`least`: the control's width, a true constant) is at least that wide.
         if need then
             for i, col in ipairs(cols) do if col.least then need[i] = math.max(need[i], col.least) end end
@@ -813,10 +841,11 @@ function Widgets.List(parent, opts)
             band:SetShown(arrowW > 0)
             if arrowW > 0 then Widgets.GroupArrow(band.arrow, titleOpen) end
         end
-        if need and arrowW > 0 then
+        -- (The first title starts where the top-level rows' text does: `lead`, the band's arrow in it.)
+        if need and lead > 0 then
             local tw = Widgets.TextWidth(titles[1], TITLE_FONT)
-            if tw then need[1] = math.max(need[1], math.ceil(tw) + Widgets.CELL_PAD + arrowW) end
-            if textNeed then textNeed[1] = math.max(textNeed[1] or 0, (tw or 0) + arrowW) end
+            if tw then need[1] = math.max(need[1], math.ceil(tw) + Widgets.CELL_PAD + lead) end
+            if textNeed then textNeed[1] = math.max(textNeed[1] or 0, (tw or 0) + lead) end
         end
         -- (What the self-check places in each column's box: the widest text of the data, on show or not.)
         self.textNeed = textNeed
@@ -916,7 +945,7 @@ function Widgets.List(parent, opts)
             local on = col and fits[i] and HEAD_H > 0
             if on then
                 h:ClearAllPoints()
-                local shift = i == 1 and arrowW or 0
+                local shift = i == 1 and lead or 0
                 h:SetPoint("TOPLEFT", self, "TOPLEFT", xs[i] + shift, 0)
                 h:SetWidth(ws[i] - shift) h:SetJustifyH(Widgets.ColumnJustify(i, cols)) h:SetText(titles[i]) h:Show()
             else
@@ -976,7 +1005,9 @@ function Widgets.List(parent, opts)
             if not data then
                 row:Hide()
             else
-                local indent = data.indent or 0
+                -- (Its text at textX: the arrow and the icon right before it.)
+                local textIndent = self.textX(data)
+                local indent = textIndent - (data.itemID and ROW_H or 0) - (data.open ~= nil and TOGGLE + 4 or 0)
                 if data.open ~= nil then
                     Widgets.GroupArrow(row.toggle, data.open)
                     row.toggle:ClearAllPoints()
@@ -987,7 +1018,6 @@ function Widgets.List(parent, opts)
                     row.toggle:Hide()
                 end
                 local icon = data.itemID and Widgets.IconOf(data.itemID)
-                local textIndent = indent + (icon and ROW_H or 0)
                 if icon then
                     row.icon:ClearAllPoints()
                     row.icon:SetPoint("LEFT", row, "LEFT", 4 + indent, 0)
@@ -1159,10 +1189,8 @@ function Widgets.CardList(parent)
         local cols, ws = stack.columns, stack.widths
         extra = extra or 0
         region:ClearAllPoints()
-        if i == 1 and forTitle then
-            region:SetPoint("LEFT", card, "LEFT", 8, 0)
-            region:SetWidth(ws[1] + extra + 22)
-        else
+        -- (The first title where its rows' text starts, after their icon: one left edge, the user 2026-11-30.)
+        do
             region:SetPoint("LEFT", card, "LEFT", columnX(i, extra), 0)
             region:SetWidth(ws[i] + (i == 1 and extra or 0))
         end
@@ -1408,7 +1436,8 @@ function Widgets.CardList(parent)
         local cols = stack.columns
         local titleH = data.heading and HEADING_H or TITLE_H
         local groups = stack.groups or {}
-        local headH = HEAD_H + (#groups > 0 and GROUP_H or 0)
+        local titleLinesH = ((rawget(stack, "titleLines") or 1) - 1) * Widgets.TITLE_LINE_H
+        local headH = HEAD_H + titleLinesH + (#groups > 0 and GROUP_H or 0)
         local height = titleH + 2 + (#rows > 0 and (headH + #rows * ROW_H + 2) or 0)
         card:ClearAllPoints()
         card:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
@@ -1466,6 +1495,7 @@ function Widgets.CardList(parent)
                 local _, _, _, px = h:GetPoint(1)
                 h:ClearAllPoints()
                 h:SetPoint("BOTTOMLEFT", card.heads, "BOTTOMLEFT", px or 0, 0)
+                h:SetHeight(HEAD_H + titleLinesH)
                 h:SetText(stack.titles[i])
                 h:Show()
                 if col.sep then
@@ -1543,11 +1573,8 @@ function Widgets.CardList(parent)
         self.sortedBy = sortedBy
         -- Every column is as wide as its widest text over all cards, and no wider, so the cards line up.
         -- Where the client cannot measure text, the widths given are used.
-        local titles, samples, all = {}, {}, {}
-        for i, col in ipairs(cols) do
-            titles[i], samples[i] = Widgets.SortTitle(col[1], i, sortedBy, st and st.desc), col.sample
-        end
-        self.titles = titles
+        local samples, all = {}, {}
+        for i, col in ipairs(cols) do samples[i] = col.sample end
         local rowsOf = {}
         for n, data in ipairs(self.data) do
             local rows = data.rows or {}
@@ -1555,13 +1582,14 @@ function Widgets.CardList(parent)
             rowsOf[n] = rows
             for _, row in ipairs(rows) do all[#all + 1] = row.cells end
         end
-        local need = Widgets.FitColumns(titles, #all, function(r) return all[r] end, nil, samples)
         self.widths, self.colShown = {}, {}
         local setId = rawget(self, "columnSet")
-        for i, col in ipairs(cols) do
-            self.widths[i] = need and need[i] or col[2]
-            self.colShown[i] = i == 1 or Widgets.ColumnShown(setId, Widgets.ColumnKey(col))
-        end
+        for i, col in ipairs(cols) do self.colShown[i] = i == 1 or Widgets.ColumnShown(setId, Widgets.ColumnKey(col)) end
+        -- (The titles by the one rule, Widgets.TitleLayout: wrapped to their values, SDD 157.)
+        local need, _, titles, _, lines = Widgets.FitTitled(cols, #all, function(r) return all[r] end, samples, sortedBy,
+            st and st.desc, self.colShown)
+        self.titles, self.titleLines = titles, lines or 1
+        for i, col in ipairs(cols) do self.widths[i] = need and need[i] or col[2] end
         -- A group heading is never wider than its group can hold: a group too narrow for its heading widens, the room
         -- shared by its columns (`groupWide`: their gaps may be wider than 16 px, the self-check allows it).
         self.groups, self.groupWide = groupsOf(), {}

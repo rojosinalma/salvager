@@ -26,7 +26,8 @@ local VIEWS = {
         indent = 46,
         actionTitle = "Buy",
         -- (Loss chance before Avg return: the risk next to the profit range, the user, 2026-11-28.)
-        header = { "Gear", "Type", "Item level", "Buyout", "Profit", "Loss chance", "Avg return" },
+        header = { "Gear", "Type", "Item level", "Purchase price (PP)", "Expected profit (EP)", "Loss risk",
+            "Expected return (ER %)" },
         subs = { [5] = "low - avg - high" },   -- (a title's second line, grey: the range's parts, SDD 153)
         sortable = { [5] = "profit", [7] = "return" },
         -- Shown when the mouse is over a column's title.
@@ -61,8 +62,8 @@ local VIEWS = {
         titleOverIcon = true,   -- (its help is at the filter row's right end, as in the Materials window)
         actionTitle = "Auction",   -- (its Sell buttons, the Salvager Auction window, SDD 132g; as Materials.ACTION_TITLE)
         ahTab = "sell",
-        header = { "Material", "Price", "Age", "Bags", "Listed", "Sold", "Avg cost", "Break-even", "Profit",
-            "Sell price ratio", "Time to sell", "Highest at", "Lowest at" },
+        header = { "Material", "Price each", "Age", "Bags", "Listed", "Sold", "Avg cost each", "Break-even",
+            "Expected profit each", "Sell price ratio", "Time to sell", "Highest at", "Lowest at" },
         cols = { { 160, "LEFT" }, { 80, "RIGHT" }, { 36, "CENTER" }, { 40, "CENTER" }, { 46, "CENTER" }, { 46, "CENTER" },
             { 85, "RIGHT" }, { 85, "RIGHT" }, { 85, "RIGHT" }, { 90, "RIGHT" }, { 80, "RIGHT" }, { 80, "RIGHT" },
             { 80, "RIGHT" } },   -- (as Materials.COLUMNS)
@@ -417,8 +418,11 @@ local function gapAfter(view, i)
 end
 
 local function widths(view, data)
-    local titles = {}
-    for i, title in ipairs(view.measure or view.header) do titles[i] = shownTitle(view, i, title) end
+    local cols, shown = {}, {}
+    for i, title in ipairs(view.header) do
+        cols[i] = { title, sub = view.subs and view.subs[i] }
+        shown[i] = colShown(view, i)
+    end
     -- (A column of live values is as wide as its widest possible value: the Materials tab's Age.)
     local samples = view.samples
     if view.help == "materials" then
@@ -426,7 +430,14 @@ local function widths(view, data)
         for i, col in ipairs(ns.Materials.COLUMNS) do samples[i] = col.sample end
     end
     local need, text
-    if data then need, text = W.FitColumns(titles, #data, function(r) return data[r].cells end, nil, samples, view.subs) end
+    -- The titles by the one rule (Widgets.TitleLayout, SDD 157): wrapped to their values, the abbreviation under them.
+    if data then
+        local by, desc = sortOf(view)
+        local titles, subs, lines
+        need, text, titles, subs, lines = W.FitTitled(cols, #data, function(r) return data[r].cells end, samples, by,
+            desc, shown)
+        view.shownTitles, view.shownSubs, view.titleLines = titles, subs, lines or 1
+    end
     UI.textNeed = text   -- (the widest text of each column in the data: the self-check places it in the box)
     local w = {}
     if need then
@@ -459,7 +470,11 @@ local groupTitles, dividers, titleBand = {}, {}, nil
 --- The room a view takes over its column titles: one more row for titles over groups of columns.
 local function topOf(view) return view.groupHeader and ROW_H or 0 end
 --- The room a title's second line adds under the titles (a view with `subs`, SDD 153).
-local function subOf(view) return view.subs and W.SUB_H or 0 end
+local function subOf(view)
+    local any = false
+    for i in pairs(view.shownSubs or view.subs or {}) do if colShown(view, i) then any = true end end
+    return (any and W.SUB_H or 0) + ((view.titleLines or 1) - 1) * W.TITLE_LINE_H
+end
 
 
 local function layout(view, data)
@@ -478,14 +493,25 @@ local function layout(view, data)
         UI.bar:SetPoint("TOPRIGHT", UI.bar:GetParent(), "TOPRIGHT", -3, -ROW_H - top - sub - 3)
         UI.bar:SetPoint("BOTTOMRIGHT", UI.bar:GetParent(), "BOTTOMRIGHT", -3, 3)
     end
+    -- A band of more title lines (SDD 157): every title's last line at the same height, right over its second line.
+    local wrapH = ((view.titleLines or 1) - 1) * W.TITLE_LINE_H
+    local titleH = ROW_H + wrapH
+    local headH = wrapH > 0 and titleH - 5 or ROW_H
+    for i, h in ipairs(headers) do
+        h:SetHeight(headH)
+        h:SetJustifyV(wrapH > 0 and "BOTTOM" or "MIDDLE")
+        subTexts[i]:ClearAllPoints()
+        subTexts[i]:SetPoint("TOPLEFT", h, "TOPLEFT", 0, -(titleH - 5))
+        subTexts[i]:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, -(titleH - 5))
+    end
     -- (The titles' help areas cover their second lines too.)
     for i, area in ipairs(headerHelp) do
         area:ClearAllPoints()
         area:SetPoint("TOPLEFT", headers[i], "TOPLEFT", 0, 0)
-        area:SetPoint("BOTTOMRIGHT", headers[i], "BOTTOMRIGHT", 0, -sub)
+        area:SetPoint("BOTTOMRIGHT", headers[i], "BOTTOMRIGHT", 0, -(ROW_H + sub - headH))
     end
     -- (A view whose help is in its filter row has its first title over the icons, as the Materials window's list.)
-    UI.titleShift = view.titleOverIcon and (x - 4) or 0
+    UI.titleShift = 0   -- (the first title where its rows' text starts, after the icons: one left edge, 2026-11-30)
     for i = 1, MAX_COLS do
         local col = view.cols[i]
         xs[i] = x
@@ -536,7 +562,7 @@ local function layout(view, data)
     -- warning sign and its button. (Where text cannot be measured, it stays at the right edge.)
     if view.actionTitle and W.TextWidth("x") then
         actionHeader:ClearAllPoints()
-        actionHeader:SetPoint("TOPLEFT", actionHeader:GetParent(), "TOPLEFT", x + 22, 0)
+        actionHeader:SetPoint("TOPLEFT", actionHeader:GetParent(), "TOPLEFT", x + 22, -wrapH)
         for _, row in ipairs(rows) do
             row.warn:ClearAllPoints()
             row.warn:SetPoint("LEFT", row, "LEFT", x, 0)
@@ -938,12 +964,12 @@ function draw()
     for i, h in ipairs(headers) do
         local col = view.cols[i] and colShown(view, i) and view.cols[i]
         if col then
-            local title = shownTitle(view, i, view.header[i] or "")
+            local title = view.shownTitles and view.shownTitles[i] or shownTitle(view, i, view.header[i] or "")
             h:SetWidth(w[i] + (i == 1 and UI.titleShift or 0)) h:SetJustifyH(W.ColumnJustify(i)) h:SetText(title) h:Show()
         else
             h:Hide()
         end
-        local sub = col and view.subs and view.subs[i]
+        local sub = col and (view.shownSubs or view.subs or {})[i]
         if sub then subTexts[i]:SetJustifyH(W.ColumnJustify(i)) subTexts[i]:SetText(sub) end
         subTexts[i]:SetShown(sub and true or false)
         local help = view.help == "materials" and ns.Materials.HELP or view.help

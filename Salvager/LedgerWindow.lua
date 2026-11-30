@@ -23,61 +23,61 @@ local PRICE_TOTAL = { "Price total", 76, "RIGHT", help = { "Price total", "Price
     .. "before the cut: what the buyer pays." } }
 local YOU_GET = { "You get", 76, "RIGHT", help = { "You get", "Price total after the auction house cut: the money "
     .. "that comes by mail for every unit of the row." } }
-local COST = { "Cost", 84, "RIGHT", help = { "Cost", "What every unit of the row cost you: their share of what you "
+local COST = { "Cost total", 84, key = "Cost", "RIGHT", help = { "Cost", "What every unit of the row cost you: their share of what you "
     .. "paid for the gear they came from.", "\"+3?\" = 3 units with no recorded cost, left out of the cost and the "
     .. "profit." } }
-local PROFIT_TOTAL = { "Profit total", 76, "RIGHT", help = { "Profit total", "What you get after the cut minus what "
+local PROFIT_TOTAL = { "Actual profit total", 76, key = "Profit total", "RIGHT", help = { "Profit total", "What you get after the cut minus what "
     .. "the materials cost you, for every unit of the row with a known cost.", "\"+3?\" in Cost = 3 units with no "
     .. "recorded cost, left out.", "An auction that expired or was cancelled shows the deposit the auction house kept, "
     .. "as a loss." } }
-local PROFIT_EACH = { "Profit each", 64, "RIGHT", help = { "Profit each", "Profit total divided by the units with a "
+local PROFIT_EACH = { "Actual profit each", 64, key = "Profit each", "RIGHT", help = { "Profit each", "Profit total divided by the units with a "
     .. "known cost: what one unit made.", "Empty for an auction that expired or was cancelled: no unit sold." } }
 local INDENT = 22
 -- The longest countdown (an auction runs up to 48 hours): the Time columns keep this width while they count.
 local COUNTDOWN_MAX = "00:00:00"
 
 local COLUMNS = {
-    purchases = { { "Gear", 220 }, { "Bought", 82, help = ns.TimeHelp("Bought", "When you bought it.") }, { "Paid", 84, "RIGHT" },
-        { "Avg value", 84, "RIGHT", help = { "Avg value", "The average value the Gear tab showed when you "
+    purchases = { { "Gear", 220 }, { "Bought", 82, help = ns.TimeHelp("Bought", "When you bought it.") }, { "Purchase price (PP)", 84, "RIGHT", key = "Paid" },
+        { "Expected disenchant value (EDV)", 84, "RIGHT", key = "Avg value", help = { "Avg value", "The average value the Gear tab showed when you "
             .. "bought: the average disenchant value over many pieces at the prices of that moment, after the auction "
             .. "house cut. One disenchant gives one of its outcomes, not this." } },
-        { "Disenchant value", 96, "RIGHT", help = { "Disenchant value", "The market value of the materials you got, "
+        { "Expected materials value (EMV)", 96, "RIGHT", key = "Disenchant value", help = { "Disenchant value", "The market value of the materials you got, "
             .. "at the prices of the moment you disenchanted, after the auction house cut." } },
-        { "Profit", 84, "RIGHT", help = { "Profit", "Disenchant value minus Paid." } } },
+        { "Expected materials profit (EMP)", 84, "RIGHT", key = "Profit", help = { "Profit", "Disenchant value minus Paid." } } },
     -- The Purchases view's second subtab: what waits in the mail.
     waiting = { { "Gear", 220 },
         { "Item level", 60, "CENTER", help = { "Item level", "The gear's item level, as the Gear tab judged it when you bought." } },
-        { "Bought", 82, help = ns.TimeHelp("Bought", "When you bought it.") }, { "Paid", 84, "RIGHT" },
-        { "Avg value", 84, "RIGHT", help = { "Avg value", "The average value the Gear tab showed when you "
+        { "Bought", 82, help = ns.TimeHelp("Bought", "When you bought it.") }, { "Purchase price (PP)", 84, "RIGHT", key = "Paid" },
+        { "Expected disenchant value (EDV)", 84, "RIGHT", key = "Avg value", help = { "Avg value", "The average value the Gear tab showed when you "
             .. "bought: the average disenchant value over many pieces at the prices of that moment, after the auction "
             .. "house cut." } } },
     -- The Purchases view's third subtab: the current batch (SDD 107).
     batch = { { "Gear", 220 },
         { "Item level", 60, "CENTER", help = { "Item level", "The gear's item level, as the Gear tab judged it when you "
             .. "bought (or as it was disenchanted)." } },
-        { "Paid", 84, "RIGHT" },
-        { "Avg value (EV)", 84, "RIGHT", help = { "Average value (EV)", "The average value the Gear tab showed when "
+        { "Purchase price (PP)", 84, "RIGHT", key = "Paid" },
+        { "Expected disenchant value (EDV)", 84, "RIGHT", key = "Avg value (EV)", help = { "Average value (EV)", "The average value the Gear tab showed when "
             .. "you bought: the average disenchant value over many pieces at the prices of that moment, after the "
             .. "auction house cut. On a heading or the totals: the sum of averages, an average too." } },
-        { "Profit", 84, "RIGHT", sub = "low - avg - high", help = { "Profit: pessimistic - average - optimistic",
+        { "Expected profit (EP)", 84, "RIGHT", key = "Profit", sub = "low - avg - high", help = { "Profit: pessimistic - average - optimistic",
             "Before the disenchant: what one disenchant makes against Paid, as the Gear tab showed it when you bought "
             .. "(9 in 10 give the first or more, the middle is the average over many pieces, 1 in 10 gives the last "
             .. "or more). Gear bought before 0.3.152, a disenchanted piece, a heading and the totals: the average "
             .. "profit alone (Avg value minus Paid; summed: an average too)." } },
-        { "Results", 120, key = "Materials got", help = { "Results", "What the disenchant gave: one result per material. "
+        { "Materials", 120, key = "Materials got", help = { "Results", "What the disenchant gave: one result per material. "
             .. "Grey \"not disenchanted yet\": "
             .. "not known until you disenchant it." } },
-        { "Disenchant value (DV)", 96, "RIGHT", help = { "Disenchant value (DV)", "The market value of the materials "
+        { "Expected materials value (EMV)", 96, "RIGHT", key = "Disenchant value (DV)", help = { "Disenchant value (DV)", "The market value of the materials "
             .. "you got, at the prices of the moment you disenchanted, after the auction house cut." } },
-        { "DV/EV %", 46, "RIGHT", help = { "DV/EV %", "The difference between Disenchant value (DV) and Average value "
+        { "Expected materials deviation (EDV/EMV %)", 46, "RIGHT", key = "DV/EV %", help = { "DV/EV %", "The difference between Disenchant value (DV) and Average value "
             .. "(EV), in percent of the Average value: the luck of the disenchant (or result rates that are not what "
             .. "the addon assumes). On the totals: of the disenchanted pieces only." } },
-        { "Profit so far", 84, "RIGHT", help = { "Profit so far", "Disenchant value minus Paid: what the disenchant "
+        { "Expected materials profit (EMP)", 84, "RIGHT", key = "Profit so far", help = { "Profit so far", "Disenchant value minus Paid: what the disenchant "
             .. "made, before the materials sell. On the totals: of the disenchanted pieces only." } },
         { "Not posted yet", 120, help = { "Not posted yet", "The materials of this disenchant you have not posted "
             .. "yet. Your posts, sales and what you hold take them, first in, first out. When none is left, the gear "
             .. "leaves the batch." } },
-        { "Value now", 84, "RIGHT", help = { "Value now", "The materials not posted yet (real units, not an average) at "
+        { "Expected value", 84, "RIGHT", key = "Value now", help = { "Value now", "The materials not posted yet (real units, not an average) at "
             .. "what one unit is worth to the forecast now: price × sell price ratio, after the cut, less the deposits "
             .. "lost." } } },
     -- The Sales view is two tables: your auctions, and the sales already paid.
@@ -105,7 +105,7 @@ local COLUMNS = {
         { "Typical gap", 76, "RIGHT", help = { "Typical gap", "How far under your price their price each was: the "
             .. "median, in coins." } },
         { "Typical gap %", 50, "RIGHT", help = { "Typical gap %", "The same in percent of your price each." } },
-        { "Lowest price seen", 76, "RIGHT", help = { "Lowest price seen", "The lowest price each of theirs seen under "
+        { "Lowest price each", 76, "RIGHT", key = "Lowest price seen", help = { "Lowest price seen", "The lowest price each of theirs seen under "
             .. "your price (the material is in the row's tooltip)." } },
         { "Profit lost to them", 84, "RIGHT", help = { "Profit lost to them", "What their undercuts cost you: the "
             .. "cancel fees and deposits of your undercut auctions you cancelled, the deposits of the reposts, and "
@@ -750,6 +750,11 @@ function Window.ListingRows(lst)
             if r.commodity then ns.Stand.Show(r) end
         end
     end
+    -- Not sold yet: its money values are expected, in grey (the draft naming, option 3a).
+    local function expected(t)
+        if t == nil or t == "" then return t end
+        return GREY .. tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. "|r"
+    end
     -- Only the auctions still for sale. (The game keeps a sold auction in its list until the money is
     -- mailed; those show in the table of sold auctions, as sales.)
     for _, r in ipairs(mine) do
@@ -775,7 +780,7 @@ function Window.ListingRows(lst)
             itemID = r.itemID, link = r.link, auctionID = r.auctionID,
             picked = ns.Listings.IsSelected(r.auctionID) or nil,
             onClick = function() click(r) end,
-            hover = SELECT_HINT,
+            hover = SELECT_HINT .. "\nNot sold yet: its money values (grey) are expected.",
             -- The countdown runs: only its cell is drawn again each second (list:RefreshLive).
             live = left and { [3] = function()
                 local now = left - (time() - built)
@@ -784,8 +789,9 @@ function Window.ListingRows(lst)
             cells = { r.qty .. "x " .. ((r.link and r.link:match("%[(.-)%]")) or ns.MaterialName(r.itemID)), status,
                 -- (No seconds from the game: its time-left band, else the words that say so; never a "?", SDD 146.)
                 left and countdown(left) or (GREY .. (BAND_TEXT[r.band] or "no time given") .. "|r"),
-                ns.Money(r.each), ns.Money(gross), ns.Money(net), cost and ns.Money(cost) or (GREY .. "not known|r"),
-                cost and signed(net - cost) or "", cost and signed(each(net - cost, r.qty)) or "" },
+                expected(ns.Money(r.each)), expected(ns.Money(gross)), expected(ns.Money(net)),
+                cost and expected(ns.Money(cost)) or (GREY .. "not known|r"),
+                cost and expected(signed(net - cost)) or "", cost and expected(signed(each(net - cost, r.qty))) or "" },
         }
       end
     end

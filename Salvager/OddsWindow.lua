@@ -205,13 +205,13 @@ local COLUMNS = {
         .. "Click one: where yours came from." } },
     { "Rate", 60, "CENTER", sep = true, group = "Game rates", key = "Result rate (table)", help = {
         "Rate: result rate (Game rates)", "How often this material comes from one disenchant in this band. " .. TABLE_HELP } },
-    { "Qty", 56, "CENTER", key = "Quantity (table)", help = { "Qty: quantity (Game rates)",
+    { "Units", 56, "CENTER", key = "Quantity (table)", help = { "Qty: quantity (Game rates)",
         "How many come when a disenchant gives it. " .. TABLE_HELP } },
     { "Rate", 60, "CENTER", sep = true, group = "Your rates", key = "Result rate (yours)", help = {
         "Rate: result rate (Your rates)", "How often it came in your disenchants in this band: its results ÷ "
         .. "Disenchants (as the Salvager filter says; without the Salvager while \"Show with and without the Salvager\" "
         .. "is on).", FEW_HELP } },
-    { "Avg qty", 70, "CENTER", key = "Avg quantity", help = { "Avg qty: average quantity (Your rates)", "How many came "
+    { "Avg units", 70, "CENTER", key = "Avg quantity", help = { "Avg qty: average quantity (Your rates)", "How many came "
         .. "on average when a disenchant of yours gave it: an average of whole units (one disenchant gives a whole number).",
         FEW_HELP } },
 }
@@ -223,7 +223,7 @@ local SALVAGER_COLUMNS = {
         "Rate: rate with the Salvager (Salvager rates, light blue)", "How often it came in your disenchants with the "
         .. "Arcane Salvager's bonus. Only dust and essence: the Salvager adds to them, not to shards. The game has no "
         .. "table of it.", FEW_HELP, COLOR_HELP } },
-    { SALV .. "Avg qty|r", 80, "CENTER", key = "Quantity with Salvager", help = {
+    { SALV .. "Avg units|r", 80, "CENTER", key = "Quantity with Salvager", help = {
         "Avg qty: average quantity with the Salvager (Salvager rates, light blue)",
         "How many came on average with the Salvager's bonus, when a disenchant gave it (an average of whole units).",
         FEW_HELP, COLOR_HELP } },
@@ -269,7 +269,7 @@ Odds.HELP = { results = RESULTS_HELP, disenchants = DISENCHANTS_HELP, weighted =
 Odds.LABEL = LABEL
 local function factLabel(t) return LABEL .. t .. "|r" end
 local function value(t) return "|cffffffff" .. t .. "|r" end   -- (a colour of its own: SDD 132h)
-function Odds.ResultsText(n) return factLabel("Results") .. " " .. value(tostring(n or 0)) end
+function Odds.ResultsText(n) return factLabel("Materials") .. " " .. value(tostring(n or 0)) end
 function Odds.DisenchantsText(a, b)
     a, b = a or 0, b or 0
     return factLabel("Disenchants") .. " " .. value(tostring(a + b)) .. factLabel("/") .. value(tostring(a))
@@ -361,7 +361,7 @@ function Odds.Cards()
                 facts = { { Odds.ResultsText(band.results), help = RESULTS_HELP },
                     { DOT .. Odds.DisenchantsText(band.dWithout, band.dWith), help = DISENCHANTS_HELP },
                     { DOT .. Odds.WeightedText(band.outcomes), help = WEIGHT_HELP },
-                    { DOT .. factLabel("Loss chance") .. " " .. value(band.lose and pct(band.lose) or "-"), help = LOSS_HELP } },
+                    { DOT .. factLabel("Loss risk") .. " " .. value(band.lose and pct(band.lose) or "-"), help = LOSS_HELP } },
                 more = function() return moreLines(band) end }
         end
     end

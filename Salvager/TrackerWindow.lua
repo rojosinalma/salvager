@@ -145,7 +145,7 @@ local COLUMNS = {
         "A click on this title band opens or closes the table." } },
     { "Units", 40, "RIGHT", key = "Units", sort = false, help = { "Units", "The units sold whose money is not "
         .. "collected yet." } },
-    { "Gold", 80, "RIGHT", key = "Gold", sort = false, help = { "Gold", "What you get for them, after the auction "
+    { "You get", 80, "RIGHT", key = "Gold", sort = false, help = { "Gold", "What you get for them, after the auction "
         .. "house's cut." } },
     { "Time left", 62, "RIGHT", key = "Time left", sort = false, sample = "00:00:00", help = { "Time left",
         "The time until the money is in your mailbox; a heading's, until its last sale's is.",
@@ -195,7 +195,16 @@ function Tracker.Draw()
     end
     f:SetHeight(TOP + summaryH + listH + 12)
     summary:Refresh()
-    if has then list:Refresh() end
+    if has then
+        list:Refresh()
+        -- (Its title band as tall as its wrapped titles drew it, SDD 157: the list and the window grow by that.)
+        local extra = (tonumber(rawget(list, "headHeight")) or ROW_H) - ROW_H
+        if extra > 0 then
+            list:SetHeight(listH - 6 + extra)
+            f:SetHeight(TOP + summaryH + listH + extra + 12)
+            list:Refresh()
+        end
+    end
     local view = "tracker/" .. (has and (Tracker.IsOpen() and "open" or "closed") or "empty")
     W.FitTables(f, has and { summary, list } or { summary }, view)
     lastCount = GetTime()

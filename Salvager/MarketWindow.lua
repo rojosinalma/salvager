@@ -186,7 +186,7 @@ end
 
 ------------------------------------------------------------------ Disenchant value
 
-local Value = { title = "Bands", columns = { { "Band", 190 }, { "Avg value now", 76, "RIGHT", help = { "Avg value now",
+local Value = { title = "Bands", columns = { { "Band", 190 }, { "EDV now", 76, "RIGHT", key = "Avg value now", help = { "Avg value now",
     "What one disenchant of the band is worth on average over many pieces at today's prices, after the cut. One "
         .. "disenchant gives one of its outcomes (the Scan List's profit shows them)." } },
     { "Value change", 54, "RIGHT", key = "Change", help = { "Value change", "How much the value of one disenchant "
@@ -259,7 +259,7 @@ end
 ------------------------------------------------------------------ Profit
 
 local Profit = { title = "Profit", columns = { { "Day", 110, help = ns.TimeHelp("Day", "The day of the sales.") },
-    { "Sales", 50, "CENTER" }, { "Profit", 90, "RIGHT" } } }
+    { "Sales", 50, "CENTER" }, { "Actual profit", 90, "RIGHT", key = "Profit" } } }
 
 --- The sales with a known cost, and the deposits lost, from `from` on (up to `to`), oldest first. A sale's profit
 --- counts only its units with a known cost.

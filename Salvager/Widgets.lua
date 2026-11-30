@@ -2077,6 +2077,97 @@ function Widgets.WrapTitle(text)
     end
     return best or text
 end
+--- The most lines a title wraps onto (SDD 157).
+Widgets.TITLE_LINES = 3
+
+--- "Name (ABBR)" -> "Name", "ABBR"; a title without an abbreviation -> itself, nil.
+function Widgets.TitleParts(text)
+    if type(text) ~= "string" then return text, nil end
+    local name, abbr = text:match("^(.-)%s*%(([^()]+)%)$")
+    if name and name ~= "" then return name, abbr end
+    return text, nil
+end
+
+-- Words of `text` greedily on lines of at most `w` px; returns the lines.
+local function greedyLines(words, w)
+    local lines, cur = {}, nil
+    for _, word in ipairs(words) do
+        local try = cur and (cur .. " " .. word) or word
+        if cur and (Widgets.TextWidth(try) or 0) > w then
+            lines[#lines + 1] = cur
+            cur = word
+        else
+            cur = try
+        end
+    end
+    if cur then lines[#lines + 1] = cur end
+    return lines
+end
+
+--- The narrowest widest line of `words` split onto at most `n` lines (no word broken).
+local function bestSplit(words, n)
+    local best
+    local function line(a, b) return table.concat(words, " ", a, b) end
+    local function walk(from, left)
+        if left == 1 then return Widgets.TextWidth(line(from, #words)) or 0 end
+        local most = Widgets.TextWidth(line(from, #words)) or 0
+        for cut = from, #words - 1 do
+            local w = math.max(Widgets.TextWidth(line(from, cut)) or 0, walk(cut + 1, left - 1))
+            if w < most then most = w end
+        end
+        return most
+    end
+    best = walk(1, n)
+    return best
+end
+
+--- A column's title as it shows (the user, 2026-11-30, SDD 157): a title wider than the column's widest value
+--- (`valueW`, px) wraps its full name to that width (word wrap, up to TITLE_LINES lines, never inside a word; wider
+--- only as far as its widest word, its second line or the TITLE_LINES need), and its abbreviation ("Name (ABBR)")
+--- goes on the grey second line under it, with a range's parts as "EP: low - avg - high". A title that fits its
+--- values stays one line, "Name (ABBR)". The first column never wraps.
+--- @return string title (its lines joined by "\n"), string|nil second line, number lines
+function Widgets.TitleLayout(text, sub, valueW, first)
+    if type(text) ~= "string" then return text, sub, 1 end
+    local name, abbr = Widgets.TitleParts(text)
+    if first then return text, sub, 1 end
+    local title = text
+    if abbr and sub then title, sub = name, abbr .. ": " .. sub end
+    valueW = valueW or 0
+    local tw = Widgets.TextWidth(title) or 0
+    if tw <= valueW + 0.5 then return title, sub, 1 end
+    if abbr and not sub then sub, title = abbr, name end
+    local words = {}
+    for word in title:gmatch("%S+") do words[#words + 1] = word end
+    if #words < 2 then return title, sub, 1 end
+    local w = valueW
+    for _, word in ipairs(words) do w = math.max(w, Widgets.TextWidth(word) or 0) end
+    if sub then w = math.max(w, Widgets.TextWidth(sub, Widgets.SUB_FONT) or 0) end
+    local lines = greedyLines(words, w + 0.5)
+    if #lines > Widgets.TITLE_LINES then lines = greedyLines(words, bestSplit(words, Widgets.TITLE_LINES) + 0.5) end
+    return table.concat(lines, "\n"), sub, #lines
+end
+
+--- The widths of a table's columns with their titles laid out by Widgets.TitleLayout: the values are measured
+--- first, each title wraps to them, then the columns fit the wider of their title, second line and values.
+--- `cols`: { { title, sub = second line }, ... }; `sortedBy`, `desc`: the sort arrow's column and way.
+--- @return need, textNeed (as Widgets.FitColumns), titles, subs, lines (the most lines of a title on show:
+---         `shown[i]` false leaves column i out of it)
+function Widgets.FitTitled(cols, count, cellsOf, samples, sortedBy, desc, shown)
+    local blank = {}
+    for i = 1, #cols do blank[i] = "" end
+    local _, values = Widgets.FitColumns(blank, count, cellsOf, 0, samples)
+    local titles, subs, most = {}, {}, 1
+    for i, col in ipairs(cols) do
+        local t, s, n = col[1], col.sub, 1
+        if values then t, s, n = Widgets.TitleLayout(col[1], col.sub, values[i], i == 1) end
+        titles[i], subs[i] = Widgets.SortTitle(t, i, sortedBy, desc), s
+        if not shown or shown[i] then most = math.max(most, n) end
+    end
+    local need, textNeed = Widgets.FitColumns(titles, count, cellsOf, nil, samples, subs)
+    return need, textNeed, titles, subs, most
+end
+
 local meters, widthOf, cached = {}, {}, 0
 function Widgets.TextWidth(text, font)
     if text == nil or text == "" then return 0 end
