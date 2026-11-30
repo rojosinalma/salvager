@@ -241,10 +241,12 @@ function History.BestTime(state, matID, now, hourOf, mode, dayOf)
     return out
 end
 
---- A window of History.BestTime as text: "18:00-21:00" (hours on the clock hourOf used). nil when it has none.
+--- A window of History.BestTime as text: "18:00-21:00", or "6 PM-9 PM" on a 12-hour clock (Util.FormatHour; the
+--- hours are on the clock hourOf used). nil when it has none.
 function History.WindowText(r)
     if not r or not r.from then return nil end
-    return string.format("%02d:00-%02d:00", r.from, r.to)
+    local hour = ns.Util and ns.Util.FormatHour or function(h) return string.format("%02d:00", h) end
+    return hour(r.from) .. "-" .. hour(r.to)
 end
 
 return History

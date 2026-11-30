@@ -4,6 +4,14 @@
 
 - Crafting Arcane Salvagers counts as reinvestment, not lost profit: the Gold statement's stock change no longer drops for the reagents, a grey line says what went into crafts, the Materials hover says how many units were used, and the Batch counts crafted reagents as gone.
 
+## Salvager 0.4.27
+
+A /reload is enough for this update.
+
+- Limits is a tab of the main window again, after Arcane Salvager. It pops out into the Limits window as the other
+  tabs do; /salv limits opens it.
+- Highest at and Lowest at show their hours as your game clock does: "4 AM-7 AM" on a 12-hour clock.
+
 ## Salvager 0.4.26
 
 - Reports, Gold, Statement: "Explained by the records" is now "Summary" (the user's rename of 2026-11-29).

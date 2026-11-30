@@ -3180,3 +3180,18 @@ kind from all bands (118).
        roll-up's head).
     - e. Accuracy and Profit by band keep their numbers (crafted units are valued like the others); their help says
        so. The Arcane Salvager tab's "Reagents if sold instead" line (proposal 3) is not built: left for the user.
+158. **Limits a tab of the main window again; best hours on the game clock** (0.4.27, branch limitstab, the user,
+    2026-11-30: "Put Limits back to the main window as a tab."; "Highest at and Lowest at follow the in-game clock
+    setup").
+    - a. Limits is the main window's fourth tab, after Arcane Salvager (`UI.TABS`). The tab shows the Limits table
+       itself (`LimitsWindow.Content`: its filter row with the status at the left, Collapse all / Expand all and the
+       help at the right end, the table with its money boxes under it), not a copy in the window's own rows: the
+       boxes are the table's. `LimitsWindow.Fill` fills both places. The Limits window is now the tab's pop-out
+       (`ns.UI.pops` "limits", `SalvagerLimitsFrame`, its saved key "limits" as before), as the Materials window is
+       the Materials tab's. The tab's footer is the Arcane Salvager tab's (status, gold, bags, Buy Top; no Play).
+       `/salv limits` opens the main window on the tab (`UI.ShowView`; popped out, its window comes to the front).
+       Reverses 0.3.128 (Limits a window) and the "no button" of 143a: the tab is the way in.
+    - b. "Highest at" / "Lowest at" (128g, 131): the hours were on the Times option's clock already; their text now
+       follows its 12 or 24 hours too, `Util.FormatHour` ("04:00", or "4 AM": the minutes are always 00, so the
+       short form), in the cells, the row hovers and the Arcane Salvager tab. They still sort by the hour.
+    `spec/limitstab_spec.lua`.
