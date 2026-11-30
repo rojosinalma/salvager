@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.30
+
+A /reload is enough for this update.
+
+- Limits tab and window: Weapons: Override no longer drops out at some UI scales, and the window fits the table again (the same fix keeps the last column in other tables too).
+
 ## Salvager 0.4.29
 
 A /reload is enough for this update.
