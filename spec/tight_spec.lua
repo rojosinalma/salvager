@@ -344,39 +344,44 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         assert.is_true(shrank >= 1, "no window shrank when its table emptied")
     end)
 
-    it("keeps every view's width over 10 refreshes and after a round of its tabs", function()
-        local found = {}
-        local open = openers(ns)
-        for _, global in ipairs(WINDOWS) do
-            ns.UI.Show()
-            if open[global]() ~= false then
-                local win = _G[global]
-                local widths = {}
-                for round = 1, 2 do
-                    eachView(win, function(view)
-                        default(win)
-                        local w = win:GetWidth()
-                        for _ = 1, 10 do
-                            ns.Fire("SALVAGER_LEDGER")
-                            sized(win)
-                        end
-                        if math.abs(win:GetWidth() - w) > 0.5 then
-                            found[#found + 1] = string.format("%s/%s: %.0f, then %.0f after 10 refreshes", global, view, w,
-                                win:GetWidth())
-                        end
-                        if round == 2 and widths[view] and math.abs(widths[view] - w) > 0.5 then
-                            found[#found + 1] = string.format("%s/%s: %.0f, %.0f after a round of the tabs", global, view,
-                                widths[view], w)
-                        end
-                        widths[view] = w
-                    end)
+    -- (In four parts, a quarter of the windows each, so scripts/test.sh can run them at once: 100 s in one.)
+    local PARTS = 4
+    for part = 1, PARTS do
+        it("keeps every view's width over 10 refreshes and after a round of its tabs (windows " .. part .. " of " .. PARTS
+            .. ")", function()
+            local found = {}
+            local open = openers(ns)
+            for i, global in ipairs(WINDOWS) do
+                ns.UI.Show()
+                if i % PARTS == part - 1 and open[global]() ~= false then
+                    local win = _G[global]
+                    local widths = {}
+                    for round = 1, 2 do
+                        eachView(win, function(view)
+                            default(win)
+                            local w = win:GetWidth()
+                            for _ = 1, 10 do
+                                ns.Fire("SALVAGER_LEDGER")
+                                sized(win)
+                            end
+                            if math.abs(win:GetWidth() - w) > 0.5 then
+                                found[#found + 1] = string.format("%s/%s: %.0f, then %.0f after 10 refreshes", global, view, w,
+                                    win:GetWidth())
+                            end
+                            if round == 2 and widths[view] and math.abs(widths[view] - w) > 0.5 then
+                                found[#found + 1] = string.format("%s/%s: %.0f, %.0f after a round of the tabs", global, view,
+                                    widths[view], w)
+                            end
+                            widths[view] = w
+                        end)
+                    end
+                    if global == "SalvagerOddsFrame" then ns.Odds.PutBack() end
+                    popouts.Close(ns, global)
                 end
-                if global == "SalvagerOddsFrame" then ns.Odds.PutBack() end
-                popouts.Close(ns, global)
             end
-        end
-        assert.are.equal("", table.concat(found, "\n"))
-    end)
+            assert.are.equal("", table.concat(found, "\n"))
+        end)
+    end
 
     it("runs the Sales countdowns by drawing only their cells, not the whole view, each second", function()
         ns.LedgerWindow.Show()
