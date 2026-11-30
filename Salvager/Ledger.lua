@@ -1551,6 +1551,129 @@ function Ledger.Profits(state, from, keep, to)
     return out
 end
 
+--- What each gear's disenchants really brought (Reports > Sales > Gear): which sales took the materials of each
+--- disenchant. A material's sales, in time order, take its units of the disenchants first in, first out (the units
+--- carry no tag of the piece they came from, so the trace is an estimate); an essence and its other form are one
+--- queue, a greater counting three lesser (conversions keep no record). Each sale's tracked units carry its net each;
+--- the Arcane Salvager crafts take units the same way, at the average net of that material's sales (reinvested);
+--- deposits lost are charged per unit sold, the material's lost deposits over its units sold. Units no sale took yet
+--- count at their value at the disenchant. The cost of a piece is its own price paid (not the band's share: that
+--- would give every gear of a band one return). Rolled-up days (SDD 126) count with their known part, at their
+--- average time. Only disenchants with a known cost, made from `from` to `to` (nil: all, now), that `keep` takes.
+--- @return table { { itemID, link, ilvl, quality, classID, n, paid, units, sold, used, left (lesser units),
+---   leftQty (units not sold), net, deposits, reinvested, unsold, adv }, ... }, adv = net - deposits + reinvested
+---   + unsold; in no order
+function Ledger.GearSales(state, from, to, keep)
+    from = from or 0
+    local function fam(id)
+        local p = Data.ESSENCE_PAIR[id]
+        if not p then return id, 1 end
+        if p.factor < 1 then return p.other, 1 end
+        return id, 3
+    end
+    -- Every disenchant (a rolled-up day: its known part) as { r, t, n, paid, got = { [id] = { qty, value } } }.
+    local list = {}
+    for _, r in ipairs(state.disenchants) do
+        local got = {}
+        for id, qty in pairs(r.got or {}) do got[id] = { qty, (r.vals and r.vals[id]) or 0 } end
+        list[#list + 1] = { r = r, t = r.t or 0, n = r.costKnown and 1 or 0, paid = r.costKnown and (r.cost or 0) or 0,
+            got = got }
+    end
+    for _, a in ipairs(archived(state, "d")) do
+        local got = {}
+        for id, m in pairs(a.mats or {}) do if m.ku > 0 then got[id] = { m.ku, m.kv } end end
+        list[#list + 1] = { r = a, t = a.n > 0 and a.ts / a.n or 0, n = a.known or 0, paid = a.paid or 0, got = got }
+    end
+    table.sort(list, function(x, y) return x.t < y.t end)
+    -- Each one's units per queue, oldest first.
+    local queues = {}
+    for _, d in ipairs(list) do
+        local per = {}
+        for id, g in pairs(d.got) do
+            local key, w = fam(id)
+            local x = per[key] or { units = 0, qty = 0, value = 0 }
+            per[key] = x
+            x.units, x.qty, x.value = x.units + g[1] * w, x.qty + g[1], x.value + g[2]
+        end
+        d.slots = per
+        for key, x in pairs(per) do
+            x.left, x.net, x.sold, x.used, x.t = x.units, 0, 0, 0, d.t
+            queues[key] = queues[key] or {}
+            table.insert(queues[key], x)
+        end
+    end
+    -- The events per queue: sales (their tracked units, net each) and crafts; each material's averages.
+    local events, avg, lost = {}, {}, {}
+    local function sale(s, t)
+        local key, w = fam(s.id)
+        local a = avg[key] or { units = 0, net = 0 }
+        avg[key] = a
+        if s.lost then
+            lost[key] = (lost[key] or 0) - (s.net or 0)
+        elseif (s.count or 0) > 0 then
+            local tracked = s.count - (s.untracked or 0)
+            a.units, a.net = a.units + s.count * w, a.net + (s.net or 0)
+            if tracked > 0 then
+                events[#events + 1] = { t = t, key = key, units = tracked * w,
+                    each = (s.net or 0) / (s.count * w) }
+            end
+        end
+    end
+    for _, s in ipairs(state.sales) do sale(s, s.t or 0) end
+    for _, s in ipairs(archived(state, "s")) do sale(s, (s.n or 0) > 0 and s.ts / s.n or 0) end
+    for _, c in ipairs(state.crafts or {}) do
+        for id, qty in pairs(c.used or {}) do
+            local key, w = fam(id)
+            events[#events + 1] = { t = c.t or 0, key = key, units = qty * w, craft = true }
+        end
+    end
+    table.sort(events, function(x, y) return x.t < y.t end)
+    local head = {}
+    for _, e in ipairs(events) do
+        local q, i, need = queues[e.key] or {}, head[e.key] or 1, e.units
+        while need > 0 and q[i] and q[i].t <= e.t do   -- (a sale takes only units made before it)
+            local x = q[i]
+            local take = math.min(need, x.left)
+            x.left, need = x.left - take, need - take
+            if e.craft then x.used = x.used + take
+            else x.sold, x.net = x.sold + take, x.net + take * e.each end
+            if x.left <= 0 then i = i + 1 end
+        end
+        head[e.key] = i
+    end
+    -- Per gear, the disenchants of the period.
+    local items, out = {}, {}
+    for _, d in ipairs(list) do
+        local r = d.r
+        if d.n > 0 and d.t >= from and (not to or d.t <= to) and (not keep or keep(r)) then
+            local it = items[r.itemID or 0]
+            if not it then
+                it = { itemID = r.itemID, link = r.link, quality = r.quality, classID = r.classID, n = 0, paid = 0,
+                    units = 0, sold = 0, used = 0, left = 0, leftQty = 0, net = 0, deposits = 0, reinvested = 0,
+                    unsold = 0 }
+                items[r.itemID or 0] = it
+                out[#out + 1] = it
+            end
+            it.ilvl, it.link = it.ilvl or r.ilvl, it.link or r.link
+            it.n, it.paid = it.n + d.n, it.paid + d.paid
+            for key, x in pairs(d.slots) do
+                local a = avg[key]
+                local sold = a and a.units > 0
+                it.units, it.sold, it.used, it.left = it.units + x.units, it.sold + x.sold, it.used + x.used, it.left + x.left
+                it.net = it.net + x.net
+                it.deposits = it.deposits + (sold and x.sold * (lost[key] or 0) / a.units or 0)
+                it.reinvested = it.reinvested + (sold and x.used * a.net / a.units or 0)
+                if x.units > 0 then
+                    it.unsold = it.unsold + x.value * x.left / x.units
+                    it.leftQty = it.leftQty + x.qty * x.left / x.units
+                end
+            end
+        end
+    end
+    for _, it in ipairs(out) do it.adv = it.net - it.deposits + it.reinvested + it.unsold end
+    return out
+end
+
 --- The part of a band's cost that falls on each material of each disenchant, by the same rule as the pools
 --- (SDD 4) over the band's whole record: what the band's disenchants with a known cost were paid, shared by
 --- the value of what they gave at the disenchants (by units when nothing had a value).

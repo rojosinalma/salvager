@@ -20,13 +20,13 @@ end
 
 describe("The Reports' tabs and subtabs (SDD 152)", function()
     it("are Gold, Sales, Purchases, Bands Breakdown, Disenchant Odds; Gold has Statement, Sessions, All; Sales Materials, "
-        .. "Competition", function()
+        .. "Gear, Competition", function()
         local _, ns = load({})
         ns.Reports.Show()
         assert.are.same({ "Gold", "Sales", "Purchases", "Bands Breakdown", "Disenchant Odds" }, texts(ns.Reports.bars.tabs))
         assert.are.same({ "Statement", "Sessions", "All" }, texts(ns.Reports.bars.gold))
         assert.are.same({ "Bands", "History" }, texts(ns.Reports.bars.gear))
-        assert.are.same({ "Materials", "Competition" }, texts(ns.Reports.bars.sales))
+        assert.are.same({ "Materials", "Gear", "Competition" }, texts(ns.Reports.bars.sales))
         assert.is_nil(ns.Reports.tabs.competition)
         -- Competition: the Sales tab's second subtab, its three tables; Materials its first, the one table.
         ns.Reports.tabs.materials:Click()

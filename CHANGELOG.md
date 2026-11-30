@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.44
+
+A /reload is enough for this update.
+
+- Reports, Sales: a new Gear subtab after Materials shows which gear pays out best: per gear, what its materials really sold for (each sale traced back to the oldest disenchants first, an estimate), its price, the average actual profit per piece (the best first) and the return, under gear type and quality headings, with the Purchases filters and the period.
+
 ## Salvager 0.4.43
 
 A /reload is enough for this update.

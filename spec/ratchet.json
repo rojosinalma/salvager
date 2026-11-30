@@ -540,6 +540,18 @@
       "overlap": 0,
       "width": 684
     },
+    "pop.reports.materials/-/Gear/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 796
+    },
+    "pop.reports.materials/-/Gear/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 796
+    },
     "pop.reports.materials/-/Materials/default": {
       "cut": 0,
       "gap": 17,
@@ -683,6 +695,18 @@
       "gap": 17,
       "overlap": 0,
       "width": 684
+    },
+    "reports/Sales/Gear/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 796
+    },
+    "reports/Sales/Gear/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 796
     },
     "reports/Sales/Materials/default": {
       "cut": 0,
@@ -1202,6 +1226,14 @@
       "cut": 0,
       "width": 1453
     },
+    "Reports / Sales / Gear/default": {
+      "cut": 0,
+      "width": 1102
+    },
+    "Reports / Sales / Gear/smallest": {
+      "cut": 0,
+      "width": 1102
+    },
     "Reports / Sales / Materials/default": {
       "cut": 0,
       "width": 974
@@ -1297,6 +1329,14 @@
     "ReportsMaterialsPopOut / Competition/smallest": {
       "cut": 0,
       "width": 1453
+    },
+    "ReportsMaterialsPopOut / Gear/default": {
+      "cut": 0,
+      "width": 1102
+    },
+    "ReportsMaterialsPopOut / Gear/smallest": {
+      "cut": 0,
+      "width": 1102
     },
     "ReportsMaterialsPopOut / Materials/default": {
       "cut": 0,
@@ -1892,6 +1932,18 @@
       "overlap": 0,
       "width": 1004
     },
+    "pop.reports.materials/-/Gear/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 857
+    },
+    "pop.reports.materials/-/Gear/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 857
+    },
     "pop.reports.materials/-/Materials/default": {
       "cut": 0,
       "gap": 17,
@@ -2036,6 +2088,18 @@
       "overlap": 0,
       "width": 1004
     },
+    "reports/Sales/Gear/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 857
+    },
+    "reports/Sales/Gear/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 857
+    },
     "reports/Sales/Materials/default": {
       "cut": 0,
       "gap": 17,
@@ -2121,6 +2185,7 @@
     "reports/Purchases/History": 14.480,
     "reports/Sales": 11.079,
     "reports/Sales/Competition": 0.463,
+    "reports/Sales/Gear": 23.471,
     "reports/Sales/Materials": 9.280,
     "tick: Ledger Sales countdown": 0.002,
     "tracker": 0.661
@@ -2150,7 +2215,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 864
+      "specs": 870
     }
   }
 }

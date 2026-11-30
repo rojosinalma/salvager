@@ -4,8 +4,9 @@
 --              your gold; Sessions: each session of the period; All: every change of your gold, newest first
 --   Purchases  (key "gear") Bands: the profit by gear type, quality and item level band; History: every piece of gear
 --              you bought and disenchanted, best first
---   Sales      (key "materials") Materials: what each material gave, sold for and cost, and what is left;
---              Competition: who undercut you, what it cost you and how you answered
+--   Sales      (key "materials") Materials: what each material gave, sold for and cost, and what is left; Gear:
+--              what each gear's materials really sold for against its price (Ledger.GearSales); Competition: who
+--              undercut you, what it cost you and how you answered
 --   Bands Breakdown (key "accuracy") per item level band, the values when bought against what the disenchants really made (SDD 147)
 --   Odds       per band, the game's disenchant table against your disenchants (OddsWindow.lua; it pops out)
 local _, ns = ...
@@ -40,7 +41,8 @@ local HELP = {
     gold = "What the trading made, what the records explain, other sources and the total, checked against your gold; "
         .. "each session; every change of your gold.",
     gear = "What the gear you bought and disenchanted made: by band, and piece by piece.",
-    materials = "Each material: how many you got and sold, what they sold for and cost, and what is left; who "
+    materials = "Each material: how many you got and sold, what they sold for and cost, and what is left; each "
+        .. "gear: what its materials really sold for against its price; who "
         .. "undercut your auctions, what it cost you and how you answered.",
     odds = "Every item level band of every quality and gear type: how often each material comes and how many, by the "
         .. "game's table, against your own disenchants (with and without the Arcane Salvager), and the chance to lose "
@@ -232,6 +234,31 @@ local COLUMNS = {
             .. "pieces." } },
         { "Actual return (AR %)", 50, key = "Return", help = { "Actual return (AR %)", "AP / PP: the actual "
             .. "profit as a share of the purchase price." } } },
+    -- Sales > Gear: each gear, what its materials really sold for, traced from the sales (Ledger.GearSales).
+    gearSales = { { "Gear", 220 },
+        { "Item level", 60, help = { "Item level", "The gear's item level, as it was when you disenchanted it." } },
+        { "Disenchanted", 70, help = { "Disenchanted", "Pieces of this gear you bought and disenchanted in this "
+            .. "period, with a known price. Grey: fewer than 20, too few to trust: one lucky shard moves the averages "
+            .. "a lot." } },
+        { "Sold share", 50, help = { "Sold share", "The share of the materials' units that sold (or went into "
+            .. "Arcane Salvager crafts), a greater essence counting as three lesser.", "Which sale took which unit: "
+            .. "each material's sales take the units of your disenchants in their order, first in, first out. The "
+            .. "game does not tell the units apart, so this is an estimate." } },
+        { "Units not sold", 50, help = { "Units not sold", "Materials of these pieces no sale took yet: in your "
+            .. "bags, the bank, or on the auction house. They count at their value when you disenchanted." } },
+        { "Average purchase price (APP)", 70, help = { "Average purchase price (APP)",
+            "What you paid for one piece, on average: each piece at its own price, not its band's share." } },
+        { "Average actual disenchant value (ADV)", 70, help = { "Average actual disenchant value (ADV)",
+            "What one piece's materials brought, on average: each unit at the net (after the cut) of the sale that "
+                .. "took it, less its part of the deposits lost (that material's lost deposits per unit sold).",
+            "Which sale took which unit is an estimate: each material's sales take the units of your disenchants in "
+                .. "their order, first in, first out (the game does not tell the units apart).",
+            "Units used in Arcane Salvager crafts count at that material's average sale: reinvested, not lost. Units "
+                .. "not sold yet count at their value when you disenchanted (grey with * where less than half sold)." } },
+        { "Average actual profit (AP)", 70, help = { "Average actual profit (AP)", "ADV - APP: what one piece "
+            .. "really made, on average. The best payers first." } },
+        { "Actual return (AR %)", 50, help = { "Actual return (AR %)", "AP / APP: the actual profit as a share "
+            .. "of the price paid." } } },
     -- Accuracy (SDD 147): every value is the average of one piece of gear of the row; the comparisons at their right.
     accuracy = { { "Band", 150 },
         { "Disenchanted", 70, help = { "Disenchanted", "Pieces of gear you bought and disenchanted in the "
@@ -319,6 +346,7 @@ function Reports.SearchKey()
     if key == "gold" then key = "gold." .. Reports.goldTab end
     if key == "gear" then key = "gear." .. Reports.gearTab end
     if onCompetition() then key = "competition" end
+    if key == "materials" and Reports.salesTab == "gear" then key = "sales.gear" end
     if NO_SEARCH[key] then return nil end
     return key
 end
@@ -770,6 +798,77 @@ function Reports.ItemRows()
     return rows
 end
 
+--- Sales > Gear: each gear, what its materials really brought (Ledger.GearSales), under gear type and quality
+--- headings (each with the sums of its section), the best average actual profit first; the totals first. The
+--- Purchases filters (gear type, quality, bands, Salvager) and the search apply (Reports.Keep).
+local function gearSalesRow(x, name, ilvl)
+    local n = x.n
+    local app, adv = x.paid / n, x.adv / n
+    local ap = adv - app
+    local share = x.units > 0 and (x.sold + x.used) / x.units or 0
+    local advText = money(math.floor(adv + 0.5))
+    if share < 0.5 then advText = GREY .. ns.MoneyColumn(math.floor(adv + 0.5)) .. "*|r" end
+    local left = math.floor((x.leftQty or 0) + 0.5)
+    return { cells = { name, ilvl and tostring(ilvl) or "", count(n), math.floor(share * 100 + 0.5) .. "%",
+        tostring(left), money(math.floor(app + 0.5)), advText, signed(ap), pct(ap * n, x.paid) },
+        sort = { [2] = ilvl, [4] = share, [5] = left, [6] = app, [7] = adv, [8] = ap,
+            [9] = x.paid > 0 and ap * n / x.paid or nil } }
+end
+
+function Reports.GearSalesRows()
+    local from, _, to = Reports.From()
+    local list = Ledger.GearSales(ns.db.ledger, from, to, Reports.Keep)
+    if #list == 0 and Reports.SearchText() ~= "" then return { note(W.NoMatch(Reports.SearchText())) } end
+    if #list == 0 then
+        return { note("No disenchant of gear with a known price in this time and these filters. Buy from the main "
+            .. "window's Scan tab, disenchant, then sell the materials.") }
+    end
+    local FIELDS = { "n", "paid", "units", "sold", "used", "leftQty", "adv" }
+    local function sum(of)
+        local t = {}
+        for _, k in ipairs(FIELDS) do t[k] = 0 end
+        for _, x in ipairs(of) do for _, k in ipairs(FIELDS) do t[k] = t[k] + (x[k] or 0) end end
+        return t
+    end
+    local function ap(x) return (x.adv - x.paid) / x.n end
+    local state, changed = ns.GroupState("reports.gearSales"), function() Reports.Refresh() end
+    local total = gearSalesRow(sum(list), "Total")
+    total.rule, total.bold, total.pinned = "under", true, true
+    local rows, sec = { total }, 0
+    for _, classID in ipairs({ ns.Data.CLASS_ARMOR, ns.Data.CLASS_WEAPON }) do
+        local ofType = {}
+        for _, x in ipairs(list) do if x.classID == classID then ofType[#ofType + 1] = x end end
+        if #ofType > 0 then
+            sec = sec + 1
+            local h = gearSalesRow(sum(ofType), GOLD .. ns.CLASS_LABEL[classID] .. "|r")
+            h.group, h.head, h.section = true, true, sec
+            rows[#rows + 1] = h
+            if ns.HeadingToggle(h, state, tostring(classID), changed) then
+                for _, quality in ipairs({ 2, 3, 4 }) do
+                    local of = {}
+                    for _, x in ipairs(ofType) do if x.quality == quality then of[#of + 1] = x end end
+                    if #of > 0 then
+                        sec = sec + 1
+                        local qh = gearSalesRow(sum(of), ns.QualityText(quality))
+                        qh.group, qh.head, qh.section, qh.indent = true, true, sec, INDENT
+                        rows[#rows + 1] = qh
+                        if ns.HeadingToggle(qh, state, classID .. ":" .. quality, changed) then
+                            table.sort(of, function(a, b) return ap(a) > ap(b) end)
+                            for _, x in ipairs(of) do
+                                local ilvl = x.ilvl or (x.link and ns.ItemLevelOf(x.link)) or (x.itemID and ns.db.ilvl[x.itemID])
+                                local r = gearSalesRow(x, x.link or tostring(x.itemID), ilvl)
+                                r.itemID, r.link, r.indent, r.section = x.itemID, x.link, 2 * INDENT, sec
+                                rows[#rows + 1] = r
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return rows
+end
+
 ------------------------------------------------------------------ accuracy (SDD 147)
 
 --- The difference of an actual value from the value expected, in percent of the expected one's size: "+12%" green
@@ -1092,6 +1191,8 @@ local GOLD_TABS = {
 local SALES_TABS = {
     { "materials", "Materials", "Each material: how many you got and sold, what they sold for and cost, and what is "
         .. "left." },
+    { "gear", "Gear", "Each gear you disenchanted: what its materials really sold for against what you paid, the best "
+        .. "profit per piece first. Which sale took which unit is an estimate (first in, first out)." },
     { "competition", "Competition", "Who undercut your auctions in this period, what it cost you, and how you answered: "
         .. "per competitor and per material. The Ledger's Sales, Competition subtab is the live list." },
 }
@@ -1151,6 +1252,12 @@ function Reports.Save()
     s.compMaterial = Reports.compMaterial
 end
 local FILTERED = { gear = true }
+--- Does the view on show have the Purchases filters (gear type, quality, bands, Salvager)? Purchases, and the Sales
+--- tab's Gear subtab.
+local function gearFiltered()
+    return FILTERED[Reports.view] or (Reports.view == "materials" and Reports.salesTab == "gear") or false
+end
+Reports.GearFiltered = gearFiltered
 local MIN_W = 1050   -- the width it opens with, before its content is measured (Widgets.FitTables sets it)
 local COMP_ROOM = 14 + 2 * 20 + 6 + 4   -- under the tables (14), two titles, the gaps
 -- The least height (SDD 113): the Competition view's three tables of TABLE_MIN each under the tabs, the Sales
@@ -1247,8 +1354,9 @@ function draw()
     filterRow:SetShown(not odds)
     -- Purchases: its own filters on a second filter row (SDD 152: on one row they made the window wider than its
     -- tables, the first column took the rest).
-    bars.gearFilters:SetShown(gear)
-    if gear then
+    local gearRow = gearFiltered()
+    bars.gearFilters:SetShown(gearRow)
+    if gearRow then
         top = top + W.BAR_H.filters + 2
         bars.gearFilters:Place(top, 12, 12)
     end
@@ -1282,7 +1390,7 @@ function draw()
     if searchable then periodLabel:SetPoint("LEFT", searchBox, "RIGHT", 16, 0)
     else periodLabel:SetPoint("LEFT", filterRow, "LEFT", 2, 0) end
     -- The Gear and Items views have their own filters after the period.
-    local filtered = FILTERED[Reports.view] or false
+    local filtered = gearFiltered()
     for _, x in ipairs(filters) do
         x:SetShown(filtered)
         if x.Update then x:Update() end
@@ -1292,7 +1400,8 @@ function draw()
     -- Collapse all / Expand all (SDD 149): the filter row's, for the table under it with headings that open and close.
     local function groups(id) return id and { ns.GroupState(id) } or nil end
     local groupId = (gold and ({ changes = "reports.goldLog", statement = "reports.statement" })[Reports.goldTab])
-        or (gear and Reports.gearTab ~= "history" and "reports.bands") or (accuracy and "reports.accuracy") or nil
+        or (gear and Reports.gearTab ~= "history" and "reports.bands") or (accuracy and "reports.accuracy")
+        or (sales and Reports.salesTab == "gear" and "reports.gearSales") or nil
     if not competition and not odds then list:SetGroupAll(bars.groupAll, groups(groupId), Reports.Refresh) end
     for key, b in pairs(salesTabs) do b:SetSelected(key == Reports.salesTab) end
     if gold then
@@ -1316,6 +1425,8 @@ function draw()
         oddsView:Refresh()
     elseif accuracy then
         show(list, COLUMNS.accuracy, Reports.AccuracyRows(), "reports.accuracy")
+    elseif Reports.salesTab == "gear" then
+        show(list, COLUMNS.gearSales, Reports.GearSalesRows(), "reports.gearSales")
     else
         show(list, COLUMNS.materials, Reports.MaterialRows(), "reports.materials")
     end
@@ -1395,8 +1506,8 @@ local function build(host)
     -- The table's Collapse all / Expand all at the row's right end (UI.md Controls 6, SDD 149).
     bars.groupAll = W.GroupAllButton(filterRow)
     filterRow:AddRight(bars.groupAll, bars.groupAll:GetWidth())
-    local SEARCH_HELP = "Shows the rows whose name has this text, in any case: the gear's name (Purchases), the "
-        .. "material's (Sales, Materials), the competitor's and the material's (Sales, Competition), what changed your "
+    local SEARCH_HELP = "Shows the rows whose name has this text, in any case: the gear's name (Purchases; Sales, "
+        .. "Gear), the material's (Sales, Materials), the competitor's and the material's (Sales, Competition), what changed your "
         .. "gold (Gold, All). Each view keeps its own."
     searchBox = W.Search(filterRow, SEARCH_W, on(function() return Reports.SearchText() end), on(function(text)
         local key = Reports.SearchKey()
