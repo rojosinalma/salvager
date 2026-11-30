@@ -1,5 +1,5 @@
 -- Salvager: the buy limits per item level band, for armor and for weapons: the main window's Limits tab, and its
--- pop-out (this window, Widgets.PopOuts, SDD 156). Each row is a band of a quality; type your own limit, or go back to
+-- pop-out (this window, Widgets.PopOuts, SDD 158). Each row is a band of a quality; type your own limit, or go back to
 -- the recommended one.
 local _, ns = ...
 

@@ -79,12 +79,12 @@ local VIEWS = {
         samples = ns.SalvagerTab.SAMPLES,
         help = ns.SalvagerTab.HELP,
     },
-    -- The Limits tab (SDD 156): not this window's own table but the Limits table (LimitsWindow.lua, `P.limits`), as
+    -- The Limits tab (SDD 158): not this window's own table but the Limits table (LimitsWindow.lua, `P.limits`), as
     -- in its pop-out. No columns here: the window's own list hides on it.
     limits = { header = {}, cols = {} },
 }
 
--- The tabs in their order (the row of tabs and its pop-outs): Limits a tab again after Arcane Salvager (SDD 156).
+-- The tabs in their order (the row of tabs and its pop-outs): Limits a tab again after Arcane Salvager (SDD 158).
 UI.TABS = { { "deals", "Scan" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" }, { "limits", "Limits" } }
 
 local f, rows, headers, status, footer, minProfit, playButton, gearChoice, tabs =

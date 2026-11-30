@@ -1,4 +1,4 @@
--- The main window's Limits tab (SDD 156): after Arcane Salvager, the Limits table with its boxes in the main window,
+-- The main window's Limits tab (SDD 158): after Arcane Salvager, the Limits table with its boxes in the main window,
 -- its pop-out the Limits window, /salv limits opens it, the saved tab comes back. And "Highest at" / "Lowest at"
 -- on the game clock's 12 or 24 hours (Util.FormatHour).
 local wow = require("spec.wow")
