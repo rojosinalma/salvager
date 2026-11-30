@@ -45,8 +45,8 @@ local VIEWS = {
                 .. "Hover a value for every outcome of one disenchant. The average is over many pieces; one disenchant "
                 .. "gives one of the outcomes.\n\nClick to list the deals by the average profit." },
             [6] = { "Loss risk", "The chance that ONE disenchant of this gear is worth less than its buyout, after the cut.\n\n"
-                .. "Example: you pay 10s for a piece of gear. 3 times out of 4 it gives dust worth 5s: you lose 5s. 1 time "
-                .. "out of 4 it gives an essence worth 30s: you gain 20s. Loss risk is 75%. Over many pieces you still "
+                .. "Example: you pay 10s 00c for a piece of gear. 3 times out of 4 it gives dust worth 5s 00c: you lose 5s 00c. 1 time "
+                .. "out of 4 it gives an essence worth 30s 00c: you gain 20s 00c. Loss risk is 75%. Over many pieces you still "
                 .. "gain: the average is 11s 25c per piece, so 1s 25c of profit each.\n\n"
                 .. "Green: under 30%. Yellow: 30% or more. Red: 60% or more.\n\n"
                 .. "A high Loss risk with a good average profit needs many pieces before the average shows. A low "
@@ -653,13 +653,13 @@ function UI.AddDealLines(tip, d)
         tip:AddDoubleLine("Chance   What one disenchant gives", "Value   Profit", 1, 0.82, 0, 1, 0.82, 0)
         for _, x in ipairs(sp.list) do
             tip:AddDoubleLine(string.format("%3d%%   %s", math.floor(x.chance * 100 + 0.5), ns.OutcomeWhat(x)),
-                (x.missing and (GREY .. "no price|r") or ns.Money(x.value)) .. "   " .. ns.SignedShort(x.value - d.buyout),
+                (x.missing and (GREY .. "no price|r") or ns.Money(x.value)) .. "   " .. ns.SignedProfit(x.value - d.buyout),
                 1, 1, 1, 1, 1, 1)
         end
         tip:AddLine(" ")
         local function outcome(label, x, note)
             if not x then return end
-            line(label, ns.OutcomeWhat(x) .. ": " .. ns.Money(x.value) .. ", profit " .. ns.SignedShort(x.value - d.buyout)
+            line(label, ns.OutcomeWhat(x) .. ": " .. ns.Money(x.value) .. ", profit " .. ns.SignedProfit(x.value - d.buyout)
                 .. (note and (GREY .. " (" .. note .. ")|r") or ""))
         end
         outcome("Pessimistic (9 in 10 get this or more)", sp.low)
@@ -1388,7 +1388,7 @@ local function buildSettings()
     local mrLabel = W.Label(box, "Min return", "GameFontHighlightSmall")
     mrLabel:SetPoint("LEFT", minProfit:Right(), "RIGHT", 16, 0)
     W.HelpArea(box, mrLabel, "Min return", "The least return a piece of gear must make as well, in percent of its price: "
-        .. "15 = each 1g you pay must bring 1g 15s back on average. Both rules hold: cheap gear needs the return, "
+        .. "15 = each 1g 00s 00c you pay must bring 1g 15s 00c back on average. Both rules hold: cheap gear needs the return, "
         .. "expensive gear the profit. 0 = off.")
     minReturn = W.Edit(box, 30, true)
     minReturn:SetMaxLetters(3)

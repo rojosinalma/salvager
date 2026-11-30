@@ -368,7 +368,10 @@ local function tablesOf(win, ns)
                     if sub and sub:IsVisible() then cells[#cells + 1] = sub end
                     -- (The Materials tab's live column, Age: its sample's width.)
                     local mc = parts.view == "materials" and ns.Materials.COLUMNS[i]
-                    cols[#cols + 1] = { header = h, cells = cells, live = mc and mc.sample ~= nil or nil }
+                    -- (The rows not on show count as measured: the widest text of the column in the data.)
+                    local need = obj == ns.UI.list and i > 1 and type(ns.UI.textNeed) == "table" and ns.UI.textNeed[i]
+                    cols[#cols + 1] = { header = h, cells = cells, live = mc and mc.sample ~= nil or nil,
+                        texts = need and { { w = need } } or nil }
                 end
             end
             local buttons = {}

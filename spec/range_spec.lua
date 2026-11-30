@@ -90,12 +90,12 @@ describe("Whole-unit outcomes and the range of one disenchant", function()
         assert.is_false(Model.Spread(many, price, opts).unproven)
     end)
 
-    it("writes money short for a range: gold and silver from 1 gold up, with the sign", function()
+    it("writes a range's money in full, gold, silver and copper, with the sign", function()
         local U = ns.Util
-        assert.are.equal("+25g 49s", U.MoneyShort(254890, false, true))
-        assert.are.equal("-4g 20s", U.MoneyShort(-42013, false, true))
-        assert.are.equal("59s 78c", U.MoneyShort(5978))
-        assert.are.equal("-3c", U.MoneyShort(-3, false, true))
+        assert.are.equal("+25g 48s 90c", U.SignedMoney(254890))
+        assert.are.equal("-4g 20s 13c", U.SignedMoney(-42013))
+        assert.are.equal("+59s 78c", U.SignedMoney(5978))
+        assert.are.equal("-3c", U.SignedMoney(-3))
     end)
 end)
 
@@ -193,8 +193,8 @@ describe("The range in the Gear list, the inferred buy limit and the highlight (
         local d = deal(701)
         local r = rowOf(LEGS)
         local cell = r.item.cells[5]
-        local want = ns.SignedShort(d.low - d.buyout) .. "|cff808080 - |r" .. ns.SignedShort(d.profit)
-            .. "|cff808080 - |r" .. ns.SignedShort(d.high - d.buyout) .. "|cff808080?|r"
+        local want = ns.SignedProfit(d.low - d.buyout) .. "|cff808080 - |r" .. ns.SignedProfit(d.profit)
+            .. "|cff808080 - |r" .. ns.SignedProfit(d.high - d.buyout) .. "|cff808080?|r"
         assert.are.equal(want, cell)
         -- The order: by the average profit.
         for i = 2, #ns.Scanner.deals do assert.is_true(ns.Scanner.deals[i - 1].profit >= ns.Scanner.deals[i].profit) end

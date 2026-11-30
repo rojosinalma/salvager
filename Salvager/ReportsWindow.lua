@@ -570,7 +570,7 @@ function Reports.StatementRows()
                 "The total of the Summary, near the top, taken off." }) }
         if c.ok then
             section(rows, state, "missing", "Not explained: none", GREY .. flow(c.missing) .. "|r", { "Not explained",
-                "Change in gold and mail, minus the Summary. Near 0 (1s or less): every change of your "
+                "Change in gold and mail, minus the Summary. Near 0 (1s 00c or less): every change of your "
                     .. "gold has its record." }, lines)
         else
             section(rows, state, "missing", WARN .. "Not explained: a record is missing|r", WARN .. flow(c.missing)
@@ -786,9 +786,9 @@ local function diffPct(actual, expected, upGood, few)
 end
 Reports.DiffPct = diffPct   -- (the specs read it)
 
--- A range of values (no sign: a value, not a gain), "low - avg - high", in the short form of the Gear list's range.
+-- A range of values (no sign: a value, not a gain), "low - avg - high", in full as the Gear list's range.
 local function valueRange(lo, avg, hi)
-    local function v(c) return "|cffffffff" .. ns.Util.MoneyShort(math.floor(c + 0.5), true) .. "|r" end
+    local function v(c) return "|cffffffff" .. ns.Money(c) .. "|r" end
     local sep = GREY .. " - |r"
     return v(lo) .. sep .. v(avg) .. sep .. v(hi)
 end

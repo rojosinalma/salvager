@@ -3004,7 +3004,7 @@ describe("Sessions and the statement in a simulated client", function()
         ns.Reports.Refresh()
         local want = shownWidth("Amount")   -- (a total's texts are in the larger font: 12 pt against 10)
         for _, r in ipairs(rows) do
-            local cell = ns.Widgets.CellText(r.cells[2])   -- (money in short: gold and silver, SDD 120)
+            local cell = ns.Widgets.CellText(r.cells[2])   -- (money in full: gold, silver and copper)
             want = math.max(want, shownWidth(cell, r.bold and "GameFontHighlight" or nil))
         end
         local right = 860 - 18 - 4          -- the table's right: its width, less the scroll bar and the inset

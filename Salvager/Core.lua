@@ -1038,17 +1038,17 @@ local SIGN_GREEN, SIGN_RED, SIGN_GREY = "|cff40ff40", "|cffff4040", "|cff808080"
 --- "2 Soul Dust": one outcome of a disenchant, in whole units.
 function ns.OutcomeWhat(x) return x.qty .. " " .. ns.MaterialName(x.id) end
 
---- A profit in the short form (Util.MoneyShort) with its sign, green when it gains, red when it loses.
-function ns.SignedShort(c)
-    return (c >= 0 and SIGN_GREEN or SIGN_RED) .. Util.MoneyShort(c, true, true) .. "|r"
+--- A profit with its sign, in full (gold, silver and copper), green when it gains, red when it loses.
+function ns.SignedProfit(c)
+    return (c >= 0 and SIGN_GREEN or SIGN_RED) .. Util.SignedMoney(c, true) .. "|r"
 end
 
 --- The Scan List's range cell: "pessimistic - average - optimistic" profit, each part green or red by its sign;
 --- a grey "?" after the optimistic one when it is not proven on Forever. Without a range: the average alone.
 function ns.RangeText(low, avg, high, unproven)
-    if not (low and high) then return ns.SignedShort(avg) end
+    if not (low and high) then return ns.SignedProfit(avg) end
     local sep = SIGN_GREY .. " - |r"
-    return ns.SignedShort(low) .. sep .. ns.SignedShort(avg) .. sep .. ns.SignedShort(high)
+    return ns.SignedProfit(low) .. sep .. ns.SignedProfit(avg) .. sep .. ns.SignedProfit(high)
         .. (unproven and (SIGN_GREY .. "?|r") or "")
 end
 

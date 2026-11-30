@@ -1608,39 +1608,18 @@ function Widgets.ColumnJustify(i, cols)
 end
 Widgets.SLACK, Widgets.GAP_TOL = 8, 4
 
---- The text a table cell shows: money of 1 gold or more as gold and silver (Util.ShortMoneyText; the full amount is
---- on the row's hover, Widgets.AddExactLines). Measured and drawn alike.
-local shortOf, shortN = {}, 0
+--- The text a table cell shows: its text as it is (money in full, gold, silver and copper: the user, 2026-11-30).
 function Widgets.CellText(text)
     if type(text) ~= "string" then return text == nil and "" or tostring(text) end
-    local hit = shortOf[text]
-    if hit then return hit end
-    local short = Util.ShortMoneyText(text)
-    if shortN > 60000 then shortOf, shortN = {}, 0 end
-    shortOf[text], shortN = short, shortN + 1
-    return short
+    return text
 end
 
-local function exactCells(cols, data)
-    local out = {}
-    if type(data) ~= "table" or type(data.cells) ~= "table" then return out end
-    for i, text in ipairs(data.cells) do
-        if type(text) == "string" and Widgets.CellText(text) ~= text then
-            local col = cols and cols[i]
-            local title = col and (type(col) == "table" and Widgets.ColumnKey(col) or col) or ""
-            out[#out + 1] = { tostring(title), text }
-        end
-    end
-    return out
+--- Has the row a note (data.notes)?
+function Widgets.HasExactLines(cols, data) -- luacheck: ignore cols
+    return type(data) == "table" and type(data.notes) == "table" and #data.notes > 0
 end
---- Has the row a cell shown short, or a note?
-function Widgets.HasExactLines(cols, data)
-    return #exactCells(cols, data) > 0 or (type(data) == "table" and type(data.notes) == "table" and #data.notes > 0)
-end
---- Adds to a tooltip the full amounts of the row's cells shown short, and its notes (data.notes: lines, the
---- explanation of a "*" in a cell).
-function Widgets.AddExactLines(tip, cols, data)
-    for _, x in ipairs(exactCells(cols, data)) do tip:AddDoubleLine(x[1], x[2], 1, 0.82, 0, 1, 1, 1) end
+--- Adds to a tooltip the row's notes (data.notes: lines, the explanation of a "*" in a cell).
+function Widgets.AddExactLines(tip, cols, data) -- luacheck: ignore cols
     if type(data) == "table" and type(data.notes) == "table" then
         for _, line in ipairs(data.notes) do tip:AddLine(line, 0.5, 0.5, 0.5, true) end
     end
