@@ -436,13 +436,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 967
+      "width": 1146
     },
     "pop.reports.accuracy/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 967
+      "width": 1146
     },
     "pop.reports.gear/-/Bands/default": {
       "cut": 0,
@@ -568,13 +568,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 967
+      "width": 1146
     },
     "reports/Accuracy/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 967
+      "width": 1146
     },
     "reports/Gold/All/default": {
       "cut": 0,
@@ -1788,13 +1788,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1290
+      "width": 1469
     },
     "pop.reports.accuracy/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1290
+      "width": 1469
     },
     "pop.reports.gear/-/Bands/default": {
       "cut": 0,
@@ -1920,13 +1920,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1290
+      "width": 1469
     },
     "reports/Accuracy/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1290
+      "width": 1469
     },
     "reports/Gold/All/default": {
       "cut": 0,
@@ -2086,12 +2086,12 @@
     }
   },
   "perf": {
-    "disenchant": 53.845,
+    "disenchant": 26.319,
     "judge per listing (us)": 0.166,
-    "ledger/Purchases": 71.285,
+    "ledger/Purchases": 47.277,
     "ledger/Purchases/All purchases": 51.089,
-    "ledger/Purchases/Mail": 30.719,
-    "ledger/Purchases/Pending": 46.927,
+    "ledger/Purchases/Mail": 16.141,
+    "ledger/Purchases/Pending": 29.027,
     "ledger/Sales": 3.204,
     "ledger/Sales/Competition": 2.598,
     "ledger/Sales/History": 7.854,
@@ -2117,7 +2117,7 @@
     "reports/Gold/Statement": 0.923,
     "reports/Odds": 13.900,
     "reports/Purchases": 13.303,
-    "reports/Purchases/Bands": 23.959,
+    "reports/Purchases/Bands": 12.102,
     "reports/Purchases/History": 14.480,
     "reports/Sales": 11.079,
     "reports/Sales/Competition": 0.463,
@@ -2150,7 +2150,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 827
+      "specs": 829
     }
   }
 }
