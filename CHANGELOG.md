@@ -1,5 +1,9 @@
 # Changelog
 
+## Salvager 0.4.28
+
+- Crafting Arcane Salvagers counts as reinvestment, not lost profit: the Gold statement's stock change no longer drops for the reagents, a grey line says what went into crafts, the Materials hover says how many units were used, and the Batch counts crafted reagents as gone.
+
 ## Salvager 0.4.26
 
 - Reports, Gold, Statement: "Explained by the records" is now "Summary" (the user's rename of 2026-11-29).

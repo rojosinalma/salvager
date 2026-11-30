@@ -172,7 +172,8 @@ local COLUMNS = {
         { "Disenchant value", 90, "RIGHT", help = { "Disenchant value", "What the materials were worth when you "
             .. "disenchanted, after the cut." } },
         { "Sold value", 90, "RIGHT", help = { "Sold value", "The materials at what one unit really sold for on "
-            .. "average, after the cut (at their disenchant value while that material has not sold yet)." } },
+            .. "average, after the cut (at their disenchant value while that material has not sold yet).",
+            "Units you crafted Arcane Salvagers with count at that value too: reinvested, not lost." } },
         { "Profit", 80, "RIGHT", help = { "Profit", "Sold value minus Paid." } },
         { "Return", 50, "RIGHT", help = { "Return", "Profit as a share of Paid." } },
         { "Profit each", 70, "RIGHT" } },
@@ -185,7 +186,8 @@ local COLUMNS = {
         { "Deposits lost", 70, "RIGHT", help = { "Deposits lost", "Deposits of auctions that were cancelled or ran out." } },
         { "Profit", 80, "RIGHT", help = { "Profit", "Sold for, minus the cost of the units with a known cost, minus "
             .. "the deposits lost." } },
-        { "Held", 44, "RIGHT", help = { "Held", "Units in your bags and your bank now." } },
+        { "Held", 44, "RIGHT", help = { "Held", "Units in your bags and your bank now.",
+            "A material's hover says how many you used in Arcane Salvager crafts." } },
         { "Listed", 44, "RIGHT", help = { "Listed", "Units on the auction house now, not sold yet (as of the last "
             .. "time the addon read your auctions)." } },
         { "Value", 80, "RIGHT", help = { "Value", "Held and listed units at what one unit is worth now: the price times "
@@ -241,7 +243,8 @@ local COLUMNS = {
         { "Average disenchant value (DV)", 70, wrap = true,
             help = { "Average disenchant value (DV)", "What one piece's results really sold for, "
             .. "after the auction house cut: each material at the average price its units sold for; a material "
-            .. "not sold yet at its value when you disenchanted. Averaged over the pieces of the row." } },
+            .. "not sold yet at its value when you disenchanted. Averaged over the pieces of the row.",
+            "Units you crafted Arcane Salvagers with count at that value too: reinvested, not lost." } },
         { "EDV/DV %", 50, "RIGHT", help = { "EDV/DV %", "The difference between the average disenchant value (DV) and "
             .. "the average expected disenchant value (EDV), in percent of the EDV: (DV - EDV) / EDV. + = the results "
             .. "sold for more than the value shown when you bought.", "Grey with * = fewer than 20 pieces, or more than "
@@ -488,7 +491,19 @@ function Reports.StatementRows()
             tip[#tip + 1] = "The stock's value at the start of this time is not known: it is counted from " .. when(sk.since)
                 .. ", the first record of it."
         end
+        tip[#tip + 1] = "The Vision Dust and Lesser Nether Essence your Arcane Salvager crafts used count at what they "
+            .. "cost: reinvested, not lost. Crafts older than the newest " .. ns.Crafted.MAX .. " kept are not known: "
+            .. "for them the stock's value drops by their reagents' worth over their cost."
         lines[#lines + 1] = line(label, est(sk.change), tip)
+        local r = st.reinvest
+        if r then
+            local text = string.format("Reinvested in %d Arcane Salvager craft%s: reagents worth %s, cost %s", r.n,
+                r.n == 1 and "" or "s", ns.Money(r.value), ns.Money(r.cost))
+            lines[#lines + 1] = line(GREY .. text .. "|r", "", { "Reinvested in Arcane Salvager crafts",
+                "The reagents your crafts used in this time: what they were worth at each craft (as the stock counts "
+                    .. "them) and what they cost. They left your stock at their cost, so the change above does not drop "
+                    .. "for them. Not added to the Total." })
+        end
     else
         lines[#lines + 1] = line("Change in your stock's value: not known yet", GREY .. "-|r", {
             "Change in your stock's value", "Not known yet: the addon records what your stock is worth at each login "
@@ -686,6 +701,7 @@ function Reports.MaterialRows()
     if #list == 0 then return { note("No material got, sold, held or listed in this time.") } end
     ns.Data.SortMaterials(list, function(m) return m.id end)   -- (the materials' order, as every material list)
     local rows = { false }   -- (the totals first, filled in below)
+    local crafted = ns.Crafted.UnitsUsed(ns.db.ledger, from, to)   -- (SDD 157: on the material's hover, no column)
     local total = { got = 0, sold = 0, net = 0, cost = 0, profit = 0, depositsLost = 0, held = 0, listed = 0, value = 0 }
     for _, m in ipairs(list) do
         local held, listed = heldAndListed(m.id)
@@ -694,7 +710,9 @@ function Reports.MaterialRows()
             depositsLost = m.depositsLost, held = held, listed = listed, value = value }) do total[k] = total[k] + v end
         rows[#rows + 1] = { itemID = m.id, cells = { ns.MaterialName(m.id) or tostring(m.id), tostring(m.got),
             tostring(m.sold), money(m.net), money(m.cost), m.depositsLost > 0 and signed(-m.depositsLost) or "-",
-            signed(m.profit), tostring(held), tostring(listed), money(value) } }
+            signed(m.profit), tostring(held), tostring(listed), money(value) },
+            hover = (crafted[m.id] or 0) > 0 and string.format("%d used in Arcane Salvager crafts%s: reinvested, not "
+                .. "lost.", crafted[m.id], from and " in this time" or "") or nil }
     end
     -- The totals row is the first one, under the titles, with a line under it (UI.md Tables 13).
     rows[1] = { rule = "under", bold = true, pinned = true, cells = { "Total", tostring(total.got), tostring(total.sold),

@@ -3162,3 +3162,21 @@ kind from all bands (118).
     - g. Specs: `spec/log_spec.lua` (two widths give different line counts and heights, nothing cut, the
        bottom-follow, the wheel, a resize keeps the first row, a 5000-line log measures at most two screens);
        `spec/perf_spec.lua` times a 5000-line log: a redraw, a step of the wheel and a resize.
+
+157. **Crafting reagents are reinvested at cost, not lost** (0.4.28, branch reinvest; the user, 2026-11-30, option 1
+    "neutral at cost" of the reinvestment proposal: "we take them as reinvestment ... we shouldn't also count these as
+    lost profit"). A craft of the Arcane Salvager stays a transfer at cost (SDD 132): no sale, no new column.
+    - a. Each `ledger.crafts` record gets `value`: the reagents' worth at the craft (`ns.UnitValue` x units, as the
+       statement counts the stock; a reagent with no price at its cost). The Gold statement's stock change adds back
+       value - cost of the crafts between its two snapshots (`Statement.Reinvested`), so a craft does not lower the
+       Total. A grey line under it, "Reinvested in N Arcane Salvager crafts: reagents worth X, cost Y", shows only
+       when there were crafts and is not added. Crafts older than the 500 records kept are not known there.
+    - b. Old records are valued once (`craftsValued`, `Crafted.ValueOld`): the price before the craft (`db.history`),
+       else now, through `Model.UnitValue`; no price at all: value = cost (neutral). `ledger.craftedUnits[id]`
+       counts every unit used (filled from the records then, added at each craft).
+    - c. Reports, Sales, Materials: the material's hover says "N used in Arcane Salvager crafts" (in the time picked;
+       all time from `craftedUnits`). No column; the numbers are unchanged.
+    - d. Ledger, Batch: a craft's reagents are a gone event, first in, first out, as a post (`goneEvents`, also in the
+       roll-up's head).
+    - e. Accuracy and Profit by band keep their numbers (crafted units are valued like the others); their help says
+       so. The Arcane Salvager tab's "Reagents if sold instead" line (proposal 3) is not built: left for the user.
