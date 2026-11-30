@@ -576,65 +576,65 @@
       "overlap": 0,
       "width": 1146
     },
+    "reports/Disenchant Odds/default": {
+      "cut": 0,
+      "gap": 29,
+      "overlap": 0,
+      "width": 910
+    },
+    "reports/Disenchant Odds/smallest": {
+      "cut": 0,
+      "gap": 29,
+      "overlap": 0,
+      "width": 910
+    },
     "reports/Gold/All/default": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 404
+      "width": 440
     },
     "reports/Gold/All/smallest": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 404
+      "width": 440
     },
     "reports/Gold/Sessions/default": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 402
+      "width": 440
     },
     "reports/Gold/Sessions/smallest": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 402
+      "width": 440
     },
     "reports/Gold/Statement/default": {
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 388
+      "width": 440
     },
     "reports/Gold/Statement/smallest": {
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 388
+      "width": 440
     },
     "reports/Gold/default": {
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 388
+      "width": 440
     },
     "reports/Gold/smallest": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 404
-    },
-    "reports/Odds/default": {
-      "cut": 0,
-      "gap": 29,
-      "overlap": 0,
-      "width": 910
-    },
-    "reports/Odds/smallest": {
-      "cut": 0,
-      "gap": 29,
-      "overlap": 0,
-      "width": 910
+      "width": 440
     },
     "reports/Purchases/Bands/default": {
       "cut": 0,
@@ -1130,6 +1130,14 @@
       "cut": 0,
       "width": 1702
     },
+    "Reports / Disenchant Odds/default": {
+      "cut": 0,
+      "width": 944
+    },
+    "Reports / Disenchant Odds/smallest": {
+      "cut": 0,
+      "width": 944
+    },
     "Reports / Gold / All/default": {
       "cut": 0,
       "width": 404
@@ -1161,14 +1169,6 @@
     "Reports / Gold/smallest": {
       "cut": 0,
       "width": 580
-    },
-    "Reports / Odds/default": {
-      "cut": 0,
-      "width": 960
-    },
-    "Reports / Odds/smallest": {
-      "cut": 0,
-      "width": 960
     },
     "Reports / Purchases / Bands/default": {
       "cut": 0,
@@ -1928,29 +1928,41 @@
       "overlap": 0,
       "width": 1469
     },
+    "reports/Disenchant Odds/default": {
+      "cut": 0,
+      "gap": 30,
+      "overlap": 0,
+      "width": 956
+    },
+    "reports/Disenchant Odds/smallest": {
+      "cut": 0,
+      "gap": 30,
+      "overlap": 0,
+      "width": 956
+    },
     "reports/Gold/All/default": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 404
+      "width": 440
     },
     "reports/Gold/All/smallest": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 404
+      "width": 440
     },
     "reports/Gold/Sessions/default": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 388
+      "width": 440
     },
     "reports/Gold/Sessions/smallest": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 388
+      "width": 440
     },
     "reports/Gold/Statement/default": {
       "cut": 0,
@@ -1974,19 +1986,7 @@
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 404
-    },
-    "reports/Odds/default": {
-      "cut": 0,
-      "gap": 30,
-      "overlap": 0,
-      "width": 956
-    },
-    "reports/Odds/smallest": {
-      "cut": 0,
-      "gap": 30,
-      "overlap": 0,
-      "width": 956
+      "width": 440
     },
     "reports/Purchases/Bands/default": {
       "cut": 0,
@@ -2111,11 +2111,11 @@
     "market/Time of day": 0.793,
     "materials": 0.325,
     "reports/Accuracy": 14.147,
+    "reports/Disenchant Odds": 19.544,
     "reports/Gold": 0.922,
     "reports/Gold/All": 0.190,
     "reports/Gold/Sessions": 0.180,
     "reports/Gold/Statement": 0.923,
-    "reports/Odds": 13.900,
     "reports/Purchases": 13.303,
     "reports/Purchases/Bands": 12.102,
     "reports/Purchases/History": 14.480,
@@ -2150,7 +2150,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 830
+      "specs": 832
     }
   }
 }
