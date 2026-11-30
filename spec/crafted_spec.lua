@@ -46,6 +46,10 @@ describe("Crafting the Arcane Salvager, booked (Crafted, SDD 132)", function()
         local L = ns.db.ledger
         ns.Ledger.BuyMaterial(L, VD, 6, 6000, env.clock)
         ns.Ledger.BuyMaterial(L, LNE, 3, 4500, env.clock)
+        ns.db.prices[VD] = { p = 2000, t = env.clock }
+        env.bags[VD] = 4
+        wow.fire(ns, "PLAYER_ENTERING_WORLD", true, false)   -- (the session: the stock's value at its start)
+        env.clock = env.clock + 10
         wow.fire(ns, "UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 1263056)
         wow.fire(ns, "UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 1263056)   -- (the same cast again)
         wow.fire(ns, "UNIT_SPELLCAST_SUCCEEDED", "party1", "Cast-2", 1263056)   -- not yours
@@ -71,5 +75,74 @@ describe("Crafting the Arcane Salvager, booked (Crafted, SDD 132)", function()
         assert.is_truthy(text:find("Materials bought", 1, true))
         assert.is_truthy(text:find("Less the reagents of your crafts", 1, true))
         assert.is_truthy(text:find("Books check, every record: in balance", 1, true))
+        -- The reinvestment (SDD 157): its grey line, worth the dust at its value and the essence (no price) at cost.
+        local each = ns.UnitValue(VD)
+        assert.is_truthy(text:find(string.format("Reinvested in 1 Arcane Salvager craft: reagents worth %s, cost %s",
+            ns.Money(math.floor(each * 2) + 1500), ns.Money(3500)), 1, true), text)
+        assert.are.equal(math.floor(each * 2) + 1500, L.crafts[1].value)
+        -- Reports, Sales, Materials: the units used on the material's hover.
+        ns.Reports.view, ns.Reports.range = "materials", "all"
+        local hover
+        for _, r in ipairs(ns.Reports.MaterialRows()) do if r.itemID == VD then hover = r.hover end end
+        assert.are.equal("2 used in Arcane Salvager crafts: reinvested, not lost.", hover)
+    end)
+    describe("reinvested at value = cost (SDD 157)", function()
+        local function priceOf(id) return (id == VD and 1000) or (id == LNE and 3000) or nil end
+        local ns, L, S, J
+        local function stock() return ns.Statement.StockValue(L, priceOf, { cut = 0.05 }) end
+        local function compute(now)
+            return ns.Statement.Compute({ ledger = L, journal = J, char = "A", from = 30, now = now, snaps = S.snaps,
+                stockNow = stock() })
+        end
+        before_each(function()
+            ns = helper.load()
+            assert(loadfile("Salvager/Crafted.lua"))("Salvager", ns)
+            L, S, J = ns.Ledger.Init({}), ns.Statement.Init({}), ns.Journal.Init({})
+            ns.Ledger.MailPurchase(L, 7001, 1, 1000, 900, 10, "[A]")
+            ns.Ledger.Disenchant(L, { t = 20, itemID = 7001, quality = 2, classID = 4, band = 30,
+                got = { [VD] = 2, [LNE] = 1 } }, ns.Ledger.TakePurchase(L, 7001), priceOf, 0.05)
+            ns.Statement.Login(S, "A", 30, false, stock())
+        end)
+
+        it("a craft leaves the Gold total, Accuracy and Profit by band as they were; the Batch loses its units", function()
+            local before, acc, prof = compute(40), ns.Ledger.Accuracy(L), ns.Ledger.Profits(L)
+            local b = ns.Ledger.Batch(L, {})
+            assert.are.same({ 1, 3 }, { #b.done, b.done[1].units })
+            local rec = ns.Crafted.Book(L, 50, nil, 1, function(id) return ns.Model.UnitValue(id, priceOf, { cut = 0.05 }) end)
+            -- Worth 2 x 950 + 2850 = 4750 at the craft; cost 1000 (the disenchant's).
+            assert.are.same({ 4750, 1000 }, { rec.value, rec.cost })
+            assert.are.same({ [VD] = 2, [LNE] = 1 }, L.craftedUnits)
+            local after = compute(60)
+            assert.are.equal(before.total, after.total)
+            assert.are.equal(before.stock.change, after.stock.change)
+            assert.are.same({ n = 1, value = 4750, cost = 1000 }, after.reinvest)
+            assert.is_nil(before.reinvest)
+            assert.are.same(acc.total, ns.Ledger.Accuracy(L).total)
+            assert.are.same(prof.total, ns.Ledger.Profits(L).total)
+            -- Gone as a post, first in, first out: no unit of the disenchant is left in the batch.
+            assert.are.equal(0, #ns.Ledger.Batch(L, {}).done)
+            -- The rolled-up batch head counts it gone too.
+            ns.Ledger.Archive(L, 100 * 86400, { fullDays = 1 })
+            assert.is_nil(next(L.archive.head))
+        end)
+
+        it("values the old records once (no price: at cost) and counts the units used", function()
+            L.crafts = { { t = 10, qty = 1, cost = 900, unknown = 0, used = { [VD] = 2, [LNE] = 1 } },
+                { t = 20, qty = 1, cost = 600, unknown = 0, used = { [VD] = 2, [LNE] = 1 } },
+                { t = 30, qty = 1, cost = 500, unknown = 0, used = { [VD] = 2, [LNE] = 1 }, value = 777 } }
+            local n = ns.Crafted.ValueOld(L, function(id, t)
+                if t == 20 then return nil end
+                return id == VD and 100 or 400
+            end)
+            assert.are.equal(2, n)
+            assert.are.same({ 600, 600, 777 }, { L.crafts[1].value, L.crafts[2].value, L.crafts[3].value })
+            assert.are.same({ [VD] = 6, [LNE] = 3 }, L.craftedUnits)
+            assert.is_nil(ns.Crafted.ValueOld(L, function() return 1 end))   -- once
+            assert.are.same({ [VD] = 4, [LNE] = 2 }, ns.Crafted.UnitsUsed(L, 15, 40))
+            assert.are.same({ [VD] = 6, [LNE] = 3 }, ns.Crafted.UnitsUsed(L))
+            -- In the statement: the record with no value counts at its cost.
+            L.crafts[3].value = nil
+            assert.are.same({ n = 2, value = 1100, cost = 1100 }, ns.Statement.Reinvested(L, 15, 40))
+        end)
     end)
 end)

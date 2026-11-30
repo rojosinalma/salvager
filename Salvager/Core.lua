@@ -1233,6 +1233,15 @@ ns.On("ADDON_LOADED", function(name)
                 profitAfter = r.profitAfter })
         end
     end
+    -- The craft records from before 0.4.28 get the reagents' value at the craft, once (SDD 157).
+    local valued = ns.Crafted.ValueOld(ns.db.ledger, function(id, t)
+        return Model.UnitValue(id, function(x) return ns.History.At(ns.db.history, x, t) or ns.PriceOf(x) end,
+            ns.ValueOptions())
+    end)
+    if valued and valued > 0 then
+        ns.Log("INFO", "ledger", string.format("%d craft records valued at the price before each craft (Gold statement: "
+            .. "reagents reinvested at value = cost)", valued), { crafts = valued })
+    end
     -- The books' check (SDD 125): opened once on an older ledger, with what it holds from before the records.
     local opened = Ledger.OpenBooks(ns.db.ledger)
     if opened and opened ~= 0 then
