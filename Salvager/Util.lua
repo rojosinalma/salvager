@@ -88,7 +88,8 @@ end
 
 --- The value a table cell sorts by (UI.md Tables 10), from its text:
 --- money with coin icons -> copper; "12%" -> 12; a number (signed, decimals) -> the number; a range of three lines of
---- money -> its middle part (the average); "MM-DD HH:MM" -> a number in time order; "3d 4h", "12m", "1h 05m" -> seconds;
+--- money -> its middle part (the average; one line where the three are equal, with a grey "?" too); "MM-DD HH:MM" -> a
+--- number in time order; "3d 4h", "12m", "1h 05m" -> seconds;
 --- "" and "-" -> nil (unknown: last both ways); any other text -> its lowercase letters without color codes, links
 --- or icons. Returns the value and its kind ("number" or "text").
 local function plain(text)
@@ -96,7 +97,7 @@ local function plain(text)
         :gsub("^%s+", ""):gsub("%s+$", ""))
 end
 local function moneyOf(text)
-    local t = Util.PlainMoney(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[%*!]", "")
+    local t = Util.PlainMoney(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[%*!%?]", "")
         :gsub("^%s+", ""):gsub("%s+$", "")
     local sign, rest = t:match("^([%+%-]?)(.*)$")
     local total, any = 0, false
@@ -111,7 +112,7 @@ function Util.SortValue(text)
     if type(text) == "number" then return text, "number" end
     if type(text) ~= "string" then return nil end
     if text:find("Interface\\MoneyFrame", 1, true) then
-        -- A range, low, avg and high on three lines (ns.StackText): its average (the middle line).
+        -- A range, low, avg and high on three lines (ns.StackText): its average (the middle line); one line: itself.
         local parts = {}
         for part in (text .. "\n"):gmatch("([^\n]*)\n") do parts[#parts + 1] = part end
         if #parts == 3 then

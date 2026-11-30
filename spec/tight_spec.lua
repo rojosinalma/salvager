@@ -311,6 +311,12 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         local id = next(L.purchases)
         local nBought, nList = #L.bought, #(L.purchases[id] or {})
         ns.Ledger.AuctionPurchase(L, id, 123456, 234567, env.clock - 5, nil, { lo = 98765, hi = 456789 })
+        -- (And one disenchant judged with a range: Accuracy shows its EDV and EP as low, avg and high. The typical
+        -- data's disenchants have none, so their cells are one value on one line, UI.md Tables 1.)
+        local nDis = #L.disenchants
+        L.disenchants[nDis + 1] = { t = env.clock - 5, itemID = id, quality = 2, classID = 4, band = 30, ilvl = 28,
+            costKnown = true, cost = 1000, evAtBuy = 1500, boughtAt = env.clock - 65, value = 1700, got = { [11083] = 2 },
+            vals = { [11083] = 1700 }, judged = { q = 2, cls = 4, band = 30, lo = 900, hi = 2400 } }
         for _, global in ipairs({ "SalvagerFrame", "SalvagerLedgerFrame", "SalvagerReportsFrame", "SalvagerMaterialsFrame" }) do
             ns.UI.Show()
             open[global]()
@@ -320,6 +326,7 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         end
         while #L.bought > nBought do table.remove(L.bought) end
         while #(L.purchases[id] or {}) > nList do table.remove(L.purchases[id]) end
+        while #L.disenchants > nDis do table.remove(L.disenchants) end
         assert.are.equal("", table.concat(found, "\n"))
         local function rows(pattern)
             local n = 0

@@ -254,6 +254,110 @@ describe("The range in the Gear list, the inferred buy limit and the highlight (
     end)
 end)
 
+-- One possible outcome (the user, 2026-11-30: "Items that can only give one material as a result of a disenchant
+-- don't need a range"): Rare gear gives one shard, so low = avg = high and every range cell is that value on one line.
+describe("A range of one outcome: one value on one line (UI.md Words 1)", function()
+    local env, ns
+    local RING, BOOTS = 6041, 6042
+    local function link(id, name, q, ilvl)
+        return "|cff" .. (q == 3 and "0070dd" or "1eff00") .. "|Hitem:" .. id .. "::::::::" .. ilvl .. ":::::|h[" .. name
+            .. "]|h|r"
+    end
+    local function rowOf(id)
+        for _, fr in ipairs(env.frames) do
+            if rawget(fr, "buy") and fr:IsShown() and fr.item and fr.item.itemID == id then return fr end
+        end
+    end
+    local function deal(id)
+        for _, d in ipairs(ns.Scanner.deals) do if d.itemID == id then return d end end
+    end
+
+    setup(function()
+        env = wow.install()
+        env.items[RING] = { name = "Azure Bracers", quality = 3, ilvl = 28, classID = 4 }
+        env.items[BOOTS] = { name = "Alpha Boots", quality = 2, ilvl = 28, classID = 4 }
+        ns = wow.loadAddon()
+        wow.fire(ns, "ADDON_LOADED", "Salvager")
+        wow.fire(ns, "AUCTION_HOUSE_SHOW")
+        for _, m in ipairs(ns.Data.MATERIALS) do
+            ns.db.prices[m.id] = { p = 1000, t = env.clock }
+            ns.History.Add(ns.db.history, m.id, env.clock - 3600, 1000, 1000, 10)
+            ns.History.Add(ns.db.history, m.id, env.clock - 60, 1000, 1000, 10)
+        end
+        local s = ns.db.settings
+        s.minProfit, s.minReturn, s.gearClasses, s.priceRescan, s.salvager = 0, 0, "armor", 0, "off"
+        s.qualities = { [2] = true, [3] = true, [4] = false }
+        s.dealSort = "profit"
+        env.ah.browse = {
+            { itemKey = { itemID = RING, itemLevel = 28, itemSuffix = 0 }, minPrice = 100 },
+            { itemKey = { itemID = BOOTS, itemLevel = 28, itemSuffix = 0 }, minPrice = 100 },
+        }
+        env.ah.itemResults[RING] = { { auctionID = 1001, buyoutAmount = 100, itemLink = link(RING, "Azure Bracers", 3, 28) } }
+        env.ah.itemResults[BOOTS] = { { auctionID = 1101, buyoutAmount = 100, itemLink = link(BOOTS, "Alpha Boots", 2, 28) } }
+        ns.UI.Show()
+        ns.UI.view = "deals"
+        ns.Scanner.Scan(true)
+        for _ = 1, 300 do
+            if ns.Scanner.state == "browsing" then wow.fire(ns, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") end
+            local task = ns.Queue.current
+            if task and task.itemKey then wow.fire(ns, "ITEM_SEARCH_RESULTS_UPDATED", task.itemKey) end
+            wow.tick(ns, 0.2)
+            if ns.Scanner.state == "idle" and not ns.Queue.current then break end
+        end
+        ns.UI.Refresh()
+    end)
+
+    it("joins three equal values into one, and keeps three lines where they differ", function()
+        assert.are.equal("a", ns.StackText("a", "a", "a"))
+        assert.are.equal("a\nb\nc", ns.StackText("a", "b", "c"))
+        assert.are.equal("a\na\nb", ns.StackText("a", "a", "b"))
+        assert.are.equal(ns.SignedProfit(500), ns.RangeText(500, 500, 500))
+        assert.are.equal(ns.SignedProfit(500) .. "|cff808080?|r", ns.RangeText(500, 500, 500, true))
+        assert.are.equal(ns.SignedProfit(400) .. "\n" .. ns.SignedProfit(500) .. "\n" .. ns.SignedProfit(500),
+            ns.RangeText(400, 500, 500))
+    end)
+
+    it("gives Rare gear one outcome (one shard): low = avg = high; 1-2 dust keeps low < high", function()
+        local o = ns.Model.Outcomes(3, ns.Data.CLASS_ARMOR, 28)
+        local sp = ns.Spread(o)
+        assert.are.equal(1, #sp.list)
+        assert.are.equal(sp.low, sp.high)
+        assert.are.equal(sp.low.value, sp.average)
+        local dust = ns.Model.Spread({ band = 99, results = { { id = 11083, chance = 1, min = 1, max = 2, bonus = false } } },
+            function() return 1000 end, { cut = 0.05 })
+        assert.is_true(dust.low.value < dust.high.value)
+    end)
+
+    it("shows the Scan list's one-outcome profit on one line, its row one line high, sorted with the others", function()
+        local d, other = deal(RING), deal(BOOTS)
+        assert.is_table(d)
+        assert.is_table(other)
+        assert.are.same({ d.low, d.low }, { d.high, d.value })
+        local r = rowOf(RING)
+        assert.are.equal(ns.SignedProfit(d.profit), r.item.cells[5])
+        assert.is_nil(r.item.cells[5]:find("\n", 1, true))
+        -- One line: no spare height (ROW_H, 24 px); the Uncommon boots keep their three lines and a taller row.
+        local b = rowOf(BOOTS)
+        local _, lines = b.item.cells[5]:gsub("\n", "")
+        assert.are.equal(2, lines)
+        local _, heights = ns.UI.RowHeights(ns.UI.VIEWS.deals, { r.item, b.item }, 1000)
+        assert.are.equal(24, heights[1])
+        assert.are.equal(24 + math.ceil(2 * ns.Widgets.LineHeight(ns.Widgets.CELL_FONT)), heights[2])
+        -- Sorted by the average: the one-line cell's value is its profit.
+        assert.are.equal(d.profit, (ns.Util.SortValue(r.item.cells[5])))
+        for i = 2, #ns.Scanner.deals do assert.is_true(ns.Scanner.deals[i - 1].profit >= ns.Scanner.deals[i].profit) end
+    end)
+
+    it("shows the Purchases' one-outcome profit on one line, its row one line high", function()
+        local d = deal(RING)
+        local row = ns.LedgerWindow.BatchWaitingRow({ itemID = RING, link = d.link, each = d.buyout, ev = d.value,
+            j = { q = 3, cls = 4, band = 30, ilvl = 28, lo = d.low, hi = d.high } })
+        assert.are.equal(ns.SignedProfit(d.value - d.buyout), row.cells[5])
+        assert.are.equal(22, ns.Widgets.RowHeightOf(row, 22))
+        assert.are.equal(d.value - d.buyout, (ns.Util.SortValue(row.cells[5])))
+    end)
+end)
+
 describe("One name for one thing (SDD 116, 159, UI.md Words 2)", function()
     it("has no visible text with the old names: Rate used, Quantity used, Result quantity, Loss chance, Gear tab",
         function()

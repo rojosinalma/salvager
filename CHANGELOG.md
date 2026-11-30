@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.39
+
+A /reload is enough for this update.
+
+- A range whose low, average and high are equal (one possible outcome, as Rare gear's one shard) shows that one value on one line, in a one-line row (Scan list, Ledger Purchases, Disenchant panel, Reports Accuracy). One material in a varying count (1-2 dust) keeps its range.
+
 ## Salvager 0.4.38
 
 A /reload is enough for this update.

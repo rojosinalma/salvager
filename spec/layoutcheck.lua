@@ -210,7 +210,7 @@ function M.problems(win, where, out, atDefault, ns)
         if isList(a.obj) then
             local rowH = rawget(a.obj, "rowHeight") or 22
             -- (A table of one row may be as tall as that row; a closed one, its title band, as tall as its titles.)
-            -- (Rows as tall as their lines, a range on three lines: the first rows' own heights.)
+            -- (Rows as tall as their lines, a range on three lines or one: the first rows' own heights.)
             local rows = rawget(a.obj, "titleOpen") == false and 0 or math.min(2, math.max(1, rawget(a.obj, "count") or 2))
             least = a.obj.headers[1]:IsShown() and rowH or 0
             for k = 1, rows do
@@ -480,7 +480,7 @@ local function barRows(bar, gap)
 end
 
 --- Every cell of every table row on show centred in its row (the user, 2026-11-30: "center lines in rows vertically
---- too. The vertical align applies to any row."), and every range one value per line (`col.stack`: three lines, no
+--- too. The vertical align applies to any row."), and every range one value per line (`col.stack`: three lines or one, no
 --- " - "). Adds problems to `out`; `seen[name] = rows checked` for each table ("<where>: <first title>", "main <view>").
 function M.rowCentres(win, where, out, seen, ns)
     local function check(label, rows, stackCols)

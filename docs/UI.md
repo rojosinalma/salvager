@@ -97,11 +97,14 @@ reply must say so.
 
 1. One value per cell. A number and its percentage, or a rate and a quantity, are two columns. One exception (the
    user, 2026-11-27): the Scan List's profit is one range cell, pessimistic, average and optimistic on three lines, one
-   value per line, no " - " (the user, 2026-11-30; every range alike: Accuracy, Ledger Purchases, Disenchant panel; three
-   lines also where they are equal) (title "Expected
+   value per line, no " - " (the user, 2026-11-30; every range alike: Accuracy, Ledger Purchases, Disenchant panel).
+   Where the three are equal (one possible outcome: one material, one quantity, as Rare gear's one shard) the cell is
+   that value alone, on one line, its row one line high (the user, 2026-11-30: "Items that can only give one material
+   as a result of a disenchant don't need a range"; `ns.StackText`); one material in a varying count (1-2 dust) keeps
+   its range (title "Expected
    profit" with "EP: low - avg - high" on a grey line under it, Tables 12; its help in full), each part green or red by its
-   sign; the column sorts by the average, and the cell's hover lists every outcome. A range is never a single number in disguise: its parts are real outcomes
-   and the average, each named.
+   sign; the column sorts by the average, and the cell's hover lists every outcome. A range is never a single number in
+   disguise: its parts are real outcomes and the average, each named.
 2. Tight, measured, never a constant (the user, 2026-11-28; SDD 120). A column is as wide as the widest text it shows
    now: its title (with its sort arrow) and its rows (on show and in the data), plus 2 px; an empty table is as wide as
    its titles (or its note, Tables 6). Only a live column (a countdown, an age) keeps the width of its widest possible
@@ -168,7 +171,7 @@ reply must say so.
     price ladders). The Scan List's profit range sorts by its average. One implementation: `Widgets.SortRows`.
 11. Rows are told apart by space and a highlight under the pointer, faint stripes in wide tables. No grid.
 12. The titles stay in view when the table scrolls. Rows have one height (one line), but a row with a range (three
-    lines, Words 1) or a wrapped Log message (Tables 18) is as tall as its lines. Every cell is centred vertically in its
+    lines, Tables 1; one line where its three values are equal) or a wrapped Log message (Tables 18) is as tall as its lines. Every cell is centred vertically in its
     row, in every table and every row, totals and headings too (the user, 2026-11-30: "center lines in rows vertically
     too. The vertical align applies to any row."). One title rule, measured, in every table (the user, 2026-11-30, SDD
     159; `Widgets.TitleLayout`): a title that fits its column's widest value is one line, "Name (ABBR)"; a title wider

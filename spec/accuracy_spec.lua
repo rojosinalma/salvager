@@ -137,6 +137,22 @@ describe("The Reports' Accuracy tab", function()
         assert.are.equal(ns.MoneyColumn(1000), closed[2].cells[3])
     end)
 
+    it("shows a band of one outcome (low = avg = high) as one value on one line, its row one line high", function()
+        local t = time()
+        ns.db.ledger.disenchants = {}
+        for i = 1, 3 do
+            ns.db.ledger.disenchants[i] = rec(t - i * 60, 100, 249, 249,
+                { judged = { q = 2, cls = 4, band = 30, lo = 249, hi = 249 } })
+        end
+        local rows = ns.Reports.AccuracyRows()
+        local band = rows[4]
+        assert.are.equal("26-30", band.cells[1])
+        assert.are.equal("|cffffffff" .. ns.Money(249) .. "|r", band.cells[4])     -- EDV: 2 49 once, not three times
+        assert.are.equal(ns.SignedProfit(149), band.cells[13])                       -- EP
+        assert.are.equal(22, ns.Widgets.RowHeightOf(band, 22))
+        assert.are.same({ 249, 149 }, { band.sort[4], band.sort[13] })               -- sorts by its value
+    end)
+
     it("averages the expected return and its deviation per piece; the actual return is AP / APP", function()
         local t = time()
         ns.db.ledger.disenchants = {

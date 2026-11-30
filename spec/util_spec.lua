@@ -98,6 +98,10 @@ describe("Util coins", function()
         local range = "+" .. Util.FormatMoney(100, true) .. "\n+" .. Util.FormatMoney(250, true) .. "\n+"
             .. Util.FormatMoney(900, true)   -- (low, avg and high on three lines, ns.StackText)
         assert.are.equal(250, (Util.SortValue(range)))
+        -- One outcome (low = avg = high): one line, its value; an unproven one keeps its grey "?" and still sorts.
+        assert.are.same({ 250, "number" }, { Util.SortValue("|cff40ff40+" .. Util.FormatMoney(250, true) .. "|r") })
+        assert.are.same({ 250, "number" },
+            { Util.SortValue("|cff40ff40+" .. Util.FormatMoney(250, true) .. "|r|cff808080?|r") })
         assert.are.same({ 75, "number" }, { Util.SortValue("75%") })
         assert.are.same({ -12.5, "number" }, { Util.SortValue("|cffff4040-12.5%|r") })
         assert.are.equal(1.25, (Util.SortValue("1.25")))

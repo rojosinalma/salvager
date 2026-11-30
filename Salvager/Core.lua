@@ -1054,17 +1054,24 @@ function ns.SignedProfit(c)
     return (c >= 0 and SIGN_GREEN or SIGN_RED) .. Util.SignedMoney(c, true) .. "|r"
 end
 
---- A range cell's lines (the user, 2026-11-30: "one value per line"): low, avg and high, one under the other, always
---- three lines (also where they are equal). The table makes the row as tall (Widgets.List, `col.stack`).
-function ns.StackText(low, avg, high) return low .. "\n" .. avg .. "\n" .. high end
+--- A range cell's lines (the user, 2026-11-30: "one value per line"): low, avg and high, one under the other, three
+--- lines. Where the three texts are equal (one possible outcome: one material, one quantity) the value alone, on one
+--- line (the user, 2026-11-30: "Items that can only give one material as a result of a disenchant don't need a
+--- range"). The table makes the row as tall as its lines (Widgets.List, `col.stack`).
+function ns.StackText(low, avg, high)
+    if low == avg and avg == high then return avg end
+    return low .. "\n" .. avg .. "\n" .. high
+end
 
 --- The profit range cell (Scan list, Ledger Purchases, Accuracy): pessimistic, average and optimistic profit on three
 --- lines (ns.StackText), each green or red by its sign; a grey "?" after the optimistic one when it is not proven on
---- Forever. Without a range: the average alone.
+--- Forever. Without a range, or where the three are equal: the average alone (with its "?").
 function ns.RangeText(low, avg, high, unproven)
+    local mark = unproven and (SIGN_GREY .. "?|r") or ""
     if not (low and high) then return ns.SignedProfit(avg) end
-    return ns.StackText(ns.SignedProfit(low), ns.SignedProfit(avg),
-        ns.SignedProfit(high) .. (unproven and (SIGN_GREY .. "?|r") or ""))
+    local lo, mid, hi = ns.SignedProfit(low), ns.SignedProfit(avg), ns.SignedProfit(high)
+    if lo == mid and mid == hi then return mid .. mark end
+    return ns.StackText(lo, mid, hi .. mark)
 end
 
 --- A weight of results or sales (SDD 118) as text: whole when it is about whole ("539"), else one decimal ("412.3").
