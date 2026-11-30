@@ -1812,25 +1812,25 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 696
+      "width": 737
     },
     "pop.reports.gear/-/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 696
+      "width": 737
     },
     "pop.reports.gear/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 696
+      "width": 737
     },
     "pop.reports.gear/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 696
+      "width": 737
     },
     "pop.reports.gold/-/All/default": {
       "cut": 0,
@@ -2004,13 +2004,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 696
+      "width": 737
     },
     "reports/Purchases/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 696
+      "width": 737
     },
     "reports/Purchases/default": {
       "cut": 0,
@@ -2022,7 +2022,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 696
+      "width": 737
     },
     "reports/Sales/Competition/default": {
       "cut": 0,
@@ -2150,7 +2150,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 854
+      "specs": 855
     }
   }
 }

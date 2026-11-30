@@ -220,7 +220,9 @@ local COLUMNS = {
         { "Main competitor", 110, help = { "Main competitor", "The one seen under you most often on it." } },
         { "Typical gap", 70, help = { "Typical gap", "How far under your price each: the median, in coins." } },
         { "Typical gap %", 50, help = { "Typical gap %", "The same in percent of your price each." } } },
-    items = { { "Gear", 220 }, { "Disenchanted", 70, help = { "Disenchanted", "Pieces of this gear you "
+    items = { { "Gear", 220 },
+        { "Item level", 60, help = { "Item level", "The gear's item level, as it was when you disenchanted it." } },
+        { "Disenchanted", 70, help = { "Disenchanted", "Pieces of this gear you "
             .. "bought and disenchanted, with a known price. Grey: fewer than 20, too few to trust." } },
         { "Purchase price each (PP)", 70, key = "Paid each", help = { "Purchase price each (PP)",
             "What you paid for one piece, on average." } },
@@ -755,11 +757,14 @@ function Reports.ItemRows()
     local t = { n = 0, paid = 0, sold = 0 }
     for _, it in ipairs(p.items) do t.n, t.paid, t.sold = t.n + it.n, t.paid + it.paid, t.sold + it.sold end
     local tp = math.floor(t.sold + 0.5) - t.paid
-    local rows = { { rule = "under", bold = true, pinned = true, cells = { "Total", count(t.n), money(t.paid / t.n),
+    local rows = { { rule = "under", bold = true, pinned = true, cells = { "Total", "", count(t.n), money(t.paid / t.n),
         money(t.sold / t.n), signed(tp), pct(tp, t.paid) } } }
     for _, it in ipairs(p.items) do
         local profit = math.floor(it.sold + 0.5) - it.paid
-        rows[#rows + 1] = { itemID = it.itemID, link = it.link, cells = { it.link or tostring(it.itemID), count(it.n),
+        -- The item level: the disenchant's record, else the link's, else the one the Scan learned (as the Ledger's).
+        local ilvl = it.ilvl or (it.link and ns.ItemLevelOf(it.link)) or (it.itemID and ns.db.ilvl[it.itemID])
+        rows[#rows + 1] = { itemID = it.itemID, link = it.link, cells = { it.link or tostring(it.itemID),
+            ilvl and tostring(ilvl) or (GREY .. "-|r"), count(it.n),
             money(it.paid / it.n), money(it.sold / it.n), signed(profit), pct(profit, it.paid) } }
     end
     return rows

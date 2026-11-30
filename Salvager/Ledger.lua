@@ -1417,7 +1417,8 @@ end
 ---   or at their disenchant value when that material has not sold yet.
 --- @return table {
 ---   total = sums, groups = { { quality, classID, bands = { sums with band }, sums... } },
----   items = { sums with itemID, link }, mats = { id, got, sold, net, cost, profit, untracked, depositsLost } }
+---   items = { sums with itemID, link, ilvl (nil where none was kept) },
+---   mats = { id, got, sold, net, cost, profit, untracked, depositsLost } }
 ---   sums = { n, paid, value (disenchant value), sold (sold value), salvager (disenchants with it) }
 --- `keep(record)` (optional): only the disenchants it says yes to count (filters by gear type, quality, ...).
 --- `to` (optional): the end of the time (included); nil = up to now.
@@ -1498,6 +1499,7 @@ function Ledger.Profits(state, from, keep, to)
                 items[r.itemID or 0] = it
                 out.items[#out.items + 1] = it
             end
+            it.ilvl = it.ilvl or r.ilvl   -- (the level its disenchant record or rolled-up day kept, SDD 126)
             for _, x in ipairs({ out.total, g, b, it }) do
                 x.n = x.n + n
                 x.paid = x.paid + paid
@@ -2041,7 +2043,7 @@ end
 
 local function newD(k, r)
     return { k = k, quality = r.quality, classID = r.classID, band = r.band, salvager = r.salvager and true or false,
-        itemID = r.itemID, link = r.link, n = 0, ts = 0, ng = 0, eg = 0, known = 0, paid = 0, value = 0, kvalue = 0,
+        itemID = r.itemID, link = r.link, ilvl = r.ilvl, n = 0, ts = 0, ng = 0, eg = 0, known = 0, paid = 0, value = 0, kvalue = 0,
         planned = 0, promised = 0, mats = {} }
 end
 local function dKey(tier, r)
@@ -2266,7 +2268,7 @@ function Ledger.Archive(state, now, opts)
             local into = index[k]
             if not into then
                 into = kind == "d" and newD(k, b) or newS(k, b)
-                if kind == "d" then into.itemID, into.link = nil, nil end
+                if kind == "d" then into.itemID, into.link, into.ilvl = nil, nil, nil end
                 out[#out + 1] = into
                 index[k] = into
             end

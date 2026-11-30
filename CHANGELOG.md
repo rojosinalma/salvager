@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.41
+
+A /reload is enough for this update.
+
+- Reports, Purchases, History: an Item level column right after the gear's name, sortable; "-" where the level is not known.
+
 ## Salvager 0.4.40
 
 A /reload is enough for this update.
