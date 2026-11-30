@@ -287,8 +287,9 @@ describe("The three time filters filter as designed", function()
         ns.Reports.range = "day:" .. yesterday
         local from, name, to = ns.Reports.From()
         assert.are.same({ y0, yesterday, y0 + DAY - 1 }, { from, name, to })
-        local rows = ns.Reports.StatementRows()
-        assert.is_truthy(rows[2].cells[1]:find("(1 d 0 h)", 1, true), rows[2].cells[1])
+        -- (The period is on the first heading's hover since SDD 152: Reports.SpanText.)
+        local span = ns.Reports.SpanText(from, name, to)
+        assert.is_truthy(span:find("(1 d 0 h)", 1, true), span)
         -- Today's: up to now.
         ns.Reports.range = "range:" .. yesterday .. ":" .. ns.Util.FormatDate(now)
         from, name, to = ns.Reports.From()
