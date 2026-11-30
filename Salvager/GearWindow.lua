@@ -64,14 +64,14 @@ end
 
 --- The band of the auction's gear and its buy limit: { band, limit, setBy }.
 function Gear.Limit(d)
-    local s = ns.db.settings
+    local t = ns.TypeFilter(d.classID)
     for _, row in ipairs(ns.Limits(true)) do
         if row.quality == d.quality and (d.ilvl or 0) >= row.lo and (d.ilvl or 0) <= row.up then
             local x = d.classID == Data.CLASS_WEAPON and row.weapon or row.armor
             if not x then return nil end
             local limit, setBy = x.limit, x.manual and "You (Limits)" or (x.rule == "return" and "Min return" or "Min profit")
             if x.fromLow and not x.manual then setBy = setBy .. " (low value)" end
-            if s.maxPrice > 0 and s.maxPrice < limit then limit, setBy = s.maxPrice, "Max price" end
+            if t.maxPrice > 0 and t.maxPrice < limit then limit, setBy = t.maxPrice, "Max price" end
             return { band = x.band, limit = limit, setBy = setBy }
         end
     end

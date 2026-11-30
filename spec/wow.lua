@@ -891,4 +891,24 @@ function M.install(opts)
     return env
 end
 
+--- Sets the scan filters of both gear types at once (SDD 163): `f.gear` = "armor" | "weapons" | "both" (which types
+--- are scanned), and any of qualities, levelBandsOff, ilvlMin, ilvlMax, minPrice, maxPrice, minProfit, minReturn
+--- for both (a table is copied per type).
+function M.filters(ns, f)
+    for _, kind in ipairs({ "armor", "weapons" }) do
+        local t = ns.db.settings.typeFilters[kind]
+        if f.gear then t.on = f.gear == "both" or f.gear == kind end
+        for k, v in pairs(f) do
+            if k ~= "gear" then
+                if type(v) == "table" then
+                    local c = {}
+                    for a, b in pairs(v) do c[a] = b end
+                    v = c
+                end
+                t[k] = v
+            end
+        end
+    end
+end
+
 return M

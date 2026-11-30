@@ -3285,3 +3285,30 @@ kind from all bands (118).
        `layoutcheck.rowCentres` in tight_spec (every window and view) and its own spec for Accuracy, Purchases, Scan
        and the Materials window.
 
+
+163. **Search and buy filters per gear type** (the user, 2026-11-30: "We need to adjust the search filters then so we
+    can find different bands per armor and per weapons"; "make the buy filters apply separately to weapons and armor
+    too"; draft 5 approved 2026-12-01). The best buys differ by gear type (Uncommon Armor 41-45, Uncommon Weapons 46-50
+    and 56-60), so every filter of the scan is set per type.
+    - a. Settings: `settings.typeFilters.armor` and `.weapons`, each { on, qualities, levelBandsOff, ilvlMin, ilvlMax,
+       minPrice, maxPrice, minProfit, minReturn }; `ns.TypeFilter(kind or classID)`. Shared stay: Show top, Arcane
+       Salvager, Cautious, the required level (Options), the limits set by hand (already per type and band).
+    - b. Min price is new: a piece whose buyout is under its type's Min price is no deal (0 = none). The browse skips
+       it (`sum.underMin`: a cheap key would take the searches with its large margin), an item search lists no auction
+       under it, `Scanner.Shows` hides a shown one.
+    - c. Migration (`ns.MigrateSettings`, once, before the defaults): the shared keys of 0.4.44 (qualities,
+       levelBandsOff, ilvlMin, ilvlMax, minProfit, minReturn, maxPrice) are copied into both types, `gearClasses`
+       becomes the two `on` flags ("both": both on); Min price starts at 0; then the old keys go. One Log line says
+       what was copied.
+    - d. Use: `ns.LevelAllowed(ilvl, classID)`; `ns.GearClasses()` from the two flags; `ns.RecommendedLimit(net,
+       classID)` with the type's Min profit and Min return; `ns.Limits()` leaves out the side of a type that skips the
+       quality; the scan plan's passes, the Live scan's targets, `Scanner.CurrentBand` (its `min`) and the filter key
+       read each type. Slash commands take an optional `armor|weapons` first (`minprofit`, `minreturn`, `minprice`,
+       `maxprice`, `quality`, `ilvl`; none: both); `/salv levels` (the required level) stays shared.
+    - e. UI: in the main window's Scan settings, the shared Scan row, then the subtabs Armor | Weapons (the last one
+       saved, `window.scanFilterTab`), then the chosen type's two lines: Scan <type> (on or off), Quality, Bands, Item
+       level range, Min return; Min price, Max price, Min profit. Every control at the same place on both subtabs; a
+       type that is off has a grey subtab name and says so on hover. The Scan List shows both types, whichever subtab
+       is on. Box 140 px high (was 108), window about the old width.
+    - f. Specs: `spec/typefilters_spec.lua` (migration, plan and Live targets per type, limits and Min price per type,
+       slash commands, the subtabs); the per-type cases in `addon_spec` and the settings journey of `scenario_spec`.

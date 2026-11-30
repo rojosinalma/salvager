@@ -2,7 +2,7 @@
 ## Title: Salvager
 ## Notes: Disenchant trading: material prices, gear deals with their profit range, and cost tracking from purchase to sale.
 ## Author: rojo
-## Version: 0.4.44
+## Version: 0.4.45
 ## X-License: MIT
 ## SavedVariables: SalvagerDB, SalvagerBackup
 ## OptionalDeps: TradeSkillMaster

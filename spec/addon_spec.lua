@@ -64,7 +64,7 @@ describe("Salvager in a simulated client", function()
     end)
 
     it("finds a deal and buys it", function()
-        ns.db.settings.minProfit = 100
+        wow.filters(ns, { minProfit = 100 })
         env.ah.browse = { { itemKey = { itemID = BOOTS, itemLevel = 28, itemSuffix = 0 }, minPrice = 500, totalQuantity = 2 } }
         ns.Scanner.Scan()
         assert.are.equal("browsing", ns.Scanner.state)
@@ -597,7 +597,8 @@ describe("Salvager in a simulated client", function()
         ns.LimitsWindow.Refresh()
         local before = #env.chat
         SlashCmdList.SALVAGER("minprofit 20s")
-        assert.are.equal(2000, ns.db.settings.minProfit)
+        assert.are.equal(2000, ns.TypeFilter("armor").minProfit)
+        assert.are.equal(2000, ns.TypeFilter("weapons").minProfit)
         SlashCmdList.SALVAGER("stock 11137 40 6s")
         assert.are.equal(40, ns.db.ledger.stock[11137].qty)
         assert.are.equal(24000, ns.db.ledger.stock[11137].cost)
@@ -678,8 +679,7 @@ describe("Salvager window and options", function()
     end)
 
     it("sends only the chosen gear type to the auction house", function()
-        ns.db.settings.gearClasses = "weapons"
-        ns.db.settings.minProfit = 0
+        wow.filters(ns, { gear = "weapons", minProfit = 0 })
         ns.db.prices[10939] = { p = 1700, t = env.clock }   -- Greater Magic Essence: what low green weapons give
         ns.Scanner.Scan()
         local q
@@ -703,7 +703,7 @@ describe("Salvager window and options", function()
         assert.are.equal(#ns.Data.GREEN, #rows)
         local r = rows[5]  -- item level 31-35: soul dust
         assert.is_true(r.armor.value > 0)
-        assert.are.equal(math.max(0, r.armor.value - ns.db.settings.minProfit), r.armor.limit)
+        assert.are.equal(math.max(0, r.armor.value - ns.TypeFilter("armor").minProfit), r.armor.limit)
         assert.is_false(r.armor.manual)
         ns.SetLimitOverride(2, 4, r.armor.band, 123)
         local again = ns.Limits()[5]
@@ -966,8 +966,7 @@ describe("Salvager scan safety", function()
         wow.fire(ns, "ADDON_LOADED", "Salvager")
         wow.fire(ns, "AUCTION_HOUSE_SHOW")
         for _, id in ipairs({ 11083, 11082, 11084 }) do ns.db.prices[id] = { p = 433, t = env.clock } end
-        ns.db.settings.minProfit = 0
-        ns.db.settings.gearClasses = "armor"
+        wow.filters(ns, { gear = "armor", minProfit = 0 })
         ns.db.settings.priceRescan = 0
     end)
 
@@ -1147,7 +1146,7 @@ describe("Salvager scan safety", function()
 
     it("never values an item with the quality of another browse", function()
         ns.Scanner.Stop()
-        local q = ns.db.settings.qualities
+        local q = ns.TypeFilter("armor").qualities
         local was = q[3]
         q[3] = true                                                -- the uncommon pass, then the rare pass
         ns.db.prices[11084] = { p = 433, t = env.clock }
@@ -1165,17 +1164,23 @@ describe("Salvager scan safety", function()
         assert.are.equal(1, sum.candidates)                        -- only as what it is
     end)
 
-    it("only lists item levels inside the ticked bands and the custom range", function()
-        local s = ns.db.settings
-        assert.is_true(ns.LevelAllowed(28))
-        s.levelBandsOff[30] = true                         -- the 26-30 band off
-        assert.is_false(ns.LevelAllowed(28))
-        assert.is_true(ns.LevelAllowed(31))
+    it("only lists item levels inside the ticked bands and the custom range, of each gear type", function()
+        local s = ns.TypeFilter("armor")
+        local A, Wp = ns.Data.CLASS_ARMOR, ns.Data.CLASS_WEAPON
+        assert.is_true(ns.LevelAllowed(28, A))
+        s.levelBandsOff[30] = true                         -- the 26-30 band off, for armor only
+        assert.is_false(ns.LevelAllowed(28, A))
+        assert.is_true(ns.LevelAllowed(28, Wp))            -- the weapons keep theirs
+        assert.is_true(ns.LevelAllowed(31, A))
         s.levelBandsOff[30] = nil
+        ns.TypeFilter("weapons").ilvlMin = 30              -- a weapons range leaves armor alone
+        assert.is_true(ns.LevelAllowed(28, A))
+        assert.is_false(ns.LevelAllowed(28, Wp))
+        ns.TypeFilter("weapons").ilvlMin = 0
         s.ilvlMin, s.ilvlMax = 29, 40                      -- a range of your own
-        assert.is_false(ns.LevelAllowed(28))
-        assert.is_true(ns.LevelAllowed(29))
-        assert.is_false(ns.LevelAllowed(41))
+        assert.is_false(ns.LevelAllowed(28, A))
+        assert.is_true(ns.LevelAllowed(29, A))
+        assert.is_false(ns.LevelAllowed(41, A))
         -- The scan: the boots are item level 28, outside 29-40.
         env.ah.fullBrowse = true
         env.ah.browse = { row(1) }
@@ -1193,17 +1198,49 @@ describe("Salvager scan safety", function()
     it("never lists an item above the most you pay for one item", function()
         env.ah.fullBrowse = true
         env.ah.browse = { row(50), row(300) }             -- both far under the item's value
-        ns.db.settings.maxPrice = 100                      -- but you pay at most 1s for anything
+        ns.TypeFilter("weapons").maxPrice = 100            -- a weapons cap: the boots are armor
+        ns.Scanner.Scan()
+        wow.fire(ns, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+        assert.are.equal(1, ns.Scanner.summary.candidates)
+        assert.are.equal(0, ns.Scanner.summary.overLimit)
+        ns.Scanner.Stop()
+        ns.TypeFilter("weapons").maxPrice = 0
+        ns.TypeFilter("armor").maxPrice = 100              -- but you pay at most 1s for any armor
         ns.Scanner.Scan()
         wow.fire(ns, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
         assert.are.equal(1, ns.Scanner.summary.candidates)
         assert.are.equal(1, ns.Scanner.summary.overLimit)
         ns.Scanner.Stop()
-        ns.db.settings.maxPrice = 0
+        ns.TypeFilter("armor").maxPrice = 0
         ns.Scanner.Scan()
         wow.fire(ns, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
         assert.are.equal(1, ns.Scanner.summary.candidates) -- the same item key: still one candidate, now with no cap
         ns.Scanner.Stop()
+    end)
+
+    it("never lists a piece under its gear type's min price (SDD 163)", function()
+        env.ah.fullBrowse = true
+        env.ah.browse = { row(50) }
+        ns.TypeFilter("weapons").minPrice = 100            -- a weapons floor: the boots are armor
+        ns.Scanner.Scan()
+        wow.fire(ns, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+        assert.are.equal(1, ns.Scanner.summary.candidates)
+        ns.Scanner.Stop()
+        ns.TypeFilter("weapons").minPrice = 0
+        ns.TypeFilter("armor").minPrice = 100              -- 50c armor is no deal now
+        ns.Scanner.Scan()
+        wow.fire(ns, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+        assert.are.equal(0, ns.Scanner.summary.candidates)
+        assert.are.equal(1, ns.Scanner.summary.underMin)
+        ns.Scanner.Stop()
+        -- A shown deal under the floor: the filter hides it (Scanner.Shows).
+        local d = { classID = ns.Data.CLASS_ARMOR, quality = 2, ilvl = 28, buyout = 50 }
+        assert.is_false(ns.Scanner.Shows(d, ns.Scanner.FilterNow()))
+        d.buyout = 150
+        local band = ns.Scanner.CurrentBand(2, ns.Data.CLASS_ARMOR, 28)
+        assert.are.equal(100, band.min)
+        assert.are.equal(d.buyout <= band.limit, ns.Scanner.Shows(d, ns.Scanner.FilterNow()))
+        ns.TypeFilter("armor").minPrice = 0
     end)
 
     it("does not start a material scan during a gear scan", function()
@@ -1436,11 +1473,12 @@ describe("Salvager deals list", function()
         assert.is_true(drop.list:IsShown())
         drop.checks[2]:SetChecked(true)                  -- the game ticks the box, then runs OnClick
         drop.checks[2].scripts.OnClick(drop.checks[2])
-        assert.is_true(ns.db.settings.qualities[3])
-        ns.db.settings.qualities = { [2] = true, [3] = false, [4] = false }
+        assert.is_true(ns.TypeFilter("armor").qualities[3])     -- the Armor subtab's (first) drop-down
+        assert.is_false(ns.TypeFilter("weapons").qualities[3])  -- the weapons keep theirs
+        ns.TypeFilter("armor").qualities = { [2] = true, [3] = false, [4] = false }
         drop.checks[1]:SetChecked(false)
         drop.checks[1].scripts.OnClick(drop.checks[1])   -- uncommon off: refused
-        assert.is_true(ns.db.settings.qualities[2])
+        assert.is_true(ns.TypeFilter("armor").qualities[2])
     end)
 
     it("closes a drop-down when you click somewhere else", function()
@@ -1460,21 +1498,25 @@ describe("Salvager deals list", function()
         assert.is_false(list:IsShown())
     end)
 
-    it("picks gear types in the drop-down and keeps at least one", function()
-        ns.db.settings.gearClasses = "both"
+    it("turns gear types on and off and keeps at least one", function()
+        wow.filters(ns, { gear = "both" })
         ns.SetGearType("armor", false)
-        assert.are.equal("weapons", ns.db.settings.gearClasses)
-        ns.SetGearType("weapons", false)
-        assert.are.equal("weapons", ns.db.settings.gearClasses)
+        assert.are.same({ [2] = true, [4] = false }, ns.GearClasses())
+        ns.SetGearType("weapons", false)                  -- the last one on: refused
+        assert.are.same({ [2] = true, [4] = false }, ns.GearClasses())
         ns.SetGearType("armor", true)
-        assert.are.equal("both", ns.db.settings.gearClasses)
+        assert.are.same({ [2] = true, [4] = true }, ns.GearClasses())
+        SlashCmdList.SALVAGER("gear weapons")
+        assert.is_false(ns.GearTypeOn("armor"))
+        SlashCmdList.SALVAGER("gear both")
+        assert.is_true(ns.GearTypeOn("armor") and ns.GearTypeOn("weapons"))
         ns.Scanner.Stop()
         ns.Live.unsorted = false
     end)
 
     it("plays, pauses and stops", function()
         for _, id in ipairs({ 11083, 11082, 11084 }) do ns.db.prices[id] = { p = 433, t = env.clock } end
-        ns.db.settings.minProfit = 0
+        wow.filters(ns, { minProfit = 0 })
         ns.db.settings.priceRescan = 0
         ns.Scanner.Play()
         assert.is_true(ns.Scanner.auto)
@@ -2213,8 +2255,8 @@ describe("Salvager Buy Top", function()
         wow.fire(ns, "AUCTION_HOUSE_SHOW")
         for _, m in ipairs(ns.Data.MATERIALS) do ns.db.prices[m.id] = { p = 1000, t = env.clock } end
         local s = ns.db.settings
-        s.minProfit, s.minReturn, s.gearClasses, s.priceRescan = 0, 0, "armor", 0
-        s.qualities = { [2] = true, [3] = false, [4] = false }
+        s.priceRescan = 0
+        wow.filters(ns, { gear = "armor", minProfit = 0, minReturn = 0, qualities = { [2] = true, [3] = false, [4] = false } })
         s.dealSort = "profit"
     end)
 
@@ -2349,8 +2391,8 @@ describe("Salvager Buy Top, the best single auction", function()
         wow.fire(ns, "AUCTION_HOUSE_SHOW")
         for _, m in ipairs(ns.Data.MATERIALS) do ns.db.prices[m.id] = { p = 1000, t = env.clock } end
         local s = ns.db.settings
-        s.minProfit, s.minReturn, s.gearClasses, s.priceRescan = 0, 0, "armor", 0
-        s.qualities = { [2] = true, [3] = false, [4] = false }
+        s.priceRescan = 0
+        wow.filters(ns, { gear = "armor", minProfit = 0, minReturn = 0, qualities = { [2] = true, [3] = false, [4] = false } })
         s.dealSort = sort
     end
 
@@ -2827,7 +2869,7 @@ describe("The forecast learns from your own sales in a simulated client", functi
 
     it("sells below the value, so the sell price ratio and the buy limit go down", function()
         assert.are.equal(430, ns.PriceOf(DUST))
-        ns.db.settings.minProfit, ns.db.settings.minReturn = 100, 0
+        wow.filters(ns, { minProfit = 100, minReturn = 0 })
         local r = ns.SellRatio(DUST)
         assert.are.same({ 1, 0, true }, { r.ratio, r.n, r.few })        -- no sales: 1, and it says few sales
         assert.are.equal(3, ns.DepositPerUnit(DUST))                     -- no data: one post's deposit per unit
@@ -3380,8 +3422,8 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
             ns.History.Add(ns.db.history, m.id, env.clock - 60, 1000, 1000, 10)
         end
         local s = ns.db.settings
-        s.minProfit, s.minReturn, s.gearClasses, s.priceRescan = 0, 0, "armor", 0
-        s.qualities = { [2] = true, [3] = false, [4] = false }
+        s.priceRescan = 0
+        wow.filters(ns, { gear = "armor", minProfit = 0, minReturn = 0, qualities = { [2] = true, [3] = false, [4] = false } })
         s.dealSort = "profit"
         env.ah.browse = {
             { itemKey = { itemID = A, itemLevel = 28, itemSuffix = 0 }, minPrice = 1 },

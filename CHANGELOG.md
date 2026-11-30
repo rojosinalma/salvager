@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.45
+
+A /reload is enough for this update.
+
+- Scan settings per gear type: Armor and Weapons subtabs under the Scan row, each with its own on/off, Quality, Bands, item level range, Min return, Min price (new: gear with a lower buyout is no deal), Max price and Min profit; your old settings are copied into both, and the Scan List still shows both types.
+
 ## Salvager 0.4.44
 
 A /reload is enough for this update.

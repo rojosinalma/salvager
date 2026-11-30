@@ -146,8 +146,8 @@ describe("The range in the Gear list, the inferred buy limit and the highlight (
             ns.History.Add(ns.db.history, m.id, env.clock - 60, p, p, 10)
         end
         local s = ns.db.settings
-        s.minProfit, s.minReturn, s.gearClasses, s.priceRescan, s.salvager = 0, 0, "armor", 0, "off"
-        s.qualities = { [2] = true, [3] = false, [4] = true }
+        s.priceRescan, s.salvager = 0, "off"
+        wow.filters(ns, { gear = "armor", minProfit = 0, minReturn = 0, qualities = { [2] = true, [3] = false, [4] = true } })
         s.dealSort = "profit"
         env.ah.browse = {
             { itemKey = { itemID = LEGS, itemLevel = 61, itemSuffix = 0 }, minPrice = 500000 },
@@ -295,8 +295,8 @@ describe("A range of one outcome: one value on one line (UI.md Words 1)", functi
             ns.History.Add(ns.db.history, m.id, env.clock - 60, 1000, 1000, 10)
         end
         local s = ns.db.settings
-        s.minProfit, s.minReturn, s.gearClasses, s.priceRescan, s.salvager = 0, 0, "armor", 0, "off"
-        s.qualities = { [2] = true, [3] = true, [4] = false }
+        s.priceRescan, s.salvager = 0, "off"
+        wow.filters(ns, { gear = "armor", minProfit = 0, minReturn = 0, qualities = { [2] = true, [3] = true, [4] = false } })
         s.dealSort = "profit"
         env.ah.browse = {
             { itemKey = { itemID = RING, itemLevel = 28, itemSuffix = 0 }, minPrice = 100 },

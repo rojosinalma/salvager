@@ -18,15 +18,15 @@ local EDIT = { [3] = "armor", [5] = "weapon" }   -- the columns with the gold, s
 local COLUMNS = {
     { "Item level", 90 },
     { "Armor: Recommended price", 120, help = { "Armor: Recommended price",
-        "The most to pay for one piece of armor of this band: its value after the cut, less the min profit, or less the "
-            .. "min return when that asks for more.",
+        "The most to pay for one piece of armor of this band: its value after the cut, less armor's min profit, or less "
+            .. "its min return when that asks for more (the Armor subtab of the Scan settings).",
         "A % after the amount: the min return sets it. ?: a material of the band has no price yet." } },
     { "Armor: Override", 184, least = EDIT_W, help = { "Armor: Override",
         "The limit you set by hand for armor of this band: the scan uses it instead of the recommended price.",
         "Empty: the recommended price. Type your own (yellow); the x next to it empties it again.",
         "Grey: the scan does not look at armor, or at this quality." } },
     { "Weapons: Recommended price", 120, help = { "Weapons: Recommended price",
-        "The same for weapons: the most to pay for one weapon of this band." } },
+        "The same for weapons, with the weapons' min profit and min return: the most to pay for one weapon of this band." } },
     { "Weapons: Override", 184, least = EDIT_W, help = { "Weapons: Override",
         "The limit you set by hand for weapons of this band, used instead of the recommended price.",
         "Empty: the recommended price." } },
@@ -45,7 +45,8 @@ end
 --- and closes (ns.HeadingToggle).
 function Limits.Rows()
     local out = {}
-    local classes, qualities = ns.GearClasses(), ns.db.settings.qualities
+    local classes = ns.GearClasses()
+    local qa, qw = ns.TypeFilter("armor").qualities, ns.TypeFilter("weapons").qualities
     local state = ns.GroupState("limits")
     local last, open
     for _, r in ipairs(ns.Limits(true)) do
@@ -56,9 +57,9 @@ function Limits.Rows()
             out[#out + 1] = head
         end
         if open then
-            -- Grey where the scan does not look: that gear type, or that quality.
-            local off = not qualities[r.quality]
-            local dimA, dimW = off or not classes[Data.CLASS_ARMOR], off or not classes[Data.CLASS_WEAPON]
+            -- Grey where the scan does not look: that gear type, or that quality of that type (SDD 163).
+            local dimA = not qa[r.quality] or not classes[Data.CLASS_ARMOR]
+            local dimW = not qw[r.quality] or not classes[Data.CLASS_WEAPON]
             out[#out + 1] = {
                 cells = { ns.BandRange(r.quality, r.up), recommendedText(r.armor, dimA), "",
                     recommendedText(r.weapon, dimW), "" },
@@ -78,15 +79,17 @@ function Limits.HelpLines()
     return {
         "Armor and Weapons: two columns each. The rows are the bands of every quality.",
         ns.db.settings.cautious and ("Recommended: the value with every material at its lowest amount, after the "
-            .. cut .. " cut, minus your min profit (cautious pricing is on).")
-            or ("Recommended: the disenchant value after the " .. cut .. " cut, minus your min profit, or minus your "
-                .. "min return when that asks for more (a % after the amount)."),
+            .. cut .. " cut, minus that gear type's min profit (cautious pricing is on).")
+            or ("Recommended: the disenchant value after the " .. cut .. " cut, minus that gear type's min profit, or "
+                .. "minus its min return when that asks for more (a % after the amount)."),
         "Limit used: the limit the scan uses. Type gold, silver and copper to set your own; it then shows in yellow. "
             .. "x: back to the recommended one.",
-        "Grey: a gear type or a quality the scan does not look at.",
+        "Grey: a gear type, or a quality of it, that the scan does not look at.",
         "?: a material of that band has no price yet.",
-        "Max price, when set, still applies on top of these limits.",
-        "Min profit, Min return and Cautious are set in the main window's Settings.",
+        "Each gear type's Max price, when set, still applies on top of these limits, and gear under its Min price is "
+            .. "no deal.",
+        "Min profit, Min return, Min price and Max price are set per gear type (the Armor and Weapons subtabs), Cautious "
+            .. "for both, in the main window's Scan settings.",
     }
 end
 

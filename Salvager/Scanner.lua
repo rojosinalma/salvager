@@ -59,22 +59,22 @@ Scanner.Sort = sortDeals
 local function checkItem(c, itemKey, onResult, onFail, forBuy, overlap, urgent)
     ns.Queue.Add({
         itemKey = itemKey, keyString = c.keyString, net = c.net, ilvl = c.ilvl, quality = c.quality,
-        classID = c.classID, limit = c.limit, onResult = onResult, onFail = onFail, forBuy = forBuy,
+        classID = c.classID, limit = c.limit, min = c.min, onResult = onResult, onFail = onFail, forBuy = forBuy,
         overlap = overlap or nil, settingsSeq = Scanner.settingsSeq,
     }, forBuy or urgent)
 end
 Scanner.CheckItem = checkItem   -- (for the Live scan)
 
---- The value and buy limit of a quality, gear type and item level now. nil when the band is blocked.
---- `limits`: ns.Limits() when the caller has it (one table for many deals).
+--- The value, buy limit and least price (Min price) of a quality, gear type and item level now, by that gear type's
+--- filters (SDD 163). nil when the band is blocked. `limits`: ns.Limits() when the caller has it (one for many deals).
 local function currentBand(quality, classID, ilvl, limits)
-    local s = ns.db.settings
-    local cap = s.maxPrice > 0 and s.maxPrice or math.huge
+    local t = ns.TypeFilter(classID)
+    local cap = (t.maxPrice or 0) > 0 and t.maxPrice or math.huge
     for _, row in ipairs(limits or ns.Limits()) do
         if row.quality == quality and ilvl >= row.lo and ilvl <= row.up then
             local x = classID == Data.CLASS_WEAPON and row.weapon or row.armor
             if not x or x.blocked then return nil end
-            return { net = x.value, limit = math.min(x.limit, cap) }
+            return { net = x.value, limit = math.min(x.limit, cap), min = t.minPrice or 0 }
         end
     end
     return nil
@@ -85,11 +85,11 @@ Scanner.CurrentBand = currentBand   -- (for the Live scan)
 function Scanner.FilterNow() return { limits = ns.Limits(), classes = ns.GearClasses() } end
 
 --- Does the filter show this deal now (SDD 137)? Its gear type and item level are scanned, and its band has a value
---- and a buy limit that it is at or under. `f` = Scanner.FilterNow().
+--- and a buy limit that it is at or under, and its buyout is not under its type's Min price. `f` = Scanner.FilterNow().
 function Scanner.Shows(d, f)
-    if not f.classes[d.classID] or not (d.ilvl and ns.LevelAllowed(d.ilvl)) then return false end
+    if not f.classes[d.classID] or not (d.ilvl and ns.LevelAllowed(d.ilvl, d.classID)) then return false end
     local band = currentBand(d.quality, d.classID, d.ilvl, f.limits)
-    return band ~= nil and d.buyout <= band.limit
+    return band ~= nil and d.buyout <= band.limit and d.buyout >= band.min
 end
 
 --- A row the player is buying: on its way, waiting for the auction house, or showing "Buy now". Scans never
@@ -166,7 +166,8 @@ local function readAuctions(task)
             wrong = wrong + 1
             r = nil
         end
-        if r and r.buyoutAmount and r.buyoutAmount > 0 and not r.containsOwnerItem and r.buyoutAmount <= maxBuy then
+        if r and r.buyoutAmount and r.buyoutAmount > 0 and not r.containsOwnerItem and r.buyoutAmount <= maxBuy
+            and r.buyoutAmount >= (task.min or 0) then
             Scanner.deals[#Scanner.deals + 1] = {
                 auctionID = r.auctionID, itemKey = key, keyString = task.keyString,
                 link = r.itemLink, itemID = key.itemID, ilvl = task.ilvl, quality = task.quality, classID = task.classID,
@@ -313,30 +314,32 @@ end
 
 ------------------------------------------------------------------ the plan
 
---- What one scan looks for, worked out once: for each quality and gear type, the value and
---- buy limit of every item level band, and the passes to browse.
+--- What one scan looks for, worked out once: for each quality and gear type its filters let through (SDD 163), the
+--- value and buy limit of every item level band, the type's Min price, and the passes to browse.
 local function buildPlan()
-    local s = ns.db.settings
     local classes = ns.GearClasses()
-    local cap = s.maxPrice > 0 and s.maxPrice or math.huge
     local bands = {}
     for _, row in ipairs(ns.Limits()) do
         bands[row.quality] = bands[row.quality] or { [Data.CLASS_ARMOR] = {}, [Data.CLASS_WEAPON] = {} }
         for classID, x in pairs({ [Data.CLASS_ARMOR] = row.armor, [Data.CLASS_WEAPON] = row.weapon }) do
+            local t = ns.TypeFilter(classID)
+            local cap = (t.maxPrice or 0) > 0 and t.maxPrice or math.huge
             local list = bands[row.quality][classID]
-            -- Never above the most the player pays for one item.
+            -- Never above the most the player pays for one piece of this type.
             list[#list + 1] = { lo = row.lo, up = row.up, net = x.value, limit = math.min(x.limit, cap), blocked = x.blocked }
         end
     end
     local passes = {}
     for _, quality in ipairs({ 2, 3, 4 }) do
         for _, classID in ipairs({ Data.CLASS_ARMOR, Data.CLASS_WEAPON }) do
-            if s.qualities[quality] and classes[classID] and bands[quality] then
+            local t = ns.TypeFilter(classID)
+            if t.qualities[quality] and classes[classID] and bands[quality] and #bands[quality][classID] > 0 then
                 local top = 0
                 for _, b in ipairs(bands[quality][classID]) do
                     if not b.blocked and b.limit > top then top = b.limit end
                 end
                 passes[#passes + 1] = { quality = quality, classID = classID, bands = bands[quality][classID], top = top,
+                    min = t.minPrice or 0,
                     name = ns.QUALITY_NAME[quality] .. " " .. CLASS_NAME[classID], got = 0, pages = 0, breaks = 0 }
             end
         end
@@ -367,9 +370,11 @@ local function judge(r, pass, sum, ctx)
     -- The same for the gear type: armor that comes in the weapon pass is not valued as a weapon.
     local classID = ns.ClassOf(key.itemID)
     if classID and classID ~= pass.classID then sum.wrongQuality = sum.wrongQuality + 1 return end
+    -- Under its gear type's Min price (SDD 163): no deal, whatever it is worth.
+    if price < (pass.min or 0) then sum.underMin = sum.underMin + 1 return end
     local ilvl, source = ns.Items.Level(key)
     if not ilvl then sum.learning = sum.learning + 1 return end
-    if not ns.LevelAllowed(ilvl) then sum.levelOut = sum.levelOut + 1 return end
+    if not ns.LevelAllowed(ilvl, pass.classID) then sum.levelOut = sum.levelOut + 1 return end
     if source == "cache" and (key.itemLevel or 0) > 0 and key.itemLevel ~= ilvl then
         sum.levelDiffers = sum.levelDiffers + 1
         sum.levelExample = sum.levelExample or string.format("item %d: listing says %d, the game says %d",
@@ -394,6 +399,7 @@ local function judge(r, pass, sum, ctx)
     if ctx.seen[keyString] then return end
     ctx.seen[keyString] = true
     ctx.candidates[#ctx.candidates + 1] = { key = key, keyString = keyString, net = band.net, limit = band.limit,
+        min = pass.min,
         ilvl = ilvl, quality = pass.quality, classID = pass.classID, margin = margin, price = price,
         quantity = r.totalQuantity or 0 }
 end
@@ -402,7 +408,7 @@ Scanner.Judge = judge   -- (for the Live scan)
 --- The counts of one scan's judging, all zero.
 function Scanner.NewSum()
     return { browsed = 0, overLimit = 0, noDisenchant = 0, learning = 0, noValue = 0, noPrice = 0, candidates = 0,
-        levelDiffers = 0, levelOut = 0, wrongQuality = 0, best = nil }
+        levelDiffers = 0, levelOut = 0, wrongQuality = 0, underMin = 0, best = nil }
 end
 
 ------------------------------------------------------------------ after the browse
@@ -415,12 +421,13 @@ local function queueChecks()
     Scanner.summary = sum
     scan = nil
     ns.Log("INFO", "scan", string.format("gear scan: %d gear listings in %.0fs, %d under their limit, %d over, %d not "
-        .. "disenchantable, %d level not known yet, %d outside the level filter, %d without a value, %d without a buyout "
-        .. "(min profit %s)", sum.browsed, sum.seconds, sum.candidates, sum.overLimit, sum.noDisenchant, sum.learning,
-        sum.levelOut, sum.noValue, sum.noPrice, ns.Money(ns.db.settings.minProfit)), { listings = sum.browsed,
+        .. "disenchantable, %d level not known yet, %d outside the level filter, %d under the min price, %d without a value, "
+        .. "%d without a buyout (min profit %s armor, %s weapons)", sum.browsed, sum.seconds, sum.candidates, sum.overLimit,
+        sum.noDisenchant, sum.learning, sum.levelOut, sum.underMin, sum.noValue, sum.noPrice,
+        ns.Money(ns.TypeFilter("armor").minProfit), ns.Money(ns.TypeFilter("weapons").minProfit)), { listings = sum.browsed,
         seconds = math.floor(sum.seconds + 0.5), underLimit = sum.candidates, overLimit = sum.overLimit,
         noDisenchant = sum.noDisenchant, levelUnknown = sum.learning, levelOut = sum.levelOut, noValue = sum.noValue,
-        noBuyout = sum.noPrice, minProfit = ns.db.settings.minProfit })
+        noBuyout = sum.noPrice, underMin = sum.underMin })
     if sum.best then
         local b = sum.best
         ns.Log("INFO", "scan", string.format("closest: %s of item level %s at %s, buy limit %s, value %s, margin %s",
@@ -600,11 +607,19 @@ function Scanner.Scan(clear)
     local names = {}
     for _, p in ipairs(passes) do names[#names + 1] = p.name end
     local s = ns.db.settings
-    ns.Log("INFO", "scan", string.format("gear scan started: %s; levels %d-%d; min profit %s, min return %s, max price %s",
-        table.concat(names, ", "), s.minLevel, s.maxLevel, ns.Money(s.minProfit),
-        s.minReturn > 0 and (s.minReturn .. "%") or "off", s.maxPrice > 0 and ns.Money(s.maxPrice) or "none"),
-        { passes = #names, minLevel = s.minLevel, maxLevel = s.maxLevel, minProfit = s.minProfit,
-            minReturn = s.minReturn, maxPrice = s.maxPrice })
+    local rules = {}
+    for _, kind in ipairs({ "armor", "weapons" }) do
+        local t = ns.TypeFilter(kind)
+        if t.on then
+            rules[#rules + 1] = string.format("%s: min profit %s, min return %s, min price %s, max price %s", kind,
+                ns.Money(t.minProfit), t.minReturn > 0 and (t.minReturn .. "%") or "off",
+                t.minPrice > 0 and ns.Money(t.minPrice) or "none", t.maxPrice > 0 and ns.Money(t.maxPrice) or "none")
+        end
+    end
+    ns.Log("INFO", "scan", string.format("gear scan started: %s; levels %d-%d; %s", table.concat(names, ", "),
+        s.minLevel, s.maxLevel, table.concat(rules, "; ")),
+        { passes = #names, minLevel = s.minLevel, maxLevel = s.maxLevel, armor = ns.TypeFilter("armor"),
+            weapons = ns.TypeFilter("weapons") })
     setState("browsing")
     nextPass()
 end
@@ -1091,8 +1106,8 @@ function Scanner.Recheck(deal, forBuy, live)
         or (forBuy and "searching %s again for a Buy click" or "rechecking %s after a purchase"),
         ns.LogItem(ns.LogBook.ItemOf(t.keyString))), { key = t.keyString, forBuy = forBuy and true or nil,
         live = live and true or nil })
-    local c = { keyString = t.keyString, net = band.net, limit = band.limit, ilvl = t.ilvl, quality = t.quality,
-        classID = t.classID }
+    local c = { keyString = t.keyString, net = band.net, limit = band.limit, min = band.min or t.min, ilvl = t.ilvl,
+        quality = t.quality, classID = t.classID }
     local done = live and live.onDone or function() end
     checkItem(c, t.itemKey, function(task)
         readAuctions(task)
@@ -1280,15 +1295,21 @@ end)
 -- again what its last searches may have left out, in a round that starts at once.
 local filterSig
 local function filterSignature(f)
-    local s = ns.db.settings
-    local parts = { s.gearClasses, s.ilvlMin, s.ilvlMax, s.maxPrice }
+    local parts = {}
+    for _, kind in ipairs({ "armor", "weapons" }) do
+        local t = ns.TypeFilter(kind)
+        parts[#parts + 1] = string.format("%s:%s:%d:%d:%d:%d", kind, t.on and "on" or "off", t.ilvlMin, t.ilvlMax,
+            t.minPrice, t.maxPrice)
+    end
     for _, row in ipairs(f.limits) do
         for _, x in ipairs({ row.armor or false, row.weapon or false }) do
             parts[#parts + 1] = string.format("%d:%d:%s:%s", row.quality, row.up, x and tostring(x.limit) or "-",
                 x and (x.blocked and "blocked" or tostring(x.value)) or "-")
         end
     end
-    for _, b in ipairs(ns.LevelBands()) do parts[#parts + 1] = ns.LevelAllowed(b.up) and "1" or "0" end
+    for _, classID in ipairs({ Data.CLASS_ARMOR, Data.CLASS_WEAPON }) do
+        for _, b in ipairs(ns.LevelBands()) do parts[#parts + 1] = ns.LevelAllowed(b.up, classID) and "1" or "0" end
+    end
     return table.concat(parts, ",")
 end
 

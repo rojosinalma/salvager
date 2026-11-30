@@ -71,7 +71,8 @@ describe("A Buy on its way says nothing in red (the user, 2026-11-29)", function
         wow.fire(ns, "ADDON_LOADED", "Salvager")
         wow.fire(ns, "AUCTION_HOUSE_SHOW")
         local s = ns.db.settings
-        s.minProfit, s.minReturn, s.gearClasses, s.priceRescan = 0, 0, "armor", 0
+        s.priceRescan = 0
+        wow.filters(ns, { gear = "armor", minProfit = 0, minReturn = 0 })
         for _, id in ipairs({ 11083, 11082, 11084 }) do ns.db.prices[id] = { p = 433, units = 20, t = env.clock } end
         ns.UI.Show()
         ns.UI.view = "deals"

@@ -135,9 +135,8 @@ end
 function World:seed()
     local ns, env = self.ns, self.env
     local s = ns.db.settings
-    s.minProfit, s.minReturn, s.priceRescan = 0, 0, 0
-    s.qualities = { [2] = true, [3] = true, [4] = true }
-    s.gearClasses = "both"
+    s.priceRescan = 0
+    wow.filters(ns, { gear = "both", minProfit = 0, minReturn = 0, qualities = { [2] = true, [3] = true, [4] = true } })
     ns.db.buyResendBlocked = true   -- (the game refuses a purchase without a click, SDD 74c)
     for _, m in ipairs(ns.Data.MATERIALS) do
         local p = self.market[m.id]

@@ -43,8 +43,8 @@ local function seed(env, ns)
     end
     env.money = 127940
     local s = ns.db.settings
-    s.minProfit, s.minReturn, s.priceRescan = 0, 0, 0
-    s.qualities = { [2] = true, [3] = true, [4] = true }
+    s.priceRescan = 0
+    wow.filters(ns, { minProfit = 0, minReturn = 0, qualities = { [2] = true, [3] = true, [4] = true } })
     -- A gear scan: two auctions of each piece (the Gear tab's headings).
     env.ah.browse = {}
     for i, id in ipairs(gear) do

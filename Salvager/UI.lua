@@ -17,7 +17,7 @@ local MIN_W, MIN_H = 940, 470
 local LIST_MARGIN = 10 + 2 + 20 + 10   -- the window's width less the list's (inset and list anchors, below)
 -- Under the title bar: the tabs (24 to 54 px), then the view: the Gear view's settings block, or the Materials
 -- view's filter row; the list under it. The footer: two lines of text and the row of buttons (UI.md Controls 1).
-local TABS_TOP, SETTINGS_TOP, SETTINGS_H, FILTERS_TOP, LIST_BOTTOM = 24, 58, 108, 58, 68
+local TABS_TOP, SETTINGS_TOP, SETTINGS_H, FILTERS_TOP, LIST_BOTTOM = 24, 58, 140, 58, 68
 local SALV_ALL_H = 30   -- the Arcane Salvager tab: from the items' table to Craft Cost, the line of its Collapse all
 local ROWS = 15          -- rows that fit now (set from the list height)
 local CLASS_NAME = { [2] = "Weapon", [4] = "Armor" }
@@ -94,10 +94,10 @@ local VIEWS = {
 -- The tabs in their order (the row of tabs and its pop-outs): Limits a tab again after Arcane Salvager (SDD 158).
 UI.TABS = { { "deals", "Scan" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" }, { "limits", "Limits" } }
 
-local f, rows, headers, status, footer, minProfit, playButton, gearChoice, tabs =
-    nil, {}, {}, nil, nil, nil, nil, nil, {}
-local maxPrice, cautious, bandDrop, ilvlMin, ilvlMax, levelHint, materialsOnly, scanOwned, gold, maxChecks
-local qualityDrop, minReturn, helpButton
+local f, rows, headers, status, footer, playButton, tabs =
+    nil, {}, {}, nil, nil, nil, {}
+local cautious, materialsOnly, scanOwned, gold, maxChecks
+local helpButton
 local headerHelp, subTexts = {}, {}
 local columnsButton, columnsView   -- the column chooser, and the view its menu was filled for
 local actionHeader
@@ -288,6 +288,9 @@ local function footerText()
             if (sum.levelOut or 0) > 0 then
                 text = text .. string.format(" %d outside your level filter.", sum.levelOut)
             end
+            if (sum.underMin or 0) > 0 then
+                text = text .. string.format(" %d under your min price.", sum.underMin)
+            end
             if (sum.learning or 0) > 0 then
                 text = text .. string.format(" %d skipped while their item level loads (next scan has them).", sum.learning)
             end
@@ -302,10 +305,17 @@ local function footerText()
         else
             text = text .. " No gear scan yet: click Play, or Scan once: Both."
         end
-        -- A limit that hides gear says so, most of all when the list is empty.
-        local cap = ns.db.settings.maxPrice
-        if cap > 0 then
-            text = text .. string.format(" |cffff8040Max price %s is on: dearer gear is never listed.|r", ns.Money(cap))
+        -- A limit that hides gear says so, most of all when the list is empty (per gear type, SDD 163).
+        for _, kind in ipairs({ "armor", "weapons" }) do
+            local t = ns.TypeFilter(kind)
+            if t.on and t.maxPrice > 0 then
+                text = text .. string.format(" |cffff8040Max price %s is on for %s: dearer gear is never listed.|r",
+                    ns.Money(t.maxPrice), kind)
+            end
+            if t.on and t.minPrice > 0 then
+                text = text .. string.format(" |cffff8040Min price %s is on for %s: cheaper gear is never listed.|r",
+                    ns.Money(t.minPrice), kind)
+            end
         end
         return text, closest
     end
@@ -828,12 +838,9 @@ local UI_KEYS = { "list", "bar", "offset", "view", "listBottom", "textNeed", "ta
     "bags", "buyTop", "topItem", "footerLines", "columnsButton", "headers", "subs", "actionHeader", "rows",
     "optionsButton", "minimizeButton", "shownView", "status", "materialsFooter", "salvagerAll", "gearBar", "gearAll" }
 local inst = W.Instances(function(t)
-    t.f, t.rows, t.headers, t.status, t.footer, t.minProfit, t.playButton, t.gearChoice, t.tabs = f, rows, headers,
-        status, footer, minProfit, playButton, gearChoice, tabs
-    t.maxPrice, t.cautious, t.bandDrop, t.ilvlMin, t.ilvlMax, t.levelHint, t.materialsOnly, t.scanOwned = maxPrice,
-        cautious, bandDrop, ilvlMin, ilvlMax, levelHint, materialsOnly, scanOwned
-    t.gold, t.maxChecks, t.qualityDrop, t.minReturn, t.helpButton, t.headerHelp = gold, maxChecks, qualityDrop,
-        minReturn, helpButton, headerHelp
+    t.f, t.rows, t.headers, t.status, t.footer, t.playButton, t.tabs = f, rows, headers, status, footer, playButton, tabs
+    t.cautious, t.materialsOnly, t.scanOwned = cautious, materialsOnly, scanOwned
+    t.gold, t.maxChecks, t.helpButton, t.headerHelp = gold, maxChecks, helpButton, headerHelp
     t.subTexts = subTexts
     t.columnsButton, t.columnsView, t.actionHeader, t.spinner, t.bigSpinner, t.bigSpinnerText = columnsButton,
         columnsView, actionHeader, spinner, bigSpinner, bigSpinnerText
@@ -843,12 +850,10 @@ local inst = W.Instances(function(t)
     for _, k in ipairs(UI_KEYS) do t.ui[k] = UI[k] end
     t.scanButton, t.statement, t.profit = ns.SalvagerTab.scanButton, ns.SalvagerTab.statement, ns.SalvagerTab.profit
 end, function(t)
-    f, rows, headers, status, footer, minProfit, playButton, gearChoice, tabs = t.f, t.rows, t.headers,
-        t.status, t.footer, t.minProfit, t.playButton, t.gearChoice, t.tabs
-    maxPrice, cautious, bandDrop, ilvlMin, ilvlMax, levelHint, materialsOnly, scanOwned = t.maxPrice,
-        t.cautious, t.bandDrop, t.ilvlMin, t.ilvlMax, t.levelHint, t.materialsOnly, t.scanOwned
-    gold, maxChecks, qualityDrop, minReturn, helpButton, headerHelp = t.gold, t.maxChecks, t.qualityDrop,
-        t.minReturn, t.helpButton, t.headerHelp
+    f, rows, headers, status, footer, playButton, tabs = t.f, t.rows, t.headers, t.status, t.footer, t.playButton,
+        t.tabs
+    cautious, materialsOnly, scanOwned = t.cautious, t.materialsOnly, t.scanOwned
+    gold, maxChecks, helpButton, headerHelp = t.gold, t.maxChecks, t.helpButton, t.headerHelp
     subTexts = t.subTexts or {}
     columnsButton, columnsView, actionHeader, spinner, bigSpinner, bigSpinnerText = t.columnsButton,
         t.columnsView, t.actionHeader, t.spinner, t.bigSpinner, t.bigSpinnerText
@@ -962,7 +967,7 @@ function draw()
     UI.list.tableParts.view = UI.view   -- (the checks outside read which view the table shows)
     ROWS = fitRows()
     -- (Texts the width is measured from, before the fit.)
-    levelHint:SetText((ns.db.settings.ilvlMin > 0 or ns.db.settings.ilvlMax > 0) and "" or "0 = any")
+    P.UpdateTypeRows()
     local data = limits and {} or SOURCES[UI.view]()   -- (the Limits tab fills its own table)
     if gear then
         local any, open = W.HeadingsOf(data)
@@ -1138,20 +1143,12 @@ function draw()
         bigSpinnerText:Hide()
     end
     UI.UpdatePlay()
-    minProfit:Set(ns.db.settings.minProfit)
-    if not minReturn:HasFocus() then minReturn:SetText(tostring(ns.db.settings.minReturn)) end
-    maxPrice:Set(ns.db.settings.maxPrice)
 
     cautious:SetChecked(ns.db.settings.cautious)
     P.salvager:SetChecked(ns.SalvagerForBuy())
-    bandDrop:Update()
+    P.UpdateTypeRows()
     local st = ns.db.settings
-    if not ilvlMin:HasFocus() then ilvlMin:SetText(tostring(st.ilvlMin)) end
-    if not ilvlMax:HasFocus() then ilvlMax:SetText(tostring(st.ilvlMax)) end
-    levelHint:SetText((st.ilvlMin > 0 or st.ilvlMax > 0) and "" or "0 = any")
     if not maxChecks:HasFocus() then maxChecks:SetText(tostring(st.maxChecks)) end
-    gearChoice:Update()
-    qualityDrop:Update()
     local line1, line2 = footerText()
     footer:SetText(line1)
     footer2:SetText(line2)
@@ -1400,6 +1397,9 @@ local function buildSettings()
     heading:SetPoint("TOPLEFT", box, "TOPLEFT", 10, -6)
     W.HelpArea(box, heading, "Scan settings", "What the scan looks at and what counts as a deal. They apply to Play and "
         .. "to every scan, and set the buy limits (the Limits window).")
+    -- The search and buy filters of each gear type, set on its own, on two subtabs (Armor, Weapons) under the shared
+    -- Scan row (SDD 163); the Scan List under the box shows both types, whichever subtab is on.
+    local TYPES = { { "armor", "Armor" }, { "weapons", "Weapons" } }
     local CAPTION_W = 46
     local function caption(text, y)
         local l = W.Label(box, text, "GameFontNormal")
@@ -1408,32 +1408,40 @@ local function buildSettings()
         l:SetJustifyH("LEFT")
         return l
     end
-
-    -- Row "Scan": which gear, which quality; on the right the one-off scans.
+    -- Row "Scan": how many gear searches, how buys are valued; on the right the one-off scans.
     local scanCaption = caption("Scan", -26)
-    local gearLabel = W.Label(box, "Gear", "GameFontHighlightSmall")
-    gearLabel:SetPoint("LEFT", scanCaption, "RIGHT", 6, 0)
-    gearChoice = W.Dropdown(box, 140, { { "weapons", "Weapons" }, { "armor", "Armor" } },
-        ns.GearTypeOn, ns.SetGearType,
-        "Which gear the scan looks at. Armor gives mostly dust, weapons mostly essence. The Limits window shows the buy limits.",
-        "Gear")
-    gearChoice:SetPoint("LEFT", gearLabel, "RIGHT", 6, 0)
-    local qLabel = W.Label(box, "Quality", "GameFontHighlightSmall")
-    qLabel:SetPoint("LEFT", gearChoice, "RIGHT", 14, 0)
-    qualityDrop = W.Dropdown(box, 180, {
-        { 2, "|cff1eff00Uncommon|r" }, { 3, "|cff0070ddRare|r" }, { 4, "|cffa335eeEpic|r" },
-    }, function(q) return ns.db.settings.qualities[q] end, function(q, on)
-        local qs = ns.db.settings.qualities
-        qs[q] = on
-        if not (qs[2] or qs[3] or qs[4]) then
-            qs[q] = true
-            ns.Print("at least one quality must stay on")
+    local checksLabel = W.Label(box, "Show top", "GameFontHighlightSmall")
+    checksLabel:SetPoint("LEFT", scanCaption, "RIGHT", 6, 0)
+    W.HelpArea(box, checksLabel, "Show top", "How many of the best gear candidates each scan searches and shows (the best "
+        .. "by the sort first). Each one is one auction house search (about 0.7 s), and the Scan List holds at most this many.")
+    maxChecks = W.Edit(box, 34, true)
+    maxChecks:SetMaxLetters(3)
+    maxChecks:SetJustifyH("RIGHT")
+    maxChecks:SetTextInsets(2, 4, 0, 0)
+    maxChecks:SetPoint("LEFT", checksLabel, "RIGHT", 8, 0)
+    maxChecks:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    maxChecks:SetScript("OnEditFocusLost", function(self)
+        local n = math.max(1, math.floor(tonumber(self:GetText()) or 0))
+        if ns.db.settings.maxChecks ~= n then
+            ns.db.settings.maxChecks = n
+            ns.Log("INFO", "options", string.format("show top = %d", n), { maxChecks = n })
         end
-        ns.Log("INFO", "options", string.format("quality %d = %s", q, tostring(qs[q])), { quality = q, on = qs[q] })
         ns.Fire("SALVAGER_SETTINGS")
-    end, "Which gear qualities the scan looks at. Uncommon gives dust and essence, rare one shard, epic 2-4 shards "
-        .. "or Nexus Crystals.", "Quality")
-    qualityDrop:SetPoint("LEFT", qLabel, "RIGHT", 6, 0)
+    end)
+    P.salvager = W.Check(box, "Arcane Salvager", nil, function(on)
+        ns.SetSalvagerForBuy(on)
+    end)
+    W.Tooltip(P.salvager, "Arcane Salvager", ns.SALVAGER_BOX_HELP)
+    P.salvager:SetPoint("LEFT", maxChecks, "RIGHT", 16, 0)
+    cautious = W.Check(box, "Cautious", "Cautious pricing: the buy limit counts every material at its lowest amount "
+        .. "(1 dust, not the average 1.5) and no Arcane Salvager bonus. You see fewer deals, and they lose less often. "
+        .. "Value and Profit still show the average.", function(on)
+        ns.db.settings.cautious = on
+        ns.Log("INFO", "options", "cautious pricing " .. (on and "on" or "off"), { cautious = on and true or false })
+        ns.Fire("SALVAGER_SETTINGS")
+    end)
+    local salvW = math.ceil(tonumber((P.salvager.label:GetStringWidth())) or 0)
+    cautious:SetPoint("LEFT", P.salvager, "RIGHT", 2 + salvW + 16, 0)
 
     -- Left to right: Gear, Materials, Both (the user's order, 0.3.129).
     local scanBoth = W.Button(box, "Both", 58, function() ns.ScanBoth(true) end,
@@ -1451,160 +1459,229 @@ local function buildSettings()
     onceLabel:SetPoint("RIGHT", scanGear, "LEFT", -8, 0)
     W.HelpArea(box, onceLabel, "Scan once", "A single scan by hand. Play does all of this by itself, again and again.")
 
-    -- Row "Buy": the least profit, the most to pay.
-    local buyCaption = caption("Buy", -54)
-    local mpLabel = W.Label(box, "Min profit", "GameFontHighlightSmall")
-    mpLabel:SetPoint("LEFT", buyCaption, "RIGHT", 6, 0)
-    W.HelpArea(box, mpLabel, "Min profit", "The least profit a piece of gear must make on average: it is a deal when it "
-        .. "costs no more than its disenchant value minus this.")
-    minProfit = W.Money(box, function(copper)
-        ns.db.settings.minProfit = copper
-        ns.Log("INFO", "options", "min profit set to " .. ns.Money(copper), { minProfit = copper })
-        ns.Fire("SALVAGER_SETTINGS")
-    end)
-    minProfit:SetPoint("LEFT", mpLabel, "RIGHT", 4, 0)
-    local mrLabel = W.Label(box, "Min return", "GameFontHighlightSmall")
-    mrLabel:SetPoint("LEFT", minProfit:Right(), "RIGHT", 16, 0)
-    W.HelpArea(box, mrLabel, "Min return", "The least return a piece of gear must make as well, in percent of its price: "
-        .. "15 = each 1g 00s 00c you pay must bring 1g 15s 00c back on average. Both rules hold: cheap gear needs the return, "
-        .. "expensive gear the profit. 0 = off.")
-    minReturn = W.Edit(box, 30, true)
-    minReturn:SetMaxLetters(3)
-    minReturn:SetJustifyH("RIGHT")
-    minReturn:SetTextInsets(2, 4, 0, 0)
-    minReturn:SetPoint("LEFT", mrLabel, "RIGHT", 6, 0)
-    minReturn:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    minReturn:SetScript("OnEditFocusLost", function(self)
-        local n = math.max(0, math.floor(tonumber(self:GetText()) or 0))
-        if ns.db.settings.minReturn ~= n then
-            ns.db.settings.minReturn = n
-            ns.Log("INFO", "options", string.format("min return set to %d%%", n), { minReturn = n })
-            ns.Fire("SALVAGER_SETTINGS")
-        end
-    end)
-    local pctLabel = W.Label(box, "%", "GameFontHighlightSmall")
-    pctLabel:SetPoint("LEFT", minReturn, "RIGHT", 3, 0)
-    local capLabel = W.Label(box, "Max price", "GameFontHighlightSmall")
-    capLabel:SetPoint("LEFT", pctLabel, "RIGHT", 16, 0)
-    W.HelpArea(box, capLabel, "Max price", "The most you pay for one piece of gear, whatever it is worth. Gear above "
-        .. "this is never listed. All zeroes = no limit.")
-    maxPrice = W.Money(box, function(copper)
-        ns.db.settings.maxPrice = copper
-        ns.Log("INFO", "options", "max price set to " .. (copper > 0 and ns.Money(copper) or "none"),
-            { maxPrice = copper })
-        ns.Fire("SALVAGER_SETTINGS")
-    end)
-    maxPrice:SetPoint("LEFT", capLabel, "RIGHT", 4, 0)
-    -- (No "no limit" text after the boxes: at the narrowest window it ran into Cautious. Its help says it.)
-    cautious = W.Check(box, "Cautious", "Cautious pricing: the buy limit counts every material at its lowest amount "
-        .. "(1 dust, not the average 1.5) and no Arcane Salvager bonus. You see fewer deals, and they lose less often. "
-        .. "Value and Profit still show the average.", function(on)
-        ns.db.settings.cautious = on
-        ns.Log("INFO", "options", "cautious pricing " .. (on and "on" or "off"), { cautious = on and true or false })
-        ns.Fire("SALVAGER_SETTINGS")
-    end)
-    cautious:SetPoint("TOPRIGHT", box, "TOPRIGHT", -78, -50)
-
-    -- Row "Levels": which item levels the scan looks at, by band or by a range of your own.
-    local levelCaption = caption("Levels", -82)
-    local bandLabel = W.Label(box, "Bands", "GameFontHighlightSmall")
-    bandLabel:SetPoint("LEFT", levelCaption, "RIGHT", 6, 0)
+    -- The subtabs (subtabs only on their row): which gear type's filters show. A type the scan skips has a grey
+    -- name, and its hover says so.
     local bandOptions = {}
     for _, band in ipairs(ns.LevelBands()) do bandOptions[#bandOptions + 1] = { band.up, band.label } end
-    bandDrop = W.Dropdown(box, 200, bandOptions,
-        function(up) return not ns.db.settings.levelBandsOff[up] end,
-        function(up, on)
-            local off = ns.db.settings.levelBandsOff
-            off[up] = (not on) or nil
-            local any = false
-            for _, band in ipairs(ns.LevelBands()) do if not off[band.up] then any = true end end
-            if not any then
-                off[up] = nil
-                ns.Print("at least one band must stay on")
-            end
-            ns.Log("INFO", "options", string.format("level band %s = %s", tostring(up), tostring(not off[up])),
-                { band = up, on = not off[up] })
-            ns.Fire("SALVAGER_SETTINGS")
-        end,
-        "Which item level bands the scan looks at. A band is a range of item levels that disenchants into the same "
-            .. "materials. The Limits window and the Reports' Disenchant Odds tab list them.", "Bands",
-        function(names, total)
-            if #names == total then return "All" end
-            if #names > 3 then return #names .. " bands" end
-            return table.concat(names, ", ")
+    local subBar = W.Bar(box, "subtabs"):Place(48, 8, 8)
+    P.typeTabs, P.typeRows = {}, {}
+    local function shownKind()
+        local k = ns.db.window.scanFilterTab
+        return (k == "weapons") and "weapons" or "armor"
+    end
+    for _, t in ipairs(TYPES) do
+        local kind, name = t[1], t[2]
+        local b = W.Subtab(subBar, name, function()
+            ns.db.window.scanFilterTab = kind
+            P.UpdateTypeRows()
         end)
-    bandDrop:SetPoint("LEFT", bandLabel, "RIGHT", 6, 0)
+        b:SetScript("OnEnter", function(self)
+            W.TipOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(name, 1, 1, 1)
+            W.AddHelp(GameTooltip, nil, "The scan's filters for " .. kind .. ": on or off, quality, bands, item levels, and "
+                .. "what a deal must cost and make. The Scan List shows both gear types.")
+            if not ns.TypeFilter(kind).on then GameTooltip:AddLine("Off: the scan skips " .. kind .. ".", 1, 0.3, 0.3, true) end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        subBar:Add(b, 70)
+        P.typeTabs[kind] = b
+    end
 
-    local function levelBox(key)
-        local e = W.Edit(box, 34, true)
-        e:SetMaxLetters(3)
-        e:SetJustifyH("RIGHT")
-        e:SetTextInsets(2, 4, 0, 0)
-        e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-        e:SetScript("OnEditFocusLost", function(self)
+    -- Each type's filters on a panel of its own, at one place; only the subtab's shows. Line 1: on or off and the
+    -- search filters; line 2: the buy filters. Both panels lay out alike, so nothing moves on a subtab change.
+    local LINE1, LINE2 = -86, -116   -- (the lines' middles)
+    for i, t in ipairs(TYPES) do
+        local kind, name = t[1], t[2]
+        local function tf() return ns.TypeFilter(kind) end
+        local panel = CreateFrame("Frame", nil, box)
+        panel:SetAllPoints(box)
+        local on = W.Check(panel, "Scan " .. kind, nil, function(v) ns.SetGearType(kind, v) end)
+        W.Tooltip(on, "Scan " .. kind, "Whether the scan looks at " .. kind .. ". Off, the filters below keep their values.")
+        on:SetPoint("LEFT", panel, "TOPLEFT", 6, LINE1)
+        local onW = 24 + 2 + math.ceil(tonumber((on.label:GetStringWidth())) or 0)
+        local qLabel = W.Label(panel, "Quality", "GameFontHighlightSmall")
+        local qDrop = W.Dropdown(panel, 180, {
+            { 2, "|cff1eff00Uncommon|r" }, { 3, "|cff0070ddRare|r" }, { 4, "|cffa335eeEpic|r" },
+        }, function(q) return tf().qualities[q] end, function(q, v)
+            local qs = tf().qualities
+            qs[q] = v
+            if not (qs[2] or qs[3] or qs[4]) then
+                qs[q] = true
+                ns.Print("at least one quality must stay on")
+            end
+            ns.Log("INFO", "options", string.format("%s quality %d = %s", kind, q, tostring(qs[q])),
+                { kind = kind, quality = q, on = qs[q] })
+            ns.Fire("SALVAGER_SETTINGS")
+        end, "Which " .. kind .. " qualities the scan looks at. Uncommon gives dust and essence, rare one shard, epic "
+            .. "2-4 shards or Nexus Crystals.", name .. " quality")
+        qDrop:SetPoint("LEFT", qLabel, "RIGHT", 6, 0)
+        local bLabel = W.Label(panel, "Bands", "GameFontHighlightSmall")
+        local bDrop = W.Dropdown(panel, 150, bandOptions,
+            function(up) return not tf().levelBandsOff[up] end,
+            function(up, v)
+                local off = tf().levelBandsOff
+                off[up] = (not v) or nil
+                local any = false
+                for _, band in ipairs(ns.LevelBands()) do if not off[band.up] then any = true end end
+                if not any then
+                    off[up] = nil
+                    ns.Print("at least one band must stay on")
+                end
+                ns.Log("INFO", "options", string.format("%s level band %s = %s", kind, tostring(up), tostring(not off[up])),
+                    { kind = kind, band = up, on = not off[up] })
+                ns.Fire("SALVAGER_SETTINGS")
+            end,
+            "Which item level bands of " .. kind .. " the scan looks at. A band is a range of item levels that "
+                .. "disenchants into the same materials. The Limits tab and the Reports' Disenchant Odds tab list them.",
+            name .. " bands",
+            function(names, total)
+                if #names == total then return "All" end
+                if #names > 3 then return #names .. " bands" end
+                return table.concat(names, ", ")
+            end)
+        bDrop:SetPoint("LEFT", bLabel, "RIGHT", 6, 0)
+        local function levelBox(key)
+            local e = W.Edit(panel, 34, true)
+            e:SetMaxLetters(3)
+            e:SetJustifyH("RIGHT")
+            e:SetTextInsets(2, 4, 0, 0)
+            e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+            e:SetScript("OnEditFocusLost", function(self)
+                local n = math.max(0, math.floor(tonumber(self:GetText()) or 0))
+                if tf()[key] ~= n then
+                    tf()[key] = n
+                    ns.Log("INFO", "options", string.format("%s %s = %d", kind, key, n), { kind = kind, [key] = n })
+                    ns.Fire("SALVAGER_SETTINGS")
+                end
+            end)
+            return e
+        end
+        local rLabel = W.Label(panel, "Item level", "GameFontHighlightSmall")
+        W.HelpArea(panel, rLabel, "Item level range", "A range of your own, on top of the bands: the scan only lists "
+            .. kind .. " whose item level is inside it. 0 = no limit on that side. It must pass both the bands and the range.")
+        local lo = levelBox("ilvlMin")
+        lo:SetPoint("LEFT", rLabel, "RIGHT", 8, 0)
+        local toLabel = W.Label(panel, "to", "GameFontHighlightSmall")
+        toLabel:SetPoint("LEFT", lo, "RIGHT", 8, 0)
+        local hi = levelBox("ilvlMax")
+        hi:SetPoint("LEFT", toLabel, "RIGHT", 10, 0)
+        local hint = W.Label(panel, "", "GameFontDisableSmall")
+        hint:SetPoint("LEFT", hi, "RIGHT", 8, 0)
+        hint:SetWordWrap(false)
+        hint:SetText("0 = any")
+        local hintW = math.ceil(tonumber((hint:GetStringWidth())) or 0)
+
+        -- Line 2: the least and the most to pay, the least profit (the least return ends line 1).
+        local buyAnchor = W.Label(panel, "", "GameFontHighlightSmall")
+        buyAnchor:SetPoint("LEFT", panel, "TOPLEFT", 10, LINE2)
+        local function money(key, what)
+            return W.Money(panel, function(copper)
+                tf()[key] = copper
+                ns.Log("INFO", "options", string.format("%s %s set to %s", kind, what,
+                    copper > 0 and ns.Money(copper) or "none"), { kind = kind, [key] = copper })
+                ns.Fire("SALVAGER_SETTINGS")
+            end)
+        end
+        local minPLabel = W.Label(panel, "Min price", "GameFontHighlightSmall")
+        minPLabel:SetPoint("LEFT", buyAnchor, "LEFT", 0, 0)
+        W.HelpArea(panel, minPLabel, "Min price", "The least a piece of " .. kind .. " must cost to be a deal: below this "
+            .. "buyout it is never listed. All zeroes = no minimum.")
+        local minP = money("minPrice", "min price")
+        minP:SetPoint("LEFT", minPLabel, "RIGHT", 4, 0)
+        local capLabel = W.Label(panel, "Max price", "GameFontHighlightSmall")
+        capLabel:SetPoint("LEFT", minP:Right(), "RIGHT", 16, 0)
+        W.HelpArea(panel, capLabel, "Max price", "The most you pay for one piece of " .. kind .. ", whatever it is worth. "
+            .. "Above this it is never listed. All zeroes = no limit.")
+        local maxP = money("maxPrice", "max price")
+        maxP:SetPoint("LEFT", capLabel, "RIGHT", 4, 0)
+        local mpLabel = W.Label(panel, "Min profit", "GameFontHighlightSmall")
+        mpLabel:SetPoint("LEFT", maxP:Right(), "RIGHT", 16, 0)
+        W.HelpArea(panel, mpLabel, "Min profit", "The least profit a piece of " .. kind .. " must make on average: it is a "
+            .. "deal when it costs no more than its disenchant value minus this.")
+        local minPr = money("minProfit", "min profit")
+        minPr:SetPoint("LEFT", mpLabel, "RIGHT", 4, 0)
+        local mrLabel = W.Label(panel, "Min return", "GameFontHighlightSmall")
+        mrLabel:SetPoint("LEFT", hi, "RIGHT", 8 + hintW + 16, 0)
+        W.HelpArea(panel, mrLabel, "Min return", "The least return a piece of " .. kind .. " must make as well, in percent "
+            .. "of its price: 15 = each 1g 00s 00c you pay must bring 1g 15s 00c back on average. Both rules hold: cheap "
+            .. "gear needs the return, expensive gear the profit. 0 = off.")
+        local minR = W.Edit(panel, 30, true)
+        minR:SetMaxLetters(3)
+        minR:SetJustifyH("RIGHT")
+        minR:SetTextInsets(2, 4, 0, 0)
+        minR:SetPoint("LEFT", mrLabel, "RIGHT", 6, 0)
+        minR:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        minR:SetScript("OnEditFocusLost", function(self)
             local n = math.max(0, math.floor(tonumber(self:GetText()) or 0))
-            if ns.db.settings[key] ~= n then
-                ns.db.settings[key] = n
-                ns.Log("INFO", "options", string.format("%s = %d", key, n), { [key] = n })
+            if tf().minReturn ~= n then
+                tf().minReturn = n
+                ns.Log("INFO", "options", string.format("%s min return set to %d%%", kind, n), { kind = kind, minReturn = n })
                 ns.Fire("SALVAGER_SETTINGS")
             end
         end)
-        return e
-    end
-    local rangeLabel = W.Label(box, "or item level from", "GameFontHighlightSmall")
-    rangeLabel:SetPoint("LEFT", bandDrop, "RIGHT", 18, 0)
-    W.HelpArea(box, rangeLabel, "Item level range", "A range of your own, on top of the bands: the scan only lists "
-        .. "gear whose item level is inside it. 0 = no limit on that side. Gear must pass both the bands and the range.")
-    ilvlMin = levelBox("ilvlMin")
-    ilvlMin:SetPoint("LEFT", rangeLabel, "RIGHT", 10, 0)
-    local toLabel = W.Label(box, "to", "GameFontHighlightSmall")
-    toLabel:SetPoint("LEFT", ilvlMin, "RIGHT", 8, 0)
-    ilvlMax = levelBox("ilvlMax")
-    ilvlMax:SetPoint("LEFT", toLabel, "RIGHT", 10, 0)
-    -- At the right end of the row: how many gear searches one scan makes.
-    maxChecks = W.Edit(box, 34, true)
-    maxChecks:SetMaxLetters(3)
-    maxChecks:SetJustifyH("RIGHT")
-    maxChecks:SetTextInsets(2, 4, 0, 0)
-    maxChecks:SetPoint("TOPRIGHT", box, "TOPRIGHT", -10, -79)
-    maxChecks:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    maxChecks:SetScript("OnEditFocusLost", function(self)
-        local n = math.max(1, math.floor(tonumber(self:GetText()) or 0))
-        if ns.db.settings.maxChecks ~= n then
-            ns.db.settings.maxChecks = n
-            ns.Log("INFO", "options", string.format("show top = %d", n), { maxChecks = n })
+        local pct = W.Label(panel, "%", "GameFontHighlightSmall")
+        pct:SetPoint("LEFT", minR, "RIGHT", 3, 0)
+
+        local row = { kind = kind, panel = panel, on = on, onW = onW, qLabel = qLabel, qDrop = qDrop, bDrop = bDrop,
+            bLabel = bLabel, rLabel = rLabel }
+        function row.Update()
+            local s = tf()
+            on:SetChecked(s.on)
+            qDrop:Update()
+            bDrop:Update()
+            if not lo:HasFocus() then lo:SetText(tostring(s.ilvlMin)) end
+            if not hi:HasFocus() then hi:SetText(tostring(s.ilvlMax)) end
+            hint:SetText((s.ilvlMin > 0 or s.ilvlMax > 0) and "" or "0 = any")
+            minP:Set(s.minPrice or 0)
+            maxP:Set(s.maxPrice or 0)
+            minPr:Set(s.minProfit or 0)
+            if not minR:HasFocus() then minR:SetText(tostring(s.minReturn or 0)) end
         end
-        ns.Fire("SALVAGER_SETTINGS")
-    end)
-        -- ("Show top" since 0.4.0, was "Gear checks"; the setting stays maxChecks.)
-    local checksLabel = W.Label(box, "Show top", "GameFontHighlightSmall")
-    checksLabel:SetPoint("RIGHT", maxChecks, "LEFT", -8, 0)
-        W.HelpArea(box, checksLabel, "Show top", "How many of the best gear candidates each scan searches and shows (the best "
-        .. "by the sort first). Each one is one auction house search (about 0.7 s), and the Scan List holds at most this many.")
-        -- Left of Show top (the row with room): the Arcane Salvager's bonus in the buy prices, a setting of the scan
-    -- (UI.md Controls 10; it left the Options, Layout 1, and replaced the footer's "Arcane Salvager bonus included",
-    -- 0.4.0).
-    P.salvager = W.Check(box, "Arcane Salvager", nil, function(on)
-        ns.SetSalvagerForBuy(on)
-    end)
-    W.Tooltip(P.salvager, "Arcane Salvager", ns.SALVAGER_BOX_HELP)
-    local salvW = math.ceil(tonumber((P.salvager.label:GetStringWidth())) or 0)
-    P.salvager:SetPoint("RIGHT", checksLabel, "LEFT", -(2 + salvW + 16), 0)
-    levelHint = W.Label(box, "", "GameFontDisableSmall")
-    levelHint:SetPoint("LEFT", ilvlMax, "RIGHT", 8, 0)
-    levelHint:SetPoint("RIGHT", P.salvager, "LEFT", -8, 0)
-    levelHint:SetJustifyH("LEFT")
-    levelHint:SetWordWrap(false)
-    -- What the settings need (the width authority, SDD 120): per row, its controls from the left to the right end of
-    -- the last one, 24 px, its controls at the right end; measured where they are drawn.
+        function row.Right() return pct:GetRight() end
+        function row.BuyRight() return minPr:Right():GetRight() end
+        P.typeRows[i] = row
+    end
+    if not popTab then UI.typeTabs, UI.typeRows = P.typeTabs, P.typeRows end   -- (the specs read them)
+    -- Both panels' columns line up (nothing moves on a subtab change): each control starts where the wider of the
+    -- two dropdowns before it ends. The subtab of a type the scan skips: its name grey.
+    function P.UpdateTypeRows()
+        local qw, bw, ow = 0, 0, 0
+        local shown = shownKind()
+        for _, r in ipairs(P.typeRows) do ow = math.max(ow, r.onW) end
+        for _, r in ipairs(P.typeRows) do
+            r.Update()
+            qw = math.max(qw, tonumber((r.qDrop:GetWidth())) or 0)
+            bw = math.max(bw, tonumber((r.bDrop:GetWidth())) or 0)
+            r.panel:SetShown(r.kind == shown)
+            local tab = P.typeTabs[r.kind]
+            tab:SetSelected(r.kind == shown)
+            local fs = tab.GetFontString and tab:GetFontString()
+            if fs then
+                if not ns.GearTypeOn(r.kind) then fs:SetTextColor(0.5, 0.5, 0.5)
+                elseif r.kind == shown then fs:SetTextColor(1, 1, 1)
+                else fs:SetTextColor(1, 0.82, 0) end
+            end
+        end
+        for _, r in ipairs(P.typeRows) do
+            r.qLabel:ClearAllPoints()
+            r.qLabel:SetPoint("LEFT", r.on, "LEFT", ow + 16, 0)
+            r.bLabel:ClearAllPoints()
+            r.bLabel:SetPoint("LEFT", r.qDrop, "LEFT", qw + 14, 0)
+            r.rLabel:ClearAllPoints()
+            r.rLabel:SetPoint("LEFT", r.bDrop, "LEFT", bw + 16, 0)
+        end
+    end
+
     local settingsRows = {
-        { left = function() return qualityDrop:GetRight() end, right = onceLabel },
-        { left = function() return maxPrice:Right():GetRight() end, right = cautious },
         { left = function()
-            local r = ilvlMax:GetRight()
-            local hint = tonumber((levelHint:GetStringWidth())) or 0
-            return r and (r + (hint > 0 and 8 + hint or 0))
-        end, right = P.salvager },
+            local r = cautious:GetRight()
+            return r and (r + 2 + (tonumber((cautious.label:GetStringWidth())) or 0))
+        end, right = onceLabel },
+        { left = function() return P.typeRows[1].Right() end, right = box, edge = true },
+        { left = function() return P.typeRows[2].Right() end, right = box, edge = true },
+        { left = function() return P.typeRows[1].BuyRight() end, right = box, edge = true },
+        { left = function() return P.typeRows[2].BuyRight() end, right = box, edge = true },
     }
     function P.settingsNeed()
         local l, r = box:GetLeft(), box:GetRight()
@@ -1617,7 +1694,8 @@ local function buildSettings()
                 local rr = row.right:GetRight()
                 if rr then b = rr - (tonumber((row.right:GetStringWidth())) or 0) end
             end
-            if a and b then most = math.max(most, (a - l) + 24 + (r - b)) end
+            if row.edge then b = r end
+            if a and b then most = math.max(most, (a - l) + (row.edge and 10 or 24) + (r - b)) end
         end
         return math.ceil(most)
     end

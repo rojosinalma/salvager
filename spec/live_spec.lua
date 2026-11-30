@@ -173,12 +173,12 @@ describe("The Live scan", function()
         wow.fire(ns, "ADDON_LOADED", "Salvager")
         wow.fire(ns, "AUCTION_HOUSE_SHOW")
         local s = ns.db.settings
-        s.minProfit, s.minReturn, s.priceRescan = 0, 0, 0
-        s.qualities = { [2] = true, [3] = false, [4] = false }
-        s.gearClasses = classes or "armor"
-        local on = {}
+        s.priceRescan = 0
+        local on, off = {}, {}
         for _, up in ipairs(bands) do on[up] = true end
-        for _, b in ipairs(ns.LevelBands()) do s.levelBandsOff[b.up] = not on[b.up] or nil end
+        for _, b in ipairs(ns.LevelBands()) do off[b.up] = not on[b.up] or nil end
+        wow.filters(ns, { gear = classes or "armor", minProfit = 0, minReturn = 0, levelBandsOff = off,
+            qualities = { [2] = true, [3] = false, [4] = false } })
         for _, m in ipairs(ns.Data.MATERIALS) do ns.db.prices[m.id] = { p = 2000, units = 20, t = env.clock } end
         ns.db.buyResendBlocked = true   -- the game refuses a purchase without a click (SDD 74c)
     end
@@ -432,7 +432,7 @@ describe("The Live scan", function()
     -- did not come back.
     local function returnPrice(L0, pct) return math.floor(L0 / (1 + pct / 100)) end
     local function setReturn(pct)
-        ns.db.settings.minReturn = pct
+        wow.filters(ns, { minReturn = pct })
         ns.Fire("SALVAGER_SETTINGS")
     end
 

@@ -11,16 +11,20 @@ ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetada
 local HIGH_RETURN = 0.5
 ns.HIGH_RETURN = HIGH_RETURN
 
+-- One gear type's filters, as a new player starts (Util.Defaults copies it into each type).
+local TYPE_DEFAULTS = { on = true, qualities = { [2] = true, [3] = false, [4] = false }, levelBandsOff = {},
+    ilvlMin = 0, ilvlMax = 0, minPrice = 0, maxPrice = 0, minProfit = 1000, minReturn = 0 }
+ns.TYPE_DEFAULTS = TYPE_DEFAULTS
+
 local DEFAULTS = {
     settings = {
         highlightReturn = HIGH_RETURN * 100,   -- percent: Scan List rows with this average return or more (0 = off)
-        minProfit = 1000,          -- copper; deals below this profit are hidden
-        minReturn = 0,             -- percent of the price a deal must make as well (0 = off)
         dealSort = "profit",       -- Gear tab order: "profit" | "return"
-        maxPrice = 0,              -- copper; the most to pay for one item, whatever it is worth (0 = no limit)
-        levelBandsOff = {},        -- item level bands NOT scanned: { [upper item level of the band] = true }
-        ilvlMin = 0,               -- item level range for the scan (0 = no limit)
-        ilvlMax = 0,
+        -- The scan's filters per gear type, each set on its own (the main window's Armor and Weapons subtabs, SDD 163):
+        -- on (scanned), qualities, levelBandsOff (bands NOT scanned: { [upper item level] = true }), ilvlMin/ilvlMax
+        -- (an item level range, 0 = no limit), and what a deal must cost and make: minPrice and maxPrice (copper, 0 =
+        -- none), minProfit (copper), minReturn (percent of the price, 0 = off).
+        typeFilters = { armor = TYPE_DEFAULTS, weapons = TYPE_DEFAULTS },
         materialsDataOnly = false, -- the materials list shows only the materials you hold, list, sold or got
         cautious = false,          -- buy limits count every material at its lowest amount (1 dust, not 1.5)
         -- salvagerBuy: the main window's "Arcane Salvager" box (true: buys are valued with the bonus); nil until the
@@ -31,8 +35,6 @@ local DEFAULTS = {
         tsmData = "missing",       -- what the material prices take from TSM (SDD 134h): "none" | "missing" | "all"
         priceMaxAge = 6 * 3600,    -- seconds before a material price counts as old (when priceRescan is 0)
         priceRescan = 10,          -- minutes: Play scans the material prices again when they are older (0 = never)
-        qualities = { [2] = true, [3] = false, [4] = false },
-        gearClasses = "both",      -- "weapons" | "armor" | "both"
         minLevel = 0,              -- required-level filter for the gear scan (0 = none)
         maxLevel = 0,
         autoInterval = 20,         -- seconds between Play's full gear rounds (when the Live scan fell back, SDD 122)
@@ -936,9 +938,10 @@ function ns.LevelBands()
     return out
 end
 
---- Does the scan look at this item level? (Its band is ticked, and it is inside the custom range.)
-function ns.LevelAllowed(ilvl)
-    local s = ns.db.settings
+--- Does the scan look at this item level of this item class (Data.CLASS_ARMOR or CLASS_WEAPON)? Its band is ticked
+--- for that gear type, and it is inside that type's item level range.
+function ns.LevelAllowed(ilvl, classID)
+    local s = ns.TypeFilter(classID)
     if s.ilvlMin > 0 and ilvl < s.ilvlMin then return false end
     if s.ilvlMax > 0 and ilvl > s.ilvlMax then return false end
     for _, row in ipairs(Data.GREEN) do
@@ -973,29 +976,36 @@ function ns.ScanBoth(clear)
     ns.Fire("SALVAGER_SCAN")
 end
 
---- Is this gear type ("weapons" or "armor") scanned?
-function ns.GearTypeOn(kind)
-    local g = ns.db.settings.gearClasses
-    return g == "both" or g == kind
+--- The gear type of an item class: "weapons" for Data.CLASS_WEAPON, else "armor".
+function ns.GearKind(classID)
+    if classID == "weapons" or classID == "armor" then return classID end
+    return classID == Data.CLASS_WEAPON and "weapons" or "armor"
 end
+
+--- The scan's filters of one gear type ("armor" | "weapons", or its item class), SDD 163.
+function ns.TypeFilter(kind)
+    return ns.db.settings.typeFilters[ns.GearKind(kind)]
+end
+
+--- Is this gear type ("weapons" or "armor") scanned?
+function ns.GearTypeOn(kind) return ns.TypeFilter(kind).on and true or false end
 
 --- Turns one gear type on or off. At least one stays on.
 function ns.SetGearType(kind, on)
-    local w = kind == "weapons" and on or (kind ~= "weapons" and ns.GearTypeOn("weapons"))
-    local a = kind == "armor" and on or (kind ~= "armor" and ns.GearTypeOn("armor"))
-    if not (w or a) then
+    local other = kind == "armor" and "weapons" or "armor"
+    if not on and not ns.GearTypeOn(other) then
         ns.Print("at least one gear type must stay on")
     else
-        ns.db.settings.gearClasses = (w and a) and "both" or (w and "weapons" or "armor")
+        ns.TypeFilter(kind).on = on and true or false
     end
-    ns.Log("INFO", "options", "gear type set to " .. ns.db.settings.gearClasses, { gearClasses = ns.db.settings.gearClasses })
+    ns.Log("INFO", "options", string.format("%s scanned: %s", kind, ns.GearTypeOn(kind) and "on" or "off"),
+        { kind = kind, on = ns.GearTypeOn(kind) })
     ns.Fire("SALVAGER_SETTINGS")
 end
 
 --- Which item classes the gear scan includes: { [2] = bool, [4] = bool }.
 function ns.GearClasses()
-    local g = ns.db.settings.gearClasses
-    return { [Data.CLASS_WEAPON] = g ~= "armor", [Data.CLASS_ARMOR] = g ~= "weapons" }
+    return { [Data.CLASS_WEAPON] = ns.GearTypeOn("weapons"), [Data.CLASS_ARMOR] = ns.GearTypeOn("armor") }
 end
 
 ns.On("SALVAGER_PRICES_DONE", function()
@@ -1028,9 +1038,11 @@ function ns.Spread(outcomes)
     return Model.Spread(outcomes, ns.PriceOf, ns.ValueOptions(outcomes.salvager))
 end
 
+--- The recommended limit of a piece worth `net`, by its gear type's Min profit and Min return (`classID`).
 --- @return number limit, string rule ("profit" | "return")
-function ns.RecommendedLimit(net)
-    return Model.MaxBuy(net, ns.db.settings.minProfit, ns.db.settings.minReturn)
+function ns.RecommendedLimit(net, classID)
+    local t = ns.TypeFilter(classID)
+    return Model.MaxBuy(net, t.minProfit, t.minReturn)
 end
 
 --- The buy limit in use: the one set by hand for this band, else the recommended one.
@@ -1039,7 +1051,7 @@ end
 function ns.BuyLimit(quality, classID, band, net)
     local o = band and ns.db.settings.limitOverride[ns.BandKey(quality, classID, band)]
     if o then return (net and math.min(o, net) or o), true end
-    return (ns.RecommendedLimit(net)), false
+    return (ns.RecommendedLimit(net, classID)), false
 end
 
 ------------------------------------------------------------------ whole-unit outcomes and the range (SDD 116)
@@ -1121,9 +1133,11 @@ end
 
 --- Buy limits per disenchant band, for the Limits window.
 --- @return table  rows { quality, lo, up, armor = {value, recommended, limit, manual, missing}, weapon = {...} }
---- `all` = every quality, whatever the scan looks at (the Limits window).
+--- `all` = every quality, whatever the scan looks at (the Limits window); else a type's side is nil where that gear
+--- type's scan skips the quality, and a row is left out where both do.
 function ns.Limits(all)
-    local rows, s = {}, ns.db.settings
+    local rows = {}
+    local qa, qw = ns.TypeFilter("armor").qualities, ns.TypeFilter("weapons").qualities
     local opts = ns.ValueOptions()
     local function one(quality, classID, ilvl)
         local o = ns.Outcomes(quality, classID, ilvl, opts.salvager)
@@ -1131,18 +1145,20 @@ function ns.Limits(all)
         local v = Model.Value(o, ns.PriceOf, opts)
         local basis, fromLow = ns.LimitBasis(v, o)
         local limit, manual = ns.BuyLimit(quality, classID, o.band, basis)
-        local recommended, rule = ns.RecommendedLimit(basis)
+        local recommended, rule = ns.RecommendedLimit(basis, classID)
         return { value = v.net, recommended = recommended, rule = rule, limit = limit, manual = manual, fromLow = fromLow,
             missing = #v.missing > 0, blocked = ns.MissingMajor(v, o), quality = quality, classID = classID,
             band = o.band }
     end
     for _, q in ipairs({ { 2, Data.GREEN }, { 3, Data.BLUE }, { 4, Data.PURPLE } }) do
-        if all or s.qualities[q[1]] then
+        local armorOn, weaponOn = all or qa[q[1]], all or qw[q[1]]
+        if armorOn or weaponOn then
             local lo = 1
             for _, row in ipairs(q[2]) do
                 local ilvl = math.min(row.up, 70)
                 rows[#rows + 1] = { quality = q[1], lo = lo, up = row.up,
-                    armor = one(q[1], Data.CLASS_ARMOR, ilvl), weapon = one(q[1], Data.CLASS_WEAPON, ilvl) }
+                    armor = armorOn and one(q[1], Data.CLASS_ARMOR, ilvl) or nil,
+                    weapon = weaponOn and one(q[1], Data.CLASS_WEAPON, ilvl) or nil }
                 lo = row.up + 1
             end
         end
@@ -1179,7 +1195,10 @@ ns.On("SALVAGER_READY", function() C_Timer.After(ROLL_UP_EVERY, rollUpEveryHour)
 --- The settings of older versions, once, before the defaults fill the rest (the user, 2026-11-29):
 ---   tsmPrices (on/off) and tsmRealm -> tsmData: off "none", else "missing" (the same check and fill); TSM's values
 ---   are your realm's now, whatever tsmRealm said;
----   timeZone "local" (the old default) -> "clock" (Follow clock settings, the new default), once (timeClock).
+---   timeZone "local" (the old default) -> "clock" (Follow clock settings, the new default), once (timeClock);
+---   the scan filters shared by both gear types up to 0.4.44 (qualities, levelBandsOff, ilvlMin, ilvlMax, minProfit,
+---   minReturn, maxPrice; gearClasses "both" | "armor" | "weapons" as each type's on flag) -> a copy in each of
+---   typeFilters.armor and typeFilters.weapons (SDD 163); then the old keys go. Min price is new: 0 (none).
 --- @return table the lines to log: { { message, data }, ... }
 function ns.MigrateSettings(s)
     local out = {}
@@ -1191,6 +1210,32 @@ function ns.MigrateSettings(s)
             { tsmData = s.tsmData, tsmPrices = s.tsmPrices, tsmRealm = s.tsmRealm } }
     end
     s.tsmPrices, s.tsmRealm = nil, nil
+    local OLD = { "qualities", "levelBandsOff", "ilvlMin", "ilvlMax", "minProfit", "minReturn", "maxPrice", "gearClasses" }
+    local any = false
+    for _, k in ipairs(OLD) do if s[k] ~= nil then any = true end end
+    if any and type(s.typeFilters) ~= "table" then
+        local function copy(v)
+            if type(v) ~= "table" then return v end
+            local t = {}
+            for k, x in pairs(v) do t[k] = copy(x) end
+            return t
+        end
+        local g = s.gearClasses
+        s.typeFilters = {}
+        for _, kind in ipairs({ "armor", "weapons" }) do
+            s.typeFilters[kind] = { on = (g == nil or g == "both" or g == kind),
+                qualities = type(s.qualities) == "table" and copy(s.qualities) or nil,
+                levelBandsOff = type(s.levelBandsOff) == "table" and copy(s.levelBandsOff) or nil,
+                ilvlMin = tonumber(s.ilvlMin), ilvlMax = tonumber(s.ilvlMax), minProfit = tonumber(s.minProfit),
+                minReturn = tonumber(s.minReturn), maxPrice = tonumber(s.maxPrice), minPrice = 0 }
+        end
+        out[#out + 1] = { string.format("scan filters: the shared ones copied into Armor and Weapons (gear %s, min profit "
+            .. "%s, min return %s%%, max price %s); each type is set on its own now", tostring(g or "both"),
+            ns.Money(tonumber(s.minProfit) or 0), tostring(s.minReturn or 0), ns.Money(tonumber(s.maxPrice) or 0)),
+            { gearClasses = g, minProfit = s.minProfit, minReturn = s.minReturn, maxPrice = s.maxPrice,
+                ilvlMin = s.ilvlMin, ilvlMax = s.ilvlMax } }
+    end
+    for _, k in ipairs(OLD) do s[k] = nil end
     if not s.timeClock then
         if s.timeZone == "local" or s.timeZone == nil then
             s.timeZone = "clock"
@@ -1316,11 +1361,14 @@ end
 
 local HELP = {
     "/salv - open or close the window",
-    "/salv minprofit 20s - lowest profit a deal must make",
-    "/salv minreturn 15 - lowest return a deal must make as well, in percent of its price (0 = off)",
+    "/salv minprofit [armor|weapons] 20s - lowest profit a deal must make (no type: both)",
+    "/salv minreturn [armor|weapons] 15 - lowest return a deal must make as well, in percent of its price (0 = off)",
+    "/salv minprice [armor|weapons] 10s - gear with a lower buyout is no deal (0 = none)",
+    "/salv maxprice [armor|weapons] 5g - the most to pay for one piece (0 = no limit)",
     "/salv salvager on|off - Arcane Salvager bonus in buy prices (the main window's Arcane Salvager box)",
-    "/salv quality uncommon|rare|epic|both|all - which gear the scan looks at",
+    "/salv quality [armor|weapons] uncommon|rare|epic|both|all - which gear qualities the scan looks at",
     "/salv gear weapons|armor|both - which gear types the scan looks at",
+    "/salv ilvl [armor|weapons] 41 45 - item level range of the gear scan (0 0 = any)",
     "/salv config - the options panel",
     "/salv levels 20 60 - required level range for the gear scan (0 0 = all)",
     "/salv interval 20 - seconds between Play's full gear rounds (when the Live scan fell back)",
@@ -1347,6 +1395,13 @@ local HELP = {
     "/salv windows reset - every Salvager window back on the screen, at its default place",
 }
 
+-- An optional gear type first ("armor" | "weapons"): the types it sets, and where the value starts.
+local function typeArg(word)
+    local w = (word or ""):lower()
+    if w == "armor" or w == "weapons" then return { w }, 3 end
+    return { "armor", "weapons" }, 2
+end
+
 SLASH_SALVAGER1, SLASH_SALVAGER2 = "/salv", "/salvager"
 SlashCmdList.SALVAGER = function(msg)
     local s = ns.db.settings
@@ -1355,17 +1410,21 @@ SlashCmdList.SALVAGER = function(msg)
     local cmd = (args[1] or ""):lower()
     if cmd == "" then
         if ns.UI then ns.UI.Toggle() end
-    elseif cmd == "minprofit" then
-        local c = Util.ParseMoney(table.concat(args, "", 2))
-        if not c then ns.Print("usage: /salv minprofit 20s") return end
-        s.minProfit = c
-        ns.Print("minimum profit: %s", ns.Money(c))
+    elseif cmd == "minprofit" or cmd == "minprice" or cmd == "maxprice" then
+        local kinds, at = typeArg(args[2])
+        local c = Util.ParseMoney(table.concat(args, "", at))
+        local key = ({ minprofit = "minProfit", minprice = "minPrice", maxprice = "maxPrice" })[cmd]
+        if not c then ns.Print("usage: /salv %s [armor|weapons] 20s", cmd) return end
+        for _, k in ipairs(kinds) do ns.TypeFilter(k)[key] = c end
+        ns.Print("%s of %s: %s", ({ minProfit = "minimum profit", minPrice = "minimum price", maxPrice = "maximum price" })[key],
+            table.concat(kinds, " and "), (c > 0 or key == "minProfit") and ns.Money(c) or "none")
         ns.Fire("SALVAGER_SETTINGS")
     elseif cmd == "minreturn" then
-        local n = tonumber((args[2] or ""):match("^(%d+)%%?$"))
-        if not n then ns.Print("usage: /salv minreturn 15 (percent, 0 = off)") return end
-        s.minReturn = n
-        ns.Print("minimum return: %s", n > 0 and (n .. "%") or "off")
+        local kinds, at = typeArg(args[2])
+        local n = tonumber((args[at] or ""):match("^(%d+)%%?$"))
+        if not n then ns.Print("usage: /salv minreturn [armor|weapons] 15 (percent, 0 = off)") return end
+        for _, k in ipairs(kinds) do ns.TypeFilter(k).minReturn = n end
+        ns.Print("minimum return of %s: %s", table.concat(kinds, " and "), n > 0 and (n .. "%") or "off")
         ns.Fire("SALVAGER_SETTINGS")
     elseif cmd == "salvager" then
         local m = (args[2] or ""):lower()
@@ -1373,19 +1432,31 @@ SlashCmdList.SALVAGER = function(msg)
         ns.SetSalvagerForBuy(m == "on")
         ns.Print("Arcane Salvager bonus in buy prices: %s", m)
     elseif cmd == "quality" then
-        local q = (args[2] or ""):lower()
-        if q == "uncommon" then s.qualities = { [2] = true, [3] = false, [4] = false }
-        elseif q == "rare" then s.qualities = { [2] = false, [3] = true, [4] = false }
-        elseif q == "epic" then s.qualities = { [2] = false, [3] = false, [4] = true }
-        elseif q == "both" then s.qualities = { [2] = true, [3] = true, [4] = false }
-        elseif q == "all" then s.qualities = { [2] = true, [3] = true, [4] = true }
-        else ns.Print("usage: /salv quality uncommon|rare|epic|both|all") return end
-        ns.Print("gear scan quality: %s", q)
+        local kinds, at = typeArg(args[2])
+        local q = (args[at] or ""):lower()
+        local set = ({ uncommon = { [2] = true, [3] = false, [4] = false }, rare = { [2] = false, [3] = true, [4] = false },
+            epic = { [2] = false, [3] = false, [4] = true }, both = { [2] = true, [3] = true, [4] = false },
+            all = { [2] = true, [3] = true, [4] = true } })[q]
+        if not set then ns.Print("usage: /salv quality [armor|weapons] uncommon|rare|epic|both|all") return end
+        for _, k in ipairs(kinds) do ns.TypeFilter(k).qualities = { [2] = set[2], [3] = set[3], [4] = set[4] } end
+        ns.Print("gear scan quality of %s: %s", table.concat(kinds, " and "), q)
+        ns.Fire("SALVAGER_SETTINGS")
     elseif cmd == "gear" then
         local g = (args[2] or ""):lower()
         if g ~= "weapons" and g ~= "armor" and g ~= "both" then ns.Print("usage: /salv gear weapons|armor|both") return end
-        s.gearClasses = g
+        ns.TypeFilter("armor").on = g ~= "weapons"
+        ns.TypeFilter("weapons").on = g ~= "armor"
         ns.Print("gear scan: %s", g)
+        ns.Fire("SALVAGER_SETTINGS")
+    elseif cmd == "ilvl" then
+        local kinds, at = typeArg(args[2])
+        local lo, hi = tonumber(args[at]), tonumber(args[at + 1])
+        if not lo or not hi then ns.Print("usage: /salv ilvl [armor|weapons] 41 45 (0 0 = any)") return end
+        for _, k in ipairs(kinds) do
+            local t = ns.TypeFilter(k)
+            t.ilvlMin, t.ilvlMax = math.max(0, math.floor(lo)), math.max(0, math.floor(hi))
+        end
+        ns.Print("item levels of %s: %s", table.concat(kinds, " and "), (lo == 0 and hi == 0) and "any" or (lo .. "-" .. hi))
         ns.Fire("SALVAGER_SETTINGS")
     elseif cmd == "config" or cmd == "options" then
         if ns.Options then ns.Options.Open() end

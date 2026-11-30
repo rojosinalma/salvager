@@ -20,14 +20,14 @@ local function step(w, text, fn)
     end
 end
 
--- The settings block's text boxes, in their order: min profit (g, s, c), min return, max price (g, s, c), item level
--- from, to, Show top.
+-- The settings block's text boxes on show (the Armor subtab, SDD 163), in their order: Show top, item level from, to,
+-- min price (g, s, c), max price (g, s, c), min profit (g, s, c), min return.
 local function settingsBoxes(w)
     local box = w:find("SalvagerFrame", "settings")
-    local out = w:walk(box, function(x) return x.kind == "EditBox" end)
-    assert.are.equal(10, #out, "the settings block's text boxes")
-    return { profitG = out[1], profitS = out[2], profitC = out[3], ret = out[4], capG = out[5], capS = out[6],
-        capC = out[7], from = out[8], to = out[9], top = out[10] }
+    local out = w:walk(box, function(x) return x.kind == "EditBox" and x:IsVisible() end)
+    assert.are.equal(13, #out, "the settings block's text boxes")
+    return { top = out[1], from = out[2], to = out[3], minG = out[4], minS = out[5], minC = out[6], capG = out[7],
+        capS = out[8], capC = out[9], profitG = out[10], profitS = out[11], profitC = out[12], ret = out[13] }
 end
 
 local function money(w, g, s, c, copper)
@@ -159,19 +159,29 @@ describe("Journey a: the scan settings, changed while Play runs, give what a fre
             { "type max price 0", function() money(w, boxes.capG, boxes.capS, boxes.capC, 0) end })
     end)
     it("quality off, then on: the deals come back", function()
-        roundTrip("quality", { "Quality: untick Rare", function() dropdown(w, "Quality", { "Rare" }) end },
-            { "Quality: tick Rare", function() dropdown(w, "Quality", { "Rare" }) end })
+        roundTrip("quality", { "Quality: untick Rare", function() dropdown(w, "Armor quality", { "Rare" }) end },
+            { "Quality: tick Rare", function() dropdown(w, "Armor quality", { "Rare" }) end })
+    end)
+    it("min price up, then off: the deals come back", function()
+        roundTrip("min price", { "type min price 1g", function() money(w, boxes.minG, boxes.minS, boxes.minC, 10000) end },
+            { "type min price 0", function() money(w, boxes.minG, boxes.minS, boxes.minC, 0) end })
     end)
     -- Repro BUG-01: Play; Bands: untick 26-30 and 31-35 (or Gear: untick Weapons, or item level 20 to 40); wait for
     -- Play's next rounds: the Gear list still holds the gear of the bands (the type, the levels) left out. A fresh scan
     -- (Stop, Scan once: Gear) does not.
     it("bands off, then on: the deals come back", function()
-        roundTrip("bands", { "Bands: untick 26-30 and 31-35", function() dropdown(w, "Bands", { "26-30", "31-35" }) end },
-            { "Bands: tick 26-30 and 31-35", function() dropdown(w, "Bands", { "26-30", "31-35" }) end })
+        roundTrip("bands", { "Bands: untick 26-30 and 31-35", function() dropdown(w, "Armor bands", { "26-30", "31-35" }) end },
+            { "Bands: tick 26-30 and 31-35", function() dropdown(w, "Armor bands", { "26-30", "31-35" }) end })
     end)
     it("gear type off, then on: the deals come back", function()
-        roundTrip("gear type", { "Gear: untick Weapons", function() dropdown(w, "Gear", { "Weapons" }) end },
-            { "Gear: tick Weapons", function() dropdown(w, "Gear", { "Weapons" }) end })
+        local function weapons(text)
+            return { text, function()
+                w:click(w:find("SalvagerFrame", "subtab", "Weapons"))
+                w:click(w:find("SalvagerFrame", "check", "Scan weapons"))
+                w:click(w:find("SalvagerFrame", "subtab", "Armor"))
+            end }
+        end
+        roundTrip("gear type", weapons("Weapons: untick Scan weapons"), weapons("Weapons: tick Scan weapons"))
     end)
     it("item level range in, then out: the deals come back", function()
         roundTrip("item level range", { "type item level 20 to 40", function() w:type(boxes.from, "20") w:type(boxes.to, "40") end },

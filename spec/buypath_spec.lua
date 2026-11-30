@@ -40,8 +40,7 @@ describe("Buy path safety", function()
         ns = wow.loadAddon()
         wow.fire(ns, "ADDON_LOADED", "Salvager")
         wow.fire(ns, "AUCTION_HOUSE_SHOW")
-        ns.db.settings.minProfit = 0
-        ns.db.settings.gearClasses = "armor"
+        wow.filters(ns, { gear = "armor", minProfit = 0 })
         ns.db.settings.priceRescan = 0
         fresh()
     end)
@@ -105,11 +104,15 @@ describe("Buy path safety", function()
         assert.are.same({ 869, "return" }, { M.MaxBuy(1000, 100, 15) })               -- 1000 / 1.15
         assert.are.same({ 9000, "profit" }, { M.MaxBuy(10000, 1000, 5) })             -- dear items: the profit
         SlashCmdList.SALVAGER("minreturn 15")
-        assert.are.equal(15, ns.db.settings.minReturn)
+        assert.are.equal(15, ns.TypeFilter("armor").minReturn)
+        assert.are.equal(15, ns.TypeFilter("weapons").minReturn)
         local band = ns.Limits()[4].armor
-        assert.are.equal(select(2, M.MaxBuy(band.value, ns.db.settings.minProfit, 15)), band.rule)
+        assert.are.equal(select(2, M.MaxBuy(band.value, ns.TypeFilter("armor").minProfit, 15)), band.rule)
+        SlashCmdList.SALVAGER("minreturn weapons 0")
+        assert.are.equal(0, ns.TypeFilter("weapons").minReturn)
+        assert.are.equal(15, ns.TypeFilter("armor").minReturn)      -- (one type only)
         SlashCmdList.SALVAGER("minreturn 0")
-        assert.are.equal(0, ns.db.settings.minReturn)
+        assert.are.equal(0, ns.TypeFilter("armor").minReturn)
     end)
 
     it("lists the deals by Expected profit or by Return, as the player clicks", function()

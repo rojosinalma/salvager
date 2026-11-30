@@ -65,9 +65,7 @@ describe("Buying during a scan", function()
         ns = wow.loadAddon()
         wow.fire(ns, "ADDON_LOADED", "Salvager")
         wow.fire(ns, "AUCTION_HOUSE_SHOW")
-        ns.db.settings.minProfit = 0
-        ns.db.settings.minReturn = 0
-        ns.db.settings.gearClasses = "armor"
+        wow.filters(ns, { gear = "armor", minProfit = 0, minReturn = 0 })
         ns.db.settings.priceRescan = 0
         for _, id in ipairs({ 11083, 11082, 11084 }) do ns.db.prices[id] = { p = 433, units = 20, t = env.clock } end
         ns.db.buyResendBlocked = true   -- the game refuses a purchase without a click (SDD 74c)

@@ -192,17 +192,41 @@
       "overlap": 0,
       "width": 914
     },
+    "main/Scan/Armor/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 759
+    },
+    "main/Scan/Armor/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 759
+    },
+    "main/Scan/Weapons/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 759
+    },
+    "main/Scan/Weapons/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 759
+    },
     "main/Scan/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 801
+      "width": 759
     },
     "main/Scan/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 801
+      "width": 759
     },
     "market/Bands/default": {
       "cut": 0,
@@ -769,6 +793,22 @@
     " / Materials/smallest": {
       "cut": 0,
       "width": 1085
+    },
+    " / Scan / Armor/default": {
+      "cut": 0,
+      "width": 897
+    },
+    " / Scan / Armor/smallest": {
+      "cut": 0,
+      "width": 897
+    },
+    " / Scan / Weapons/default": {
+      "cut": 0,
+      "width": 897
+    },
+    " / Scan / Weapons/smallest": {
+      "cut": 0,
+      "width": 897
     },
     " / Scan/default": {
       "cut": 0,
@@ -1584,6 +1624,30 @@
       "overlap": 0,
       "width": 1086
     },
+    "main/Scan/Armor/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 801
+    },
+    "main/Scan/Armor/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 801
+    },
+    "main/Scan/Weapons/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 801
+    },
+    "main/Scan/Weapons/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 801
+    },
     "main/Scan/default": {
       "cut": 0,
       "gap": 17,
@@ -2169,6 +2233,8 @@
     "main/Limits": 7.025,
     "main/Materials": 4.886,
     "main/Scan": 5.265,
+    "main/Scan/Armor": 0.034,
+    "main/Scan/Weapons": 0.034,
     "market/Bands": 1.474,
     "market/Materials": 0.422,
     "market/Profit": 10.416,
@@ -2215,7 +2281,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 870
+      "specs": 881
     }
   }
 }

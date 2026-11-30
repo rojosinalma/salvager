@@ -63,8 +63,8 @@ local function seed(env, ns)
     for i, id in ipairs(gear) do if i <= 5 then env.bagItems["4:" .. (8 + i)] = id end end
     env.money = 127940   -- 12g 79s 40c
     local s = ns.db.settings
-    s.minProfit, s.minReturn, s.priceRescan = 0, 0, 0
-    s.qualities = { [2] = true, [3] = true, [4] = true }
+    s.priceRescan = 0
+    wow.filters(ns, { minProfit = 0, minReturn = 0, qualities = { [2] = true, [3] = true, [4] = true } })
     -- A gear scan: one or two auctions of each piece.
     env.ah.browse = {}
     for i, id in ipairs(gear) do

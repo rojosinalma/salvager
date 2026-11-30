@@ -100,11 +100,11 @@ function Live.SettingsChanged(f, stale, changed)
     local shown = {}
     for _, d in ipairs(Scanner.deals) do shown[d.keyString] = true end
     local function want(k, key, quality, classID, ilvl, price, quantity)
-        if not (key and f.classes[classID] and ilvl and ns.LevelAllowed(ilvl)) then return nil end
+        if not (key and f.classes[classID] and ilvl and ns.LevelAllowed(ilvl, classID)) then return nil end
         local band = Scanner.CurrentBand(quality, classID, ilvl, f.limits)
-        if not band or price > band.limit then return nil end
-        Live.first[k] = { key = key, keyString = k, net = band.net, limit = band.limit, ilvl = ilvl, quality = quality,
-            classID = classID, margin = band.net - price, price = price, quantity = quantity or 0 }
+        if not band or price > band.limit or price < band.min then return nil end
+        Live.first[k] = { key = key, keyString = k, net = band.net, limit = band.limit, min = band.min, ilvl = ilvl,
+            quality = quality, classID = classID, margin = band.net - price, price = price, quantity = quantity or 0 }
         return band
     end
     local waiting = {}
@@ -143,11 +143,11 @@ end
 
 ------------------------------------------------------------------ targets
 
---- The item levels of [lo, up] the level filter lets through: the lowest and highest, or nil.
-local function allowedRange(lo, up)
+--- The item levels of [lo, up] the level filter of the gear type `classID` lets through: the lowest and highest, or nil.
+local function allowedRange(lo, up, classID)
     local a, b
     for ilvl = lo, math.min(up, ILVL_TOP) do
-        if ns.LevelAllowed(ilvl) then
+        if ns.LevelAllowed(ilvl, classID) then
             a = a or ilvl
             b = ilvl
         end
@@ -175,7 +175,7 @@ local function buildTargets()
         local key = pass.quality .. ":" .. pass.classID
         local bands, top, lo, hi = {}, 0, nil, nil
         for _, b in ipairs(pass.bands) do
-            local a, z = allowedRange(b.lo or 1, b.up)
+            local a, z = allowedRange(b.lo or 1, b.up, pass.classID)
             if a and not b.blocked and b.limit > 0 then
                 bands[#bands + 1] = { band = b, lo = a, hi = z }
                 top = math.max(top, b.limit)
