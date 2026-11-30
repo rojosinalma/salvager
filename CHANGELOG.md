@@ -1,5 +1,9 @@
 # Changelog
 
+## Salvager 0.4.26
+
+- Log: a long message wraps at the Message column's width (it follows the window while you resize it), no longer cut with "...".
+
 ## Salvager 0.4.24
 
 Restart the game for this update: it adds a file (a /reload does not load it).

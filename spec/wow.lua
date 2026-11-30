@@ -104,6 +104,8 @@ local function newMethods()
         GetFont = function() return "Fonts\\FRIZQT__.TTF", 10, "" end,
         SetJustifyH = function(self, j) self.justifyH = j end,
         GetJustifyH = function(self) return rawget(self, "justifyH") or "CENTER" end,
+        SetJustifyV = function(self, j) self.justifyV = j end,
+        GetJustifyV = function(self) return rawget(self, "justifyV") or "MIDDLE" end,
         SetTextColor = function(self, r, g, b, a) self.textColor = { r, g, b, a or 1 } end,
         GetTextColor = function(self)
             local c = rawget(self, "textColor") or { 1, 1, 1, 1 }

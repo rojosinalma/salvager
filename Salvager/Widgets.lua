@@ -2109,6 +2109,59 @@ function Widgets.TextWidth(text, font)
     return w
 end
 
+--- How much taller than one line `text` is when it wraps in `width` px of `font` (0: it fits on one line), in whole
+--- px, as a font string of that font measures it (SDD 156: the Log's Message). Cached per font, width and text.
+--- (Never short: the client drops a line that does not fit its box. The sim gives a wrapped text more height than it
+--- draws, about 15 px a line for 12: there the row has room to spare under its text, never too little.)
+local wrapMeters, wrapOf, wrapCached, oneLineH = {}, {}, 0, {}
+local WRAP_CACHE_MAX = 20000   -- texts kept (emptied past it)
+local function wrapMeter(font)
+    local meter = wrapMeters[font]
+    if not meter then
+        meter = UIParent:CreateFontString(nil, "OVERLAY", font)
+        meter:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+        meter:SetWordWrap(true)
+        meter:Hide()
+        wrapMeters[font] = meter
+    end
+    return meter
+end
+--- The height of one line of `font`, in px, as its font strings measure it.
+function Widgets.LineHeight(font)
+    font = font or Widgets.CELL_FONT
+    local h = oneLineH[font]
+    if h then return h end
+    local meter = wrapMeter(font)
+    meter:SetWidth(400)
+    meter:SetText("X")
+    h = tonumber((meter:GetStringHeight())) or 0
+    oneLineH[font] = h
+    return h
+end
+function Widgets.WrapExtra(text, font, width)
+    if text == nil or text == "" or not width or width <= 1 then return 0 end
+    font = font or Widgets.CELL_FONT
+    width = math.floor(width + 0.5)
+    local byWidth = wrapOf[font]
+    if not byWidth then byWidth = {} wrapOf[font] = byWidth end
+    local of = byWidth[width]
+    if not of then of = {} byWidth[width] = of end
+    local done = of[text]
+    if done then return done end
+    local one = Widgets.LineHeight(font)
+    local meter = wrapMeter(font)
+    meter:SetWidth(width)
+    meter:SetText(text)
+    local h = tonumber((meter:GetStringHeight())) or 0
+    local extra = math.max(0, math.ceil(h - one - 0.01))
+    if wrapCached >= WRAP_CACHE_MAX then
+        wrapOf, wrapCached, of = {}, 0, {}
+        wrapOf[font] = { [width] = of }
+    end
+    of[text], wrapCached = extra, wrapCached + 1
+    return extra
+end
+
 --- A sample text with every digit made the widest digit of the font: "00:00:00" -> the widest countdown.
 --- @return string|nil  nil when the client cannot measure text
 function Widgets.WidestDigits(sample)

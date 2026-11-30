@@ -366,6 +366,12 @@ end
 ---                                                         the free width, so the last column ends at the right
 ---                                                         edge, UI.md Tables 2, SDD 127)
 ---   col.sort = false                                      the column does not sort (Widgets.SortRows)
+---   col.room = function(list) -> px                       a column of running text (with `col.prose`) that wraps:
+---                                                         at most this wide, its cells on as many lines as they
+---                                                         need, each row as tall as its text (SDD 156: the Log's
+---                                                         Message). The other cells keep one line, at the top. The
+---                                                         offset and the scroll bar count rows; only the rows on
+---                                                         screen and the last screen of rows are measured.
 ---   list.onColumnsChanged = fn                            runs after a change in the chooser (else list:Refresh),
 ---                                                         and after a sort click (list.onSortChanged first)
 ---   list.sortId = id                                      where the order is saved (else the column set's id)
@@ -685,6 +691,7 @@ function Widgets.List(parent, opts)
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -h - (r - 1) * ROW_H)
             row:SetPoint("RIGHT", list, "RIGHT", -BAR_W, 0)
+            row.wrapY = nil   -- (a wrapping row is placed again at its next Refresh)
         end
         bar:ClearAllPoints()
         bar:SetPoint("TOPRIGHT", list, "TOPRIGHT", SKIN and -3 or 0, -h - (SKIN and 3 or 0))
@@ -767,14 +774,22 @@ function Widgets.List(parent, opts)
             if shown[i] and col.wrap then anyWrap = true end
         end
         if HEAD_H > 0 then placeHead(anyWrap and Widgets.TITLE_LINE_H or 0, anySub and Widgets.SUB_H or 0) end
+        -- A column whose cells wrap (`col.room`, SDD 156): its rows have heights of their own, laid out below once
+        -- the column's width is known.
+        local prose
+        for i, col in ipairs(cols) do if shown[i] and col.room then prose = i end end
+        local proseRoom = prose and cols[prose].room(self)
         -- (Its height as its anchors give it, Widgets.SettledHeight: GetHeight() is 0 before the client places it.)
         -- (+ FIT_SLACK: the client gives sizes back a little short at a UI scale like 0.7, 625.9999 for 626; floored
         -- as they are, a window sized to its rows lost its last row to the scroll bar.)
-        local fit = math.max(1, math.min(MAX_ROWS,
-            math.floor((Widgets.SettledHeight(self) - headH + Widgets.FIT_SLACK) / ROW_H)))
-        self.offset = math.max(0, math.min(self.offset, self.count - fit))
-        self.atBottom = self.offset >= self.count - fit   -- (a log follows its last line while this is true)
-        bar:Update(self.offset, self.count - fit)
+        local fit
+        if not prose then
+            fit = math.max(1, math.min(MAX_ROWS,
+                math.floor((Widgets.SettledHeight(self) - headH + Widgets.FIT_SLACK) / ROW_H)))
+            self.offset = math.max(0, math.min(self.offset, self.count - fit))
+            self.atBottom = self.offset >= self.count - fit   -- (a log follows its last line while this is true)
+            bar:Update(self.offset, self.count - fit)
+        end
         -- Column positions. The first column takes what is left of the width and shrinks with the
         -- window; a column that still does not fit is left out, from the right.
         -- (Its width as its anchors give it now: GetWidth() lags its window for a frame, Widgets.SettledWidth; where
@@ -803,6 +818,12 @@ function Widgets.List(parent, opts)
         -- A column that holds a control (`least`: the control's width, a true constant) is at least that wide.
         if need then
             for i, col in ipairs(cols) do if col.least then need[i] = math.max(need[i], col.least) end end
+            -- (A column that wraps is as wide as its widest text, at most its room: a longer text takes more lines.)
+            if prose and proseRoom then
+                local room = math.max(40, math.floor(proseRoom))
+                need[prose] = math.min(need[prose], room + Widgets.CELL_PAD)
+                if textNeed and textNeed[prose] then textNeed[prose] = math.min(textNeed[prose], room) end
+            end
         end
         -- A title band that opens and closes: its arrow before the first title, counted in that column's width.
         local titleOpen = rawget(self, "titleOpen")
@@ -935,10 +956,81 @@ function Widgets.List(parent, opts)
         -- row r shows row r + offset, the first line row 1).
         local top = self.count > 0 and self.getRow(1) or nil
         local pinned = top ~= nil and top.pinned == true
+        -- Rows that wrap (SDD 156): each row as tall as its wrapped text (ROW_H for one line). The offset counts rows;
+        -- its end is the first row of the last screen that fits in full, so the last row is always whole at the bottom.
+        -- Measured: the rows on screen and that last screen, no more (a 5000-line log stays fast). At the end before
+        -- (the offset not moved since), it stays at the end: a resize keeps a log following its last line.
+        local tops, heights, rowsOf
+        if prose then
+            pinned = false
+            local room = Widgets.SettledHeight(self) - headH + Widgets.FIT_SLACK
+            local wrapW = math.max(10, ws[prose])
+            local memo = {}
+            rowsOf = {}
+            local function heightOf(idx)
+                local h = memo[idx]
+                if h then return h end
+                local data = self.getRow(idx)
+                rowsOf[idx] = data
+                h = ROW_H
+                if data and fits[prose] and not data.span then
+                    local text = Widgets.CellText(data.cells[prose])
+                    h = ROW_H + Widgets.WrapExtra(text, data.bold and BOLD_FONT or CELL_FONT, wrapW)
+                end
+                memo[idx] = h
+                return h
+            end
+            local lastEnd = rawget(self, "maxOffset")
+            if rawget(self, "atBottom") and lastEnd and self.offset >= lastEnd then self.offset = math.huge end
+            local k, used = self.count, 0
+            while k >= 1 and self.count - k < MAX_ROWS do
+                local h = heightOf(k)
+                if k < self.count and used + h > room then break end
+                used, k = used + h, k - 1
+            end
+            local maxOffset = math.max(0, k)
+            self.offset = math.max(0, math.min(self.offset, maxOffset))
+            self.atBottom, self.maxOffset = self.offset >= maxOffset, maxOffset
+            bar:Update(self.offset, maxOffset)
+            tops, heights, fit = {}, {}, 0
+            local y = 0
+            while fit < MAX_ROWS and self.offset + fit < self.count do
+                local h = heightOf(self.offset + fit + 1)
+                if fit > 0 and y + h > room then break end
+                fit = fit + 1
+                tops[fit], heights[fit], y = y, h, y + h
+            end
+            fit = math.max(1, fit)
+        end
         for r = 1, MAX_ROWS do
             local row = rows[r]
+            if heights then
+                local h = heights[r] or ROW_H
+                -- (TOPLEFT and TOPRIGHT: a middle anchor (RIGHT) would make its height the distance to the list's
+                -- middle, not its own.)
+                -- (Placed again only where it moved: each move makes the client lay the list out again.)
+                local y = -headH - (tops[r] or (r - 1) * ROW_H)
+                if rawget(row, "wrapY") ~= y then
+                    row:ClearAllPoints()
+                    row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, y)
+                    row:SetPoint("TOPRIGHT", list, "TOPRIGHT", -BAR_W, y)
+                    row.wrapY = y
+                end
+                if rawget(row, "wrapped") ~= h then row:SetHeight(h) row.wrapped = h end
+            elseif rawget(row, "wrapped") then
+                -- (Back to one height: the wrapping column hidden with the chooser.)
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -headH - (r - 1) * ROW_H)
+                row:SetPoint("RIGHT", list, "RIGHT", -BAR_W, 0)
+                row:SetHeight(ROW_H)
+                for _, fs in ipairs(row.cells) do
+                    fs:SetHeight(ROW_H) fs:SetWordWrap(false) fs:SetJustifyV("MIDDLE")
+                    fs.wrapH, fs.wraps = nil, nil
+                end
+                row.wrapped, row.wrapY = nil, nil
+            end
             local idx = (pinned and r == 1) and 1 or (r + self.offset)
-            local data = r <= fit and idx <= self.count and self.getRow(idx) or nil
+            local data = r <= fit and idx <= self.count and ((rowsOf and rowsOf[idx]) or self.getRow(idx)) or nil
             row.data = data
             if SKIN then row.groupBand:SetShown(data ~= nil and (data.group == true or data.picked == true)) end
             if ACTION_W > 0 then
@@ -1001,7 +1093,25 @@ function Widgets.List(parent, opts)
                     if col and fits[i] and not (data.span and i > 1) then
                         local extra = i == 1 and textIndent or 0
                         fs:ClearAllPoints()
-                        fs:SetPoint("LEFT", row, "LEFT", xs[i] + extra, 0)
+                        if heights then
+                            -- (Wrapping rows: every cell at the row's top, one line high; the wrapping one as tall
+                            -- as the row, its first line level with the others.)
+                            local wraps = i == prose and not data.span
+                            -- (The wrapping one starts its first line where a line centred in ROW_H starts, its
+                            -- text at the top of its box, whatever room the measure left under its last line.)
+                            local inset = wraps and math.max(0, (ROW_H - Widgets.LineHeight(data.bold and BOLD_FONT
+                                or CELL_FONT)) / 2) or 0
+                            fs:SetPoint("TOPLEFT", row, "TOPLEFT", xs[i] + extra, -inset)
+                            local fh = wraps and heights[r] - inset or ROW_H
+                            if rawget(fs, "wrapH") ~= fh then fs:SetHeight(fh) fs.wrapH = fh end
+                            if rawget(fs, "wraps") ~= wraps then
+                                fs:SetWordWrap(wraps)
+                                fs:SetJustifyV(wraps and "TOP" or "MIDDLE")
+                                fs.wraps = wraps
+                            end
+                        else
+                            fs:SetPoint("LEFT", row, "LEFT", xs[i] + extra, 0)
+                        end
                         fs:SetWidth(math.max(10, (data.span and spanW or ws[i]) - extra))
                         -- (A first cell may end with "...", its text on hover; a note must fit: the fit spec checks.)
                         if i == 1 then fs.canCut = not data.span end
