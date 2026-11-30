@@ -74,7 +74,7 @@ end
 
 StaticPopupDialogs["SALVAGER_CLEAR_LEDGER"] = {
     text = "Clear the Salvager ledger history?\n\nThis deletes every purchase, disenchant and sale record, and who "
-        .. "undercut you: the Ledger, the Reports, the Accuracy, the Odds and the Competition start empty, and what "
+        .. "undercut you: the Ledger, the Reports, the Accuracy, the Disenchant Odds and the Competition start empty, and what "
         .. "they learned is lost (the backup does not keep the competition).\n\nWhat stays: your "
         .. "material stock and its costs, and the purchases you have not disenchanted yet.\n\nA copy is kept in the "
         .. "background: Options, Restore backup brings it back.",

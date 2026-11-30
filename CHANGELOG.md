@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.36
+
+A /reload is enough for this update.
+
+- Reports: the tabs are now Gold, Sales, Purchases, Accuracy, Disenchant Odds (Odds renamed); your open tab and pop-outs stay.
+
 ## Salvager 0.4.35
 
 A /reload is enough for this update.
@@ -11,7 +17,6 @@ A /reload is enough for this update.
 A /reload is enough for this update.
 
 - Ledger, Sales: the subtab Open and sold is now called Auctions (your saved tab, sort and columns stay).
-
 ## Salvager 0.4.33
 
 A /reload is enough for this update.

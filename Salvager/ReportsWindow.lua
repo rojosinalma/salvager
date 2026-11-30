@@ -31,10 +31,11 @@ local RANGES = {
     { "30d", "Last 30 days", 30 * 86400 },
 }
 Reports.PERIOD_W = 250   -- the Period field at most: a session on a 12-hour clock ("2026-11-26 10:49 PM, 12 h 10 min")
--- The tabs (SDD 152, the user 2026-11-29): Gold, Purchases, Sales, Accuracy, Odds. The keys stay those of before
--- (the saved tab, the pop-outs' names and places): "gear" is Purchases, "materials" Sales.
-local ORDER = { "gold", "gear", "materials", "accuracy", "odds" }
-local TITLES = { gold = "Gold", gear = "Purchases", materials = "Sales", odds = "Odds", accuracy = "Accuracy" }
+-- The tabs (SDD 152; the order and the name the user's of 2026-11-30): Gold, Sales, Purchases, Accuracy, Disenchant
+-- Odds. The keys stay those of before (the saved tab, the pop-outs' names and places): "gear" is Purchases,
+-- "materials" Sales, "odds" Disenchant Odds.
+local ORDER = { "gold", "materials", "gear", "accuracy", "odds" }
+local TITLES = { gold = "Gold", gear = "Purchases", materials = "Sales", odds = "Disenchant Odds", accuracy = "Accuracy" }
 local HELP = {
     gold = "What the trading made, what the records explain, other sources and the total, checked against your gold; "
         .. "each session; every change of your gold.",
@@ -1644,7 +1645,7 @@ function Reports.Show()
     f.UserShow()
 end
 
---- Shows the window on a view ("odds": the Odds tab); a tab in its own window comes to the front there.
+--- Shows the window on a view ("odds": the Disenchant Odds tab); a tab in its own window comes to the front there.
 function Reports.ShowView(key)
     -- (A Competition tab before 0.4.22: the Sales tab's Competition subtab.)
     if key == "competition" then key, Reports.salesTab = "materials", "competition" end

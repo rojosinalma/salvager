@@ -1,4 +1,5 @@
--- The Reports of 2026-11-29, round 2 (SDD 152): the tabs Gold, Purchases, Sales, Accuracy, Odds; Competition a
+-- The Reports of 2026-11-29, round 2 (SDD 152): the tabs (since 2026-11-30 Gold, Sales, Purchases, Accuracy,
+-- Disenchant Odds); Competition a
 -- subtab of Sales; Sessions a subtab of Gold; the saved tabs of before keep working; the Purchases tab as wide as
 -- its tables; the Odds' Disenchants as total / without / with.
 local wow = require("spec.wow")
@@ -18,10 +19,10 @@ local function texts(bar)
 end
 
 describe("The Reports' tabs and subtabs (SDD 152)", function()
-    it("are Gold, Purchases, Sales, Accuracy, Odds; Gold has Statement, Sessions, All; Sales Materials, Competition", function()
+    it("are Gold, Sales, Purchases, Accuracy, Disenchant Odds; Gold has Statement, Sessions, All; Sales Materials, Competition", function()
         local _, ns = load({})
         ns.Reports.Show()
-        assert.are.same({ "Gold", "Purchases", "Sales", "Accuracy", "Odds" }, texts(ns.Reports.bars.tabs))
+        assert.are.same({ "Gold", "Sales", "Purchases", "Accuracy", "Disenchant Odds" }, texts(ns.Reports.bars.tabs))
         assert.are.same({ "Statement", "Sessions", "All" }, texts(ns.Reports.bars.gold))
         assert.are.same({ "Bands", "History" }, texts(ns.Reports.bars.gear))
         assert.are.same({ "Materials", "Competition" }, texts(ns.Reports.bars.sales))
@@ -72,6 +73,44 @@ describe("The Reports' tabs and subtabs (SDD 152)", function()
         assert.is_true(bars.filters.used < bars.gearFilters.used)
         ns.Reports.ShowView("accuracy")
         assert.is_false(bars.gearFilters:IsShown())
+    end)
+end)
+
+describe("The Disenchant Odds tab (the user, 2026-11-30)", function()
+    it("is named Disenchant Odds in its tab, its pop-out and the texts that name it; the saved keys stay", function()
+        local env, ns = load({ windows = { reports = { view = "odds" } } })
+        ns.Reports.Show()
+        -- The tab saved as "odds" before the rename opens, and its pop-out keeps its key and frame.
+        assert.are.equal("odds", ns.Reports.view)
+        assert.are.equal("Disenchant Odds", ns.Reports.tabs.odds:GetText())
+        ns.Reports.ShowView("odds")
+        ns.Reports.pops.buttons.main:Click()
+        assert.is_true(ns.Odds.PoppedOut())
+        assert.are.equal("odds", ns.Reports.pops.Host("odds").key)
+        assert.are.equal(_G.SalvagerOddsFrame, ns.Reports.pops.frames.odds)
+        assert.are.equal("Salvager Reports – Disenchant Odds", _G.SalvagerOddsFrame.titleText:GetText())
+        ns.Odds.PutBack()
+        -- The slash help names it, in the tabs' order.
+        env.chat = {}
+        _G.SlashCmdList.SALVAGER("help")
+        local line
+        for _, m in ipairs(env.chat) do if m:find("/salv reports", 1, true) then line = m end end
+        assert.is_truthy(line and line:find("gold; sales and competition; purchases by band and piece by piece; "
+            .. "accuracy; disenchant odds", 1, true), tostring(line))
+    end)
+
+    it("leaves no old tab name in a user-facing text", function()
+        for _, file in ipairs({ "Backup", "Core", "MiniPanel", "UI", "ReportsWindow", "OddsWindow" }) do
+            local fh = assert(io.open("Salvager/" .. file .. ".lua"))
+            for line in fh:lines() do
+                local code = line:gsub("^%s*%-%-.*", "")
+                for text in code:gmatch('"([^"]*)"') do
+                    -- ("Odds" alone, as a word: only inside "Disenchant Odds".)
+                    assert.is_nil(text:gsub("Disenchant Odds", ""):find("%f[%a]Odds%f[%A]"), file .. ": " .. text)
+                end
+            end
+            fh:close()
+        end
     end)
 end)
 
