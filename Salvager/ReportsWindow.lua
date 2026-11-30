@@ -636,7 +636,8 @@ function Reports.ChangeRows()
     end
     local log = {}
     local function head(g, level)
-        local h = { group = true, bold = true, indent = (level - 1) * INDENT, cells = { GOLD .. g.key .. "|r", "",
+        local h = { group = true, bold = true, indent = (level - 1) * INDENT, depth = level > 1 and level - 1 or nil,
+            cells = { GOLD .. ns.Util.DateHeading(g.key, level) .. "|r", "",
             real(g.sum), GREY .. g.n .. (g.n == 1 and " change" or " changes") .. "|r", "" },
             tip = { g.key, string.format("%d changes of your gold, %s in all.", g.n, ns.Money(g.sum)) } }
         log[#log + 1] = h
@@ -649,7 +650,7 @@ function Reports.ChangeRows()
                     for _, day in ipairs(month.kids) do
                         if head(day, 3) then
                             for _, e in ipairs(day.kids) do
-                                log[#log + 1] = { indent = 3 * INDENT, cells = { e.r or GREY .. "-|r", ns.Clock(e.t),
+                                log[#log + 1] = { indent = 3 * INDENT, depth = 3, cells = { e.r or GREY .. "-|r", ns.Clock(e.t),
                                     real(e.d), ns.Journal.KIND_NAME[e.k] or e.k, ns.MoneyColumn(e.b) },
                                     link = e.r and e.r:match("|Hitem:[^|]+|h") and e.r }
                             end

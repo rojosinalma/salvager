@@ -103,6 +103,17 @@ describe("The tables' columns (SDD 153)", function()
         assert.are.equal(x, textX(2))
         assert.are.equal(x + 22, textX(3))
         assert.are.equal(x + 22, textX(4))   -- (no deeper staircase)
+        -- Date groups (`depth`, the user 2026-11-30): each level one step right of its parent heading's text.
+        local dated = list({ { "Material", 200 }, { "Paid", 80 } }, {
+            { cells = { "Total", "3s" }, bold = true, pinned = true, rule = "under" },
+            { cells = { "2026", "3s" }, group = true, open = true },
+            { cells = { "Nov", "3s" }, group = true, open = true, indent = 22, depth = 1 },
+            { cells = { "30", "3s" }, group = true, open = true, indent = 44, depth = 2 },
+            { cells = { "2x Soul Dust", "3s" }, indent = 66, depth = 3 } })
+        local dx = dated.headers[1]:GetLeft()
+        for r, step in ipairs({ 0, 0, 1, 2, 3 }) do
+            assert.are.equal(dx + 22 * step, dated.rows[r].cells[1]:GetLeft(), "row " .. r)
+        end
         -- Rows with an item icon: the title starts after the icon, where their text does.
         local items = list({ { "Material", 200 }, { "Paid", 80 } }, { { cells = { "Soul Dust", "3s" }, itemID = 11083 } })
         assert.are.equal(items.headers[1]:GetLeft(), items.rows[1].cells[1]:GetLeft())

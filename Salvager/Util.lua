@@ -357,6 +357,19 @@ function Util.DaySpan(key)
     return Util.DayStart(a), dayStartOf(by, bm, bd + 1) - 1, a == b and a or (a .. " to " .. b)
 end
 
+local MONTH_SHORT = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
+--- The label of a date heading (the user, 2026-11-30): only its own part of the date "YYYY-MM-DD" (a date as
+--- Util.FormatDate gives it, or its first 4 or 7 characters): level 1 the year "2026", 2 the month "Nov", 3 the day
+--- of the month "30". Its hover keeps the full date. Any other text comes back as it is.
+function Util.DateHeading(day, level)
+    day = tostring(day or "")
+    local y, m, d = day:match("^(%d%d%d%d)%-?(%d?%d?)%-?(%d?%d?)")
+    if not y then return day end
+    if level == 1 then return y end
+    if level == 2 then return MONTH_SHORT[tonumber(m)] or day end
+    return tonumber(d) and tostring(tonumber(d)) or day
+end
+
 Util.OFFSET_STEP = 900          -- s: a time zone is a whole number of quarter hours
 Util.OFFSET_MAX = 14 * 3600     -- s: no time zone is further from UTC
 

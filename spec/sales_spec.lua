@@ -149,16 +149,25 @@ describe("Sales in a simulated client", function()
         local heads = {}
         for _, r in ipairs(all) do if r.group then heads[#heads + 1] = (r.cells[1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end end
         local y, m, d = ns.Date("%Y", now - 3600), ns.Date("%Y-%m", now - 3600), ns.Date("%Y-%m-%d", now - 3600)
-        assert.are.equal(1, heads[1]:find(y, 1, true))
-        assert.are.equal(1, heads[2]:find(m, 1, true))
-        assert.are.equal(1, heads[3]:find(d, 1, true))
+        -- Each heading only its own part of the date ("2026", "Nov", "30"), its hover the full one; each level one
+        -- step right of its parent (`depth`), the sales under a day one more.
+        local MON = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
+        assert.are.equal(y .. "  ", heads[1]:sub(1, #y + 2))
+        assert.are.equal(MON[tonumber(m:sub(6, 7))] .. "  ", heads[2]:sub(1, 5))
+        assert.are.equal(tostring(tonumber(d:sub(9, 10))) .. "  ", heads[3]:sub(1, #tostring(tonumber(d:sub(9, 10))) + 2))
+        local depths, tips = {}, {}
+        for _, r in ipairs(all) do
+            if r.group then depths[#depths + 1] = r.depth or 0 tips[#tips + 1] = r.tip[1] end
+        end
+        assert.are.same({ 0, 1, 2 }, { depths[1], depths[2], depths[3] })
+        assert.are.same({ y, m, d }, { tips[1], tips[2], tips[3] })
         -- A heading closes and keeps its totals; its rows go.
         local month
-        for _, r in ipairs(all) do if r.group and r.cells[1]:find(m, 1, true) then month = r break end end
+        for _, r in ipairs(all) do if r.group and r.tip and r.tip[1] == m then month = r break end end
         month.onClick()
         local after = ns.LedgerWindow.SoldRows(true)
         local monthAfter
-        for _, r in ipairs(after) do if r.group and r.cells[1]:find(m, 1, true) then monthAfter = r break end end
+        for _, r in ipairs(after) do if r.group and r.tip and r.tip[1] == m then monthAfter = r break end end
         assert.is_false(monthAfter.open)
         assert.are.equal(month.cells[7], monthAfter.cells[7])
         assert.is_true(#after < #all)
