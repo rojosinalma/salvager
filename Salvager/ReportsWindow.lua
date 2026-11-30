@@ -277,6 +277,18 @@ local COLUMNS = {
             .. "the difference between the "
             .. "average actual loss (AL) and the average expected loss (EL), in percent of the EL. + (red) = more lost than "
             .. "expected; - (green) = less.", "Grey with * = fewer than 20 pieces: too few to judge." } },
+        { "Average expected return (ER %)", 50, help = { "Average expected return (ER %)", "EP / PP: the expected "
+            .. "profit when you bought as a share of the purchase price, for each piece, averaged over the pieces of the "
+            .. "row.", "A piece bought for nothing has no return and is left out. A day rolled up after the days kept in "
+            .. "full counts as its average piece." } },
+        { "Actual return (AR %)", 50, help = { "Actual return (AR %)", "AP / APP: the average actual profit as a "
+            .. "share of the average purchase price, so the actual profit of all the row's pieces over all they cost.",
+            "Materials not sold yet count at their value when you disenchanted, as in the ADV." } },
+        { "Average return deviation (ER/AR %)", 50, help = { "Average return deviation (ER/AR %)", "AR - ER: the "
+            .. "actual return of each piece minus its expected return, in percentage points, averaged over the pieces "
+            .. "of the row. + = the gear returned more than the Scan tab said when you bought it.",
+            "Materials not sold yet count at their value when you disenchanted. Grey with * = fewer than 20 pieces, or "
+            .. "more than half of the row's materials not sold yet." } },
         { "Average expected profit (EP)", 120, sub = "low - avg - high",
             help = { "Average expected profit (EP)", "The average expected "
             .. "disenchant value minus the price, part by part: pessimistic, average, optimistic, as the Scan tab "
@@ -816,6 +828,18 @@ local function accuracyKeep()
     end
 end
 
+--- A difference of returns (a share, 0.05 = 5 percentage points) as "+5%": green over 0, red under, plain "0%";
+--- grey with "*" where `few`; grey "-" without one.
+local function points(share, few)
+    if not share then return GREY .. "-|r" end
+    local p = math.floor(share * 100 + 0.5)
+    local text = (p > 0 and "+" or "") .. p .. "%"
+    if few then return GREY .. text .. "*|r" end
+    if p == 0 then return "|cffffffff0%|r" end
+    return (p > 0 and GREEN or RED) .. text .. "|r"
+end
+Reports.Points = points   -- (the specs read it)
+
 -- The cells of one row: every value the average of one piece (SDD 147b), and its sort values.
 local function accuracyRow(b, name)
     local n = b.n
@@ -826,10 +850,12 @@ local function accuracyRow(b, name)
     local el, al = avg(b.el), avg(b.loss)
     return { cells = { name, count(n), money(math.floor(paid + 0.5)), valueRange(lo, ev, hi),
         money(math.floor(dv + 0.5)), diffPct(dv, ev, true, few or unsold), money(math.floor(el + 0.5)),
-        money(math.floor(al + 0.5)), diffPct(al, el, false, few), ns.RangeText(math.floor(lo - paid + 0.5),
+        money(math.floor(al + 0.5)), diffPct(al, el, false, few), pct(b.rn > 0 and b.er or 0, b.rn),
+        pct(dv - paid, paid), points(b.rn > 0 and b.rd / b.rn or nil, few or unsold), ns.RangeText(math.floor(lo - paid + 0.5),
             math.floor(ev - paid + 0.5), math.floor(hi - paid + 0.5)), signed(dv - paid),
         diffPct(dv - paid, ev - paid, true, few or unsold) },
-        sort = { [4] = ev, [10] = ev - paid },
+        sort = { [4] = ev, [10] = b.rn > 0 and b.er / b.rn or nil, [11] = paid > 0 and (dv - paid) / paid or nil,
+            [12] = b.rn > 0 and b.rd / b.rn or nil, [13] = ev - paid },
         tip = n > 0 and { "Pieces that lost", string.format("%d of %d pieces lost: their actual disenchant value (ADV) was "
             .. "under their price. Average actual loss (AL) is what they lost, spread over all %d.", b.losers, n, n) } or nil }
 end
@@ -842,7 +868,8 @@ function Reports.AccuracyRows()
         return { note("Nothing to compare in this period: it needs gear you bought and then disenchanted"
             .. (Reports.filter.accSalvager == false and ", without the Arcane Salvager." or ".")) }
     end
-    local FIELDS = { "n", "paid", "promised", "lo", "hi", "sold", "units", "soldUnits", "el", "loss", "losers" }
+    local FIELDS = { "n", "paid", "promised", "lo", "hi", "sold", "units", "soldUnits", "el", "loss", "losers", "rn",
+        "er", "rd" }
     local function sum(of)
         local t = {}
         for _, k in ipairs(FIELDS) do t[k] = 0 end

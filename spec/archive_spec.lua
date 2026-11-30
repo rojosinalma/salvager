@@ -68,10 +68,12 @@ local function totals(ns, state, from)
     local salv = Ledger.Profits(state, nil, function(r) return r.salvager end)
     put("salvager", salv.total)
     local acc = Ledger.Accuracy(state)
-    -- (The actual loss is per piece; a rolled-up day has only its sums: it is kept apart, Accuracy's loss below.)
+    -- (The actual loss and the returns are per piece; a rolled-up day has only its sums: they are kept apart,
+    -- Accuracy's loss below; its returns count as the day's average piece.)
+    local PER_PIECE = { loss = true, losers = true, er = true, rd = true }
     local function noLoss(t)
         local c = {}
-        for k, v in pairs(t) do if k ~= "loss" and k ~= "losers" then c[k] = v end end
+        for k, v in pairs(t) do if not PER_PIECE[k] then c[k] = v end end
         return c
     end
     put("acc", noLoss(acc.total))

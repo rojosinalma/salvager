@@ -1,5 +1,12 @@
 # Changelog
 
+## Salvager 0.4.33
+
+A /reload is enough for this update.
+
+- Reports, Accuracy: three new columns before the profit columns: Average expected return (ER %), Actual return (AR %)
+  and Average return deviation (ER/AR %).
+
 ## Salvager 0.4.32
 
 A /reload is enough for this update.

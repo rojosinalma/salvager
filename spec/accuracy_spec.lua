@@ -55,6 +55,9 @@ describe("Ledger.Accuracy's averages, range and loss (pure)", function()
         assert.are.equal(100, b.el)                                       -- 50 a piece
         assert.are.same({ { 100, 1000, 1500 }, { 200, 1000, 1500 } }, seen)
         assert.are.same({ b.n, b.loss, b.el }, { acc.total.n, acc.total.loss, acc.total.el })
+        -- The returns per piece: (1500 - 1000) / 1000 twice; (1800 - 1500) / 1000 + (700 - 1500) / 1000.
+        assert.are.same({ 2, 1, -0.5 }, { b.rn, b.er, b.rd })
+        assert.are.same({ b.rn, b.er, b.rd }, { acc.total.rn, acc.total.er, acc.total.rd })
     end)
 
     it("counts the records an older version marked under a pricing fault like every other one", function()
@@ -78,15 +81,19 @@ describe("The Reports' Accuracy tab", function()
         local cols = ns.Reports.COLUMNS.accuracy
         assert.are.same({ "Band", "Disenchanted", "Average purchase price (APP)", "Average expected disenchant value (EDV)",
             "Average actual disenchant value (ADV)", "Average disenchant value deviation (EDV/ADV %)", "Average expected loss (EL)",
-            "Average actual loss (AL)", "Average loss deviation (EL/AL %)", "Average expected profit (EP)",
+            "Average actual loss (AL)", "Average loss deviation (EL/AL %)", "Average expected return (ER %)",
+            "Actual return (AR %)", "Average return deviation (ER/AR %)", "Average expected profit (EP)",
             "Average actual profit (AP)", "Average profit deviation (EP/AP %)" }, titles(cols))
         for i = 2, #cols do
             assert.is_table(cols[i].help, cols[i][1])
             assert.are.equal("CENTER", ns.Widgets.ColumnJustify(i, cols), cols[i][1])   -- the one rule (SDD 153)
         end
         -- The ranges: the title, its parts on a second line (SDD 153).
-        assert.are.same({ "low - avg - high", "low - avg - high" }, { cols[4].sub, cols[10].sub })
+        assert.are.same({ "low - avg - high", "low - avg - high" }, { cols[4].sub, cols[13].sub })
         assert.is_truthy(cols[8].help[2]:find("under its price", 1, true))   -- the loss, defined
+        -- The returns, each help with its formula (UI.md Words 2).
+        assert.are.same({ "EP / PP:", "AP / APP:", "AR - ER:" }, { cols[10].help[2]:match("^%S+ / %S+:"),
+            cols[11].help[2]:match("^%S+ / %S+:"), cols[12].help[2]:match("^%S+ %- %S+:") })
     end)
 
     it("shows the average of one piece, not the sum of the band's pieces (the 88g 57s of 2026-11-29)", function()
@@ -115,8 +122,12 @@ describe("The Reports' Accuracy tab", function()
             -- (1480 - 1500) / 1500; grey with "*": no Soul Dust sold yet, so the DV is the value at the disenchant.
             assert.are.equal("|cff808080-1%*|r", c[6])
             assert.are.equal(ns.MoneyColumn(5 * 400 / 25), c[8])          -- Avg AL: 5 lost 400, over all 25
-            assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(dv - 1000) .. "|r", c[11])   -- Avg AP
-            assert.are.equal("|cff808080-4%*|r", c[12])                   -- (480 - 500) / 500, grey likewise
+            assert.are.equal("|cff40ff40+50%|r", c[10])                   -- Avg ER: (1500 - 1000) / 1000
+            assert.are.equal("|cff40ff40+48%|r", c[11])                   -- AR: (1480 - 1000) / 1000
+            -- Avg RD: (5 x (600 - 1500) + 20 x (1700 - 1500)) / 1000 / 25 = -2 points, grey: nothing sold yet.
+            assert.are.equal("|cff808080-2%*|r", c[12])
+            assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(dv - 1000) .. "|r", c[14])   -- Avg AP
+            assert.are.equal("|cff808080-4%*|r", c[15])                   -- (480 - 500) / 500, grey likewise
             assert.is_truthy(r.tip[2]:find("5 of 25 pieces lost", 1, true))
         end
         assert.is_true(rows[2].group and rows[2].open)
@@ -125,6 +136,36 @@ describe("The Reports' Accuracy tab", function()
         local closed = ns.Reports.AccuracyRows()
         assert.are.equal(2, #closed)
         assert.are.equal(ns.MoneyColumn(1000), closed[2].cells[3])
+    end)
+
+    it("averages the expected return and its deviation per piece; the actual return is AP / APP", function()
+        local t = time()
+        ns.db.ledger.disenchants = {
+            rec(t - 60, 1000, 1500, 1700),     -- ER +50%, AR +70%: RD +20 points
+            rec(t - 120, 3000, 3300, 3180),    -- ER +10%, AR +6%: RD -4 points
+            rec(t - 180, 0, 500, 400),         -- bought for nothing: no return of its own, left out of both averages
+        }
+        local rows = ns.Reports.AccuracyRows()
+        for _, r in ipairs({ rows[1], rows[4] }) do   -- the totals and the band: computed the same way
+            local c = r.cells
+            assert.are.equal("+30%", plain(c[10]))   -- (50 + 10) / 2 over the two with a price, not EP / APP
+            assert.are.equal("+32%", plain(c[11]))   -- (1700 + 3180 + 400 - 4000) / 4000
+            assert.are.equal("|cff808080+8%*|r", c[12])   -- (20 - 4) / 2; grey with "*": 3 pieces
+        end
+        -- Sorted by their values, not their texts.
+        for i, want in pairs({ [10] = 0.3, [11] = 0.32, [12] = 0.08 }) do
+            assert.is_true(math.abs(rows[4].sort[i] - want) < 1e-9, i .. ": " .. tostring(rows[4].sort[i]))
+        end
+        -- Nothing with a price: no expected return, no deviation.
+        ns.db.ledger.disenchants = { rec(t - 180, 0, 500, 400) }
+        local c = ns.Reports.AccuracyRows()[1].cells
+        assert.are.same({ "-", "-", "-" }, { plain(c[10]), plain(c[11]), plain(c[12]) })
+    end)
+
+    it("draws the deviation in points, green over 0, red under", function()
+        local p = ns.Reports.Points
+        assert.are.same({ "|cff40ff40+5%|r", "|cffff4040-5%|r", "|cffffffff0%|r", "|cff808080+5%*|r", "|cff808080-|r" },
+            { p(0.05), p(-0.05), p(0.001), p(0.05, true), p(nil) })
     end)
 
     it("leaves out the disenchants with the Arcane Salvager when its check box is off", function()
