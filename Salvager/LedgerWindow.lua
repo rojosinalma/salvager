@@ -125,7 +125,7 @@ local COLUMNS = {
 Window.COLUMNS = COLUMNS   -- (the specs read the titles)
 
 local f, list, summary, tabs = nil, nil, nil, {}
-local checkButton, cancelButton, autoButton
+local checkButton, cancelButton, autoButton, cancelSelButton
 local salesParts = {}   -- title, table, title, table of the Sales view
 local purchaseControls = {} -- the Purchases view's search box and filters
 local salesTabs = {}    -- the Sales view's subtabs: open and sold, history
@@ -712,14 +712,43 @@ local function countdown(seconds)
 end
 Window.Countdown, Window.COUNTDOWN_MAX = countdown, COUNTDOWN_MAX   -- (the Tracker window counts the same way)
 
---- Your auctions as last read: what is listed, what is sold and waiting for its money.
-function Window.ListingRows()
+-- The hover line of an open auction: how a click selects (SDD 155).
+local SELECT_HINT = "Click: select it alone and see where it stands. Ctrl-click: add or remove it. Shift-click: "
+    .. "every auction from the last one clicked to it. Cancel selected cancels them."
+Window.SELECT_HINT = SELECT_HINT
+
+--- Your auctions as last read: what is listed, what is sold and waiting for its money. `lst`: the table that shows
+--- them (a Shift-click's range follows its order; without it, the order of the rows built here).
+--- A click selects (SDD 155): a plain one this auction alone (and shows where it stands), Ctrl-click adds or
+--- removes it, Shift-click every auction from the last one clicked to it. Selected rows have the picked band.
+function Window.ListingRows(lst)
     local rows = {}
     local l = ns.db.listings
     local mine = l.rows or {}
     if #mine == 0 then
         rows[1] = note(l.t and "Nothing listed." or "Not read yet: open the auction house.")
         return rows
+    end
+    local function order()
+        local ids = {}
+        local n, get = rows and #rows or 0, function(i) return rows[i] end
+        if lst and rawget(lst, "getRow") then n, get = lst.count or 0, lst.getRow end
+        for i = 1, n do
+            local d = get(i)
+            if d and d.auctionID then ids[#ids + 1] = d.auctionID end
+        end
+        return ids
+    end
+    local function click(r)
+        if IsShiftKeyDown and IsShiftKeyDown() then
+            ns.Listings.Select(r.auctionID, "range", order())
+        elseif IsControlKeyDown and IsControlKeyDown() then
+            ns.Listings.Select(r.auctionID, "toggle")
+        else
+            ns.Listings.Select(r.auctionID, "only")
+            -- (It shows where it stands among the other sellers' listings, as before.)
+            if r.commodity then ns.Stand.Show(r) end
+        end
     end
     -- Only the auctions still for sale. (The game keeps a sold auction in its list until the money is
     -- mailed; those show in the table of sold auctions, as sales.)
@@ -743,9 +772,10 @@ function Window.ListingRows()
         end
         local built = time()
         rows[#rows + 1] = {
-            itemID = r.itemID, link = r.link,
-            -- A click shows where it stands among the other sellers' listings.
-            onClick = r.commodity and function() ns.Stand.Show(r) end or nil,
+            itemID = r.itemID, link = r.link, auctionID = r.auctionID,
+            picked = ns.Listings.IsSelected(r.auctionID) or nil,
+            onClick = function() click(r) end,
+            hover = SELECT_HINT,
             -- The countdown runs: only its cell is drawn again each second (list:RefreshLive).
             live = left and { [3] = function()
                 local now = left - (time() - built)
@@ -1202,12 +1232,14 @@ local popTab, ownView
 local inst = W.Instances(function(t)
     t.f, t.list, t.summary, t.tabs, t.checkButton, t.cancelButton, t.autoButton = f, list, summary, tabs, checkButton,
         cancelButton, autoButton
+    t.cancelSelButton = cancelSelButton
     t.salesParts, t.purchaseControls, t.salesTabs, t.purchaseTabs = salesParts, purchaseControls, salesTabs, purchaseTabs
     t.bagLabel, t.bagArea, t.bars, t.contentTop = bagLabel, bagArea, bars, contentTop
     if not t.tab then ownView = Window.view end
 end, function(t)
     f, list, summary, tabs, checkButton, cancelButton, autoButton = t.f, t.list, t.summary, t.tabs, t.checkButton,
         t.cancelButton, t.autoButton
+    cancelSelButton = t.cancelSelButton
     salesParts, purchaseControls, salesTabs, purchaseTabs = t.salesParts, t.purchaseControls, t.salesTabs, t.purchaseTabs
     bagLabel, bagArea, bars, contentTop = t.bagLabel, t.bagArea, t.bars, t.contentTop or 86
     popTab = t.tab
@@ -1323,11 +1355,12 @@ function draw()
     end
     if split then
         local l = ns.db.listings
+        local picked = ns.Listings.CountSelected()
         salesParts[1]:SetText(GOLD .. "Open auctions|r" .. (l.t and (GREY .. "  as of " .. ns.Clock(l.t) .. "|r") or "")
-            .. GREY .. "  click one to see where it stands|r")
+            .. (picked > 0 and ("  " .. picked .. " selected") or (GREY .. "  click to select, Ctrl-click for more|r")))
         salesParts[3]:SetText(GOLD .. "Sold|r" .. GREY .. "  the money on its way, in your mail, or collected in the "
             .. "last 12 hours|r")
-        local listed, paid = Window.ListingRows(), Window.SoldRows(false)
+        local listed, paid = Window.ListingRows(salesParts[2]), Window.SoldRows(false)
         salesParts[4]:SetGroupAll(bars.soldAll, { ns.GroupState("ledger.sold") }, Window.Refresh)
         salesParts[2]:SetColumns(COLUMNS.listed, "listed")
         salesParts[4]:SetColumns(COLUMNS.paid, "paid")
@@ -1386,6 +1419,7 @@ function draw()
     -- line of their own above them, so no view's controls cut them.
     checkButton:SetShown(sales)
     cancelButton:SetShown(sales)
+    cancelSelButton:SetShown(sales)
     autoButton:SetShown(sales)
     if sales then
         local c, n = ns.Listings.checking, ns.Listings.CountUndercut()
@@ -1398,10 +1432,22 @@ function draw()
         checkButton:SetEnabled(open and not c and unsold > 0)
         checkButton.reason = (not open and W.AH_CLOSED) or (c and "A check is running.")
             or (unsold == 0 and "Nothing of yours is for sale.") or nil
-                cancelButton:SetText(ns.Listings.Cancelling() and "Cancelling..." or "Cancel undercut")
+        -- The cancel on its way shows on the button it came from (SDD 155); the other one is off meanwhile.
+        local cancelling, mineSel = ns.Listings.Cancelling(), ns.Listings.CancellingSelected()
+        cancelButton:SetText((cancelling and not mineSel) and "Cancelling..." or "Cancel undercut")
         cancelButton.count = n
         -- CancelAuction needs the click itself: it cannot wait for a purchase, so the button is off meanwhile.
         local buying = ns.Scanner.Buying()
+        local picked = ns.Listings.CountSelected()
+        cancelSelButton:SetText(mineSel and "Cancelling..." or "Cancel selected")
+        cancelSelButton.count = picked
+        cancelSelButton.reason = (not open and W.AH_CLOSED)
+            or (buying and "A purchase is on its way: Cancel comes back as soon as it is done.")
+            or (cancelling and "A cancel is on its way.")
+            or (picked == 0 and "Nothing selected: click one of your open auctions (Ctrl-click for more, Shift-click "
+                .. "for a range).")
+            or nil
+        cancelSelButton:SetEnabled(open and picked > 0 and not cancelling and not buying)
         cancelButton.reason = (not open and W.AH_CLOSED)
             or (buying and "A purchase is on its way: Cancel comes back as soon as it is done.")
             or (ns.Listings.Cancelling() and "A cancel is on its way.")
@@ -1487,6 +1533,28 @@ local function build(host)
         if why then GameTooltip:AddLine(why, 1, 0.3, 0.3, true) end
         GameTooltip:Show()
     end)
+    -- Left of it: the cancel of the auctions the player selected (SDD 155), one per click as well.
+    local selW = buttonW("Cancel selected", "Cancelling...")
+    cancelSelButton = W.Button(bars.footer, "Cancel selected", selW, function() ns.Listings.CancelSelected() end,
+        "Cancels the auctions you selected in Open auctions, one per click (the game wants a click for each), "
+        .. "undercut or not. The materials come back by mail, and the auction house keeps their deposits.")
+    bars.footer:AddRight(cancelSelButton, selW)
+    cancelSelButton:SetMotionScriptsWhileDisabled(true)
+    cancelSelButton:HookScript("OnEnter", function(self)
+        local rows = ns.Listings.Selected()
+        if #rows > 0 then
+            local deposit, fee, unknown = ns.Listings.CancelCosts(rows)
+            W.AddHelp(GameTooltip, nil, { #rows .. " selected: each click cancels the next one.",
+                "Deposits lost: " .. ns.Money(deposit) .. (unknown > 0 and string.format(" (%d posted without Salvager: "
+                    .. "their deposits are not known)", unknown) or "")
+                    .. (fee > 0 and (", cancel fees " .. ns.Money(fee)) or "") .. ".",
+                "Booked in the Ledger as cancelled (the deposit lost), as Cancel undercut's cancels. Not counted as "
+                    .. "lost to competitors: you chose these cancels." })
+        end
+        local why = self.reason
+        if why then GameTooltip:AddLine(why, 1, 0.3, 0.3, true) end
+        GameTooltip:Show()
+    end)
     local checkW = buttonW("Check undercuts", "Checking 999/999")
     checkButton = W.Button(bars.footer, "Check undercuts", checkW, function() ns.Listings.Check() end,
         "Searches each material you still have for sale and compares your price with the lowest listing that is not "
@@ -1525,7 +1593,10 @@ local function build(host)
     end)
     autoButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
     bars.footer:AddRight(autoButton, 24, 6)
-    if not host then Window.autoButton, Window.checkButton, Window.cancelButton = autoButton, checkButton, cancelButton end
+    if not host then
+        Window.autoButton, Window.checkButton, Window.cancelButton = autoButton, checkButton, cancelButton
+        Window.cancelSelButton = cancelSelButton
+    end
     -- The bag space (the Purchases view), where the Sales actions are in that view.
     bagLabel = W.Label(bars.footer, "", "GameFontHighlightSmall")
     bagLabel:SetPoint("RIGHT", bars.footer, "RIGHT", -2, 0)

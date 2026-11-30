@@ -1,5 +1,18 @@
 # Changelog
 
+## Salvager 0.4.25
+
+A /reload is enough for this update.
+
+- Ledger, Sales, Open and sold: select your open auctions and cancel them with the new "Cancel selected", undercut or
+  not. Click an auction to select it alone (it still shows where it stands), Ctrl-click to add or remove one,
+  Shift-click to add every auction from the last one you clicked. The title of Open auctions says how many are
+  selected.
+- Cancel selected cancels one auction per click (the game wants a click for each) and says "Cancelling..." while one
+  is on its way. Its tooltip shows the deposits you lose.
+- These cancels are booked as cancelled in the Ledger, as the ones of Cancel undercut, but never as profit lost to
+  competitors: you chose them.
+
 ## Salvager 0.4.24
 
 Restart the game for this update: it adds a file (a /reload does not load it).

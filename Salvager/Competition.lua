@@ -175,14 +175,18 @@ function Competition.NotePost(state, p)
     end
 end
 
---- A cancel of one of your auctions (`c` = { t, id, auctionID, qty, each, fee, deposit }). When the last search of
+--- A cancel of one of your auctions (`c` = { t, id, auctionID, qty, each, fee, deposit, chosen }). When the last search of
 --- its material had others under its price (an undercut), the fee and the deposit lost are lost to them, and its
 --- units wait for the repost that replaces them (with the first price of the chain: "base").
---- @return boolean  it was undercut
+--- `chosen`: the player picked it (Cancel selected): never counted, its post no longer followed.
+--- @return boolean  it was undercut (and counted)
 function Competition.NoteCancel(state, c)
     Competition.Init(state)
     local post = state.posts[c.auctionID]
     state.posts[c.auctionID] = nil
+    -- A cancel the player chose (Cancel selected, SDD 155): his choice, not a competitor's doing; its units leave
+    -- the chain.
+    if c.chosen then return false end
     local who = under(state, c.id, c.each, c.t)
     if not who then return false end
     lose(state, c.t, c.id, "cancel", (c.fee or 0) + (c.deposit or 0), who)

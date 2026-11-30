@@ -232,6 +232,12 @@ reply must say so.
 25. A chart keeps 12 px of its plot free right of its last moment (SDD 153, the user 2026-11-29): the last point is
     never at the frame's edge, and the mouse finds it without leaving the plot.
 
+26. Rows the player selects for an action (the Ledger's Open auctions, SDD 155): a click selects the row alone (a click
+    on the only one selected clears it), Ctrl-click adds or removes it, Shift-click adds every row from the last one
+    clicked to it, in the order shown. Selected rows have the picked band (Tables 21), never a column of check boxes;
+    the table's title says how many are selected; the action that uses them is off with "Nothing selected" while
+    none is, and its tooltip says what it costs. Rows that cannot take the action are not selectable.
+
 ## Statements
 
 1. The heading says what it is, for which character and for which time. One exception (the user, 2026-11-29, SDD
