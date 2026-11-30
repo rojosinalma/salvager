@@ -129,6 +129,7 @@ local function rangeText(d)
     return ns.RangeText(d.low and d.low - d.buyout, d.profit, d.high and d.high - d.buyout, sp and sp.unproven)
 end
 UI.RangeText = rangeText
+UI.VIEWS = VIEWS   -- (the specs read the views: their columns and title lines)
 
 --- Is the deal's average return unusually high (Options, "Highlight returns from (%)"; 0 = off)? SDD 116.
 function UI.HighReturn(d)
@@ -594,7 +595,43 @@ local function fitRows()
 end
 
 function UI.UpdateScrollBar(total)
-    if UI.bar then UI.bar:Update(UI.offset, total - ROWS) end
+    if UI.bar then UI.bar:Update(UI.offset, UI.maxOffset or (total - ROWS)) end
+end
+
+--- The rows of a view as tall as their lines (a range, low, avg and high on three lines, ns.StackText; the user,
+--- 2026-11-30): each row ROW_H for one line and one line height more for each line under it. From `UI.offset`, as many
+--- as fit in the list's `room` (px under the titles). Sets UI.maxOffset: the first row of the last screen that fits.
+--- @return number rows, table heights (per row on screen), table tops (px under the titles)
+function UI.RowHeights(view, data, room)
+    local lineH = W.LineHeight(W.CELL_FONT)
+    local function rowH(item)
+        local n = 0
+        if item and type(item.cells) == "table" then
+            for i, c in ipairs(item.cells) do
+                if type(c) == "string" and view.cols[i] and colShown(view, i) then
+                    local _, k = c:gsub("\n", "")
+                    n = math.max(n, k)
+                end
+            end
+        end
+        return ROW_H + math.ceil(n * lineH)
+    end
+    local k, used = #data, 0
+    while k >= 1 and #data - k < MAX_ROWS do
+        local h = rowH(data[k])
+        if k < #data and used + h > room then break end
+        used, k = used + h, k - 1
+    end
+    UI.maxOffset = math.max(0, k)
+    UI.offset = math.max(0, math.min(UI.offset, UI.maxOffset))
+    local heights, tops, y, n = {}, {}, 0, 0
+    while n < MAX_ROWS and UI.offset + n < #data do
+        local h = rowH(data[UI.offset + n + 1])
+        if n > 0 and y + h > room then break end
+        n = n + 1
+        heights[n], tops[n], y = h, y, y + h
+    end
+    return math.max(1, n), heights, tops
 end
 
 --- Does a scan run (Play's auto scan, paused or not, or a scan once)? The toggle then shows Stop.
@@ -986,7 +1023,9 @@ function draw()
             if limits then ns.LimitsWindow.Fill(P.limits) end   -- (its columns and boxes at the new width)
         end
     end
-    UI.offset = math.max(0, math.min(UI.offset, #data - ROWS))
+    -- (Rows as tall as their lines: as many as fit, UI.RowHeights.)
+    local heights, tops
+    ROWS, heights, tops = UI.RowHeights(view, data, ROWS * ROW_H)
     scrollOf()[UI.view] = UI.offset
     UI.UpdateScrollBar(#data)
     if columnsView ~= UI.view then columnsButton.Close() columnsView = UI.view end
@@ -1017,10 +1056,25 @@ function draw()
         for i, fs in ipairs(row.cells) do
             local col = view.cols[i]
             if col and item and colShown(view, i) then
-                fs:SetWidth(w[i]) fs:SetJustifyH(W.ColumnJustify(i)) fs:SetText(W.CellText(item.cells[i])) fs:Show()
+                local text = W.CellText(item.cells[i])
+                fs:SetWidth(w[i]) fs:SetJustifyH(W.ColumnJustify(i)) fs:SetText(text) fs:Show()
             else
                 fs:Hide()
             end
+        end
+        -- (A row as tall as its lines, the rows under it lower; every cell as tall as the row, its text centred in it.)
+        local h = heights[r] or ROW_H
+        local y = ROW_H + (view.groupHeader and ROW_H or 0) + UI.HeadExtra(view) + (tops[r] or (r - 1) * ROW_H)
+        row:ClearAllPoints()
+        -- (TOPLEFT and TOPRIGHT: a middle anchor (RIGHT) would make its height the distance to the list's middle.)
+        row:SetPoint("TOPLEFT", UI.list, "TOPLEFT", 0, -y)
+        row:SetPoint("TOPRIGHT", UI.list, "TOPRIGHT", 0, -y)
+        row:SetHeight(h)
+        for _, fs in ipairs(row.cells) do
+            if fs:GetHeight() ~= h then fs:SetHeight(h) end
+            local multi = h > ROW_H
+            if rawget(fs, "multi") ~= multi then fs:SetWordWrap(multi) fs.multi = multi end
+            fs:SetJustifyV("MIDDLE")
         end
         local deals = UI.view == "deals" and item ~= nil
         row.tint:SetShown(deals and item.high and true or false)

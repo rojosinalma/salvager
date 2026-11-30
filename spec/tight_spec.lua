@@ -226,6 +226,7 @@ local function look(ns, win, name, view, size, found, numbers)
     if size == "smallest" then smallest(win) else default(win) end
     local where = name .. "/" .. view .. " " .. size
     local m = check.measure(win, ns)
+    check.rowCentres(win, where, found, {}, ns)   -- (every cell centred in its row, a range one value per line)
     if m.slack > check.SLACK then
         local rows = {}
         for _, r in ipairs(m.rows) do rows[#rows + 1] = string.format("%s %s %.0f", r.kind, r.name or "", r.slack) end
@@ -298,6 +299,39 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         ratchet.write("layout-typical", numbers)
         assert.is_true(next(numbers) ~= nil)
         assert.are.equal("", table.concat(found, "\n"))
+    end)
+
+    it("centres every cell in its row, one line or three, and shows a range one value per line (the user, 2026-11-30)",
+        function()
+        local found, seen = {}, {}
+        local open = openers(ns)
+        -- (One purchase judged with a range, as since 0.3.152, in the mail: the Ledger's Pending shows its EP as low,
+        -- avg and high. Taken out after.)
+        local L = ns.db.ledger
+        local id = next(L.purchases)
+        local nBought, nList = #L.bought, #(L.purchases[id] or {})
+        ns.Ledger.AuctionPurchase(L, id, 123456, 234567, env.clock - 5, nil, { lo = 98765, hi = 456789 })
+        for _, global in ipairs({ "SalvagerFrame", "SalvagerLedgerFrame", "SalvagerReportsFrame", "SalvagerMaterialsFrame" }) do
+            ns.UI.Show()
+            open[global]()
+            local win = _G[global]
+            eachView(win, function(view) check.rowCentres(win, global .. "/" .. view, found, seen, ns) end)
+            popouts.Close(ns, global)
+        end
+        while #L.bought > nBought do table.remove(L.bought) end
+        while #(L.purchases[id] or {}) > nList do table.remove(L.purchases[id]) end
+        assert.are.equal("", table.concat(found, "\n"))
+        local function rows(pattern)
+            local n = 0
+            for name, count in pairs(seen) do if name:find(pattern) then n = n + count end end
+            return n
+        end
+        -- The tables with ranges, each with ranges on three lines: Accuracy (EDV and EP), Ledger Purchases (EP), the
+        -- main window's Scan list (EP); and one table without: the Materials window's.
+        assert.is_true(rows("^SalvagerReportsFrame/Accuracy.*: Band ranges$") > 0, "Accuracy")
+        assert.is_true(rows("^SalvagerLedgerFrame/Purchases.*: Gear ranges$") > 0, "Purchases")
+        assert.is_true(rows("^main deals ranges$") > 0, "Scan")
+        assert.is_true(rows("^SalvagerMaterialsFrame.*: Material$") > 0, "Materials")
     end)
 
     it("shrinks a window when its table empties (a search that finds nothing), and stays tight", function()

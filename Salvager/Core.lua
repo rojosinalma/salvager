@@ -1054,13 +1054,17 @@ function ns.SignedProfit(c)
     return (c >= 0 and SIGN_GREEN or SIGN_RED) .. Util.SignedMoney(c, true) .. "|r"
 end
 
---- The Scan List's range cell: "pessimistic - average - optimistic" profit, each part green or red by its sign;
---- a grey "?" after the optimistic one when it is not proven on Forever. Without a range: the average alone.
+--- A range cell's lines (the user, 2026-11-30: "one value per line"): low, avg and high, one under the other, always
+--- three lines (also where they are equal). The table makes the row as tall (Widgets.List, `col.stack`).
+function ns.StackText(low, avg, high) return low .. "\n" .. avg .. "\n" .. high end
+
+--- The profit range cell (Scan list, Ledger Purchases, Accuracy): pessimistic, average and optimistic profit on three
+--- lines (ns.StackText), each green or red by its sign; a grey "?" after the optimistic one when it is not proven on
+--- Forever. Without a range: the average alone.
 function ns.RangeText(low, avg, high, unproven)
     if not (low and high) then return ns.SignedProfit(avg) end
-    local sep = SIGN_GREY .. " - |r"
-    return ns.SignedProfit(low) .. sep .. ns.SignedProfit(avg) .. sep .. ns.SignedProfit(high)
-        .. (unproven and (SIGN_GREY .. "?|r") or "")
+    return ns.StackText(ns.SignedProfit(low), ns.SignedProfit(avg),
+        ns.SignedProfit(high) .. (unproven and (SIGN_GREY .. "?|r") or ""))
 end
 
 --- A weight of results or sales (SDD 118) as text: whole when it is about whole ("539"), else one decimal ("412.3").

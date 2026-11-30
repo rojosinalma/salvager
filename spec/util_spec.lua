@@ -95,8 +95,8 @@ describe("Util coins", function()
         assert.are.same({ 123456, "number" }, { Util.SortValue(money) })
         assert.are.same({ -1563, "number" }, { Util.SortValue("|cffff4040-" .. Util.FormatMoney(1563, true) .. "|r") })
         assert.are.same({ 1563, "number" }, { Util.SortValue("|cff808080" .. Util.FormatMoney(1563, true) .. "*|r") })
-        local range = "+" .. Util.FormatMoney(100, true) .. " - +" .. Util.FormatMoney(250, true) .. " - +"
-            .. Util.FormatMoney(900, true)
+        local range = "+" .. Util.FormatMoney(100, true) .. "\n+" .. Util.FormatMoney(250, true) .. "\n+"
+            .. Util.FormatMoney(900, true)   -- (low, avg and high on three lines, ns.StackText)
         assert.are.equal(250, (Util.SortValue(range)))
         assert.are.same({ 75, "number" }, { Util.SortValue("75%") })
         assert.are.same({ -12.5, "number" }, { Util.SortValue("|cffff4040-12.5%|r") })

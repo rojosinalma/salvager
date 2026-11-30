@@ -644,7 +644,10 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
             if row:IsShown() and cell:IsShown() then
                 n = n + 1
                 assert.is_false(wow.isCut(cell), cell.text)
-                assert.is_truthy(cell.text:find(" - ", 1, true), cell.text)   -- a range: low - avg - high
+                -- A range: low, avg and high, one per line, no " - " (the user, 2026-11-30).
+                local _, lines = cell.text:gsub("\n", "")
+                assert.are.equal(2, lines, cell.text)
+                assert.is_falsy(cell.text:find(" - ", 1, true), cell.text)
             end
         end
         assert.is_true(n > 0)

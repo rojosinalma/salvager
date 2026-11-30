@@ -319,12 +319,13 @@ describe("The Log window", function()
             assert.is_true(msg:GetWordWrap())
             assert.is_true(msg:GetNumLines() > 1)
             assert.is_true(msg:GetStringHeight() <= msg:GetHeight() + 0.5, "its lines need more height than the row")
-            -- Time, Level and Category one line, at the top, level with the message's first line: theirs is centred
-            -- in the 15 px of a line, the message's starts as far down, at the top of its box (10 pt: 2.5 px).
-            assert.are.equal(15, time:GetHeight())
+            -- Every cell centred in its row (the user, 2026-11-30: "center lines in rows vertically, any row"): Time,
+            -- Level and Category one line in the middle of the tall row, the message's lines in the middle too.
+            assert.are.equal(row:GetHeight(), time:GetHeight())
             assert.are.equal(row:GetTop(), time:GetTop())
-            assert.are.equal("TOP", msg:GetJustifyV())
-            assert.are.equal(row:GetTop() - 2.5, msg:GetTop())
+            assert.are.equal("MIDDLE", time:GetJustifyV())
+            assert.are.equal("MIDDLE", msg:GetJustifyV())
+            assert.are.equal(row:GetTop(), msg:GetTop())
             assert.are.equal(row:GetBottom(), msg:GetBottom())
             assert.is_false(row.cells[2]:GetWordWrap())
             -- The Message is no wider than its room: the text wraps, no column is left out.

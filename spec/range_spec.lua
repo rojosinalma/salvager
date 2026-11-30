@@ -186,15 +186,15 @@ describe("The range in the Gear list, the inferred buy limit and the highlight (
         assert.is_true(d.spread.unproven)
     end)
 
-    it("shows one profit cell: pessimistic - average - optimistic, a ? on an unproven optimistic, sorted by the average",
+    it("shows one profit cell: pessimistic, average and optimistic, one per line, a ? on an unproven optimistic, sorted by the average",
         function()
         assert.are.equal("Expected profit", ns.UI.headers[5]:GetText():gsub(" |T.*$", ""))
         assert.are.equal("EP: low - avg - high", ns.UI.subs[5]:GetText())
         local d = deal(701)
         local r = rowOf(LEGS)
         local cell = r.item.cells[5]
-        local want = ns.SignedProfit(d.low - d.buyout) .. "|cff808080 - |r" .. ns.SignedProfit(d.profit)
-            .. "|cff808080 - |r" .. ns.SignedProfit(d.high - d.buyout) .. "|cff808080?|r"
+        local want = ns.SignedProfit(d.low - d.buyout) .. "\n" .. ns.SignedProfit(d.profit)
+            .. "\n" .. ns.SignedProfit(d.high - d.buyout) .. "|cff808080?|r"
         assert.are.equal(want, cell)
         -- The order: by the average profit.
         for i = 2, #ns.Scanner.deals do assert.is_true(ns.Scanner.deals[i - 1].profit >= ns.Scanner.deals[i].profit) end

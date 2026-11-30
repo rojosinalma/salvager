@@ -3,7 +3,8 @@
 ## Salvager (next)
 
 - Every amount of money shows in full, gold, silver and copper (`2g 07s 29c`, `5s 00c`), in every table, statement, range, chart, tooltip and chat line. Nothing is rounded to the silver any more.
-- Reports, Accuracy: where the window is too narrow for all columns, the two low - avg - high ranges go on two or three lines instead of columns being left out.
+- Every low - avg - high range (Scan list, Ledger Purchases, Disenchant panel, Reports Accuracy) shows its three values one under the other, one per line; the column is as narrow as its widest value.
+- Every cell is centred vertically in its row, in every table: a three-line row has its one-line cells in the middle.
 
 ## Salvager 0.4.37
 

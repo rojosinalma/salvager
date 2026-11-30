@@ -367,10 +367,9 @@ end
 ---                                                         the free width, so the last column ends at the right
 ---                                                         edge, UI.md Tables 2, SDD 127)
 ---   col.sort = false                                      the column does not sort (Widgets.SortRows)
----   col.parts = true                                      a column of parts ("low - avg - high", each " - " in its
----                                                         own colour code): where the columns do not fit, it gives
----                                                         way down to its widest part and its cells go on more
----                                                         lines, a part never split (Widgets.PackParts)
+---   col.stack = true                                      a column of values on lines (a range: low, avg, high,
+---                                                         ns.StackText): as wide as its widest value, each row as
+---                                                         tall as its lines, every cell centred in its row
 ---   col.room = function(list) -> px                       a column of running text (with `col.prose`) that wraps:
 ---                                                         at most this wide, its cells on as many lines as they
 ---                                                         need, each row as tall as its text (SDD 156: the Log's
@@ -431,6 +430,7 @@ function Widgets.List(parent, opts)
     local headers, helps, helpText, rows, subs = {}, {}, {}, {}, {}
     list.headers, list.helps, list.rows, list.subs = headers, helps, rows, subs
     list.headHeight = HEAD_H
+    list.rowHeight = ROW_H   -- (a row of one line; a row of more lines is taller: the layout specs read it)
     local SKIN = not opts.plain
     if SKIN then
         Widgets.Skin(list, 0, 0, 0, 0.5)
@@ -897,39 +897,6 @@ function Widgets.List(parent, opts)
             avail = fixed + need[1]
             spanW = avail - 4
         end
-        -- A column of parts ("low - avg - high", `col.parts`): where the columns do not fit, it gives way down to its
-        -- widest part, its cells on more lines, a part never split (the user, 2026-11-30: every value shown, in full).
-        local partW, partSlack = {}, 0
-        if need then
-            local least = math.min(need[1], MIN_FIRST)
-            local over = fixed + least - avail - Widgets.FIT_SLACK
-            local give, pool = {}, 0
-            for i = 2, #cols do
-                if shown[i] and cols[i].parts then
-                    local most = Widgets.WidestPart(self.count, function(r)
-                        local data = self.getRow(r)
-                        if data and not data.span and data.cells then return data.cells[i], data.bold and BOLD_FONT or CELL_FONT end
-                    end)
-                    local least_i = math.max(math.ceil(most) + Widgets.CELL_PAD,
-                        math.ceil(Widgets.TextWidth(titles[i], TITLE_FONT) or 0) + Widgets.CELL_PAD,
-                        math.ceil(Widgets.TextWidth(subTexts[i], Widgets.SUB_FONT) or 0) + Widgets.CELL_PAD)
-                    give[i] = math.max(0, need[i] - least_i)
-                    pool = pool + give[i]
-                end
-            end
-            partSlack = pool
-            if over > 0 and pool > 0 then
-                for i, g in pairs(give) do
-                    local cut = math.min(g, math.ceil(over * g / pool))
-                    if cut > 0 then
-                        need[i], fixed = need[i] - cut, fixed - cut
-                        partW[i] = need[i] - Widgets.CELL_PAD
-                        if textNeed and textNeed[i] then textNeed[i] = math.min(textNeed[i], partW[i]) end
-                    end
-                end
-            end
-        end
-        local anyParts = next(partW) ~= nil
         -- Where text is measured: the first column keeps room for its text (up to MIN_FIRST); a column that would
         -- leave it less is left out, from the right, and the first column takes its room too.
         -- (+ FIT_SLACK: a window sized to its table's need gets its width back a hair short in the client, 818.9999 for
@@ -998,7 +965,7 @@ function Widgets.List(parent, opts)
         self.spare = need and fits[1] and math.max(0, ws[1] - need[1]) or 0
         -- The narrowest width that leaves no column out: the first one with room for its text up to MIN_FIRST
         -- (a window that fits its tables reads it, Widgets.FitTables).
-        self.fitWidth = need and math.max(noteNeed, math.ceil(4 + math.min(need[1], MIN_FIRST) + allFixed - partSlack + BAR_W + 4
+        self.fitWidth = need and math.max(noteNeed, math.ceil(4 + math.min(need[1], MIN_FIRST) + allFixed + BAR_W + 4
             + ACTION_W)) or nil
         if actionX and rawget(list, "actionTitle") then
             list.actionTitle:ClearAllPoints()
@@ -1033,11 +1000,11 @@ function Widgets.List(parent, opts)
         -- Measured: the rows on screen and that last screen, no more (a 5000-line log stays fast). At the end before
         -- (the offset not moved since), it stays at the end: a resize keeps a log following its last line.
         local tops, heights, rowsOf
-        -- (A cell of parts on more lines: its text packed to its column, Widgets.PackParts.)
-        local function partsText(data, i)
-            return Widgets.PackParts(data.cells[i], partW[i], data.bold and BOLD_FONT or CELL_FONT)
-        end
-        if prose or anyParts then
+        -- Columns of values on lines (`col.stack`: a range, low, avg and high, ns.StackText): a row as tall as its
+        -- lines (the user, 2026-11-30: "one value per line").
+        local stack = {}
+        for i, col in ipairs(cols) do if shown[i] and fits[i] and col.stack then stack[#stack + 1] = i end end
+        if prose or #stack > 0 then
             pinned = false
             local room = Widgets.SettledHeight(self) - headH + Widgets.FIT_SLACK
             local wrapW = prose and math.max(10, ws[prose])
@@ -1053,12 +1020,11 @@ function Widgets.List(parent, opts)
                     local text = Widgets.CellText(data.cells[prose])
                     h = ROW_H + Widgets.WrapExtra(text, data.bold and BOLD_FONT or CELL_FONT, wrapW)
                 end
-                if data and not data.span then
-                    local line = Widgets.LineHeight(data.bold and BOLD_FONT or CELL_FONT)
-                    for i in pairs(partW) do
-                        if fits[i] then
-                            local _, n = partsText(data, i):gsub("\n", "")
-                            h = math.max(h, ROW_H + math.ceil(n * line))
+                if data and not data.span and data.cells then
+                    for _, i in ipairs(stack) do
+                        local _, n = Widgets.CellText(data.cells[i]):gsub("\n", "")
+                        if n > 0 then
+                            h = math.max(h, ROW_H + math.ceil(n * Widgets.LineHeight(data.bold and BOLD_FONT or CELL_FONT)))
                         end
                     end
                 end
@@ -1180,21 +1146,14 @@ function Widgets.List(parent, opts)
                         local extra = i == 1 and textIndent or 0
                         fs:ClearAllPoints()
                         if heights then
-                            -- (Wrapping rows: every cell at the row's top, one line high; the wrapping one as tall
-                            -- as the row, its first line level with the others.)
-                            local wraps = (i == prose or partW[i] ~= nil) and not data.span
-                            -- (The wrapping one starts its first line where a line centred in ROW_H starts, its
-                            -- text at the top of its box, whatever room the measure left under its last line.)
-                            local inset = wraps and math.max(0, (ROW_H - Widgets.LineHeight(data.bold and BOLD_FONT
-                                or CELL_FONT)) / 2) or 0
-                            fs:SetPoint("TOPLEFT", row, "TOPLEFT", xs[i] + extra, -inset)
-                            local fh = wraps and heights[r] - inset or ROW_H
+                            -- (Rows of their own heights: every cell as tall as its row, its text centred in it, one
+                            -- line or more: the user, 2026-11-30, "center lines in rows vertically", any row.)
+                            local wraps = (i == prose or (data.cells[i] or ""):find("\n", 1, true) ~= nil)
+                                and not data.span
+                            fs:SetPoint("TOPLEFT", row, "TOPLEFT", xs[i] + extra, 0)
+                            local fh = heights[r]
                             if rawget(fs, "wrapH") ~= fh then fs:SetHeight(fh) fs.wrapH = fh end
-                            if rawget(fs, "wraps") ~= wraps then
-                                fs:SetWordWrap(wraps)
-                                fs:SetJustifyV(wraps and "TOP" or "MIDDLE")
-                                fs.wraps = wraps
-                            end
+                            if rawget(fs, "wraps") ~= wraps then fs:SetWordWrap(wraps) fs.wraps = wraps end
                         else
                             fs:SetPoint("LEFT", row, "LEFT", xs[i] + extra, 0)
                         end
@@ -1204,7 +1163,9 @@ function Widgets.List(parent, opts)
                         fs:SetJustifyH(Widgets.ColumnJustify(i, cols))
                         fs.measureFont = data.bold and BOLD_FONT or CELL_FONT
                         fs:SetFontObject(fs.measureFont)
-                        fs:SetText(ownColour(partW[i] and heights and not data.span and partsText(data, i) or data.cells[i]))
+                        -- (After the font: setting a font object sets its own vertical justification. Centred.)
+                        fs:SetJustifyV("MIDDLE")
+                        fs:SetText(ownColour(data.cells[i]))
                         fs:Show()
                     else
                         fs:Hide()

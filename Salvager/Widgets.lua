@@ -1983,6 +1983,21 @@ end
 -- The least height of a table (its titles and two rows, SDD 113), and the share of a split's upper table.
 Widgets.TABLE_MIN, Widgets.SPLIT_LO, Widgets.SPLIT_HI = 66, 0.1, 0.9
 
+--- The height of a table row (`data`: its cells) in a table of `rowH` px rows: one more line height for each line under
+--- the first of its tallest cell (a range on three lines, ns.StackText), as Widgets.List draws it.
+function Widgets.RowHeightOf(data, rowH, font)
+    local n = 0
+    if type(data) == "table" and type(data.cells) == "table" and not data.span then
+        for _, c in ipairs(data.cells) do
+            if type(c) == "string" then
+                local _, k = c:gsub("\n", "")
+                n = math.max(n, k)
+            end
+        end
+    end
+    return rowH + math.ceil(n * Widgets.LineHeight(font or (data and data.bold and Widgets.BOLD_FONT) or Widgets.CELL_FONT))
+end
+
 --- The upper table's height when two tables share `room` px at `share` (0.1 to 0.9): each keeps `least` (TABLE_MIN).
 function Widgets.SplitHeight(room, share, least)
     least = least or Widgets.TABLE_MIN
@@ -2178,52 +2193,6 @@ function Widgets.TextWidth(text, font)
     if cached > 60000 then widthOf, cached = {}, 0 of = {} widthOf[font] = of end
     of[text], cached = w or false, cached + 1
     return w
-end
-
---- A cell of parts: "low - avg - high" (ns.RangeText, the Accuracy's ranges), each " - " in its own colour code.
---- Its parts, each with the separator after it trimmed to " -" (the last one without).
-local PART_SEP = "|c%x%x%x%x%x%x%x%x %- |r"
-local function partsOf(text)
-    local parts, from = {}, 1
-    while true do
-        local a, b = text:find(PART_SEP, from)
-        if not a then parts[#parts + 1] = { text:sub(from) } break end
-        parts[#parts + 1] = { text:sub(from, a - 1), text:sub(a, b) }
-        from = b + 1
-    end
-    return parts
-end
---- The widest part of a column of parts (with its " -"), in px: the narrowest it can be with no part split.
-function Widgets.WidestPart(count, cellOf)
-    local most = 0
-    for r = 1, math.min(count, Widgets.MEASURE_ROWS) do
-        local text, font = cellOf(r)
-        if type(text) == "string" and text ~= "" then
-            for _, p in ipairs(partsOf(text)) do
-                local tail = p[2] and p[2]:gsub(" |r$", "|r") or ""
-                most = math.max(most, Widgets.TextWidth(p[1] .. tail, font) or 0)
-            end
-        end
-    end
-    return most
-end
---- A cell of parts packed into lines of at most `width` px of `font`, a part never split: "low -\navg - high".
-function Widgets.PackParts(text, width, font)
-    if type(text) ~= "string" or not width or not text:find(PART_SEP) then return text end
-    local lines, line = {}, nil
-    for _, p in ipairs(partsOf(text)) do
-        if not line then
-            line = p[1]
-        elseif (Widgets.TextWidth(line .. p[1], font) or 0) <= width + 0.5 then
-            line = line .. p[1]
-        else
-            lines[#lines + 1] = line:gsub(PART_SEP .. "$", function(sep) return (sep:gsub(" |r$", "|r")) end)
-            line = p[1]
-        end
-        if p[2] then line = line .. p[2] end
-    end
-    lines[#lines + 1] = line
-    return table.concat(lines, "\n")
 end
 
 --- How much taller than one line `text` is when it wraps in `width` px of `font` (0: it fits on one line), in whole

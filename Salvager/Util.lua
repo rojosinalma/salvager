@@ -87,7 +87,7 @@ function Util.ParseMoney(text)
 end
 
 --- The value a table cell sorts by (UI.md Tables 10), from its text:
---- money with coin icons -> copper; "12%" -> 12; a number (signed, decimals) -> the number; a range "a - b - c" of
+--- money with coin icons -> copper; "12%" -> 12; a number (signed, decimals) -> the number; a range of three lines of
 --- money -> its middle part (the average); "MM-DD HH:MM" -> a number in time order; "3d 4h", "12m", "1h 05m" -> seconds;
 --- "" and "-" -> nil (unknown: last both ways); any other text -> its lowercase letters without color codes, links
 --- or icons. Returns the value and its kind ("number" or "text").
@@ -111,9 +111,9 @@ function Util.SortValue(text)
     if type(text) == "number" then return text, "number" end
     if type(text) ~= "string" then return nil end
     if text:find("Interface\\MoneyFrame", 1, true) then
-        -- A range "low - avg - high": its average (the middle).
+        -- A range, low, avg and high on three lines (ns.StackText): its average (the middle line).
         local parts = {}
-        for part in (text .. " - "):gmatch("(.-) %- ") do parts[#parts + 1] = part end
+        for part in (text .. "\n"):gmatch("([^\n]*)\n") do parts[#parts + 1] = part end
         if #parts == 3 then
             local mid = moneyOf(parts[2])
             if mid then return mid, "number" end

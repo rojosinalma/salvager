@@ -114,7 +114,7 @@ describe("The Reports' Accuracy tab", function()
             local c = r.cells
             assert.are.equal("25", plain(c[2]))
             assert.are.equal(ns.MoneyColumn(1000), c[3])                 -- APP: one piece's, not 25 x
-            local lo, avg, hi = plain(c[4]):match("^(.-) %- (.-) %- (.-)$")
+            local lo, avg, hi = plain(c[4]):match("^([^\n]*)\n([^\n]*)\n([^\n]*)$")   -- one value per line
             assert.are.same({ ns.Money(900), ns.Money(1500), ns.Money(2400) }, { lo, avg, hi })
             local dv = (5 * 600 + 20 * 1700) / 25                          -- 1480
             assert.are.equal(ns.MoneyColumn(dv), c[5])

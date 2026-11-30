@@ -258,7 +258,8 @@ local function columns(names, titles)
     local out = {}
     for i, key in ipairs(names) do
         local c = LW.BATCH_COLUMNS[LW.BATCH[key]]
-        out[i] = { (titles and titles[key]) or c[1], c[2], key = key, sub = c.sub, help = c.help and { (titles and titles[key])
+        out[i] = { (titles and titles[key]) or c[1], c[2], key = key, sub = c.sub, stack = c.stack,
+            help = c.help and { (titles and titles[key])
             or c.help[1], c.help[2] } or nil }
     end
     return out, names
@@ -423,8 +424,18 @@ function Panel.Layout()
     local room = math.max(0, (tonumber((f:GetHeight())) or H0) - y - FOOT - 2 * TITLE_H - 8)
     Panel.room = room
     -- The top table as tall as its rows, up to 45% of the room; the bar between the tables moves it (SDD 113).
-    local hTop = f.saved.split and W.SplitHeight(room, f.saved.split)
-        or math.max(W.TABLE_MIN, math.min(W.SplitHeight(room, 0.45), #top * 22 + (tonumber(rawget(bags, "headHeight")) or 22) + 6))
+    -- (Its rows as tall as their lines: a range on three lines, ns.StackText. At least its titles and two rows.)
+    local head = tonumber(rawget(bags, "headHeight")) or 22
+    local rowsH, least = 0, head
+    for i, row in ipairs(top) do
+        local h = W.RowHeightOf(row, 22)
+        rowsH = rowsH + h
+        if i <= 2 then least = least + h end
+    end
+    if #top < 2 then least = least + (2 - #top) * 22 end
+    least = math.max(W.TABLE_MIN, least)
+    local hTop = f.saved.split and W.SplitHeight(room, f.saved.split, least)
+        or math.max(least, math.min(W.SplitHeight(room, 0.45, least), rowsH + head + 6))
     bagsTitle:SetText(GOLD .. "In your bags|r" .. GREY .. "  " .. #pieces .. (#pieces == 1 and " piece" or " pieces")
         .. ", the next one first|r")
     -- (Anchored again only where the Auto Loot note came or went: the anchors follow the size by themselves.)

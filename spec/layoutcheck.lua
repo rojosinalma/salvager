@@ -208,10 +208,15 @@ function M.problems(win, where, out, atDefault, ns)
     for i, a in ipairs(tables) do
         local least = 3 * 22
         if isList(a.obj) then
-            local rowH = rawget(a.obj.rows[1], "_h") or 22
+            local rowH = rawget(a.obj, "rowHeight") or 22
             -- (A table of one row may be as tall as that row; a closed one, its title band, as tall as its titles.)
+            -- (Rows as tall as their lines, a range on three lines: the first rows' own heights.)
             local rows = rawget(a.obj, "titleOpen") == false and 0 or math.min(2, math.max(1, rawget(a.obj, "count") or 2))
-            least = ((a.obj.headers[1]:IsShown() and 1 or 0) + rows) * rowH
+            least = a.obj.headers[1]:IsShown() and rowH or 0
+            for k = 1, rows do
+                local r = a.obj.rows[k]
+                least = least + ((r and r:IsShown() and tonumber(rawget(r, "_h"))) or rowH)
+            end
         end
         if a.r.h < least - EPS then
             add(string.format("table %s: %.0f px high, less than its titles and two rows (%.0f)", tableName(a.obj), a.r.h, least))
@@ -472,6 +477,59 @@ local function barRows(bar, gap)
         out[#out + 1] = slack
     end
     return out
+end
+
+--- Every cell of every table row on show centred in its row (the user, 2026-11-30: "center lines in rows vertically
+--- too. The vertical align applies to any row."), and every range one value per line (`col.stack`: three lines, no
+--- " - "). Adds problems to `out`; `seen[name] = rows checked` for each table ("<where>: <first title>", "main <view>").
+function M.rowCentres(win, where, out, seen, ns)
+    local function check(label, rows, stackCols)
+        local n = 0
+        for _, row in ipairs(rows) do
+            local rr = row:IsVisible() and rect(row)
+            if rr then
+                n = n + 1
+                for i, fs in ipairs(row.cells or {}) do
+                    local fr = fs:IsVisible() and (rawget(fs, "text") or "") ~= "" and rect(fs)
+                    if fr then
+                        local j = fs:GetJustifyV()
+                        if math.abs((fr.t + fr.b) / 2 - (rr.t + rr.b) / 2) > EPS or (j ~= nil and j ~= "MIDDLE") then
+                            out[#out + 1] = string.format("%s row %d cell %d not centred in its row (cell %.1f-%.1f, "
+                                .. "row %.1f-%.1f, %s)", label, n, i, fr.b, fr.t, rr.b, rr.t, tostring(j))
+                        end
+                        local rd = rawget(row, "data")
+                        if stackCols[i] and not (type(rd) == "table" and rd.span) then
+                            local text = fs.text
+                            local _, lines = text:gsub("\n", "")
+                            if lines == 2 then seen[label .. " ranges"] = (seen[label .. " ranges"] or 0) + 1 end
+                            local unknown = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "-"
+                            if text:find(" - ", 1, true) or not (lines == 2 or unknown
+                                or (lines == 0 and text:find("MoneyFrame", 1, true))) then
+                                out[#out + 1] = string.format("%s row %d: a range not one value per line: %s",
+                                    label, n, (text:gsub("|T.-|t", "#"):gsub("\n", " / ")))
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        seen[label] = (seen[label] or 0) + n
+    end
+    local function visit(obj)
+        if not obj:IsVisible() then return end
+        if isList(obj) and obj.headers[1]:IsShown() then
+            local stackCols = {}
+            for i, col in ipairs(obj.columns) do if type(col) == "table" and rawget(col, "stack") then stackCols[i] = true end end
+            check(where .. ": " .. tostring(obj.columns[1][1]), obj.rows, stackCols)
+        elseif ns and ns.UI and obj == ns.UI.list then
+            local stackCols = {}
+            local view = ns.UI.VIEWS and ns.UI.VIEWS[ns.UI.view]
+            for i, sub in pairs(view and view.subs or {}) do if sub == "low - avg - high" then stackCols[i] = true end end
+            check("main " .. tostring(ns.UI.view), ns.UI.rows, stackCols)
+        end
+        for _, c in ipairs(rawget(obj, "_children") or {}) do visit(c) end
+    end
+    visit(win)
 end
 
 --- The window's rows of content with their slack, its tables' gaps, and the window's slack (the least of its rows).
