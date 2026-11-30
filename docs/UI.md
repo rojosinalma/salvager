@@ -70,8 +70,8 @@ reply must say so.
     click on the minimap button), only such buttons, two columns (Scan, Materials, Salvager, Ledger, Auctions;
     Charts, Reports, Log, Options, Tracker; the user, 2026-11-29), Disenchant across both under them. Scan opens the
     main window, Salvager the Arcane Salvager tab in its own window (its pop-out), Auctions the Ledger's Sales on Open
-    and sold (its pop-out while Sales is out), Tracker the Tracker window (SDD 150); Limits has no button (/salv
-    limits). The main
+    and sold (its pop-out while Sales is out), Tracker the Tracker window (SDD 150); Limits has no button (the main
+    window's Limits tab, /salv limits, SDD 156). The main
     window's Options is a gear icon in its title bar, left of Minimize.
 14. Checked by the specs (rows of tabs hold tabs only; filters under the subtabs; every row fits the smallest width;
     `spec/fit_spec.lua`: no cut text, no overlap in a row, nothing outside its window, at the smallest and the

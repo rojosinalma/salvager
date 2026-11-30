@@ -3383,7 +3383,7 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
     it("names the main window's tabs Scan and Materials, the scans Gear, Materials, Both, and Buy Top", function()
         local names = {}
         for _, t in ipairs(ns.UI.tabBar.items) do names[#names + 1] = t:GetText() end
-        assert.are.same({ "Scan", "Materials", "Arcane Salvager" }, names)   -- (Gear until 0.4.22, SDD 152)
+        assert.are.same({ "Scan", "Materials", "Arcane Salvager", "Limits" }, names)   -- (Gear until 0.4.22; Limits SDD 156)
         assert.are.equal("Gear", ns.UI.headers[1]:GetText())                  -- the first column: the gear
         local b = ns.UI.scanButtons
         assert.are.same({ "Gear", "Materials", "Both" }, { b[1]:GetText(), b[2]:GetText(), b[3]:GetText() })

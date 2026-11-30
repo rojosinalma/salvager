@@ -1,5 +1,13 @@
 # Changelog
 
+## Salvager 0.4.27
+
+A /reload is enough for this update.
+
+- Limits is a tab of the main window again, after Arcane Salvager. It pops out into the Limits window as the other
+  tabs do; /salv limits opens it.
+- Highest at and Lowest at show their hours as your game clock does: "4 AM-7 AM" on a 12-hour clock.
+
 ## Salvager 0.4.25
 
 A /reload is enough for this update.

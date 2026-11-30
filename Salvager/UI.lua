@@ -1,4 +1,4 @@
--- Salvager: the main window: the Gear and Materials tabs, the scan settings, and the footer with the other windows.
+-- Salvager: the main window: the Scan, Materials, Arcane Salvager and Limits tabs, the scan settings, and the footer.
 local _, ns = ...
 
 local W = ns.Widgets
@@ -79,7 +79,13 @@ local VIEWS = {
         samples = ns.SalvagerTab.SAMPLES,
         help = ns.SalvagerTab.HELP,
     },
+    -- The Limits tab (SDD 156): not this window's own table but the Limits table (LimitsWindow.lua, `P.limits`), as
+    -- in its pop-out. No columns here: the window's own list hides on it.
+    limits = { header = {}, cols = {} },
 }
+
+-- The tabs in their order (the row of tabs and its pop-outs): Limits a tab again after Arcane Salvager (SDD 156).
+UI.TABS = { { "deals", "Scan" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" }, { "limits", "Limits" } }
 
 local f, rows, headers, status, footer, minProfit, playButton, gearChoice, tabs =
     nil, {}, {}, nil, nil, nil, nil, nil, {}
@@ -187,7 +193,7 @@ end
 
 local SOURCES = { deals = dealRows, materials = function() return ns.Materials.Rows() end,
     salvager = function() return ns.SalvagerTab.Rows() end,
-    limits = function() return ns.LimitsWindow.Rows() end }   -- (Limits: its own window, LimitsWindow.lua)
+    limits = function() return ns.LimitsWindow.Rows() end }   -- (the Limits tab's table, LimitsWindow.lua)
 
 local sortOf   -- (below: the column a view is sorted by)
 
@@ -417,6 +423,7 @@ local function gapAfter(view, i)
 end
 
 local function widths(view, data)
+    if #view.cols == 0 then UI.textNeed = nil return {} end   -- (the Limits tab: its table is its own)
     local titles = {}
     for i, title in ipairs(view.measure or view.header) do titles[i] = shownTitle(view, i, title) end
     -- (A column of live values is as wide as its widest possible value: the Materials tab's Age.)
@@ -807,7 +814,7 @@ function UI.Refresh() inst.Each(function() draw() end) end
 -- Draws the instance whose widgets are loaded.
 function draw()
     if not f or not f:IsShown() then return end
-    if not VIEWS[UI.view] then UI.view, UI.offset = "deals", 0 end   -- (Limits was a tab before 0.3.128)
+    if not VIEWS[UI.view] then UI.view, UI.offset = "deals", 0 end
     -- A tab in its own window: the window shows the first tab still in it (not remembered), the tab dims.
     if not popTab then
         local v = UI.pops.FirstIn(UI.view)
@@ -822,10 +829,14 @@ function draw()
     bags:SetText(ns.LedgerWindow.BagText())
     UI.fitReadouts()
     -- The view under the tabs: Gear has the settings block, Materials its filter row; the list starts under it.
-    local materials, salvager = UI.view == "materials", UI.view == "salvager"
-    local filtered = materials or salvager   -- (a filter row under the tabs, not the settings block)
+    local materials, salvager, limits = UI.view == "materials", UI.view == "salvager", UI.view == "limits"
+    local filtered = materials or salvager or limits   -- (a filter row under the tabs, not the settings block)
     P.settingsBox:SetShown(not filtered)
     P.materialsBar:SetShown(materials)
+    -- The Limits tab: its filter row and its table instead of the window's own list (its footer as Arcane Salvager's).
+    P.limits.bar:SetShown(limits)
+    P.limits.list:SetShown(limits)
+    P.inset:SetShown(not limits)
     -- The footer per tab: Play only on Gear (the user, 2026-11-29); the Materials tab has the Materials window's
     -- footer (its scans), no gold, bags or Buy Top.
     for _, x in ipairs({ gold, bags, buyTop }) do x:SetShown(not materials) end
@@ -879,7 +890,7 @@ function draw()
     ROWS = fitRows()
     -- (Texts the width is measured from, before the fit.)
     levelHint:SetText((ns.db.settings.ilvlMin > 0 or ns.db.settings.ilvlMax > 0) and "" or "0 = any")
-    local data = SOURCES[UI.view]()
+    local data = limits and {} or SOURCES[UI.view]()   -- (the Limits tab fills its own table)
     if gear then
         local any, open = W.HeadingsOf(data)
         P.gearAll:Sync(any, open, { ns.GroupState("main.gear") }, UI.Refresh)
@@ -887,6 +898,17 @@ function draw()
     if not salvager then P.salvAll:Hide() end
     UI.tableNeed = nil
     local w = layout(view, data)
+    local limitsW
+    if limits then
+        -- (Its table under its filter row, down to the footer; filled first: the width below is its need.)
+        local l = P.limits.list
+        l:ClearAllPoints()
+        l:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -insetTop)
+        l:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, UI.listBottom or LIST_BOTTOM)
+        ns.LimitsWindow.Fill(P.limits)
+        local need = rawget(l, "neededWidth")
+        limitsW = type(need) == "number" and math.ceil(need + 24) or nil
+    end
     -- A fixed width (0.3.149, the user): as wide as the view's table needs, never narrower than MIN_W, up to the
     -- screen; only the height can be changed. The width follows the view on show, wider or narrower.
     if not UI.fitting then
@@ -904,7 +926,7 @@ function draw()
         if stmt == 0 then stmt = nil end
         local want = math.min(math.floor(W.ScreenWidth()),
             math.max(least, UI.tableNeed and math.ceil(UI.tableNeed + 4 + LIST_MARGIN) or least,
-                stmt and math.ceil(stmt + P.statement.margin) or 0))
+                stmt and math.ceil(stmt + P.statement.margin) or 0, limitsW or 0))
         f.contentNeed = want
         local minH = math.max(MIN_H, UI.leastHeight or 0)
         if want ~= f.minWidth or minH ~= f.minHeight then
@@ -928,6 +950,7 @@ function draw()
             UI.fitting = false
             w = layout(view, data)
             if salvager then P.statement:Refresh() P.profit:Refresh() end
+            if limits then ns.LimitsWindow.Fill(P.limits) end   -- (its columns and boxes at the new width)
         end
     end
     UI.offset = math.max(0, math.min(UI.offset, #data - ROWS))
@@ -1044,7 +1067,8 @@ function draw()
     end
     -- The self-check (SDD 120): no wider than the content, normal gaps.
     if not UI.fitting then
-        W.CheckLayout(f, salvager and { UI.mainTable, P.statement, P.profit } or { UI.mainTable }, UI.view)
+        W.CheckLayout(f, salvager and { UI.mainTable, P.statement, P.profit } or (limits and { P.limits.list })
+            or { UI.mainTable }, UI.view)
     end
 end
 
@@ -1673,7 +1697,7 @@ local function build(host)
     -- Materials view's filter row, the gold in the footer.
     P.tabBar = W.Bar(f, "tabs"):Place(TABS_TOP)
     UI.tabBar = P.tabBar
-    for _, t in ipairs({ { "deals", "Scan" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } }) do
+    for _, t in ipairs(UI.TABS) do
         local b = W.Tab(P.tabBar, t[2], own(function()
             scrollOf()[UI.view] = UI.offset   -- (kept for the way back)
             UI.view = t[1]
@@ -1690,6 +1714,8 @@ local function build(host)
     if host then P.tabBar:Hide() else UI.tabs = tabs end   -- (the specs read them)
     W.Tooltip(tabs.salvager, "Arcane Salvager", "The Arcane Salvager recipe's items with their prices and best times, "
         .. "and one craft in money: its cost, craft or buy, the profit of crafting and selling one.")
+    W.Tooltip(tabs.limits, "Limits", "The buy limits per item level band, for armor and for weapons: the recommended "
+        .. "one, or your own.")
 
     -- The Materials view's filter row: the filter at the left, its actions at the right end.
     P.materialsBar = W.Bar(f, "filters"):Place(FILTERS_TOP - shift())
@@ -1707,6 +1733,11 @@ local function build(host)
     UI.salvagerBar = P.salvagerBar
     P.salvagerBar:AddRight(ns.SalvagerTab.ScanButton(P.salvagerBar), 64)
     P.salvagerBar:Hide()
+    -- The Limits view: the Limits table with its filter row (LimitsWindow.lua; its pop-out is the Limits window).
+    P.limits = ns.LimitsWindow.Content(f, FILTERS_TOP - shift(), own(function() UI.Refresh() end))
+    P.limits.bar:Hide()
+    P.limits.list:Hide()
+    if not host then UI.limits = P.limits end   -- (the specs read it)
     P.statement, P.profit = ns.SalvagerTab.BuildStatement(f)
     P.statement:Hide()
     P.profit:Hide()
@@ -2036,7 +2067,6 @@ function UI.RestoreWindows()
     ns.Reports.pops.Restore()
     ns.LedgerWindow.pops.Restore()
     ns.Market.pops.Restore()
-    ns.LimitsWindow.Restore()
     ns.Tracker.Restore()
 end
 
@@ -2103,16 +2133,18 @@ local function ensure()
 end
 
 -- Every tab but Scan (key "deals", "Gear" before 0.4.22) pops out into a window of its own (SDD 138): Arcane Salvager
--- into an instance of this window, Materials into the Materials window (MaterialsWindow.lua; its name and place from
--- before). Scan is the main window's own tab (the user, 2026-11-29): its pop-out icon is off with the reason (UI.md
--- Actions 3; the icon keeps its place).
+-- into an instance of this window, Materials into the Materials window (MaterialsWindow.lua), Limits into the Limits
+-- window (LimitsWindow.lua; both with their names and places from before). Scan is the main window's own tab (the
+-- user, 2026-11-29): its pop-out icon is off with the reason (UI.md Actions 3; the icon keeps its place).
 UI.GEAR_STAYS = "Scan is the main window's own tab: it stays here."
-UI.pops = W.PopOuts({ name = "", key = "main", keys = { materials = "materials" },
-    globals = { materials = "SalvagerMaterialsFrame", salvager = "SalvagerSalvagerPopOut" },
+UI.pops = W.PopOuts({ name = "", key = "main", keys = { materials = "materials", limits = "limits" },
+    globals = { materials = "SalvagerMaterialsFrame", salvager = "SalvagerSalvagerPopOut",
+        limits = "SalvagerLimitsFrame" },
     fixed = { deals = UI.GEAR_STAYS },
-    tabs = { { "deals", "Scan" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" } },
+    tabs = UI.TABS,
     build = function(h)
         if h.tab == "materials" then return ns.Materials.Build(h) end
+        if h.tab == "limits" then return ns.LimitsWindow.Build(h) end
         return inst.New({ tab = h.tab }, function() build(h) end).f
     end,
     show = function(tab) UI.ShowView(tab) end,
@@ -2120,6 +2152,7 @@ UI.pops = W.PopOuts({ name = "", key = "main", keys = { materials = "materials" 
     refresh = function()
         UI.Refresh()
         if ns.Materials.Refresh then ns.Materials.Refresh() end
+        if ns.LimitsWindow.IsPoppedOut() then ns.LimitsWindow.Refresh() end
     end })
 
 -- The pop-outs' status (the Live countdown) and Buy Top follow the auction house as the window's do (below).
@@ -2138,7 +2171,8 @@ ns.OnTick(function()
     end
 end)
 
---- Shows the window on a tab ("deals": Gear, "materials", "salvager"); a tab in its own window comes to the front.
+--- Shows the window on a tab ("deals": Gear, "materials", "salvager", "limits"); a tab in its own window comes to the
+--- front.
 function UI.ShowView(tab)
     if UI.pops.IsOut(tab) then UI.pops.frames[tab]:Raise() return end
     ensure()

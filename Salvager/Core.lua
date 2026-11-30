@@ -1391,7 +1391,7 @@ SlashCmdList.SALVAGER = function(msg)
             charts = ns.Market.pops })[(args[2] or ""):lower()]
         local tab = (args[3] or ""):lower()
         if not (pops and pops.Title(tab)) then
-            ns.Print("usage: /salv popout main|ledger|reports|charts <tab> (main: materials, salvager)")
+            ns.Print("usage: /salv popout main|ledger|reports|charts <tab> (main: materials, salvager, limits)")
             return
         end
         local can, why = pops.CanPop(tab)
@@ -1409,7 +1409,7 @@ SlashCmdList.SALVAGER = function(msg)
     elseif cmd == "charts" or cmd == "market" then
         ns.Market.Toggle()
     elseif cmd == "limits" then
-        ns.LimitsWindow.Toggle()
+        ns.UI.ShowView("limits")   -- (the main window on its Limits tab, or the Limits window to the front)
     elseif cmd == "tracker" then
         ns.Tracker.Toggle()
     elseif cmd == "macros" then

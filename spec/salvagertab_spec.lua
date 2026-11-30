@@ -38,11 +38,11 @@ describe("The Arcane Salvager tab", function()
     end
     local function plain(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
-    it("is the third tab, after Gear and Materials", function()
+    it("is the third tab, after Gear and Materials, Limits after it (SDD 156)", function()
         ns.UI.Show()
         local names = {}
         for _, t in ipairs(tabs()) do names[#names + 1] = tostring(t.text) end
-        assert.are.same({ "Scan", "Materials", "Arcane Salvager" }, names)
+        assert.are.same({ "Scan", "Materials", "Arcane Salvager", "Limits" }, names)
     end)
 
     it("lists the recipe's items in order, not the tool (0.4.14), without prices", function()
