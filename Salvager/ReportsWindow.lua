@@ -6,7 +6,7 @@
 --              you bought and disenchanted, best first
 --   Sales      (key "materials") Materials: what each material gave, sold for and cost, and what is left;
 --              Competition: who undercut you, what it cost you and how you answered
---   Accuracy   per item level band, the values when bought against what the disenchants really made (SDD 147)
+--   Bands Breakdown (key "accuracy") per item level band, the values when bought against what the disenchants really made (SDD 147)
 --   Odds       per band, the game's disenchant table against your disenchants (OddsWindow.lua; it pops out)
 local _, ns = ...
 
@@ -31,11 +31,11 @@ local RANGES = {
     { "30d", "Last 30 days", 30 * 86400 },
 }
 Reports.PERIOD_W = 250   -- the Period field at most: a session on a 12-hour clock ("2026-11-26 10:49 PM, 12 h 10 min")
--- The tabs (SDD 152; the order and the name the user's of 2026-11-30): Gold, Sales, Purchases, Accuracy, Disenchant
--- Odds. The keys stay those of before (the saved tab, the pop-outs' names and places): "gear" is Purchases,
--- "materials" Sales, "odds" Disenchant Odds.
+-- The tabs (SDD 152; the order and the name the user's of 2026-11-30): Gold, Sales, Purchases, Bands Breakdown,
+-- Disenchant Odds. The keys stay those of before (the saved tab, the pop-outs' names and places): "gear" is
+-- Purchases, "materials" Sales, "accuracy" Bands Breakdown (was Accuracy, the user 2026-11-30), "odds" Disenchant Odds.
 local ORDER = { "gold", "materials", "gear", "accuracy", "odds" }
-local TITLES = { gold = "Gold", gear = "Purchases", materials = "Sales", odds = "Disenchant Odds", accuracy = "Accuracy" }
+local TITLES = { gold = "Gold", gear = "Purchases", materials = "Sales", odds = "Disenchant Odds", accuracy = "Bands Breakdown" }
 local HELP = {
     gold = "What the trading made, what the records explain, other sources and the total, checked against your gold; "
         .. "each session; every change of your gold.",

@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.42
+
+A /reload is enough for this update.
+
+- Reports: the Accuracy tab is now called Bands Breakdown (its tab, pop-out, help and the slash help); your open tab and pop-out stay.
+
 ## Salvager 0.4.41
 
 A /reload is enough for this update.

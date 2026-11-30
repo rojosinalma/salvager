@@ -97,7 +97,7 @@ reply must say so.
 
 1. One value per cell. A number and its percentage, or a rate and a quantity, are two columns. One exception (the
    user, 2026-11-27): the Scan List's profit is one range cell, pessimistic, average and optimistic on three lines, one
-   value per line, no " - " (the user, 2026-11-30; every range alike: Accuracy, Ledger Purchases, Disenchant panel).
+   value per line, no " - " (the user, 2026-11-30; every range alike: Bands Breakdown, Ledger Purchases, Disenchant panel).
    Where the three are equal (one possible outcome: one material, one quantity, as Rare gear's one shard) the cell is
    that value alone, on one line, its row one line high (the user, 2026-11-30: "Items that can only give one material
    as a result of a disenchant don't need a range"; `ns.StackText`); one material in a varying count (1-2 dust) keeps
@@ -312,7 +312,7 @@ reply must say so.
    value, Avg return, Loss chance, Gear tab) are gone; a spec scans for them.
    A value's title is its full name with its abbreviation ("Purchase price (PP)"); a percent or ratio column is its
    full name with the abbreviations of its parts: Expected return (ER %), Actual return (AR %), Expected materials
-   deviation (EDV/EMV %), and in the Reports' Accuracy (SDD 147c) Average purchase price (APP), Average expected
+   deviation (EDV/EMV %), and in the Reports' Bands Breakdown (SDD 147c) Average purchase price (APP), Average expected
    disenchant value (EDV), Average actual disenchant value (ADV), Average disenchant value deviation (EDV/ADV %),
    Average loss deviation (EL/AL %), Average profit deviation (EP/AP %). Never "Diff" or a nickname. Where the
    title wraps, the abbreviation is its grey line (Tables 12). The help's first line is the full name; a percent's

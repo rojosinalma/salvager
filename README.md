@@ -118,7 +118,7 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    and All (every change of your gold). Sales shows what each material gave and sold for (Materials) and who
    undercut you in the period, what it cost you and how you answered, per competitor and material (Competition);
    Purchases the profit by band (Bands) and piece by piece (History).
-   Accuracy shows per item level band how good the values were when you bought: the average price, the expected
+   Bands Breakdown shows per item level band how good the values were when you bought: the average price, the expected
    disenchant value, loss, return and profit against what the disenchants really made, each per piece of gear.
    Disenchant Odds shows the game's disenchant table of every band against your own disenchants (tick "Show with
    and without the Salvager" for the dust and essence with its bonus apart), with the chance to lose at the buy

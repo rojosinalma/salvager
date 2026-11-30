@@ -1,4 +1,4 @@
--- The Reports of 2026-11-29, round 2 (SDD 152): the tabs (since 2026-11-30 Gold, Sales, Purchases, Accuracy,
+-- The Reports of 2026-11-29, round 2 (SDD 152): the tabs (since 2026-11-30 Gold, Sales, Purchases, Bands Breakdown,
 -- Disenchant Odds); Competition a
 -- subtab of Sales; Sessions a subtab of Gold; the saved tabs of before keep working; the Purchases tab as wide as
 -- its tables; the Odds' Disenchants as total / without / with.
@@ -19,10 +19,11 @@ local function texts(bar)
 end
 
 describe("The Reports' tabs and subtabs (SDD 152)", function()
-    it("are Gold, Sales, Purchases, Accuracy, Disenchant Odds; Gold has Statement, Sessions, All; Sales Materials, Competition", function()
+    it("are Gold, Sales, Purchases, Bands Breakdown, Disenchant Odds; Gold has Statement, Sessions, All; Sales Materials, "
+        .. "Competition", function()
         local _, ns = load({})
         ns.Reports.Show()
-        assert.are.same({ "Gold", "Sales", "Purchases", "Accuracy", "Disenchant Odds" }, texts(ns.Reports.bars.tabs))
+        assert.are.same({ "Gold", "Sales", "Purchases", "Bands Breakdown", "Disenchant Odds" }, texts(ns.Reports.bars.tabs))
         assert.are.same({ "Statement", "Sessions", "All" }, texts(ns.Reports.bars.gold))
         assert.are.same({ "Bands", "History" }, texts(ns.Reports.bars.gear))
         assert.are.same({ "Materials", "Competition" }, texts(ns.Reports.bars.sales))
@@ -76,6 +77,21 @@ describe("The Reports' tabs and subtabs (SDD 152)", function()
     end)
 end)
 
+describe("The Bands Breakdown tab (was Accuracy, the user, 2026-11-30)", function()
+    it("is named Bands Breakdown in its tab and its pop-out; a tab saved as Accuracy opens it", function()
+        local _, ns = load({ windows = { reports = { view = "accuracy" } } })
+        ns.Reports.Show()
+        assert.are.equal("accuracy", ns.Reports.view)
+        assert.is_true(ns.Reports.tabs.accuracy.selected)
+        assert.are.equal("Bands Breakdown", ns.Reports.tabs.accuracy:GetText())
+        ns.Reports.pops.PopOut("accuracy")
+        local pop = _G.SalvagerReportsAccuracyPopOut
+        assert.are.equal(pop, ns.Reports.pops.frames.accuracy)
+        assert.are.equal("Salvager Reports – Bands Breakdown", pop.titleText:GetText())
+        ns.Reports.pops.PutBack("accuracy")
+    end)
+end)
+
 describe("The Disenchant Odds tab (the user, 2026-11-30)", function()
     it("is named Disenchant Odds in its tab, its pop-out and the texts that name it; the saved keys stay", function()
         local env, ns = load({ windows = { reports = { view = "odds" } } })
@@ -96,7 +112,7 @@ describe("The Disenchant Odds tab (the user, 2026-11-30)", function()
         local line
         for _, m in ipairs(env.chat) do if m:find("/salv reports", 1, true) then line = m end end
         assert.is_truthy(line and line:find("gold; sales and competition; purchases by band and piece by piece; "
-            .. "accuracy; disenchant odds", 1, true), tostring(line))
+            .. "bands breakdown; disenchant odds", 1, true), tostring(line))
     end)
 
     it("leaves no old tab name in a user-facing text", function()
