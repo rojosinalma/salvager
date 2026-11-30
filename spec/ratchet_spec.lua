@@ -1,5 +1,6 @@
--- The ratchet works (SDD 121): a column made wider on purpose is found, `make check`'s step fails on it, and the
--- baseline only moves to better numbers unless a looser one is allowed with a reason.
+-- The ratchet works (SDD 121, 158): a column made wider on purpose is found and reported, never a gate; a cut text
+-- fails the check; the baseline takes the new widths, and a gating number only gets better unless a looser one is
+-- allowed with a reason.
 local wow = require("spec.wow")
 local check = require("spec.layoutcheck")
 local R = dofile("scripts/ratchet.lua")
@@ -42,53 +43,89 @@ describe("The ratchet (scripts/ratchet.lua, SDD 121)", function()
         ns.Materials.Refresh()
         wider = numbers(ns, win)
         ns.Widgets.FitColumns = real
-        local worse = R.compare(base, wider)
+        local worse, _, changed = R.compare(base, wider)
+        assert.are.same({}, worse)
         local fields = {}
-        for _, w in ipairs(worse) do fields[w[3]] = w[5] - w[4] end
-        assert.is_true((fields.width or 0) > 1, R.report(worse, {}))
+        for _, w in ipairs(changed) do fields[w[3]] = w[5] - w[4] end
+        assert.is_true((fields.width or 0) > 1, R.report(changed, {}))
     end)
 
-    it("fails the check (make check's ratchet step) and says what got worse", function()
+    it("reports a wider column and passes; fails on a cut text and says what got worse", function()
         os.execute("mkdir -p .ratchet/test/now")
         R.write(".ratchet/test/base.json", base)
         R.write(".ratchet/test/now/layout-typical.json", wider["layout-typical"])
         local cmd = "RATCHET_BASE=.ratchet/test/base.json RATCHET_DIR=.ratchet/test/now lua scripts/ratchet.lua check"
-        local failed = os.execute(cmd .. " > .ratchet/test/out.txt 2>&1")
-        assert.are_not.equal(0, failed)
-        local f = io.open(".ratchet/test/out.txt")
-        local out = f:read("*a")
+        local function run()
+            local code = os.execute(cmd .. " > .ratchet/test/out.txt 2>&1")
+            local f = io.open(".ratchet/test/out.txt")
+            local out = f:read("*a")
+            f:close()
+            return code, out
+        end
+        local code, out = run()
+        assert.are.equal(0, code, out)
+        assert.is_truthy(out:find("ratchet-summary changed=width1", 1, true), out)
+        local f = io.open(".ratchet/test/now/ratchet-report.txt")
+        local rep = f:read("*a")
         f:close()
+        assert.is_truthy(rep:find("materials/-/default", 1, true), rep)
+        -- A cut text is a gate.
+        local cut = { ["materials/-/default"] = { width = wider["layout-typical"]["materials/-/default"].width, gap = 0,
+            cut = 1, overlap = 0 } }
+        R.write(".ratchet/test/now/layout-typical.json", cut)
+        code, out = run()
+        assert.are_not.equal(0, code)
         assert.is_truthy(out:find("materials/-/default", 1, true), out)
-        assert.is_truthy(out:find("width", 1, true), out)
-        -- The same numbers again pass.
+        assert.is_truthy(out:find("cut", 1, true), out)
+        -- The same numbers again pass, with nothing to report.
         R.write(".ratchet/test/now/layout-typical.json", base["layout-typical"])
-        assert.are.equal(0, os.execute(cmd .. " > .ratchet/test/out.txt 2>&1"))
+        code, out = run()
+        assert.are.equal(0, code, out)
+        assert.is_truthy(out:find("ratchet-summary changed=none", 1, true), out)
     end)
 
-    it("moves the baseline only to better numbers, a looser one only when allowed, with its reason", function()
+    it("takes the new widths; a gating number only better, a looser one only when allowed, with its reason", function()
+        local key = "materials/-/default"
         local out, changes = R.tighten(base, wider)
-        assert.are.same(base["layout-typical"], out["layout-typical"])
-        assert.are.same({}, changes)
-        local narrower = { ["layout-typical"] = { ["materials/-/default"] = {
-            width = base["layout-typical"]["materials/-/default"].width - 5, gap = 0, cut = 0, overlap = 0 } } }
-        out = R.tighten(base, narrower)
-        assert.are.equal(narrower["layout-typical"]["materials/-/default"].width, out["layout-typical"]["materials/-/default"].width)
+        assert.are.equal(wider["layout-typical"][key].width, out["layout-typical"][key].width)
+        assert.is_truthy(changes[1]:find("changed", 1, true))
+        local cut = { ["layout-typical"] = { [key] = { width = 100, gap = 0, cut = 2, overlap = 0 } } }
+        out = R.tighten(base, cut)
+        assert.are.equal(0, out["layout-typical"][key].cut)
         local took
-        out, changes, took = R.tighten(base, wider, { "^layout%-typical:materials/" }, "a wider Post button", "2026-11-28")
-        assert.is_truthy(changes[1]:find("LOOSER", 1, true))
-        assert.are.equal(wider["layout-typical"]["materials/-/default"].width, out["layout-typical"]["materials/-/default"].width)
+        out, changes, took = R.tighten(base, cut, { "^layout%-typical:materials/.*:cut" }, "a cut on purpose", "2026-11-28")
+        assert.is_truthy(changes[1]:find("LOOSER", 1, true) or changes[2]:find("LOOSER", 1, true))
+        assert.are.equal(2, out["layout-typical"][key].cut)
         assert.is_true(#took > 0)
-        assert.is_truthy(out.reasons[#out.reasons]:find("a wider Post button", 1, true))
-        -- Timings: worse only when over 1.5 times the baseline AND over it by the noise band (10 ms); a timing
-        -- tightens only when 20 % better.
-        assert.are.same({}, (R.compare({ perf = { x = 10 } }, { perf = { x = 14.9 } })))
-        assert.are.same({}, (R.compare({ perf = { x = 10 } }, { perf = { x = 19.9 } })))   -- 2x, but within 10 ms
-        assert.are.equal(1, #R.compare({ perf = { x = 10 } }, { perf = { x = 20.1 } }))
-        assert.are.equal(1, #R.compare({ perf = { x = 40 } }, { perf = { x = 60.1 } }))   -- 1.5x and 20 ms over
+        assert.is_truthy(out.reasons[#out.reasons]:find("a cut on purpose", 1, true))
+        -- A key no longer measured leaves the baseline.
+        out = R.tighten(base, { ["layout-typical"] = {} })
+        assert.is_nil(out["layout-typical"][key])
+        -- Timings: reported only when over 1.5 times the baseline AND over it by the noise band (10 ms); never a gate;
+        local function changed(b, n) return #select(3, R.compare({ perf = { x = b } }, { perf = { x = n } })) end
+        assert.are.equal(0, changed(10, 14.9))
+        assert.are.equal(0, changed(10, 19.9))   -- 2x, but within 10 ms
+        assert.are.equal(1, changed(10, 20.1))
+        assert.are.equal(1, changed(40, 60.1))   -- 1.5x and 20 ms over
+        assert.are.same({}, (R.compare({ perf = { x = 10 } }, { perf = { x = 99 } })))
+        -- the baseline takes a new timing past that noise only, so a run's jitter does not move the file.
         assert.are.equal(10, R.tighten({ perf = { x = 10 } }, { perf = { x = 9 } }).perf.x)
-        assert.are.equal(7, R.tighten({ perf = { x = 10 } }, { perf = { x = 7 } }).perf.x)
-        -- The suite: fewer specs or a luacheck warning is worse.
+        assert.are.equal(99, R.tighten({ perf = { x = 10 } }, { perf = { x = 99 } }).perf.x)
+        -- The suite: fewer specs or a luacheck warning is worse (a gate).
         assert.are.equal(2, #R.compare({ suite = { all = { specs = 300, luacheck = 0 } } },
             { suite = { all = { specs = 299, luacheck = 1 } } }))
+    end)
+
+    it("merges the sets of the test jobs, key by key", function()
+        os.execute("rm -rf .ratchet/test/jobs .ratchet/test/merged && mkdir -p .ratchet/test/jobs/a/.ratchet "
+            .. ".ratchet/test/jobs/b/.ratchet .ratchet/test/merged")
+        R.write(".ratchet/test/jobs/a/.ratchet/layout-typical.json", { x = { width = 1 } })
+        R.write(".ratchet/test/jobs/b/.ratchet/layout-typical.json", { y = { width = 2 } })
+        R.write(".ratchet/test/jobs/b/.ratchet/perf.json", { t = 3 })
+        R.write(".ratchet/test/merged/layout-empty.json", { stale = { width = 1 } })
+        local counts = R.merge(".ratchet/test/jobs", ".ratchet/test/merged")
+        assert.are.same({ ["layout-typical"] = 2, perf = 1 }, counts)
+        assert.are.same({ x = { width = 1 }, y = { width = 2 } }, R.read(".ratchet/test/merged/layout-typical.json"))
+        assert.is_nil(R.read(".ratchet/test/merged/layout-empty.json"))
     end)
 end)

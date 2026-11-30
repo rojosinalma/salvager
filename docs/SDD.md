@@ -3130,3 +3130,32 @@ kind from all bands (118).
        no longer followed, so its repost is not counted either), even when the material was undercut at the time.
        A cancel by Cancel undercut, or from the game's own window, is counted as before (109e).
     `spec/cancelselected_spec.lua`.
+158. **The pipeline: code first, test after** (branch pipeline, the user, 2026-11-30: "Code first, test after, correct
+    after the results"). Measured on 0.4.25 (eeafe86), host of 32 cores: `make check` 464 s, `make sim-check` 7-19 min
+    (1143 s while another stream held the sim's lock), `make install` = both + the copy. Now:
+    - a. `make test` (`scripts/test.sh`): one job per spec file, one per monkey seed, the two slow files in parts by
+       test name (`SPLITS`: tight_spec's first block in four window parts, each with the tests it needs before it;
+       scenario_spec by journey), spread over 12 containers by the last run's times (`.ratchet/times.txt`); the draw
+       times (perf_spec) alone after them (beside the busy containers they measured twice as long). Each job has its
+       own folder (`.ratchet/jobs/<job>/`, links to the tree) and writes its sets there; `ratchet.lua merge` joins them
+       key by key. One line per shard, the first three failing jobs in full. 808 specs (784 before: the four summary
+       tests of the monkey run once per seed, tight's slow test in four parts), 65 s.
+    - b. The ratchet (121) gates only cut text, overlaps, the spec count going down and luacheck warnings; widths,
+       gaps and timings are a report (`.ratchet/ratchet-report.txt`, "ratchet-summary changed=..."). `tighten` takes
+       a report number past its noise (a width 1 px, a timing 1.5x and 10 ms) and a gating one only when better;
+       ALLOW_WORSE/REASON still loosen a gating one. A key no longer measured leaves the baseline (a report).
+    - c. The sim (local tool): `render.sh` has a work folder per run and no global lock (a shared hold on
+       `.assets.lock` with `wow-local/`, the local asset copy; one at a time only over a mount); `WOW_SIM_MAX_CORES=0`,
+       because the sim pins itself to cores 0 and 1 and parallel sims shared those two. `check.sh` = `check-par.sh`:
+       8 draws at once, one sim run per draw (no crop), 186 views in 36 s, the same numbers as the serial run. Its
+       gate: cut text, the addon's self-check, errors; wider than the content and gaps off normal are a report.
+    - d. `make quick` (`scripts/quick.sh`): luacheck and the specs of the files changed since the branch base
+       (`QUICK_BASE`, default main) and in the tree; jobs slower than 20 s last time left out and listed; 5-20 s.
+    - e. `make check-all` (`scripts/check-all.sh`): test, luacheck and sim-check at once, then the ratchet; one line
+       ("0.4.25: 808 specs ok, lint ok, sim 186 views ok, 77 s" or the first failure), also in
+       `.ratchet/last-check.txt` with the commit and a hash of the files checked (all but `spec/ratchet.json`); log
+       in `.ratchet/check-all.log`, report in `.ratchet/report.txt`. Green: both baselines take the new numbers.
+       75-80 s.
+    - f. `make install`: quick, the copy, then check-all in the background (the result in `.ratchet/last-check.txt`).
+       `make install-gated`: check-all first, the copy only when green. `make release` needs a green check-all whose
+       file hash is HEAD's, on a clean tree (`make release-ready`).

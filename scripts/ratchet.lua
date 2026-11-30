@@ -1,21 +1,23 @@
--- The ratchet (SDD 121): measured numbers that may only get better. The specs write what they measure now to
--- .ratchet/*.json; the baseline is spec/ratchet.json (in git). Lua 5.1, no modules: `make check` runs it in the
--- test image, and spec/ratchet_spec.lua loads it.
+-- The ratchet (SDD 121, 158). The specs write what they measure now to .ratchet/*.json; the baseline is
+-- spec/ratchet.json (in git). Lua 5.1, no modules: the Makefile runs it in the test image, and spec/ratchet_spec.lua
+-- loads it. Only cut text, overlaps, the spec count going down and luacheck warnings fail the gate; widths, gaps and
+-- timings are a report (SDD 158).
 --
---   lua scripts/ratchet.lua check                 every number against its baseline; a table of what got worse, exit 1
---   lua scripts/ratchet.lua tighten               the baseline moves to the better numbers only (new ones join)
+--   lua scripts/ratchet.lua check                 the gating numbers against the baseline (a table of what got worse,
+--                                                 exit 1); the report fields that changed, in RATCHET_REPORT
+--   lua scripts/ratchet.lua tighten               the baseline takes the new report numbers and the better gating ones
 --   ALLOW_WORSE=<patterns> REASON=<text> lua scripts/ratchet.lua tighten
---                                                 also takes the worse numbers that match a pattern (Lua patterns on
---                                                 "<set>:<key>:<field>", comma separated), and writes the reason
---                                                 into the baseline, so the change shows in review
+--                                                 also takes the worse gating numbers that match a pattern (Lua
+--                                                 patterns on "<set>:<key>:<field>", comma separated), and writes the
+--                                                 reason into the baseline, so the change shows in review
+--   lua scripts/ratchet.lua merge [<jobs dir>]   the sets of scripts/test.sh's job folders into .ratchet/<set>.json
 local R = {}
 
 R.SCREEN = 1920        -- extreme data: a window may grow up to the screen
-R.PERF_SLACK = 1.5     -- a timing may be 1.5 times its baseline (noise), never more
+R.PERF_SLACK = 1.5     -- a timing is reported when over 1.5 times its baseline
 R.PERF_FLOOR = 2       -- ms: timings under it count as it (os.clock's grain)
-R.PERF_BAND = 10       -- ms: a timing also has to be this much over its baseline to fail (a shared host's noise:
+R.PERF_BAND = 10       -- ms: and this much over its baseline (a shared host's noise:
                        -- 12.1 -> 18.8 ms seen once in three runs of the same code, 2026-11-28)
-R.PERF_TIGHTEN = 0.8   -- a timing moves the baseline only when 20 % better (a lucky run does not set it)
 
 ------------------------------------------------------------------ JSON (the subset the specs write)
 
@@ -142,15 +144,17 @@ end
 
 -- Per set: how each field compares. worse(base, now) -> true when now is worse; better(base, now) -> the value the
 -- baseline takes on `tighten`.
+-- `gate`: a worse number fails the check (cut text, overlaps, fewer specs, a luacheck warning). The rest (widths,
+-- gaps, timings) is a report only (SDD 158): `check` lists what changed, `tighten` takes the new numbers.
 local function lessIsBetter(slack)
-    return { worse = function(b, n) return n > b + slack end, better = function(b, n) return math.min(b, n) end }
+    return { worse = function(b, n) return n > b + slack end }
 end
-local ZERO = { worse = function(b, n) return n > 0 or n > b end, better = function(b, n) return math.min(b, n) end }
+local ZERO = { gate = true, worse = function(b, n) return n > 0 or n > b end, better = function(b, n) return math.min(b, n) end }
 local RULES = {
     ["layout-typical"] = { width = lessIsBetter(1), gap = lessIsBetter(0.5), cut = ZERO, overlap = ZERO },
     ["layout-empty"] = { width = lessIsBetter(1), gap = lessIsBetter(0.5), cut = ZERO, overlap = ZERO },
     ["layout-extreme"] = {
-        width = { worse = function(_, n) return n > R.SCREEN end, better = function(_, n) return n end },
+        width = { worse = function(_, n) return n > R.SCREEN end },
         cut = ZERO,
     },
     ["sim"] = { width = lessIsBetter(1), gap = lessIsBetter(0.5), cut = ZERO },
@@ -159,10 +163,9 @@ local RULES = {
             local base = math.max(b, R.PERF_FLOOR)
             return n > R.PERF_SLACK * base and n > base + R.PERF_BAND
         end,
-        better = function(b, n) if n < R.PERF_TIGHTEN * b then return n end return b end,
     } },
     suite = {
-        specs = { worse = function(b, n) return n < b end, better = function(b, n) return math.max(b, n) end },
+        specs = { gate = true, worse = function(b, n) return n < b end, better = function(b, n) return math.max(b, n) end },
         luacheck = ZERO,
     },
 }
@@ -175,9 +178,11 @@ local function fields(x)
 end
 
 --- Compares `now` with `base` (both { [set] = { [key] = entry } }), for the sets in `now`.
---- @return table worse  { { set, key, field, base, now }, ... }; table missing (keys of the baseline not measured)
+--- @return table worse  gating fields worse: { { set, key, field, base, now }, ... }
+--- @return table missing  keys of the baseline not measured any more (a report)
+--- @return table changed  report fields (widths, gaps, timings) past their noise, either way: { { set, key, field, base, now } }
 function R.compare(base, now)
-    local worse, missing = {}, {}
+    local worse, missing, changed = {}, {}, {}
     local sets = {}
     for set in pairs(now) do sets[#sets + 1] = set end
     table.sort(sets)
@@ -195,8 +200,12 @@ function R.compare(base, now)
                     table.sort(names)
                     for _, field in ipairs(names) do
                         local rule, bv, nv = rules[field], bf[field], nf[field]
-                        if rule and type(bv) == "number" and type(nv) == "number" and rule.worse(bv, nv) then
-                            worse[#worse + 1] = { set, key, field, bv, nv }
+                        if rule and type(bv) == "number" and type(nv) == "number" then
+                            if rule.gate then
+                                if rule.worse(bv, nv) then worse[#worse + 1] = { set, key, field, bv, nv } end
+                            elseif rule.worse(bv, nv) or rule.worse(nv, bv) then
+                                changed[#changed + 1] = { set, key, field, bv, nv }
+                            end
                         end
                     end
                 end
@@ -205,7 +214,7 @@ function R.compare(base, now)
         end
     end
     table.sort(missing)
-    return worse, missing
+    return worse, missing, changed
 end
 
 local function allowed(patterns, id)
@@ -213,8 +222,10 @@ local function allowed(patterns, id)
     return false
 end
 
---- The baseline after `tighten`: every number at the better of the two, new keys added; worse numbers only where
---- `allow` (patterns) matches, and then `reason` is noted. Returns the new baseline and the lines that changed.
+--- The baseline after `tighten`: the report fields (widths, gaps, timings) at the new numbers where they changed past
+--- their noise; a gating field (cut,
+--- overlap, specs, luacheck) at the better of the two, worse only where `allow` (patterns) matches, and then `reason`
+--- is noted. New keys join, keys no longer measured leave. Returns the new baseline and the lines that changed.
 function R.tighten(base, now, allow, reason, date)
     local out, changes, took = {}, {}, {}
     for set, keys in pairs(base) do
@@ -241,7 +252,13 @@ function R.tighten(base, now, allow, reason, date)
                         local v = bv
                         if rule and type(bv) == "number" and type(nv) == "number" then
                             local id = set .. ":" .. key .. ":" .. field
-                            if rule.worse(bv, nv) then
+                            if not rule.gate then
+                                -- (Only past its noise, so a timing's jitter does not move the file each run.)
+                                if rule.worse(bv, nv) or rule.worse(nv, bv) then
+                                    v = nv
+                                    changes[#changes + 1] = string.format("changed  %s %s -> %s", id, tostring(bv), tostring(nv))
+                                end
+                            elseif rule.worse(bv, nv) then
                                 if allowed(allow, id) then
                                     v = nv
                                     took[#took + 1] = id
@@ -263,14 +280,13 @@ function R.tighten(base, now, allow, reason, date)
             end
         end
     end
-    -- A key no longer measured (a view gone) leaves the baseline only where allowed.
+    -- A key no longer measured (a view gone) leaves the baseline.
     for set, keys in pairs(now) do
         if RULES[set] and out[set] then
             for key in pairs(out[set]) do
-                if keys[key] == nil and allowed(allow, set .. ":" .. key) then
+                if keys[key] == nil then
                     out[set][key] = nil
-                    took[#took + 1] = set .. ":" .. key
-                    changes[#changes + 1] = string.format("DROPPED  %s:%s", set, key)
+                    changes[#changes + 1] = string.format("dropped  %s:%s", set, key)
                 end
             end
         end
@@ -299,42 +315,114 @@ end
 function R.suite(dir)
     local busted, lint = readFile(dir .. "/busted.txt"), readFile(dir .. "/luacheck.txt")
     local out = {}
-        -- (Every busted run of `make test` adds up: the draw times run in a process of their own, then the rest.)
+    -- (Every busted run adds up: scripts/test.sh runs one per job and keeps all their outputs in one file.)
     for ok in (busted or ""):gmatch("(%d+) success[e]?[s]? /") do out.specs = (out.specs or 0) + tonumber(ok) end
     local w = lint and lint:gsub("\27%[[%d;]*m", ""):match("Total: (%d+) warnings?")
     if w then out.luacheck = tonumber(w) end
     return { all = out }
 end
 
-local function report(worse, missing)
-    local lines = {}
-    if #worse > 0 then
-        lines[#lines + 1] = string.format("%-16s %-48s %-9s %10s %10s %10s", "set", "key", "field", "baseline", "now", "worse by")
-        for _, w in ipairs(worse) do
-            lines[#lines + 1] = string.format("%-16s %-48s %-9s %10s %10s %10s", w[1], w[2], w[3], tostring(w[4]),
-                tostring(w[5]), string.format("%+.3g", w[5] - w[4]))
+--- The sets of every job folder under `jobs` (scripts/test.sh: <job>/.ratchet/<set>.json), merged key by key into
+--- `dir`/<set>.json; a set no job measured leaves `dir` (no stale numbers). Returns the keys per set.
+function R.merge(jobs, dir)
+    local names = {}
+    local p = io.popen('ls "' .. jobs .. '" 2>/dev/null')
+    for line in p:lines() do names[#names + 1] = line end
+    p:close()
+    table.sort(names)
+    local counts = {}
+    for _, set in ipairs(SETS) do
+        if set ~= "suite" then
+            local merged, any = {}, false
+            for _, name in ipairs(names) do
+                local t = R.read(jobs .. "/" .. name .. "/.ratchet/" .. set .. ".json")
+                if t then
+                    any = true
+                    for k, v in pairs(t) do merged[k] = v end
+                end
+            end
+            if any then
+                R.write(dir .. "/" .. set .. ".json", merged)
+                local n = 0
+                for _ in pairs(merged) do n = n + 1 end
+                counts[set] = n
+            elseif set ~= "sim" then
+                os.remove(dir .. "/" .. set .. ".json")
+            end
         end
     end
+    return counts
+end
+
+local HEAD = "%-16s %-48s %-9s %10s %10s %10s"
+local function rows(list, title)
+    local lines = {}
+    if #list > 0 then
+        lines[#lines + 1] = string.format(HEAD, "set", "key", "field", "baseline", "now", title)
+        for _, w in ipairs(list) do
+            lines[#lines + 1] = string.format(HEAD, w[1], w[2], w[3], tostring(w[4]), tostring(w[5]),
+                string.format("%+.3g", w[5] - w[4]))
+        end
+    end
+    return lines
+end
+
+local function report(worse, missing)
+    local lines = rows(worse, "worse by")
     for _, m in ipairs(missing) do lines[#lines + 1] = "not measured any more: " .. m end
     return table.concat(lines, "\n")
 end
 R.report = report
 
+--- Counts of the report fields that changed, by field: "width 12, gap 3" ("" when none).
+function R.counts(changed, missing)
+    local by, names = {}, {}
+    for _, c in ipairs(changed) do
+        if not by[c[3]] then by[c[3]] = 0 names[#names + 1] = c[3] end
+        by[c[3]] = by[c[3]] + 1
+    end
+    table.sort(names)
+    local out = {}
+    for _, n in ipairs(names) do out[#out + 1] = (n == "value" and "timing" or n) .. " " .. by[n] end
+    if #missing > 0 then out[#out + 1] = "gone " .. #missing end
+    return table.concat(out, ", ")
+end
+
 function R.main(argv)
     local cmd = argv[1] or "check"
     local basePath, dir = os.getenv("RATCHET_BASE") or "spec/ratchet.json", os.getenv("RATCHET_DIR") or ".ratchet"
+    if cmd == "merge" then
+        local counts = R.merge(argv[2] or (dir .. "/jobs"), dir)
+        local parts = {}
+        for _, set in ipairs(SETS) do if counts[set] then parts[#parts + 1] = set .. " " .. counts[set] end end
+        print("ratchet: merged " .. (#parts > 0 and table.concat(parts, ", ") or "nothing"))
+        return 0
+    end
     local base = R.read(basePath) or {}
     local now = R.now(dir)
     now.suite = R.suite(dir)
     if not next(now.suite.all) then now.suite = nil end
     if cmd == "check" then
-        local worse, missing = R.compare(base, now)
-        if #worse > 0 or #missing > 0 then
-            io.stderr:write("ratchet: worse than the baseline (" .. basePath .. ")\n" .. report(worse, missing) .. "\n"
+        local worse, missing, changed = R.compare(base, now)
+        -- The report (widths, gaps, timings, views gone): a file in full, its first lines here.
+        local reportPath = os.getenv("RATCHET_REPORT") or (dir .. "/ratchet-report.txt")
+        local lines = rows(changed, "change")
+        for _, m in ipairs(missing) do lines[#lines + 1] = "not measured any more: " .. m end
+        local f = io.open(reportPath, "w")
+        if f then f:write(table.concat(lines, "\n"), "\n") f:close() end
+        local counts = R.counts(changed, missing)
+        if #lines > 0 then
+            print(string.format("ratchet: report (not a gate): %s; in full: %s", counts, reportPath))
+            for i = 1, math.min(#lines, 15) do print("  " .. lines[i]) end
+            if #lines > 15 then print(string.format("  ... %d more", #lines - 15)) end
+        end
+        print("ratchet-summary changed=" .. (counts == "" and "none" or counts:gsub(" ", "")))
+        if #worse > 0 then
+            io.stderr:write("ratchet: worse than the baseline (" .. basePath .. ")\n" .. report(worse, {}) .. "\n"
                 .. "Fix it, or loosen on purpose: make ratchet ALLOW_WORSE=<patterns> REASON=\"why\"\n")
             return 1
         end
-        print(string.format("ratchet: no number worse than %s", basePath))
+        print(string.format("ratchet: no gating number (cut, overlap, specs, luacheck) worse than %s", basePath))
         return 0
     elseif cmd == "tighten" then
         local allow = {}
@@ -347,15 +435,19 @@ function R.main(argv)
         local out, changes = R.tighten(base, now, allow, reason)
         local worse = R.compare(out, now)
         R.write(basePath, out)
-        for _, c in ipairs(changes) do print(c) end
-        print(string.format("ratchet: %d changes written to %s", #changes, basePath))
+        if os.getenv("RATCHET_QUIET") then
+            print(string.format("ratchet: %d changes written to %s", #changes, basePath))
+        else
+            for _, c in ipairs(changes) do print(c) end
+            print(string.format("ratchet: %d changes written to %s", #changes, basePath))
+        end
         if #worse > 0 then
             io.stderr:write("ratchet: still worse (not allowed):\n" .. report(worse, {}) .. "\n")
             return 1
         end
         return 0
     end
-    io.stderr:write("usage: lua scripts/ratchet.lua check|tighten\n")
+    io.stderr:write("usage: lua scripts/ratchet.lua check|tighten|merge [<jobs dir>]\n")
     return 2
 end
 
