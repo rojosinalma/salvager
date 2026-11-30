@@ -48,16 +48,19 @@ function View.Matches(rec, flt)
     return W.Matches(rec.msg, flt.search)
 end
 
--- The widest text of a column of fixed words (its title too), in px; nil where the client cannot measure.
+-- The widest text of a column of fixed words (its title too), in px, and its widest word; nil where the client
+-- cannot measure.
 local function widest(title, words)
     local w = W.TextWidth(title, W.TITLE_FONT)
     if not w then return nil end
-    for _, word in ipairs(words) do
-        local x = W.TextWidth(word, W.CELL_FONT)
-        if not x then return nil end
-        w = math.max(w, x)
+    local most, word
+    for _, x in ipairs(words) do
+        local xw = W.TextWidth(x, W.CELL_FONT)
+        if not xw then return nil end
+        if not most or xw > most then most, word = xw, x end
+        w = math.max(w, xw)
     end
-    return w
+    return w, word
 end
 
 --- The room the Message column has in `list` now, in px: the list's width less the other three columns (at their
@@ -66,10 +69,14 @@ function View.MessageRoom(list)
     -- (The widest time ns.Clock can give: "00:00:00", or with AM / PM on a 12-hour game clock.)
     local samples = ns.Clock12() and { "00:00:00 AM", "00:00:00 PM" } or { "00:00:00" }
     for i, x in ipairs(samples) do samples[i] = W.WidestDigits(x) end
-    local time = samples[1] and widest("Time", samples)
-    local level = widest("Level", Book.LEVELS)
-    local cat = widest("Category", Book.CATEGORIES)
+    local time, timeWord = widest("Time", samples)
+    local level, levelWord = widest("Level", Book.LEVELS)
+    local cat, catWord = widest("Category", Book.CATEGORIES)
     if not (time and level and cat) then return nil end
+    -- The three columns keep the widths this room is cut for (their widest possible text, `sample`): measured from
+    -- the lines on show they were narrower, and the first column (Time, left-aligned since SDD 153) took the rest as
+    -- a gap of 15 px before Level (the sim's Log: "wider by 15").
+    View.COLUMNS[1].sample, View.COLUMNS[2].sample, View.COLUMNS[3].sample = timeWord, levelWord, catWord
     local pad = W.CELL_PAD
     local fixed = 4 + math.ceil(time) + pad + math.ceil(level) + pad + math.ceil(cat) + pad
         + W.ColumnGap(W.ColumnJustify(1, View.COLUMNS), W.ColumnJustify(2, View.COLUMNS))

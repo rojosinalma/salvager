@@ -1736,7 +1736,16 @@ end
 --- title, its cells on show, and `need`, the widest text of the data the width authority measured, on show or not,
 --- placed in the column's box by its justification). `columns` = { { header = fs, cells = { fs, ... }, need = px,
 --- title = text, box = true (a column of controls: the whole box) }, ... }.
-local function drawnWidth(fs) return tonumber(((fs.GetUnboundedStringWidth or fs.GetStringWidth)(fs))) or 0 end
+-- (A text of two lines, a wrapped title: its widest line, each measured by a font string of its font. The sim gives
+-- the width of such a text by its first line only (it drew "Average\nexpected loss (EL)" 38.9 px wide), SDD 153.)
+local function drawnWidth(fs)
+    local text, font = fs.GetText and fs:GetText(), rawget(fs, "measureFont")
+    if font and type(text) == "string" and text:find("\n", 1, true) then
+        local w = Widgets.TextWidth(text, font)
+        if w then return w end
+    end
+    return tonumber(((fs.GetUnboundedStringWidth or fs.GetStringWidth)(fs))) or 0
+end
 local function placed(fs, tw, justify)
     local l, r = fs:GetLeft(), fs:GetRight()
     if not (l and r) then return nil end
