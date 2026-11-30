@@ -121,7 +121,7 @@ reply must say so.
    first cell may end with "...", and it shows in full on hover; a text that can grow wraps or its row makes room. A tab change gives the window the new view's width (narrower too); a window
    shrinks when its table empties. A column is never left out silently: where the screen (or a window the player made
    narrower) is too narrow, the column chooser (⋮) shows it unticked with the reason on hover, and its own tooltip
-   names the ones left out (no note at the titles: it took room, the user 2026-11-28). Money of 1 gold or more shows gold and silver only in a cell, the copper on the row's hover; a value that
+   names the ones left out (no note at the titles: it took room, the user 2026-11-28). Money shows in full everywhere: gold, silver and copper (SDD 162); a value that
    rests on few results or sales is grey with "*", the column's help and the row's hover say what it means.
    A material price has one mark before it, and its hover says what it means (SDD 134): "*" the last price seen
    (the last scan found none), "~" from the other essence form or TSM's market value (ours was over 1.5 × it), grey
@@ -155,7 +155,8 @@ reply must say so.
    money, percentages, times, dates, names). One place decides it, `Widgets.ColumnJustify`; no column sets its own.
    Two kinds keep theirs: a statement's amounts are flush right (Statements 2), and a column of running text that
    wraps in the room left (the Log's Message, `col.prose`, Tables 18) is left-aligned.
-9. The numbers of a column have the same decimals and unit. Silver and copper show two digits after a larger coin,
+9. The numbers of a column have the same decimals and unit. Money is always complete, every coin from the largest one
+   down (`2g 07s 29c`, `5s 00c`, `7c`; never rounded to the silver: SDD 162). Silver and copper show two digits after a larger coin,
    so the amounts of a column read alike. A percentage keeps its "%".
 10. Every column that can be sorted is sorted by a click on its title (the user, 2026-11-28), a second click reverses
     it; one sort arrow, on the sorted column (counted in its width). The sort is remembered per table. It sorts by the

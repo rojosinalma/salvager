@@ -10,6 +10,7 @@
 -- The numbers go to .ratchet/layout.json for the ratchet (scripts/ratchet.py, SDD 121).
 local wow = require("spec.wow")
 local check = require("spec.layoutcheck")
+local moneycheck = require("spec.moneycheck")
 local ratchet = require("spec.ratchetout")
 local popouts = require("spec.popouts")
 
@@ -286,7 +287,9 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         local found, numbers = {}, {}
         local before = #ns.db.log
         for k in pairs(ns.Widgets.layoutLogged) do ns.Widgets.layoutLogged[k] = nil end
+        local moneyDone = moneycheck.watch(ns, env)   -- (every money text in full, the user 2026-11-30)
         everyWindow(ns, found, numbers)
+        for _, p in ipairs(moneyDone()) do found[#found + 1] = "money without copper: " .. p end
         -- The addon's own self-check (Widgets.CheckLayout, the one the client runs) says nothing either.
         for i = before + 1, #ns.db.log do
             local line = ns.LogText(ns.db.log[i])

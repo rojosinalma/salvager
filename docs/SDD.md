@@ -1358,7 +1358,7 @@ flipping is out of scope for now.
        was 88g 91s.
     - e. Scan List (the user's decision): one profit column "Profit: low - avg - high" (help in full), each cell one
        text "-4g 33s - +24g 92s - +55g 33s" (`ns.RangeText`, short money `Util.MoneyShort`: gold and silver from 1g,
-       else silver and copper), each part green or red by its sign. Columns: Gear, Type, Item level, Buyout, Profit
+       else silver and copper; replaced by 162: each part in full), each part green or red by its sign. Columns: Gear, Type, Item level, Buyout, Profit
        range, Loss chance, Avg return, Buy (0.4.0, the user, 2026-11-28: Loss chance next to the range; until then
        Avg return came first); Expected value left the list (its value is in the tooltip). The column
        sorts by the average (`dealSort` "profit"), Avg return by the average return; Buy Top as before. Width: the
@@ -1592,7 +1592,7 @@ kind from all bands (118).
        titles, the Post's market lines, the Stand's facts). No window keeps a constant smallest width: the smallest is
        its controls' (and notes', and one card per row). The first column takes only what the window has over its
        columns (a few px, or what the controls force). The gold and bag readouts are their text now.
-    - b. Cells: money of 1 gold or more shows gold and silver (`Util.ShortMoneyText` through `Widgets.CellText`, in
+    - b. (Replaced by 162: money in full everywhere.) Cells: money of 1 gold or more shows gold and silver (`Util.ShortMoneyText` through `Widgets.CellText`, in
        every table cell, measured and drawn alike), the full amount on the row's hover (`Widgets.AddExactLines`).
        "(few sales)" became a grey value with "*", explained in the column's help and the row's hover
        (`ns.FEW_SALES_NOTE`, `row.notes`).
@@ -3264,3 +3264,14 @@ kind from all bands (118).
        A client without `GetSessionTime`: the start of the login session (97), else now.
     - c. The gold sessions of 97 (login to logout, a /reload keeps one) stay as they are: the Sessions subtab and the
        calendars list them, the open one now with its own `s:<start>` key like the closed ones.
+
+162. **Money in full everywhere** (the user, 2026-11-30: "Every price, everywhere, should be complete, gold silver and
+    copper. [...] This applies anywhere we show currency.").
+    - a. One form, `Util.FormatMoney` (`ns.Money`, `ns.MoneyColumn` alike): every coin from the largest one down, two
+       digits after a larger coin: `2g 07s 29c`, `1g 00s 00c`, `5s 00c`, `7c`, `0c`. Exact, never rounded to the
+       silver. A signed amount: `Util.SignedMoney` (`ns.SignedProfit`, the ranges of `ns.RangeText`).
+    - b. Gone: the short forms of 116e and 120b (`Util.MoneyShort`, `Util.ShortMoneyText`); `Widgets.CellText`
+       shows a cell as it is, so the row's hover has no "full amount" lines any more (its notes stay).
+    - c. Guards: `spec/fullmoney_spec.lua` (the formatter, and no other file builds coin text) and
+       `spec/moneycheck.lua` in fit_spec (largest amounts, every row hovered) and tight_spec (typical data): every
+       money text drawn, in a cell, a tooltip or the chat, has its copper.

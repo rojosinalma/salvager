@@ -9,6 +9,7 @@ local WINDOWS = { "SalvagerFrame", "SalvagerMiniFrame", "SalvagerLedgerFrame", "
     "SalvagerAuctionFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame",
     "SalvagerTrackerFrame" }
 local layoutcheck = require("spec.layoutcheck")
+local moneycheck = require("spec.moneycheck")
 -- Every tab's pop-out (SDD 138): a window of its own, with its subtabs.
 local popouts = require("spec.popouts")
 popouts.Add(nil, WINDOWS)
@@ -260,6 +261,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         if not atDefault then smallest(win) end
         local before = #found
         problems(win, where, found, atDefault)
+        moneycheck.hover(win)
         -- (The ratchet's numbers, SDD 121: with extreme data a window may grow up to the screen, never cut a text.)
         local cut = 0
         for i = before + 1, #found do if found[i]:find(" cut: ", 1, true) then cut = cut + 1 end end
@@ -303,6 +305,8 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
     end
 
     it("draws every window without a cut text, an overlap or a control outside it", function()
+        -- (With the largest amounts: every money text in full, gold, silver and copper, the user 2026-11-30.)
+        local moneyDone = moneycheck.watch(ns, env)
         for _, global in ipairs(WINDOWS) do
             ns.UI.Show()
             open[global]()
@@ -315,6 +319,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
             popouts.Close(ns, global)
         end
         require("spec.ratchetout").write("layout-extreme", extreme)
+        assert.are.equal("", table.concat(moneyDone(), "\n"))
         assert.are.equal("", table.concat(found, "\n"))
     end)
     it("drew the competition tables with data (the Ledger's subtab, the Reports' tab)", function()
