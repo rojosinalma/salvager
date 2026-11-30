@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.34
+
+A /reload is enough for this update.
+
+- Ledger, Sales: the subtab Open and sold is now called Auctions (your saved tab, sort and columns stay).
+
 ## Salvager 0.4.33
 
 A /reload is enough for this update.

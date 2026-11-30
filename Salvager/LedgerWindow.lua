@@ -140,7 +140,7 @@ local f, list, summary, tabs = nil, nil, nil, {}
 local checkButton, cancelButton, autoButton, cancelSelButton
 local salesParts = {}   -- title, table, title, table of the Sales view
 local purchaseControls = {} -- the Purchases view's search box and filters
-local salesTabs = {}    -- the Sales view's subtabs: open and sold, history
+local salesTabs = {}    -- the Sales view's subtabs: auctions, history
 local purchaseTabs = {} -- the Purchases view's subtabs: all purchases, not picked up
 local bagLabel, bagArea -- the Purchases view's bag space, in the footer
 
@@ -1665,7 +1665,7 @@ local function build(host)
     end
     -- The subtabs of the Sales view: what is open and what is sold; and the history.
     bars.sales = W.Bar(f, "subtabs"):Place(top0(), 12, 12)
-    for _, t in ipairs({ { "open", "Open and sold", "Your open auctions, and what is sold with its money still to collect." },
+    for _, t in ipairs({ { "open", "Auctions", "Your open auctions, and what is sold with its money still to collect." },
         { "history", "History", "The sales whose money you have taken from the mail, newest first." },
         { "competition", "Competition", "Who undercuts you: each seller whose listing was under one of your auctions, "
             .. "the most seen first, with what it cost you. Click one to see each time." } }) do
@@ -1674,7 +1674,7 @@ local function build(host)
             saved().salesTab = t[1]
             Window.Refresh()
         end), t[3])
-        bars.sales:Add(b, t[1] == "open" and 100 or t[1] == "competition" and 84 or 60)
+        bars.sales:Add(b, t[1] == "open" and 60 or t[1] == "competition" and 84 or 60)
         salesTabs[t[1]] = b
     end
     -- The subtabs of the Purchases view: every purchase; and what waits in the mail.
@@ -1850,7 +1850,7 @@ function Window.Restore()
     end
 end
 
---- The mini panel's Auctions (SDD 150): the Sales tab on Open and sold, where that tab is (its pop-out while it is
+--- The mini panel's Auctions (SDD 150): the Sales tab on Auctions, where that tab is (its pop-out while it is
 --- out). A click while that view shows closes its window (a pop-out closed is put back); on another view it switches.
 function Window.ToggleOpenAndSold()
     ensure()

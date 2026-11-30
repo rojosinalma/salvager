@@ -120,13 +120,13 @@
       "overlap": 0,
       "width": 568
     },
-    "ledger/Sales/Open and sold/default": {
+    "ledger/Sales/Auctions/default": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
       "width": 477
     },
-    "ledger/Sales/Open and sold/smallest": {
+    "ledger/Sales/Auctions/smallest": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
@@ -396,13 +396,13 @@
       "overlap": 0,
       "width": 568
     },
-    "pop.ledger.sales/-/Open and sold/default": {
+    "pop.ledger.sales/-/Auctions/default": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
       "width": 477
     },
-    "pop.ledger.sales/-/Open and sold/smallest": {
+    "pop.ledger.sales/-/Auctions/smallest": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
@@ -890,11 +890,11 @@
       "cut": 0,
       "width": 911
     },
-    "Ledger / Sales / Open and sold/default": {
+    "Ledger / Sales / Auctions/default": {
       "cut": 0,
       "width": 1014
     },
-    "Ledger / Sales / Open and sold/smallest": {
+    "Ledger / Sales / Auctions/smallest": {
       "cut": 0,
       "width": 1014
     },
@@ -962,11 +962,11 @@
       "cut": 0,
       "width": 911
     },
-    "LedgerSalesPopOut / Open and sold/default": {
+    "LedgerSalesPopOut / Auctions/default": {
       "cut": 0,
       "width": 1014
     },
-    "LedgerSalesPopOut / Open and sold/smallest": {
+    "LedgerSalesPopOut / Auctions/smallest": {
       "cut": 0,
       "width": 1014
     },
@@ -1472,13 +1472,13 @@
       "overlap": 0,
       "width": 703
     },
-    "ledger/Sales/Open and sold/default": {
+    "ledger/Sales/Auctions/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
       "width": 812
     },
-    "ledger/Sales/Open and sold/smallest": {
+    "ledger/Sales/Auctions/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
@@ -1748,13 +1748,13 @@
       "overlap": 0,
       "width": 703
     },
-    "pop.ledger.sales/-/Open and sold/default": {
+    "pop.ledger.sales/-/Auctions/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
       "width": 812
     },
-    "pop.ledger.sales/-/Open and sold/smallest": {
+    "pop.ledger.sales/-/Auctions/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
@@ -2095,7 +2095,7 @@
     "ledger/Sales": 3.204,
     "ledger/Sales/Competition": 2.598,
     "ledger/Sales/History": 7.854,
-    "ledger/Sales/Open and sold": 3.031,
+    "ledger/Sales/Auctions": 3.031,
     "limits": 0.526,
     "log": 0.053,
     "log/5000 lines": 104.001,

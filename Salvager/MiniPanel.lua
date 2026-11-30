@@ -45,7 +45,7 @@ local ROWS = {
         .. "sales, purchases and competition." },
       { "Options", function() ns.Options.Open() end, nil, "Opens the addon's options." } },
     { { "Auctions", function() ns.LedgerWindow.ToggleOpenAndSold() end, "SalvagerLedgerFrame", "Opens or closes "
-        .. "your auctions: the Ledger's Sales tab on Open and sold (in its own window while that tab is popped out): "
+        .. "your auctions: the Ledger's Sales tab on Auctions (in its own window while that tab is popped out): "
         .. "what is listed, and what is sold with its money still to collect." },
       { "Tracker", function() ns.Tracker.Toggle() end, "SalvagerTrackerFrame", "Opens or closes the tracker: the gold "
         .. "on its way in the mail and the time until it is there; open its table for the materials sold." } },

@@ -1,5 +1,5 @@
 -- The Tracker window (SDD 150): the gold on its way in the mail, collapsed and expanded, its countdowns, the mail
--- arriving and taken; the mini panel's Tracker and Auctions buttons (Auctions: the Ledger's Open and sold).
+-- arriving and taken; the mini panel's Tracker and Auctions buttons (Auctions: the Ledger's Auctions).
 local wow = require("spec.wow")
 local check = require("spec.layoutcheck")
 
@@ -138,7 +138,7 @@ describe("Tracker window", function()
         assert.is_true(ns.Tracker.Frame():IsShown())
     end)
 
-    it("Auctions: the Ledger on Open and sold; switches from another view; a second click closes it", function()
+    it("Auctions: the Ledger on Auctions; switches from another view; a second click closes it", function()
         local b = ns.MiniPanel.buttons.Auctions
         local L = ns.LedgerWindow
         b:Click()
@@ -149,7 +149,7 @@ describe("Tracker window", function()
         assert.are.equal("panel", rawget(f, "owner"))
         b:Click()
         assert.is_false(f:IsShown())
-        -- On another view (Purchases, or Sales' History): a click switches to Open and sold.
+        -- On another view (Purchases, or Sales' History): a click switches to Auctions.
         L.ShowView("purchases")
         b:Click()
         assert.is_true(f:IsShown())
@@ -163,7 +163,7 @@ describe("Tracker window", function()
         assert.is_false(f:IsShown())
     end)
 
-    it("Auctions: the Sales pop-out on Open and sold while that tab is popped out", function()
+    it("Auctions: the Sales pop-out on Auctions while that tab is popped out", function()
         local b = ns.MiniPanel.buttons.Auctions
         local L = ns.LedgerWindow
         L.Show()
@@ -175,7 +175,7 @@ describe("Tracker window", function()
         assert.is_true(pop:IsShown())
         assert.are.equal("open", ns.db.windows.ledger.salesTab)
         assert.is_true(L.pops.IsOut("sales"))
-        b:Click()                                                    -- it shows Open and sold: closed (put back)
+        b:Click()                                                    -- it shows Auctions: closed (put back)
         assert.is_false(pop:IsShown())
         assert.is_false(L.pops.IsOut("sales"))
     end)
