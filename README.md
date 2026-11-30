@@ -103,7 +103,7 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    often, on which materials, by how much, and what it cost you) and the sales already paid with their
    profit (each Sales title says whether it is one unit's or the row's: Price each, Price total, Profit total,
    Profit each).
-   **Auctions** (mini panel) opens the Ledger straight on Sales, Open and sold (or that tab's own window when it is
+   **Auctions** (mini panel) opens the Ledger straight on Sales, Auctions (or that tab's own window when it is
    popped out); click it again to close it. **Tracker** (mini panel, or `/salv tracker`) is a small window with the
    gold on its way: what you get after the cut for what sold and is not taken from the mail yet, what is in the mail
    already, and the time until the next and the last money arrive. Click its table's title row to open it: each sold
