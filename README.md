@@ -17,7 +17,7 @@ A WoW Forever addon for disenchant trading. It does three things:
    comes about a third of the time, not the quarter the usual "50% chance of +1" gives.
 2. Recent results count more: a result from today counts 1, one from a month ago 0.5. If the game changes, the
    numbers follow within a few weeks. Nothing is deleted. Sell price ratio and time to sell work the same way.
-3. You can see how much the numbers rest on: each Odds card shows its weighted results, with "few results" when
+3. You can see how much the numbers rest on: each Disenchant Odds card shows its weighted results, with "few results" when
    they are thin; the card's "?" explains the learning and shows the Salvager shape the band uses.
 4. Profit as a range from whole units (pessimistic, average, optimistic), every average labelled as one, and an
    orange highlight on unusually high returns (0.3.152).
@@ -115,13 +115,14 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    **Reports** shows what your trading made, for this session (login to logout, a /reload keeps it), a past
    session or the last hours or days. Gold: the Statement (the trading profit, what the records explain, other
    sources, the Total, then a check against your gold), Sessions (each session with its trading profit and Total)
-   and All (every change of your gold). Purchases shows the profit by band (Bands) and piece by piece (History);
-   Sales what each material gave and sold for (Materials) and who undercut you in the period, what it cost you and
-   how you answered, per competitor and material (Competition); Odds the game's disenchant table of every band against your own disenchants (tick "Show with and without the
-   Salvager" for the dust and essence with its bonus apart), with the chance to lose at the buy limit; point at a
-   band's "?" for its value, buy limit and prices.
+   and All (every change of your gold). Sales shows what each material gave and sold for (Materials) and who
+   undercut you in the period, what it cost you and how you answered, per competitor and material (Competition);
+   Purchases the profit by band (Bands) and piece by piece (History).
    Accuracy shows per item level band how good the values were when you bought: the average price, the expected
-   disenchant value, loss and profit against what the disenchants really made, each per piece of gear.
+   disenchant value, loss, return and profit against what the disenchants really made, each per piece of gear.
+   Disenchant Odds shows the game's disenchant table of every band against your own disenchants (tick "Show with
+   and without the Salvager" for the dust and essence with its bonus apart), with the chance to lose at the buy
+   limit; point at a band's "?" for its value, buy limit and prices.
    A heading of a grouped table (gear type, quality) opens and closes with a click; it stays as you left it.
    **Search** (first on the filter row of Reports, Charts and the Ledger's Purchases) shows the rows whose name has
    the text you type; the X in the box or Escape clears it. Every list of materials is in the Materials window's
@@ -155,7 +156,7 @@ your minimum profit.
 
 - The table is Classic's disenchant table by item level (`Salvager/Data.lua`). Your own disenchants move it: per
   band, the table counts as 50 disenchants and yours are added to it, so a band with few of yours stays near the
-  table and a band with hundreds follows your results (Reports, Odds: a band's "?", Rates used from). A band rests
+  table and a band with hundreds follows your results (Reports, Disenchant Odds: a band's "?", Rates used from). A band rests
   on your results (observed) from 50 of yours, else on the table (documented), or on Classic's rule not measured on
   Forever (inferred: Epic 56+).
 - Each result counts 0.5^(its age in days / 30): today 1, a month ago 0.5. The counts shown as "weighted" are these

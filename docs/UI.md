@@ -189,9 +189,9 @@ reply must say so.
     too; a click on one heading afterwards still flips it alone. The Arcane Salvager tab has one for both insets.
 16. Every list of materials is in one order, the Materials window's (dust, essences, shards, each from the lowest
     level up): `Data.SortMaterials`. A click on a column title may re-sort it; with none, that order.
-17. A stack of small tables of the same kind (the Odds' bands) sets two next to each other where both fit, each half
+17. A stack of small tables of the same kind (the Disenchant Odds' bands) sets two next to each other where both fit, each half
     the width, else one per row; a heading row stays across the whole width. Their columns line up in every card.
-    Groups of columns (the Odds: Game rates, Your rates, Salvager rates) have a line before them and a heading row
+    Groups of columns (the Disenchant Odds: Game rates, Your rates, Salvager rates) have a line before them and a heading row
     over their titles, each heading centred over its group, the group as wide as its heading needs. A line under the
     column titles of every card sets them apart from the rows (the user, 2026-11-29, SDD 153).
 18. The Log window (SDD 129f): Time | Level | Category | Message, oldest first, a heading row per day. The level's
