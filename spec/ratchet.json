@@ -168,6 +168,18 @@
       "overlap": 0,
       "width": 618
     },
+    "main/Limits/default": {
+      "cut": 0,
+      "gap": 15,
+      "overlap": 0,
+      "width": 842
+    },
+    "main/Limits/smallest": {
+      "cut": 0,
+      "gap": 15,
+      "overlap": 0,
+      "width": 842
+    },
     "main/Materials/default": {
       "cut": 0,
       "gap": 17,
@@ -717,6 +729,14 @@
     " / Arcane Salvager/smallest": {
       "cut": 0,
       "width": 627
+    },
+    " / Limits/default": {
+      "cut": 0,
+      "width": 842
+    },
+    " / Limits/smallest": {
+      "cut": 0,
+      "width": 842
     },
     " / Materials/default": {
       "cut": 0,
@@ -1500,6 +1520,18 @@
       "overlap": 0,
       "width": 618
     },
+    "main/Limits/default": {
+      "cut": 0,
+      "gap": 15,
+      "overlap": 0,
+      "width": 842
+    },
+    "main/Limits/smallest": {
+      "cut": 0,
+      "gap": 15,
+      "overlap": 0,
+      "width": 842
+    },
     "main/Materials/default": {
       "cut": 0,
       "gap": 17,
@@ -2066,7 +2098,11 @@
     "ledger/Sales/Open and sold": 3.031,
     "limits": 0.526,
     "log": 0.053,
+    "log/5000 lines": 1.370,
+    "log/5000 lines resize": 1.348,
+    "log/5000 lines wheel": 0.912,
     "main/Arcane Salvager": 5.076,
+    "main/Limits": 7.025,
     "main/Materials": 4.886,
     "main/Scan": 5.265,
     "market/Bands": 1.474,
@@ -2114,7 +2150,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 808
+      "specs": 818
     }
   }
 }
