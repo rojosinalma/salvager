@@ -245,7 +245,7 @@ end
 --- hours are on the clock hourOf used). nil when it has none.
 function History.WindowText(r)
     if not r or not r.from then return nil end
-    local hour = ns.Util and ns.Util.FormatHour or function(h) return string.format("%02d:00", h) end
+    local hour = ns.Util.FormatHour   -- (Util loads first, in the client and the tests)
     return hour(r.from) .. "-" .. hour(r.to)
 end
 

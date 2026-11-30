@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.32
+
+A /reload is enough for this update.
+
+- Times: the Charts' Time of day view (Lowest at, Highest at, the hour axis and its hover) and the Reports' Active hours follow the Times option's 12 or 24 hours, and a change of the game clock's settings shows at once.
+
 ## Salvager 0.4.30
 
 A /reload is enough for this update.

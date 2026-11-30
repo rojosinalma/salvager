@@ -218,7 +218,7 @@ function W.DatePicker(parent, width, o)
     y = y - 4
     local render, showSub
     local range = W.Check(list, "Range (from - to)", "Tick it, then click the first day and the last day: the "
-        .. "time from 00:00 of the first to the end of the last.", function(on)
+        .. "time from the start of the first to the end of the last.", function(on)
         st.range, st.from, st.day = on, nil, nil
         render()
         showSub()

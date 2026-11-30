@@ -153,6 +153,7 @@ end
 Util.ClockOffset = function() return ns.TimeOffset() end
 Util.Clock12 = function() return ns.Clock12() end
 
+
 --- A shown time (`date` formats) on the clock the Times option picks. `t` defaults to now. A date or a time of day
 --- for the player: Util.FormatDate, ns.Clock (Util.FormatTime), Util.FormatDateTime.
 function ns.Date(fmt, t) return Util.Date(fmt, t or time(), ns.TimeOffset()) end
@@ -233,6 +234,13 @@ frame:SetScript("OnEvent", function(_, event, ...) ns.Fire(event, ...) end)
 
 -- (Registered here, before the other files' logout handlers: the last drop counts are in the saved log.)
 ns.On("PLAYER_LOGOUT", flushDrops)
+
+-- The game clock set to local or server time, or to 12 or 24 hours (its Time Manager), while the times follow it:
+-- the windows draw again, as on a change of the Times option.
+local CLOCK_CVARS = { timeMgrUseLocalTime = true, timeMgrUseMilitaryTime = true }
+ns.On("CVAR_UPDATE", function(name)
+    if CLOCK_CVARS[name] and ns.db and ns.db.settings.timeZone == "clock" then ns.Fire("SALVAGER_SETTINGS") end
+end)
 
 -- The realm's clock (ns.Date): read at login (and at each loading screen), then every hour.
 local measuring = false
