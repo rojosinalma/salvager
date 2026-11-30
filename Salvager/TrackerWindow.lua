@@ -143,11 +143,11 @@ local COLUMNS = {
     { "Sold materials", 120, key = "Sold materials", sort = false, help = { "Sold materials",
         "A heading per material, with its sales under it: when each sold.",
         "A click on this title band opens or closes the table." } },
-    { "Units", 40, "RIGHT", key = "Units", sort = false, help = { "Units", "The units sold whose money is not "
+    { "Units", 40, key = "Units", sort = false, help = { "Units", "The units sold whose money is not "
         .. "collected yet." } },
-    { "Gold", 80, "RIGHT", key = "Gold", sort = false, help = { "Gold", "What you get for them, after the auction "
+    { "You get", 80, key = "Gold", sort = false, help = { "You get", "What you get for them, after the auction "
         .. "house's cut." } },
-    { "Time left", 62, "RIGHT", key = "Time left", sort = false, sample = "00:00:00", help = { "Time left",
+    { "Time left", 62, key = "Time left", sort = false, sample = "00:00:00", help = { "Time left",
         "The time until the money is in your mailbox; a heading's, until its last sale's is.",
         "\"in the mail\": the money is due: take it from the mailbox." } },
 }
@@ -175,7 +175,7 @@ function Tracker.Draw()
     Tracker.shown = d   -- (the specs read it)
     local srows, amount = Tracker.SummaryRows(d, now)
     summary:SetColumns({ { "Gold to collect", 120, key = "What", help = AMOUNT_HELP },
-        { W.CellText(amount), 90, "RIGHT", key = "Amount", sample = "00:00:00", help = AMOUNT_HELP }, statement = true })
+        { W.CellText(amount), 90, key = "Amount", sample = "00:00:00", help = AMOUNT_HELP }, statement = true })
     summary:SetSource(#srows, function(i) return srows[i] end)
     local summaryH = (#srows + 1) * ROW_H + 4
     summary:SetHeight(summaryH)
@@ -195,7 +195,16 @@ function Tracker.Draw()
     end
     f:SetHeight(TOP + summaryH + listH + 12)
     summary:Refresh()
-    if has then list:Refresh() end
+    if has then
+        list:Refresh()
+        -- (Its title band as tall as its wrapped titles drew it, SDD 159: the list and the window grow by that.)
+        local extra = (tonumber(rawget(list, "headHeight")) or ROW_H) - ROW_H
+        if extra > 0 then
+            list:SetHeight(listH - 6 + extra)
+            f:SetHeight(TOP + summaryH + listH + extra + 12)
+            list:Refresh()
+        end
+    end
     local view = "tracker/" .. (has and (Tracker.IsOpen() and "open" or "closed") or "empty")
     W.FitTables(f, has and { summary, list } or { summary }, view)
     lastCount = GetTime()

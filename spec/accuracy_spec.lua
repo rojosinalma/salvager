@@ -77,8 +77,9 @@ describe("The Reports' Accuracy tab", function()
     it("has the columns of the brief in order, each with its help", function()
         local cols = ns.Reports.COLUMNS.accuracy
         assert.are.same({ "Band", "Disenchanted", "Average purchase price (APP)", "Average expected disenchant value (EDV)",
-            "Average disenchant value (DV)", "EDV/DV %", "Average expected loss (EL)", "Average actual loss (AL)", "EL/AL %",
-            "Average expected profit (EP)", "Average actual profit (AP)", "EP/AP %" }, titles(cols))
+            "Average actual disenchant value (ADV)", "Average disenchant value deviation (EDV/ADV %)", "Average expected loss (EL)",
+            "Average actual loss (AL)", "Average loss deviation (EL/AL %)", "Average expected profit (EP)",
+            "Average actual profit (AP)", "Average profit deviation (EP/AP %)" }, titles(cols))
         for i = 2, #cols do
             assert.is_table(cols[i].help, cols[i][1])
             assert.are.equal("CENTER", ns.Widgets.ColumnJustify(i, cols), cols[i][1])   -- the one rule (SDD 153)

@@ -4,7 +4,7 @@ local helper = require("spec.helper")
 describe("Crafting the Arcane Salvager, booked (Crafted, SDD 132)", function()
     local VD, LNE = 11137, 11174
 
-    it("takes the reagents out of stock at their cost into `crafted`, and the books still hold", function()
+    it("takes the materials out of stock at their cost into `crafted`, and the books still hold", function()
         local ns = helper.load()
         assert(loadfile("Salvager/Crafted.lua"))("Salvager", ns)
         local L = ns.Ledger.Init({})
@@ -73,11 +73,11 @@ describe("Crafting the Arcane Salvager, booked (Crafted, SDD 132)", function()
         end
         local text = table.concat(labels, "\n")
         assert.is_truthy(text:find("Materials bought", 1, true))
-        assert.is_truthy(text:find("Less the reagents of your crafts", 1, true))
+        assert.is_truthy(text:find("Less the materials of your crafts", 1, true))
         assert.is_truthy(text:find("Books check, every record: in balance", 1, true))
         -- The reinvestment (SDD 157): its grey line, worth the dust at its value and the essence (no price) at cost.
         local each = ns.UnitValue(VD)
-        assert.is_truthy(text:find(string.format("Reinvested in 1 Arcane Salvager craft: reagents worth %s, cost %s",
+        assert.is_truthy(text:find(string.format("Reinvested in 1 Arcane Salvager craft: materials worth %s, cost %s",
             ns.Money(math.floor(each * 2) + 1500), ns.Money(3500)), 1, true), text)
         assert.are.equal(math.floor(each * 2) + 1500, L.crafts[1].value)
         -- Reports, Sales, Materials: the units used on the material's hover.

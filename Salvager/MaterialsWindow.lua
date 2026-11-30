@@ -11,7 +11,7 @@ ns.Materials = Materials
 
 -- Shown when the mouse is over a column title, in the tab and in the window.
 Materials.HELP = {
-    [2] = { "Price", "The price of one, as the average of the cheapest units on the auction house (20 by default), "
+    [2] = { "Price each", "The price of one, as the average of the cheapest units on the auction house (20 by default), "
         .. "without your own listings.\n\n* = none listed now, the last price seen.\n\n"
         .. "~ = worked out from the other essence form, or TSM's market value: yours was over 1.5 times it.\n\n"
         .. "Grey TSM = TSM's lowest value, as your price is missing or older than a day.\n\n"
@@ -23,13 +23,14 @@ Materials.HELP = {
         .. "read your auctions (the Ledger's Sales view shows when)." },
     [6] = { "Sold", "How many are sold and waiting for their money. The game pays about an hour after the sale. "
         .. "The sale is booked, and these leave the list, when you take that mail." },
-    [7] = { "Avg cost", "What one cost you on average: the price of the gear you disenchanted, shared out over the "
+    [7] = { "Avg cost each", "What one cost you on average: the price of the gear you disenchanted, shared out over the "
         .. "materials they gave. It covers what you carry, what is listed and what is sold but not paid yet. "
         .. "+2? = 2 more units with no recorded purchase." },
     [8] = { "Break-even", "The lowest price each at which a sale does not lose money: average cost with the 5% "
         .. "auction house cut added." },
-    [9] = { "Profit", "What one unit brings if you sell it at the price now: the price after the 5% cut, minus its "
-        .. "average cost.\n\n+ green: a sale at this price gains. - red: it loses money (the price is below your "
+    [9] = { "Expected profit each", "What one unit brings if you sell it at the price now: the price after the 5% "
+        .. "cut, minus its average cost. Expected: not sold yet.\n\n+ green: a sale at this price gains. - red: it loses money "
+            .. "(the price is below your "
         .. "break-even)." },
     [10] = { "Sell price ratio", "What one unit really sold for (before the cut) against the price when you posted it: "
         .. "the median of your sales, recent ones weighing more (a sale counts 0.5^(its age in days / 30)). Deal values "
@@ -38,7 +39,7 @@ Materials.HELP = {
         .. "The material's tooltip has the number of sales and the deposits lost per unit sold." },
     [11] = { "Time to sell", "How long your posts of it took to sell: from the post to the sale, the median of your "
         .. "sales, recent ones weighing more (posts made with Salvager). Grey with * = few sales (weighing under 5): it "
-        .. "leans on all your materials together. Return per day in the Gear tab's tooltips uses it." },
+        .. "leans on all your materials together. Expected return per day (ER/day %) in the Scan tab's tooltips uses it." },
     -- (Which clock, read when the help shows: the Times option, UI.md Data 3.)
     [12] = { "Highest at", function() return "The 3 hours of the day when its price is highest: the time to sell.\n\n"
         .. "From its prices of the last 14 days, each against its own day's average, so a price that rose over the days "
@@ -54,10 +55,10 @@ Materials.HELP = {
 
 -- (Age grows while it shows: its column is as wide as "00m" with the widest digit, so it does not change width.)
 Materials.COLUMNS = {
-    { "Material", 160 }, { "Price", 80, "RIGHT" }, { "Age", 36, "CENTER", sample = "00m" }, { "Bags", 40, "CENTER" },
-    { "Listed", 46, "CENTER" }, { "Sold", 46, "CENTER" }, { "Avg cost", 85, "RIGHT" }, { "Break-even", 85, "RIGHT" },
-    { "Profit", 85, "RIGHT" }, { "Sell price ratio", 90, "RIGHT" }, { "Time to sell", 80, "RIGHT" },
-    { "Highest at", 80, "RIGHT" }, { "Lowest at", 80, "RIGHT" },
+    { "Material", 160 }, { "Price each", 80 }, { "Age", 36, sample = "00m" }, { "Bags", 40 },
+    { "Listed", 46 }, { "Sold", 46 }, { "Avg cost each", 85 }, { "Break-even", 85 },
+    { "Expected profit each", 85 }, { "Sell price ratio", 90 }, { "Time to sell", 80 },
+    { "Highest at", 80 }, { "Lowest at", 80 },
 }
 for i, help in pairs(Materials.HELP) do Materials.COLUMNS[i].help = help end
 
@@ -356,8 +357,10 @@ function Materials.Refresh()
     end
     -- The window is as tall as its rows need, up to the room on the screen; past that the list scrolls.
     local room = (UIParent:GetHeight() or 768) - 120
-    local fit = math.max(1, math.min(#rows, math.floor((room - TOP - BOTTOM - ROW_H) / ROW_H)))
-    f:SetHeight(TOP + ROW_H * (fit + 1) + BOTTOM)
+    -- (Its title band as its titles wrap, SDD 159: list.onHeadChanged draws the window again when it changes.)
+    local head = tonumber(rawget(list, "headHeight")) or ROW_H
+    local fit = math.max(1, math.min(#rows, math.floor((room - TOP - BOTTOM - head) / ROW_H)))
+    f:SetHeight(TOP + ROW_H * fit + head + BOTTOM)
     list:SetSource(#rows, function(i) return rows[i] end)
     dataOnly:SetChecked(ns.db.settings.materialsDataOnly)
     status:SetText(Materials.StatusText())
@@ -398,6 +401,7 @@ local function build(host)
     status:SetWordWrap(false)
     Materials.bars = { filters = filters, footer = footer }   -- (the specs read them)
     list = W.List(f, { rowHeight = ROW_H, actionWidth = 96, actionTitle = Materials.ACTION_TITLE })
+    list.onHeadChanged = function() Materials.Refresh() end
     -- The Sell button says which tab it opens, or why it is off (UI.md Actions 3).
     for _, row in ipairs(list.rows) do
         local b = rawget(row, "action")

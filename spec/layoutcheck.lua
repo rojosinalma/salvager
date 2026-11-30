@@ -321,11 +321,10 @@ local function tablesOf(win, ns)
                             local d = getRow(r)
                             if d and not d.span and d.cells and d.cells[i] and d.cells[i] ~= "" then
                                 -- (The first column's text sits after the row's indent, open sign and icon.)
-                                local extra = i == 1 and ((d.indent or 0) + (d.itemID and 22 or 0)
-                                    + (d.open ~= nil and 22 or 0)) or 0
-                                -- (A title band that opens and closes starts its first title after its arrow: the
-                                -- rows start at the column's left, 22 px before that title.)
-                                if i == 1 and rawget(obj, "titleOpen") ~= nil then extra = extra - 22 end
+                                -- (The first title starts where the top-level rows' text does, `titleLead` in, SDD 159.)
+                                local textX, lead = rawget(obj, "textX"), rawget(obj, "titleLead") or 0
+                                local extra = i == 1 and (textX and (textX(d) - lead) or ((d.indent or 0)
+                                    + (d.itemID and 22 or 0) + (d.open ~= nil and 22 or 0))) or 0
                                 texts[#texts + 1] = { w = wow.textWidth(short(d.cells[i]), d.bold and 12 or 10) + extra }
                             end
                         end

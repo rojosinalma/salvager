@@ -587,7 +587,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
                     assert.is_true(gr.b >= hr.t - EPS, where .. ": " .. want[n] .. " above its titles")
                     assert.is_true(g:GetStringWidth() <= gr.w + EPS, where .. ": " .. want[n] .. " fits its group")
                 end
-                assert.is_truthy(a.parts[1]:GetText():find("Results", 1, true))
+                assert.is_truthy(a.parts[1]:GetText():find("Materials", 1, true))
                 if case[1] == "SalvagerOddsFrame" then ns.Odds.PutBack() end
             end
         end
@@ -630,8 +630,8 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         local win = _G.SalvagerFrame
         for _, t in ipairs(tabsOf(win, "tab")) do if t.text == "Scan" then t:Click() end end
         local h = ns.UI.headers[5]
-        assert.is_truthy(h.text:find("^Profit"))
-        assert.are.equal("low - avg - high", ns.UI.subs[5].text)   -- the range's parts on a second line (SDD 153)
+        assert.is_truthy(h.text:find("^Expected profit"))
+        assert.are.equal("EP: low - avg - high", ns.UI.subs[5].text)   -- the range's parts on a second line (SDD 153)
         assert.is_false(wow.isCut(ns.UI.subs[5]))
         local n = 0
         for _, row in ipairs(ns.UI.rows) do

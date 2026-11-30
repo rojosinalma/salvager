@@ -203,15 +203,15 @@ local COLUMNS = {
     { "Material", 150, help = { "Material", "What a disenchant in this band can give: the game's table, and what came "
         .. "in yours that the table does not have (\"not expected\"). Hover a row: how many of your disenchants gave it. "
         .. "Click one: where yours came from." } },
-    { "Rate", 60, "CENTER", sep = true, group = "Game rates", key = "Result rate (table)", help = {
+    { "Rate", 60, sep = true, group = "Game rates", key = "Result rate (table)", help = {
         "Rate: result rate (Game rates)", "How often this material comes from one disenchant in this band. " .. TABLE_HELP } },
-    { "Qty", 56, "CENTER", key = "Quantity (table)", help = { "Qty: quantity (Game rates)",
+    { "Units", 56, key = "Quantity (table)", help = { "Units (Game rates)",
         "How many come when a disenchant gives it. " .. TABLE_HELP } },
-    { "Rate", 60, "CENTER", sep = true, group = "Your rates", key = "Result rate (yours)", help = {
-        "Rate: result rate (Your rates)", "How often it came in your disenchants in this band: its results ÷ "
+    { "Rate", 60, sep = true, group = "Your rates", key = "Result rate (yours)", help = {
+        "Rate: result rate (Your rates)", "How often it came in your disenchants in this band: the disenchants that gave it ÷ "
         .. "Disenchants (as the Salvager filter says; without the Salvager while \"Show with and without the Salvager\" "
         .. "is on).", FEW_HELP } },
-    { "Avg qty", 70, "CENTER", key = "Avg quantity", help = { "Avg qty: average quantity (Your rates)", "How many came "
+    { "Avg units", 70, key = "Avg quantity", help = { "Avg units: average units (Your rates)", "How many came "
         .. "on average when a disenchant of yours gave it: an average of whole units (one disenchant gives a whole number).",
         FEW_HELP } },
 }
@@ -219,12 +219,12 @@ local COLUMNS = {
 -- says "too few" or "none"). Their keys stay the plain titles (the column chooser's saved choices).
 local COLOR_HELP = "In the Salvager's color (light blue): with the Salvager, observed only."
 local SALVAGER_COLUMNS = {
-    { SALV .. "Rate|r", 70, "CENTER", key = "Rate with Salvager", sep = true, group = SALV .. "Salvager rates|r", help = {
+    { SALV .. "Rate|r", 70, key = "Rate with Salvager", sep = true, group = SALV .. "Salvager rates|r", help = {
         "Rate: rate with the Salvager (Salvager rates, light blue)", "How often it came in your disenchants with the "
         .. "Arcane Salvager's bonus. Only dust and essence: the Salvager adds to them, not to shards. The game has no "
         .. "table of it.", FEW_HELP, COLOR_HELP } },
-    { SALV .. "Avg qty|r", 80, "CENTER", key = "Quantity with Salvager", help = {
-        "Avg qty: average quantity with the Salvager (Salvager rates, light blue)",
+    { SALV .. "Avg units|r", 80, key = "Quantity with Salvager", help = {
+        "Avg units: average units with the Salvager (Salvager rates, light blue)",
         "How many came on average with the Salvager's bonus, when a disenchant gave it (an average of whole units).",
         FEW_HELP, COLOR_HELP } },
 }
@@ -236,8 +236,8 @@ function Odds.Columns()
     return cols
 end
 
-local RESULTS_HELP = { "Results",
-    "How many results those disenchants gave: one per material a disenchant gave (dust and an essence from one "
+local RESULTS_HELP = { "Materials",
+    "How many materials those disenchants gave: one per material a disenchant gave (dust and an essence from one "
         .. "disenchant count two).",
     "As the Salvager filter says (both while \"Show with and without the Salvager\" is on).",
     "Hover a material's row: its own count." }
@@ -247,13 +247,13 @@ local DISENCHANTS_HELP = { "Disenchants: total / without / with the Arcane Salva
     "With the Salvager: the disenchant had the Arcane Salvager's bonus, as recorded with each disenchant.",
     "As the Salvager filter says (both while \"Show with and without the Salvager\" is on)." }
 local WEIGHT_HELP = { "Weighted results",
-    "The weight of your disenchants of this band that the rates, the range and Loss chance rest on (with or without the "
+    "The weight of your disenchants of this band that the rates, the range and Loss risk rest on (with or without the "
         .. "Salvager as buying counts it, SDD 118).",
     "Recent ones weigh more: each counts 0.5^(its age in days / 30), a half-life of 30 days, so today's count 1 and a "
         .. "month old 0.5.",
     "\"(few)\" under " .. Model.FEW_RESULTS .. ": too few, the game's table weighs more, and your rates show grey with *." }
 local HEADING_HELP = { "All the bands under this heading",
-    "Results: how many results the disenchants of these bands gave (one per material a disenchant gave).",
+    "Materials: how many materials the disenchants of these bands gave (one per material a disenchant gave).",
     "Disenchants total / without / with the Arcane Salvager: all the disenchants of these bands, then those without "
         .. "it, then those with it (light blue).",
     "As the Salvager filter says. Click the heading: open or close it." }
@@ -269,7 +269,7 @@ Odds.HELP = { results = RESULTS_HELP, disenchants = DISENCHANTS_HELP, weighted =
 Odds.LABEL = LABEL
 local function factLabel(t) return LABEL .. t .. "|r" end
 local function value(t) return "|cffffffff" .. t .. "|r" end   -- (a colour of its own: SDD 132h)
-function Odds.ResultsText(n) return factLabel("Results") .. " " .. value(tostring(n or 0)) end
+function Odds.ResultsText(n) return factLabel("Materials") .. " " .. value(tostring(n or 0)) end
 function Odds.DisenchantsText(a, b)
     a, b = a or 0, b or 0
     return factLabel("Disenchants") .. " " .. value(tostring(a + b)) .. factLabel("/") .. value(tostring(a))
@@ -280,7 +280,7 @@ function Odds.WeightedText(o)
     if o and o.few then return factLabel("Weighted") .. " " .. value(w) .. factLabel(" (few)") end
     return factLabel("Weighted") .. " " .. value(w)
 end
-local LOSS_HELP = { "Loss chance", "The chance that one disenchant is worth less than Buy below (the most the addon "
+local LOSS_HELP = { "Loss risk", "The chance that one disenchant is worth less than Buy below (the most the addon "
     .. "lets you pay), so the risk when you pay the full limit. \"-\" when the limit is 0. The \"?\" has the rest." }
 
 --- The range of one disenchant of the band at today's prices: its pessimistic and optimistic outcomes (SDD 116).
@@ -297,18 +297,18 @@ local function moreLines(band)
     local o, v = band.outcomes, band.value
     local lines = { "Band " .. ns.QualityText(band.quality) .. " " .. (ns.CLASS_LABEL[band.classID] or "") .. " "
         .. ns.BandRange(band.quality, band.band),
-        "Avg value now: " .. ns.Money(v.net) .. (#v.missing > 0 and grey(" (a material has no price)") or "")
+        "EDV now: " .. ns.Money(v.net) .. (#v.missing > 0 and grey(" (a material has no price)") or "")
             .. ". What one disenchant is worth on average over many pieces at today's prices, after the cut; one "
             .. "disenchant gives one of its outcomes.",
         rangeLine(band),
         "Rule: " .. ns.EVIDENCE_TEXT[Model.Evidence(o)] .. ".",
-        "Buy below: " .. ns.Money(band.limit) .. ". Avg value now minus your minimum profit (the pessimistic value "
+        "Buy below: " .. ns.Money(band.limit) .. ". EDV now minus your minimum profit (the pessimistic value "
             .. "for a rule not measured on Forever), or the limit you set in the Limits window.",
         "Your average: " .. (band.average and ns.Money(band.average) or "-") .. ". What your " .. band.allN
             .. " disenchants of this band gave on average, at the prices of the moment.",
         "Rates used from: " .. ns.WeightedResultsText(o.n, o.few) .. " (" .. (o.count or 0)
             .. (o.salvager and " disenchants with the Salvager" or " disenchants without the Salvager")
-            .. ", as buying counts it): Avg value now, Buy below and Loss chance rest on the table blended with them.",
+            .. ", as buying counts it): EDV now, Buy below and Loss risk rest on the table blended with them.",
         ns.LEARNING_LINES[1], ns.LEARNING_LINES[2] }
     -- The learned Salvager shape each material of the band starts from with the Salvager (SDD 118): dust and essence.
     do
@@ -361,7 +361,7 @@ function Odds.Cards()
                 facts = { { Odds.ResultsText(band.results), help = RESULTS_HELP },
                     { DOT .. Odds.DisenchantsText(band.dWithout, band.dWith), help = DISENCHANTS_HELP },
                     { DOT .. Odds.WeightedText(band.outcomes), help = WEIGHT_HELP },
-                    { DOT .. factLabel("Loss chance") .. " " .. value(band.lose and pct(band.lose) or "-"), help = LOSS_HELP } },
+                    { DOT .. factLabel("Loss risk") .. " " .. value(band.lose and pct(band.lose) or "-"), help = LOSS_HELP } },
                 more = function() return moreLines(band) end }
         end
     end

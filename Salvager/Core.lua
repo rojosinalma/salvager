@@ -1240,7 +1240,7 @@ ns.On("ADDON_LOADED", function(name)
     end)
     if valued and valued > 0 then
         ns.Log("INFO", "ledger", string.format("%d craft records valued at the price before each craft (Gold statement: "
-            .. "reagents reinvested at value = cost)", valued), { crafts = valued })
+            .. "materials reinvested at value = cost)", valued), { crafts = valued })
     end
     -- The books' check (SDD 125): opened once on an older ledger, with what it holds from before the records.
     local opened = Ledger.OpenBooks(ns.db.ledger)

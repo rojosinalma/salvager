@@ -188,8 +188,8 @@ describe("The range in the Gear list, the inferred buy limit and the highlight (
 
     it("shows one profit cell: pessimistic - average - optimistic, a ? on an unproven optimistic, sorted by the average",
         function()
-        assert.are.equal("Profit", ns.UI.headers[5]:GetText():gsub(" |T.*$", ""))
-        assert.are.equal("low - avg - high", ns.UI.subs[5]:GetText())
+        assert.are.equal("Expected profit", ns.UI.headers[5]:GetText():gsub(" |T.*$", ""))
+        assert.are.equal("EP: low - avg - high", ns.UI.subs[5]:GetText())
         local d = deal(701)
         local r = rowOf(LEGS)
         local cell = r.item.cells[5]
@@ -207,7 +207,7 @@ describe("The range in the Gear list, the inferred buy limit and the highlight (
         assert.is_truthy(t:find(" 2 Nexus Crystal = ", 1, true))
         assert.is_truthy(t:find("Optimistic (1 in 10 gets this or more) = 2 Nexus Crystal", 1, true))
         assert.is_truthy(t:find("not proven on Forever", 1, true))
-        assert.is_truthy(t:find("Average value (over many pieces) = ", 1, true))
+        assert.is_truthy(t:find("Expected disenchant value (EDV, over many pieces) = ", 1, true))
         assert.is_truthy(t:find("Rule: inferred", 1, true))
         r.scripts.OnEnter(r)
         assert.is_truthy(_G.GameTooltip.lines[1]:find("Hitem:" .. LEGS, 1, true))
@@ -254,10 +254,10 @@ describe("The range in the Gear list, the inferred buy limit and the highlight (
     end)
 end)
 
-describe("Every average says it is one (SDD 116, UI.md Words 2)", function()
-    it("has no visible text with Expected value, Expected profit, Rate used, Quantity used or Result quantity", function()
-        local BAD = { "Expected", "[Ee]xpected value", "[Ee]xpected profit", "Rate used", "Quantity used",
-            "Result quantity" }
+describe("One name for one thing (SDD 116, 159, UI.md Words 2)", function()
+    it("has no visible text with the old names: Rate used, Quantity used, Result quantity, Loss chance, Gear tab",
+        function()
+        local BAD = { "Rate used", "Quantity used", "Result quantity", "Loss chance", "Gear tab", "Avg return" }
         local found = {}
         for line in io.lines("Salvager/Salvager.toc") do
             if line:match("%.lua$") then
@@ -267,7 +267,7 @@ describe("Every average says it is one (SDD 116, UI.md Words 2)", function()
                     local code = text:match("^%s*%-%-") and "" or text:gsub("%s%-%-%s.*$", "")
                     for lit in code:gmatch('"([^"]*)"') do
                         for _, bad in ipairs(BAD) do
-                            if lit:find(bad) and not lit:lower():find("avg") and not lit:lower():find("average") then
+                            if lit:find(bad) then
                                 found[#found + 1] = line .. ":" .. n .. ": " .. lit
                             end
                         end

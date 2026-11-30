@@ -115,7 +115,7 @@ describe("The Arcane Salvager tab", function()
         ns.db.prices[SALV] = { p = 9000, t = t }
     end)
 
-    it("with the recipe known: no Blueprint lines; with reagents in stock: at their Avg cost, labelled Avg", function()
+    it("with the recipe known: no Blueprint lines; with materials in stock: at their Avg cost, labelled Avg", function()
         local was = _G.IsPlayerSpell
         _G.IsPlayerSpell = function(id) return id == D.SALVAGER_RECIPE_SPELL end
         local st = cellsOf(ns.SalvagerTab.StatementRows())

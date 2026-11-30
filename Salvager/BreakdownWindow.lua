@@ -15,16 +15,17 @@ local MIN_W = 720   -- the width it opens with, before its content is measured (
 local function help(title, text) return { title, text } end
 local SHARED = {
     -- (One value per cell, UI.md Tables 1: until 0.4.6 "20 of 21" in one cell and the source profit with its count.)
-    { "Disenchants", 70, "CENTER", help = help("Disenchants", "How many disenchants of this source you made, whatever "
+    { "Disenchants", 70, help = help("Disenchants", "How many disenchants of this source you made, whatever "
         .. "they gave.") },
-    { "Results", 56, "CENTER", help = help("Results", "How many of those disenchants had this material in their result. "
+    { "Materials", 56, key = "Results", help = help("Materials", "How many of those disenchants gave this material. "
         .. "Fewer than Disenchants: the others gave something else.") },
-    { "Units", 50, "CENTER", help = help("Units", "How many of this material came from it.") },
-    { "Cost each", 84, "RIGHT", help = help("Cost each", "What one unit cost you from this source: the part of the "
+    { "Units", 50, help = help("Units", "How many of this material came from it.") },
+    { "Cost each", 84, help = help("Cost each", "What one unit cost you from this source: the part of the "
         .. "purchase prices that went to this material, divided by the units. Only disenchants with a recorded purchase count.") },
-    { "Price each", 84, "RIGHT", help = help("Price each", "What one unit brings if you sell it at the price of your last "
+    { "Price each", 84, help = help("Price each", "What one unit brings if you sell it at the price of your last "
         .. "material scan, after the 5% cut.") },
-    { "Profit each", 84, "RIGHT", help = help("Profit each", "Price each minus Cost each.\n\n+ green: each unit from "
+    { "Expected profit each", 84, key = "Profit each", help = help("Expected profit each", "Price each minus Cost each: expected, "
+        .. "not sold yet.\n\n+ green: each unit from "
         .. "this source sells for more than it cost you. - red: it costs you more than it sells for now.") },
 }
 local function columns(first)
@@ -32,7 +33,7 @@ local function columns(first)
     for _, c in ipairs(SHARED) do cols[#cols + 1] = c end
     -- The source's profit with everything it gave: "Gear profit" / "Band profit" (UI.md Words 3: what it holds).
     local title = first .. " profit"
-    cols[#cols + 1] = { title, 90, "RIGHT", help = help(title, "This " .. first:lower() .. " with everything it gave, "
+    cols[#cols + 1] = { title, 90, help = help(title, "This " .. first:lower() .. " with everything it gave, "
         .. "not only this material: the value of all its materials at the time of each disenchant, after the cut, "
         .. "minus what you paid.\n\n+ green: it paid. - red: it has not paid so far.\n\nOnly disenchants with a "
         .. "recorded purchase count: hover the row for how many.") }
@@ -243,7 +244,7 @@ local function build()
     for i = 1, 2 do
         local l = W.Label(f, "", "GameFontHighlightSmall")
         l:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -46 - i * 16)
-        l:SetPoint("RIGHT", f, "RIGHT", -14, 0)
+        l:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -46 - i * 16)   -- (TOPRIGHT, not RIGHT: one line high)
         l:SetJustifyH("LEFT")
         l:SetWordWrap(false)
         summary[i] = l

@@ -24,7 +24,7 @@ describe("Arcane Salvager recipe in money (Craft, pure)", function()
         assert.is_true(Data.SALVAGER_ITEM_BY_ID[279985].commodity)
     end)
 
-    it("costs a craft at the price now when you hold no reagent", function()
+    it("costs a craft at the price now when you hold no material", function()
         local c = Craft.Cost({ priceOf = prices({ [VD] = 900, [LNE] = 3000 }) })
         assert.are.equal(4800, c.total)
         assert.are.equal("price", c.source)
@@ -32,7 +32,7 @@ describe("Arcane Salvager recipe in money (Craft, pure)", function()
         assert.are.equal(900, c.parts[1].each)
     end)
 
-    it("costs a reagent at the stock's average cost when you hold enough of it, and says which", function()
+    it("costs a material at the stock's average cost when you hold enough of it, and says which", function()
         local L = Ledger.Init({})
         Ledger.BuyMaterial(L, VD, 4, 2800, 1000)   -- 700 each
         local opts = {
@@ -53,7 +53,7 @@ describe("Arcane Salvager recipe in money (Craft, pure)", function()
         assert.are.equal("price", Craft.Cost(opts).parts[1].source)
     end)
 
-    it("has no cost when a reagent has neither a stock cost nor a price", function()
+    it("has no cost when a material has neither a stock cost nor a price", function()
         local c = Craft.Cost({ priceOf = prices({ [VD] = 900 }) })
         assert.is_nil(c.total)
         assert.are.same({ LNE }, c.missing)

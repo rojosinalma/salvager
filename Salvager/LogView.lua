@@ -12,11 +12,11 @@ local GOLD, GREY = "|cffffd100", "|cff808080"
 View.COLOR = { ERROR = "|cffff4040", WARN = "|cffff8040", INFO = "|cffffffff", DEBUG = GREY }
 
 View.COLUMNS = {
-    { "Time", 60, "RIGHT", help = ns.TimeHelp("Time", "When it happened.") },
-    { "Level", 50, "LEFT", help = { "Level", "ERROR: a Lua error or an action that failed. WARN: something dropped, "
+    { "Time", 60, help = ns.TimeHelp("Time", "When it happened.") },
+    { "Level", 50, help = { "Level", "ERROR: a Lua error or an action that failed. WARN: something dropped, "
         .. "limited, given up or without an answer. INFO: what you did and what the addon did for you. DEBUG: the "
         .. "detail of each search and page." } },
-    { "Category", 80, "LEFT", help = { "Category", "The part of the trade a line is about: session, scan, search, buy, "
+    { "Category", 80, help = { "Category", "The part of the trade a line is about: session, scan, search, buy, "
         .. "mail, disenchant, post, sale, ledger, books, gold, competition, layout, ui, options." } },
     { "Message", 300, prose = true, help = { "Message", "What happened. A long line wraps onto more lines at the "
         .. "column's width. Hover a line for its time, level and category and its data." } },

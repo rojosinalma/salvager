@@ -1,8 +1,22 @@
 # Changelog
 
+## Salvager 0.4.29
+
+A /reload is enough for this update.
+
+- New column names in every window: Expected for what is not sold yet, Actual for what is, with short forms (PP
+  purchase price, EDV, EMV, ADV, EP, AP, ER %, AR %). Loss chance is now Loss risk; Charts say Lowest at / Highest
+  at; "materials" everywhere instead of "reagents" and "results".
+- A title wider than its values wraps onto up to three lines, its short form in grey under it. Every tooltip starts
+  with the full name; a percent's tooltip gives its formula.
+- The first column of every table starts at one edge: its title, its rows and its total line up; rows under a
+  heading are one step in.
+- Ledger, Open and sold: the money of auctions not sold yet is grey ("expected" on hover).
+- The saved sort and hidden columns of the main window's Scan and Materials tabs may reset once.
+
 ## Salvager 0.4.28
 
-- Crafting Arcane Salvagers counts as reinvestment, not lost profit: the Gold statement's stock change no longer drops for the reagents, a grey line says what went into crafts, the Materials hover says how many units were used, and the Batch counts crafted reagents as gone.
+- Crafting Arcane Salvagers counts as reinvestment, not lost profit: the Gold statement's stock change no longer drops for the materials, a grey line says what went into crafts, the Materials hover says how many units were used, and the Batch counts crafted materials as gone.
 
 ## Salvager 0.4.27
 

@@ -3195,6 +3195,34 @@ kind from all bands (118).
        follows its 12 or 24 hours too, `Util.FormatHour` ("04:00", or "4 AM": the minutes are always 00, so the
        short form), in the cells, the row hovers and the Arcane Salvager tab. They still sort by the hour.
     `spec/limitstab_spec.lua`.
+159. **Column names: Expected / Actual, abbreviations, titles that wrap, one left edge** (0.4.29, branch naming; the
+    user, 2026-11-30: the draft renders approved as drawn, with the draft defaults).
+    - a. Names (UI.md Words 2): "Expected" = not realized yet, "Actual" = realized; prices paid, costs and counts
+       plain. Purchase price (PP) for Buyout and Paid; Expected disenchant value (EDV) for Avg value; Expected
+       materials value (EMV) and Expected materials profit (EMP) for the Ledger's Disenchant value and Profit so
+       far; Actual disenchant value (ADV) for Sold value; Expected / Actual profit (EP, AP), Expected / Actual return
+       (ER %, AR %), Expected return per day (ER/day %), Loss risk (was Loss chance); the percent columns by full
+       name with their parts' abbreviations (Expected materials deviation EDV/EMV %, the Accuracy's Average
+       disenchant value / loss / profit deviation EDV/ADV %, EL/AL %, EP/AP %). Results -> Materials where it means
+       what a disenchant gave; "reagents" -> "materials" in every text; the Charts' Cheapest at / Dearest at ->
+       Lowest at / Highest at (the hour format unchanged). "Gear tab" -> "Scan tab" in the helps. Every help's first
+       line is the full name; a percent's help gives its formula. The Ledger's Open auctions: their money in grey,
+       "expected" on the row's hover (option 3a). Column keys stay where the code had `key =`; the main window's
+       Scan and Materials columns are keyed by title, so their saved sort and hidden columns reset once.
+    - b. Titles (UI.md Tables 12, `Widgets.TitleLayout`, `Widgets.FitTitled`): the values are measured first; a title
+       wider than them wraps its name to their width (greedy word wrap; over 3 lines, the narrowest 3-line split),
+       its abbreviation on the grey line, with a range's parts ("EP: low - avg - high"). One that fits stays "Name
+       (ABBR)". The first column and statements never wrap. The band is HEAD_H + (lines - 1) x TITLE_LINE_H (+ SUB_H),
+       the titles bottom-aligned so their last lines line up. `col.wrap` and `Widgets.WrapTitle` are gone. Windows
+       that size a table by its band follow it (`list.onHeadChanged`: Materials window, Disenchant panel; the Gear
+       details, Tracker and Arcane Salvager tab read the band drawn and lay out once more). The Gear details open
+       880 px tall (was 780): with the taller bands its five tables need it. The Disenchant panel 470 (was 440).
+    - c. One left edge (UI.md Tables 27): `list.textX(row)` = the top-level rows' lead (icon, arrow) + one STEP (22
+       px) under a heading, never deeper; no indent in a table without headings; the first title starts at the lead.
+       The cards' first title starts where their rows' text does; the main window's Materials tab no longer puts it
+       over the icons. The self-check and spec/layoutcheck place the first column's texts from there.
+    - d. The columns' third field ("RIGHT", "LEFT", "CENTER", SDD 153a) is removed: nothing read it.
+    `spec/columns_spec.lua`.
 
 160. **The pipeline: code first, test after** (branch pipeline, the user, 2026-11-30: "Code first, test after, correct
     after the results"). Measured on 0.4.25 (eeafe86), host of 32 cores: `make check` 464 s, `make sim-check` 7-19 min

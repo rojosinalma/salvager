@@ -95,8 +95,8 @@ reply must say so.
 ## Tables
 
 1. One value per cell. A number and its percentage, or a rate and a quantity, are two columns. One exception (the
-   user, 2026-11-27): the Scan List's profit is one range cell, "pessimistic - average - optimistic" (title "Profit"
-   with "low - avg - high" on a second line under it, Tables 12; its help in full), each part green or red by its
+   user, 2026-11-27): the Scan List's profit is one range cell, "pessimistic - average - optimistic" (title "Expected
+   profit" with "EP: low - avg - high" on a grey line under it, Tables 12; its help in full), each part green or red by its
    sign; the column sorts by the average, and the cell's hover lists every outcome. A range is never a single number in disguise: its parts are real outcomes
    and the average, each named.
 2. Tight, measured, never a constant (the user, 2026-11-28; SDD 120). A column is as wide as the widest text it shows
@@ -164,11 +164,13 @@ reply must say so.
     price ladders). The Scan List's profit range sorts by its average. One implementation: `Widgets.SortRows`.
 11. Rows are told apart by space and a highlight under the pointer, faint stripes in wide tables. No grid.
 12. The titles stay in view when the table scrolls. Rows have one height in every table but the Log, whose rows are
-    as tall as their wrapped message (Tables 18); the title band is one line,
-    taller only by two kinds of line (SDD 153): a column that holds a range has its parts as a second, grey line under
-    its title ("Profit" over "low - avg - high", `col.sub`, never "Profit: low - avg - high"); a long title may take
-    two lines (`col.wrap`: the Accuracy's full names). A column is as wide as the wider of its lines (its title, its
-    second line, its cells); no line is cut.
+    as tall as their wrapped message (Tables 18). One title rule, measured, in every table (the user, 2026-11-30, SDD
+    159; `Widgets.TitleLayout`): a title that fits its column's widest value is one line, "Name (ABBR)"; a title wider
+    than its values wraps its full name to their width (word wrap, up to 3 lines, never inside a word), and its
+    abbreviation goes on a grey line under it (`Widgets.SUB_FONT`). A range's parts join it there: "EP: low - avg -
+    high" (`col.sub`). The first column and a statement's titles never wrap. A column is as wide as the widest of its
+    values, its title's widest line or word and its grey line, plus the pad; the title band is as tall as the tallest
+    title on show (every title's last line at one height); no line is cut.
 13. A totals row is the first row, right under the titles, fixed while the rows scroll, with a line under it across
     the whole table, its first column too (`row.pinned`, `rule = "under"`, bold; SDD 153); it does not sort (the user, 2026-11-29: "totals rows are always the first
     row"; the Disenchant panel's Results first). A table whose headings carry the totals (a statement, a grouped
@@ -219,7 +221,7 @@ reply must say so.
 21. A picked row (the Charts' picked one, the Disenchant panel's next piece) has the band of a heading but is no
     heading (`picked`, not `group`): it sorts with the other rows, and a click on a row never changes their order.
 22. Money columns that can be one unit's or a row's say which in the title (the Ledger's Sales: "Price each", "Price
-    total", "Profit total", "Profit each"); "You get" and "Cost" are the row's, and their help says so. A comparison of
+    total", "Actual profit total", "Actual profit each"); "You get" and "Cost total" are the row's, and their help says so. A comparison of
     values sits next to the comparison of profits it explains. No record is set apart as "bought under a pricing fault"
     (the user, 2026-11-29, SDD 147a).
 
@@ -243,6 +245,10 @@ reply must say so.
     clicked to it, in the order shown. Selected rows have the picked band (Tables 21), never a column of check boxes;
     the table's title says how many are selected; the action that uses them is off with "Nothing selected" while
     none is, and its tooltip says what it costs. Rows that cannot take the action are not selectable.
+27. One left edge for the first column (the user, 2026-11-30, SDD 159): its title, its top-level rows and its totals
+    row start at one x, after the icon and the open/close arrow of the top-level rows; a row under a heading (and a
+    heading under a heading) is one step (22 px) right of it, never deeper; a table without headings has no indent.
+    One place decides it: `Widgets.List` (`list.textX`, `list.titleLead`), the cards and the main window alike.
 
 ## Statements
 
@@ -268,29 +274,32 @@ reply must say so.
    Gear = what you buy and disenchant (armor, weapons): "gear", "a piece of gear", "the Gear filter". Materials = what a
    disenchant gives (dust, essence, shard). Never "item" for gear ("All gear you bought", not "Every item you
    bought"), never "mats" or "resources" for materials. "Item" stays for a game item in general (a tooltip, a link).
-2. Trading terms, the same everywhere: Average value (Avg value in a tight title), Disenchant value, Sold value,
-   Average profit (Avg profit), Avg return, Profit, Loss chance, Break-even, Result rate, Avg quantity (the average
-   units when a result came), Pessimistic and Optimistic (the outcomes 9 in 10 and 1 in 10 disenchants reach), Sell
+2. Trading terms, the same everywhere (the user, 2026-11-30, SDD 159). "Expected" = not realized yet (a forecast,
+   materials not sold); "Actual" = realized (sold); prices paid, costs and counts have no prefix. Purchase price (PP:
+   the buyout or what you paid), Expected disenchant value (EDV: what one disenchant is worth on average when you
+   buy), Expected materials value (EMV: the materials you got, at their prices then), Actual disenchant value (ADV:
+   what they really sold for), Expected profit (EP = EDV - PP), Expected materials profit (EMP = EMV - PP), Actual
+   profit (AP = ADV - PP), Expected return (ER % = EP / PP), Actual return (AR % = AP / PP), Expected return per day
+   (ER/day %), Expected loss and Actual loss (EL, AL), Loss risk (the chance one disenchant is worth less than its
+   price), Break-even, Result rate, Avg units (the average units when a material came), Pessimistic and Optimistic (the outcomes 9 in 10 and 1 in 10 disenchants reach), Sell
    price ratio (what a unit really sold for against its price when posted), Time to
    sell (from the post to the sale), Weighted results (the weight of your results, recent ones counting more),
-   Salvager shape (how the Salvager's extra unit falls, learned per material kind), Avg return per day (Avg return ÷ the days until the materials sell, at least 1). One
-   thing has one name in every window.
-   What a disenchant gives is a result, never a "drop".
+   Salvager shape (how the Salvager's extra unit falls, learned per material kind), Lowest at and Highest at (the
+   hours of the lowest and highest price, the Charts too). One thing has one name in every window.
+   What a disenchant gives is materials (never a "drop", never "reagents", the user 2026-11-30); a money value of
+   what is not sold yet (an open auction) is grey and its hover says "expected".
    An average is never shown without saying it is one (the user, 2026-11-27: "never show average numbers without
    reflecting that they are averages"): its title or label says "average" or "avg", and its help says it is the
    average over many pieces while one disenchant gives one of the outcomes; a sum of averages is an average too. A
-   quantity is whole units; an average of units says "Avg quantity". "Expected" is used only with "average" (the
-   Reports' Accuracy: EDV, EL, EP, the user's names of 2026-11-29); a spec scans for it.
-   Their abbreviations: EV (Average value), DV (Disenchant value), SV (Sold value), EP (Average profit),
-   AP (Actual profit); in the Reports' Accuracy (SDD 147c): APP (Average purchase price), EDV (Expected disenchant
-   value), EL and AL (expected and actual loss), EP and AP (expected and actual profit), its comparisons named
-   expected first ("EDV/DV %"). A column that compares two values is named for them, with the abbreviations:
-   "SV/DV %" (percent), "SV - DV" (coins), never "Diff" or a nickname: a column computed from other columns (a
-   ratio, a difference) is titled with their abbreviations, nothing else (SDD 153: "EDV/DV %", "EL/AL %", "EP/AP %",
-   "DV/EV %"). A value title shows its abbreviation in parentheses ("Sold value (SV)") where a comparison column of
-   the same table uses it, and only there; in the Reports' Accuracy each value's title is its full name with the
-   abbreviation ("Average expected disenchant value (EDV)", the user 2026-11-29), on two lines. The help on a
-   comparison title says it in full and names both terms.
+   quantity is whole units; an average of units says "Avg units". The old names (Avg value, Disenchant value, Sold
+   value, Avg return, Loss chance, Gear tab) are gone; a spec scans for them.
+   A value's title is its full name with its abbreviation ("Purchase price (PP)"); a percent or ratio column is its
+   full name with the abbreviations of its parts: Expected return (ER %), Actual return (AR %), Expected materials
+   deviation (EDV/EMV %), and in the Reports' Accuracy (SDD 147c) Average purchase price (APP), Average expected
+   disenchant value (EDV), Average actual disenchant value (ADV), Average disenchant value deviation (EDV/ADV %),
+   Average loss deviation (EL/AL %), Average profit deviation (EP/AP %). Never "Diff" or a nickname. Where the
+   title wraps, the abbreviation is its grey line (Tables 12). The help's first line is the full name; a percent's
+   help gives the formula ("Expected return (ER %)": "EP / PP: ...").
 3. A title says what the column holds ("Price now", not "Price"). No verbs as titles ("Got",
    "Came").
 4. Every title that is not obvious has help on hover. Static explanations are behind the "?"

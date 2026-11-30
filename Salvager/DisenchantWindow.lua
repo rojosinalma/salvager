@@ -12,7 +12,7 @@ ns.DisenchantPanel = Panel
 
 local GREY, GOLD = "|cff808080", "|cffffd100"
 local BUTTON = "SalvagerDisenchantButton"
-local W0, H0, MIN_W, MIN_H = 640, 440, 520, 320   -- the size it opens with (Widgets.FitTables sets the width)
+local W0, H0, MIN_W, MIN_H = 640, 470, 520, 320   -- the size it opens with (Widgets.FitTables sets the width)
 local TOP, TITLE_H, FOOT = 28, 20, 44              -- under the title bar; a table's title; over the footer
 local BUTTON_W, CLOSE_W = 120, 64
 local CHECK_LABEL = "Arcane Salvager Check"
@@ -258,12 +258,12 @@ local function columns(names, titles)
     local out = {}
     for i, key in ipairs(names) do
         local c = LW.BATCH_COLUMNS[LW.BATCH[key]]
-        out[i] = { (titles and titles[key]) or c[1], c[2], c[3], key = key, sub = c.sub, help = c.help and { (titles and titles[key])
+        out[i] = { (titles and titles[key]) or c[1], c[2], key = key, sub = c.sub, help = c.help and { (titles and titles[key])
             or c.help[1], c.help[2] } or nil }
     end
     return out, names
 end
-local BAG_COLS, BAG_KEYS = columns({ "gear", "ilvl", "paid", "ev", "ep" }, { ev = "Avg value" })
+local BAG_COLS, BAG_KEYS = columns({ "gear", "ilvl", "paid", "ev", "ep" })
 local RESULT_COLS, RESULT_KEYS = columns({ "gear", "paid", "got", "dv", "profit", "dvev" })
 Panel.BAG_COLS, Panel.RESULT_COLS = BAG_COLS, RESULT_COLS
 
@@ -372,9 +372,9 @@ function Panel.Rows(pieces, batch)
         local cells = pick(LW.BatchTotals("Total: " .. d.n .. (d.n == 1 and " piece" or " pieces"),
             { paid = 0, ev = 0 }, d), RESULT_KEYS)
         cells[2] = ns.Money(d.paid)
-        bottom[1] = { bold = true, rule = "under", pinned = true, cells = cells, tip = { "Results", "The disenchants "
-            .. "of the pending purchases (their materials not all posted yet): Paid, Disenchant value, Profit so far and "
-            .. "DV/EV % of all of them. The Ledger's Purchases, Pending has the rest." } }
+        bottom[1] = { bold = true, rule = "under", pinned = true, cells = cells, tip = { "Materials", "The disenchants "
+            .. "of the pending purchases (their materials not all posted yet): PP, EMV, EMP and EDV/EMV % of all of them. The "
+                .. "Ledger's Purchases, Pending has the rest." } }
     end
     return top, bottom, pieces
 end
@@ -496,6 +496,9 @@ local function build()
     resultsTitle = W.Label(f, GOLD .. "Results|r" .. GREY .. "  the disenchants of this batch, the last one at the top|r",
         "GameFontNormal")
     results = W.List(f, { rowHeight = 22 })
+    -- (A title band of another height, its titles wrapped (SDD 159): the tables laid out again.)
+    bags.onHeadChanged = function() Panel.Refresh() end
+    results.onHeadChanged = bags.onHeadChanged
     -- The bags table's Collapse all / Expand all on its title's line, left of the "?" (SDD 149).
     Panel.bagsAll = W.GroupAllButton(f):Over(bags, 0, -28)
     for _, l in ipairs({ bags, results }) do l.onColumnsChanged = function() Panel.Refresh() end end
