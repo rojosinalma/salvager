@@ -604,6 +604,7 @@ function M.install(opts)
     _G.InCombatLockdown = function() return env.combat or false end
     _G.GetCVarBool = function(name) return env.cvars[name] end
     _G.IsShiftKeyDown = function() return env.shift or false end
+    _G.IsControlKeyDown = function() return env.ctrl or false end
     -- The macros (env.macros: { { name, icon, body } }, the account's; env.macroMax: its slots).
     env.macros = {}
     _G.Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120, MAX_CHARACTER_MACROS = 30 } }

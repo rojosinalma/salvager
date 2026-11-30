@@ -1058,7 +1058,7 @@ flipping is out of scope for now.
        first price of the chain (the price before any undercut) and every competitor of the chain. Units of a
        followed post that sell (`Listings.Read`, seen sold) below their first price lose (first price − sale price) ×
        units to the chain's competitors. Each record is split evenly over its names (Unknown seller gets its share).
-       Not counted: units not sold (they are "at stake"), cancels and price moves with no undercut seen, sales known
+       Not counted: units not sold (they are "at stake"), cancels and price moves with no undercut seen, cancels the player chose (Cancel selected, 155), sales known
        only from mail, posts not made through Salvager. Shown red with "-" (UI.md Tables 7).
     - f. (Since 0.4.22 the Sales tab's Competition subtab, no title rows: 152a, d.) Reports, fourth tab "Competition", over the Period filter, with a Material filter (All, then each material
        seen undercut) in the place of the Gear filters: a statement (Undercuts: seen, competitors, material most
@@ -3095,3 +3095,38 @@ kind from all bands (118).
        dropdown's (inside its window, SDD 142b), then is kept on the screen (upwards where there is no room under
        it); a click outside it and its entries, or Escape (its window closes), closes it.
     `spec/datepicker_spec.lua`.
+155. **Cancel selected in Open and sold** (0.4.25, branch cancelsel, the user, 2026-11-30: "We need to add a Cancel
+    selected to the Open and sold window so we can cancel auctions when we want to, not just when it's undercut.").
+    - a. Selection: the Ledger's Open auctions (Sales, Open and sold, and its pop-out) lists only auctions still for
+       sale, so only those can be selected (`Listings.Select` refuses a sold or missing auction). A plain click selects
+       that auction alone and shows where it stands (the Stand window, as before); a plain click on the only one
+       selected clears it; Ctrl-click adds or removes it; Shift-click adds every auction from the last one clicked to
+       it, in the order the table shows. Selected rows have the picked band (UI.md Tables 21); the title of Open
+       auctions says "N selected" (else the grey hint "click to select, Ctrl-click for more"); each row's hover has
+       the three clicks. No check box column (UI.md Controls 2 keeps check boxes for dropdowns and lone settings);
+       the table has no material headings, so there is no "select a heading".
+    - b. The selection is `Listings.selected` (memory only): [auctionID] = the item, units and price each when picked.
+       `Listings.Selected()` returns the selected rows of the last read that still match all three, in the list's
+       order, and drops the rest: an auction that sold, ended, was cancelled, or had a part sold leaves the selection,
+       so a cancel never takes an auction that is not the one the player picked. The auction house closing clears it;
+       a subtab change keeps it (the window and its pop-out share it).
+    - c. The footer button "Cancel selected", left of "Cancel undercut" (Cancel undercut stays the last, UI.md
+       Actions 5), as wide as its longest label. One cancel per click: `C_AuctionHouse.CancelAuction` has
+       `HasRestrictions = true` in `Blizzard_APIDocumentationGenerated/AuctionHouseDocumentation.lua` (branch
+       forever), a hardware event each. It takes the owned auction's ID (`ownedAuctionID`), not an index into the
+       owner list, so a shifted list cannot move a cancel to another auction; the match of item, units and price (b)
+       guards a changed one. `Listings.CancelSelected` shares the send with `CancelNext` (`sendCancel`: the cancel
+       cost, the Gold journal's expected fee, the log line, `Listings.pending`). While its cancel is on its way it
+       reads "Cancelling..." and Cancel undercut is off ("A cancel is on its way."), and the other way round; what is
+       left shows as "N selected" in the title and the tooltip. Off with the reason: the auction house closed, a
+       purchase on its way, a cancel on its way, nothing selected. No confirmation: the selection is the choice, each
+       click is one cancel, and the tooltip says the cost.
+    - d. Its tooltip: "N selected: each click cancels the next one."; "Deposits lost: <sum>" (the deposits recorded
+       at the posts of the selection, in proportion to the units; the auctions posted without Salvager counted as
+       not known; the cancel fees the game names added when there are any); and how it is booked.
+    - e. Books: a cancel by Cancel selected is booked as Cancel undercut's (`cancelDone`: the deposit lost, a Ledger
+       record with `lost = "cancelled"`, the chat and log lines). It is never counted as caused by a competitor
+       (`Competition.NoteCancel` with `chosen`: no "cancel" loss, no undercut cancel in "How you answered", the post
+       no longer followed, so its repost is not counted either), even when the material was undercut at the time.
+       A cancel by Cancel undercut, or from the game's own window, is counted as before (109e).
+    `spec/cancelselected_spec.lua`.
