@@ -233,6 +233,8 @@ reply must say so.
     and its arrow; its numbers are grey, so only the rows under it are bright. The rows of a table with headings lie
     on opaque light stripes; the totals row and the title bands (a statement inset's, an Odds band card's) keep their
     look. One place: `Widgets.List` (`Widgets.IsHeading`, `HeadingLevel`), the cards and the main window alike.
+    One exception, the main window's Scan tab (the user, 2026-12-01; `plainHeads` on its view): its "Gear xN" headings
+    look like its rows, on the light stripes, with no rule and their numbers in their colours; the high-return tint stays.
     A picked row (the Charts' picked one, the Disenchant panel's next piece) has the gold band but is no heading
     (`picked`, not `group`): it sorts with the other rows, and a click on a row never changes their order.
 22. Money columns that can be one unit's or a row's say which in the title (the Ledger's Sales: "Price each", "Price

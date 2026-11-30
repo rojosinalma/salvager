@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.47
+
+A /reload is enough for this update.
+
+- Scan tab: the group headings ("Gear x3") look like the other rows again: no line under them, no dark strip, their numbers in their colours; every other table keeps its dim headings.
+
 ## Salvager 0.4.46
 
 A /reload is enough for this update.

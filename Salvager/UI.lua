@@ -26,6 +26,9 @@ local VIEWS = {
     deals = {
         id = "deals",   -- the column set: the columns hidden with the chooser are saved under it
         icon = true,
+        -- Its group headings ("Gear xN") look like its other rows: no dark strip, no rule, their numbers in their
+        -- colours (the user, 2026-12-01; UI.md Tables 21). Every other table keeps the dim headings.
+        plainHeads = true,
         indent = 46,
         actionTitle = "Buy",
         -- (Loss chance before Avg return: the risk next to the profit range, the user, 2026-11-28.)
@@ -1060,14 +1063,16 @@ function draw()
     for r = ROWS + 1, MAX_ROWS do rows[r]:Hide() end
     local anyGroup = false   -- (a list with headings draws its other rows on the light stripes, UI.md Tables 21)
     for _, it in ipairs(data) do if it.group then anyGroup = true break end end
+    local plain = view.plainHeads == true   -- (headings drawn as the other rows: the Scan's, VIEWS.deals)
     for r = 1, ROWS do
         local row, item = rows[r], data[r + UI.offset]
         row.item = item
-        W.ChildStripe(row, anyGroup and item ~= nil and not item.group, r)
+        local dim = item ~= nil and item.group ~= nil and not plain   -- (a dim heading, UI.md Tables 21)
+        W.ChildStripe(row, anyGroup and item ~= nil and not dim, r)
         for i, fs in ipairs(row.cells) do
             local col = view.cols[i]
             if col and item and colShown(view, i) then
-                local text = (item.group and i > 1) and W.GreyText(item.cells[i]) or W.CellText(item.cells[i])
+                local text = (dim and i > 1) and W.GreyText(item.cells[i]) or W.CellText(item.cells[i])
                 fs:SetWidth(w[i]) fs:SetJustifyH(W.ColumnJustify(i)) fs:SetText(text) fs:Show()
             else
                 fs:Hide()
@@ -1087,12 +1092,12 @@ function draw()
             if rawget(fs, "multi") ~= multi then fs:SetWordWrap(multi) fs.multi = multi end
             fs:SetJustifyV("MIDDLE")
         end
-        W.ShowHeading(row, (item and item.group) and 1 or nil)   -- (a group's heading: the strip, UI.md Tables 21)
+        W.ShowHeading(row, dim and 1 or nil)   -- (a group's heading: the strip, UI.md Tables 21)
         local deals = UI.view == "deals" and item ~= nil
         local tint = deals and item.high and true or false
         -- (On a light stripe under a heading the full tint reads brown: there a lighter, fainter one.)
         if tint then
-            local c = UI.HIGH_TINT[(anyGroup and not item.group) and 2 or 1]
+            local c = UI.HIGH_TINT[(anyGroup and not dim) and 2 or 1]
             row.tint:SetColorTexture(c[1], c[2], c[3], c[4])
         end
         row.tint:SetShown(tint)
