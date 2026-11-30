@@ -404,7 +404,8 @@ local function ownColour(text)
     return "|cffffffff" .. text .. "|r"
 end
 Widgets.OwnColour = ownColour
---- Rows that fit a height: the height may come back this much short (the client's rounding at a UI scale).
+--- Rows that fit a height, columns that fit a width: a size may come back this much short (the client's rounding at a
+--- UI scale).
 Widgets.FIT_SLACK = 0.5
 
 function Widgets.List(parent, opts)
@@ -892,6 +893,8 @@ function Widgets.List(parent, opts)
         end
         -- Where text is measured: the first column keeps room for its text (up to MIN_FIRST); a column that would
         -- leave it less is left out, from the right, and the first column takes its room too.
+        -- (+ FIT_SLACK: a window sized to its table's need gets its width back a hair short in the client, 818.9999 for
+        -- 819; with a first column under MIN_FIRST that left the last column out: the Limits' Weapons: Override.)
         local fits = {}
         for i = 1, #cols do fits[i] = shown[i] end
         -- A column left out shows unticked in the column chooser, the reason on hover (UI.md Tables 2): no note.
@@ -899,7 +902,7 @@ function Widgets.List(parent, opts)
         if need then
             local least = math.min(need[1], MIN_FIRST)
             for i = #cols, 2, -1 do
-                if avail - fixed >= least then break end
+                if avail - fixed + Widgets.FIT_SLACK >= least then break end
                 if fits[i] then
                     fits[i], fixed = false, fixed - need[i] - gapBefore[i]
                     table.insert(leftOut, 1, tostring(Widgets.ColumnKey(cols[i])))
