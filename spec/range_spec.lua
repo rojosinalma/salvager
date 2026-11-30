@@ -198,7 +198,7 @@ describe("The range in the Gear list, the inferred buy limit and the highlight (
         assert.are.equal(want, cell)
         -- The order: by the average profit.
         for i = 2, #ns.Scanner.deals do assert.is_true(ns.Scanner.deals[i - 1].profit >= ns.Scanner.deals[i].profit) end
-        -- Hovering the cell: every outcome, the range and the labelled averages; elsewhere the item's tooltip.
+        -- Hovering the cell: every outcome, the range and the labelled averages.
         r.rangeArea.scripts.OnEnter(r.rangeArea)
         local t = tip()
         r.rangeArea.scripts.OnLeave(r.rangeArea)
@@ -209,9 +209,19 @@ describe("The range in the Gear list, the inferred buy limit and the highlight (
         assert.is_truthy(t:find("not proven on Forever", 1, true))
         assert.is_truthy(t:find("Expected disenchant value (EDV, over many pieces) = ", 1, true))
         assert.is_truthy(t:find("Rule: inferred", 1, true))
-        r.scripts.OnEnter(r)
+        -- Over the name the item's tooltip; over the rest of the row the deal's lines, not the item's (Tables 28).
+        local hyper
+        local setH = _G.GameTooltip.SetHyperlink
+        _G.GameTooltip.SetHyperlink = function(self, l) hyper = l setH(self, l) end
+        r.nameArea.scripts.OnEnter(r.nameArea)
         assert.is_truthy(_G.GameTooltip.lines[1]:find("Hitem:" .. LEGS, 1, true))
+        r.nameArea.scripts.OnLeave(r.nameArea)
+        hyper = nil
+        r.scripts.OnEnter(r)
+        assert.is_nil(hyper, "the item's tooltip over another cell")
+        assert.is_truthy(tip():find("Purchase price (PP) = ", 1, true))
         r.scripts.OnLeave(r)
+        _G.GameTooltip.SetHyperlink = setH
     end)
 
     it("highlights a return of 50% or more: an orange row, ! after the buyout with its help, on its heading too", function()

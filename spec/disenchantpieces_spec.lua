@@ -51,7 +51,7 @@ describe("The Disenchant panel's piece rows and its button (the user, 2026-11-29
     local function hover(fr)
         tip.lines, tip.shown, tip.link = {}, false, nil
         fr.scripts.OnEnter(fr)
-        local out = { shown = tip.shown, lines = tip.lines, link = tip.link }
+        local out = { shown = tip.shown, lines = tip.lines, link = rawget(tip, "link") }
         fr.scripts.OnLeave(fr)
         return out
     end
@@ -74,8 +74,12 @@ describe("The Disenchant panel's piece rows and its button (the user, 2026-11-29
             if d and not d.group then
                 seen = seen + 1
                 assert.is_truthy(tostring(row.cells[1]:GetText()):find("|Hitem:", 1, true))
-                local t = hover(row)
-                assert.is_truthy(t.link)
+                -- (The item over its name only, UI.md Tables 28; the bag place over the whole row.)
+                local t = hover(row.nameArea)
+                assert.is_truthy(tostring(t.link):find("|Hitem:", 1, true))
+                assert.is_truthy(table.concat(t.lines, "\n"):find("In your bags: Backpack, slot", 1, true))
+                t = hover(row)
+                assert.is_nil(t.link, "the item's tooltip over another cell")
                 assert.is_truthy(table.concat(t.lines, "\n"):find("In your bags: Backpack, slot", 1, true))
             end
         end

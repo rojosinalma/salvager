@@ -383,7 +383,7 @@ end
 ---                                                         before the first title; a click on the band calls fn)
 ---   list:SetSource(count, getRow)                         getRow(i) -> row, only called for rows on screen
 ---   list:Refresh()
---- row = { cells = { text, ... }, itemID = icon and tooltip, link = tooltip, indent = pixels,
+--- row = { cells = { text, ... }, itemID = icon and tooltip, link = tooltip (both over its name only), indent = pixels,
 ---         tip = { title, line, ... } (hover help of the row, instead of an item tooltip),
 ---         hover = text (one line under the item's tooltip: where a Disenchant panel piece is in the bags),
 ---         rule = "total" (a line over the amounts: a subtotal) or "final" (that line and a double one under), or
@@ -410,6 +410,33 @@ Widgets.OwnColour = ownColour
 --- Rows that fit a height, columns that fit a width: a size may come back this much short (the client's rounding at a
 --- UI scale).
 Widgets.FIT_SLACK = 0.5
+
+--- The item a row shows (its link, else its itemID as a link), or nil.
+function Widgets.RowLink(data)
+    return type(data) == "table" and (data.link or (data.itemID and ("item:" .. data.itemID))) or nil
+end
+
+--- The game's item tooltip shows over an item's name only, never over the rest of its row (the user, 2026-11-30;
+--- UI.md Tables 28): a button over the row's name cell `cell`, hidden until the row shows an item. Its hover runs
+--- `show(area)` and keeps the row's highlight; a click on it is a click on the row.
+function Widgets.NameArea(row, cell, show)
+    local a = CreateFrame("Button", nil, row)
+    a:SetAllPoints(cell)
+    a:SetScript("OnEnter", function(self)
+        row:LockHighlight()
+        show(self)
+    end)
+    a:SetScript("OnLeave", function()
+        row:UnlockHighlight()
+        GameTooltip:Hide()
+    end)
+    a:SetScript("OnClick", function(_, button)
+        local fn = row:GetScript("OnClick")
+        if fn then fn(row, button) end
+    end)
+    a:Hide()
+    return a
+end
 
 function Widgets.List(parent, opts)
     opts = opts or {}
@@ -593,25 +620,33 @@ function Widgets.List(parent, opts)
                 GameTooltip:Show()
                 return
             end
-            local link = data and (data.link or (data.itemID and ("item:" .. data.itemID)))
-            if not link then
-                -- A cut first cell shows in full on hover (UI.md Tables 2).
-                local first = self.cells[1]
-                local cut = data and first:IsShown() and first:IsTruncated()
-                if cut or Widgets.HasExactLines(list.columns, data) then
-                    Widgets.TipOwner(self, "ANCHOR_RIGHT")
-                    GameTooltip:SetText(cut and first:GetText() or Widgets.CellText(data.cells[1]) or "", 1, 1, 1, 1, true)
-                    exact()
-                    GameTooltip:Show()
-                end
-                return
+            -- (An item's own tooltip is on its name alone, row.nameArea; the rest of the row has the row's lines.)
+            local link = Widgets.RowLink(data)
+            -- A cut first cell shows in full on hover (UI.md Tables 2).
+            local first = self.cells[1]
+            local cut = data and first:IsShown() and first:IsTruncated()
+            local hover = link and data.hover
+            if cut or hover or Widgets.HasExactLines(list.columns, data) then
+                Widgets.TipOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(cut and first:GetText() or Widgets.CellText(data.cells[1]) or "", 1, 1, 1, 1, true)
+                local hint = link and ns.RowHint and ns.RowHint(data)
+                if hint then GameTooltip:AddLine(hint, 0.5, 0.8, 1) end
+                if hover then GameTooltip:AddLine(hover, 1, 1, 1, true) end
+                exact()
+                GameTooltip:Show()
             end
+        end)
+        -- Over the name, the game's item tooltip (the user, 2026-11-30, UI.md Tables 28), with the row's lines.
+        row.nameArea = Widgets.NameArea(row, row.cells[1], function(self)
+            local data = row.data
+            local link = Widgets.RowLink(data)
+            if not link or data.tip then return end
             Widgets.TipOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetHyperlink(link)
             local hint = ns.RowHint and ns.RowHint(data)
             if hint then GameTooltip:AddLine(hint, 0.5, 0.8, 1) end
             if data.hover then GameTooltip:AddLine(data.hover, 1, 1, 1, true) end
-            exact()
+            Widgets.AddExactLines(GameTooltip, list.columns, data)
             GameTooltip:Show()
         end)
         row:SetScript("OnClick", function(self)
@@ -1171,6 +1206,7 @@ function Widgets.List(parent, opts)
                         fs:Hide()
                     end
                 end
+                row.nameArea:SetShown(Widgets.RowLink(data) ~= nil and not data.tip and not data.span)
                 row:Show()
             end
         end
@@ -1511,15 +1547,27 @@ function Widgets.CardList(parent)
             fs:SetWordWrap(false)
             row.cells[i] = fs
         end
+        -- Over the name, the game's item tooltip with the row's own lines (UI.md Tables 28); elsewhere those lines
+        -- alone (the Odds: how many of your disenchants gave it), under the name.
+        local function lines(data)
+            for _, line in ipairs(data.lines or {}) do Widgets.AddHelp(GameTooltip, nil, line) end
+            local hint = ns.RowHint and ns.RowHint(data)
+            if hint then GameTooltip:AddLine(hint, 0.5, 0.8, 1) end
+        end
         row:SetScript("OnEnter", function(self)
-            local id = self.data and self.data.itemID
+            local data = self.data
+            if not (data and data.itemID and data.lines and #data.lines > 0) then return end
+            Widgets.TipOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(Widgets.CellText(data.cells and data.cells[1]) or "", 1, 1, 1, 1, true)
+            lines(data)
+            GameTooltip:Show()
+        end)
+        row.nameArea = Widgets.NameArea(row, row.cells[1], function(self)
+            local id = row.data and row.data.itemID
             if not id then return end
             Widgets.TipOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetHyperlink("item:" .. id)
-            -- The row's own lines (the Odds: how many of your disenchants gave it).
-            for _, line in ipairs(self.data.lines or {}) do Widgets.AddHelp(GameTooltip, nil, line) end
-            local hint = ns.RowHint and ns.RowHint(self.data)
-            if hint then GameTooltip:AddLine(hint, 0.5, 0.8, 1) end
+            lines(row.data)
             GameTooltip:Show()
         end)
         row:SetScript("OnClick", function(self)
@@ -1679,6 +1727,7 @@ function Widgets.CardList(parent)
                     row:SetPoint("TOPRIGHT", card, "TOPRIGHT", -1, top)
                     local icon = rowData.itemID and Widgets.IconOf(rowData.itemID)
                     if icon then row.icon:SetTexture(icon) row.icon:Show() else row.icon:Hide() end
+                    row.nameArea:SetShown(rowData.itemID ~= nil and stack.colShown[1] == true)
                     for i = 1, MAX_COLS do
                         local fs = row.cells[i]
                         if cols[i] and stack.colShown[i] then

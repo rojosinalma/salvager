@@ -261,6 +261,11 @@ reply must say so.
     One exception (the user, 2026-11-30): in a table grouped by date each level is one step right of its parent
     heading's text (year, month, day, the rows of the day; `row.depth`), and a heading shows only its own part of the
     date: "2026", "Nov", "30" (`Util.DateHeading`); its hover keeps the full date (YYYY-MM-DD).
+28. The game's item tooltip shows over an item's name cell only, never over the rest of its row (the user, 2026-11-30:
+    "the normal tooltip for items only shows when hovering the item name, not the entire row"). The other cells show
+    the row's own lines (its notes, an auction's facts, a bag place) under the name, or nothing; a cell with its own
+    tooltip keeps it. The row keeps its highlight and its click over the name. One place: `Widgets.NameArea`
+    (Widgets.List, Widgets.CardList and the main window's table).
 
 ## Statements
 

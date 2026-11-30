@@ -1080,6 +1080,7 @@ function draw()
         row.tint:SetShown(deals and item.high and true or false)
         row.rangeArea:SetShown(deals and colShown(view, 5))
         row.buyoutArea:SetShown(deals and colShown(view, 4))
+        row.nameArea:SetShown(W.RowLink(item) ~= nil)
         local icon = item and view.icon and W.IconOf(item.itemID)
         row.icon:ClearAllPoints()
         row.icon:SetPoint("LEFT", row, "LEFT", (view.indent and 22 or 4) + (item and item.child and 10 or 0), 0)
@@ -1222,16 +1223,24 @@ local function savePosition()
 end
 
 
-local function rowTooltip(self)
+-- A row's hover: over its name (`onName`) the game's item tooltip with the row's lines (the user, 2026-11-30, UI.md
+-- Tables 28); elsewhere the row's lines alone (an auction's facts, a cell's note), under the name, no item tooltip.
+local function rowTooltip(self, onName)
     local item = self.item
-    local link = item and (item.link or (item.itemID and ("item:" .. item.itemID)))
+    local link = W.RowLink(item)
     if not link then return end
-    W.TipOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetHyperlink(link)
     local hint = UI.view == "materials" and ns.RowHint(item)
-    if hint then GameTooltip:AddLine(hint, 0.5, 0.8, 1) end
-    W.AddExactLines(GameTooltip, VIEWS[UI.view] and VIEWS[UI.view].header, item)
     local d = UI.view == "deals" and (item.deal or (item.group and ns.Scanner.Cheapest(item.group.deals)))
+    local header = VIEWS[UI.view] and VIEWS[UI.view].header
+    if not (onName or d or W.HasExactLines(header, item)) then return end
+    W.TipOwner(self, "ANCHOR_RIGHT")
+    if onName then
+        GameTooltip:SetHyperlink(link)
+    else
+        GameTooltip:SetText(W.CellText(item.cells and item.cells[1]) or "", 1, 1, 1, 1, true)
+    end
+    if hint then GameTooltip:AddLine(hint, 0.5, 0.8, 1) end
+    W.AddExactLines(GameTooltip, header, item)
     if d then
         UI.AddDealLines(GameTooltip, d)
         GameTooltip:AddLine(item.group and "Click: open or close the group" or "Click: Gear details of this auction",
@@ -1994,7 +2003,8 @@ local function build(host)
             row.cells[i] = fs
         end
         -- Over the profit cell, the deal's outcomes; over a highlighted buyout, why it is highlighted (SDD 116). The
-        -- rest of the row keeps the item's tooltip. A click on them is a click on the row.
+        -- rest of the row has the row's own lines, the name the item's tooltip (row.nameArea, UI.md Tables 28). A click
+        -- on them is a click on the row.
         local function cellArea(i, show)
             local a = CreateFrame("Button", nil, row)
             a:SetAllPoints(row.cells[i])
@@ -2027,6 +2037,7 @@ local function build(host)
             GameTooltip:Show()
             return true
         end)
+        row.nameArea = W.NameArea(row, row.cells[1], own(function() rowTooltip(row, true) end))
         row.buy = W.Button(row, "Buy", 64, function()
             local item = row.item
             if not item then return end

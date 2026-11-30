@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.40
+
+A /reload is enough for this update.
+
+- The game's item tooltip shows only over an item's name in every table and list, no longer over the whole row. The other cells keep their own tooltips (a range's outcomes, an auction's facts, where a piece is in your bags).
+
 ## Salvager 0.4.39
 
 A /reload is enough for this update.
