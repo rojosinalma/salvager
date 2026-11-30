@@ -416,7 +416,7 @@ function Widgets.List(parent, opts)
     -- The title band's height now: HEAD_H, and SUB_H more while a column on show has a second line (`col.sub`).
     local headH = HEAD_H
     -- MAX_COLS: the cells made per row; a table with more columns is refused (SetColumns), not cut.
-    local MAX_ROWS, MAX_COLS, BAR_W = 60, 14, 18
+    local MAX_ROWS, MAX_COLS, BAR_W = 60, 15, 18
     local MIN_FIRST = 90       -- the first column never gets narrower than this
     -- The buttons' column (opts.actionWidth set): the warning sign (22) and the button (64), right after the last
     -- column, then 4 px. Its width is the button's: a true constant.

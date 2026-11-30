@@ -2470,7 +2470,8 @@ describe("Salvager column chooser", function()
     -- One band of uncommon armor, so By band has the total, the Armor and Uncommon headings and the band.
     local function accuracy()
         local band = { classID = 4, quality = 2, band = 30, n = 25, paid = 1000, promised = 2000, got = 1900,
-            sold = 2100, units = 10, soldUnits = 8, lo = 1500, hi = 2500, el = 100, loss = 80, losers = 2 }
+            sold = 2100, units = 10, soldUnits = 8, lo = 1500, hi = 2500, el = 100, loss = 80, losers = 2, rn = 25,
+            er = 25, rd = 2.5 }
         local total = {}
         for k, v in pairs(band) do total[k] = v end
         return { total = total, bands = { band }, mats = { { id = 11083, units = 10, valued = 1000, soldUnits = 8,
@@ -2595,7 +2596,8 @@ describe("Salvager column chooser", function()
         -- (Each wrapped to its values, its abbreviation on the grey line under it, SDD 159.)
         assert.are.same({ "Band", "Disenchanted", "Average purchase price", "Average expected disenchant value",
             "Average actual disenchant value", "Average disenchant value deviation", "Average expected loss",
-            "Average actual loss", "Average loss deviation", "Average expected profit", "Average actual profit",
+            "Average actual loss", "Average loss deviation", "Average expected return", "Actual return",
+            "Average return deviation", "Average expected profit", "Average actual profit",
             "Average profit deviation" }, shownTitles(byBand))
         local wide = byBand.neededWidth
         assert.is_number(wide)
@@ -2603,7 +2605,7 @@ describe("Salvager column chooser", function()
         chooser:Click()
         local n = 0
         for _, c in ipairs(chooser.checks) do if c:IsShown() then n = n + 1 end end
-        assert.are.equal(12, n)                                     -- one row per column
+        assert.are.equal(15, n)                                     -- one row per column
         -- The first column cannot be hidden.
         local first = check(chooser, "Band")
         assert.are.same({ true, false }, { first:GetChecked(), first:IsEnabled() })
@@ -2636,7 +2638,7 @@ describe("Salvager column chooser", function()
         byBand = openAccuracy()
         assert.is_nil(hasTitle(byBand, "EDV/DV %"))
         assert.are.equal(1, hasTitle(byBand, "Band"))
-        assert.are.equal(11, #shownTitles(byBand))
+        assert.are.equal(14, #shownTitles(byBand))
         local listed
         wow.fire(ns, "PLAYER_LOGOUT")
         for _, info in pairs(_G.SalvagerDB.layout.windows.reports.lists) do
@@ -2647,7 +2649,7 @@ describe("Salvager column chooser", function()
         -- Show all brings every column back.
         byBand.chooser:Click()
         byBand.chooser.showAll:Click()
-        assert.are.equal(12, #shownTitles(byBand))
+        assert.are.equal(15, #shownTitles(byBand))
         assert.is_nil(_G.SalvagerDB.columns["reports.accuracy"])
         assert.is_true(byBand.chooser.menu:IsShown())
         for _, m in ipairs(env.chat) do assert.is_nil(m:find("error", 1, true), m) end
