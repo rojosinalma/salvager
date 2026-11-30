@@ -1387,6 +1387,7 @@ function Widgets.CardList(parent)
         for i = 1, MAX_COLS do
             local h = card.heads:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
             h:SetHeight(HEAD_H)
+            h.measureFont = TITLE_FONT   -- (its lines measured one by one: a wrapped title, SDD 159)
             card.headTexts[i] = h
             local area = CreateFrame("Frame", nil, card.heads)
             area:SetAllPoints(h)

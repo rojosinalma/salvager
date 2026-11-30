@@ -1872,7 +1872,14 @@ function Widgets.CutTexts(f)
         local lines = fs.GetNumLines and tonumber((fs:GetNumLines())) or 1
         local wraps = fs.GetWordWrap and fs:GetWordWrap()
         local cut
-        if l and r and (r - l) > 1 and (not wraps or lines <= 1) then
+        local breaks = rawget(fs, "measureFont") and select(2, text:gsub("\n", "")) or 0
+        if l and r and (r - l) > 1 and breaks > 0 then
+            -- (Lines the addon breaks itself, a title wrapped to its values (SDD 159): each as wide as its widest line,
+            -- each line the font's size and 2 px. The sim reports 15 px a line for a 10 px font and draws 12.)
+            local _, size = fs:GetFont()
+            local h = tonumber((fs:GetHeight())) or 0
+            cut = drawnWidth(fs) > (r - l) + 1 or (h > 1 and (breaks + 1) * ((size or 10) + 2) > h + 1)
+        elseif l and r and (r - l) > 1 and (not wraps or lines <= 1) then
             cut = drawnWidth(fs) > (r - l) + 1
         elseif l and r and (r - l) > 1 then
             local h = tonumber((fs:GetHeight())) or 0
