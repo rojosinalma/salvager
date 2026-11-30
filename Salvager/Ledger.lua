@@ -1867,7 +1867,9 @@ end
 --- disenchant when bought, `judged.lo`/`hi`; the Average value where the record has none: before 0.3.152, rolled up),
 --- `loss` (what the pieces whose sold value was under their price lost: paid - sold where sold < paid; a rolled-up day
 --- by its sums, all its pieces when they lost together), `losers` (those pieces), `el` (the expected loss: `opts.lossOf(record, paid each,
---- average value each)` per piece, 0 without it).
+--- average value each)` per piece, 0 without it), `rn` (the pieces with a price over 0), `er` (the sum of their expected
+--- returns, (EDV - PP) / PP each), `rd` (the sum of their actual return minus the expected one, (ADV - EDV) / PP each;
+--- a rolled-up day counts as `n` pieces of its average).
 --- `keep(record)` (optional): only the disenchants it says yes to count.
 function Ledger.Accuracy(state, keep, opts)
     opts = opts or {}
@@ -1886,6 +1888,7 @@ function Ledger.Accuracy(state, keep, opts)
         local b = extra or {}
         b.n, b.paid, b.promised, b.got, b.sold, b.units, b.soldUnits = 0, 0, 0, 0, 0, 0, 0
         b.lo, b.hi, b.loss, b.losers, b.el = 0, 0, 0, 0, 0
+        b.rn, b.er, b.rd = 0, 0, 0
         return b
     end
     local out = { bands = {}, total = blank(), mats = {} }
@@ -1920,6 +1923,10 @@ function Ledger.Accuracy(state, keep, opts)
         end
         local short = paid - soldValue
         local el = opts.lossOf and n > 0 and n * (opts.lossOf(r, paid / n, promised / n) or 0) or 0
+        -- The returns per piece (a rolled-up day: n pieces of its average): expected EP / PP, and the actual one
+        -- minus it, (ADV - EDV) / PP; only pieces with a price (`rn`).
+        local rn, er, rd = 0, 0, 0
+        if n > 0 and paid > 0 then rn, er, rd = n, n * (promised - paid) / paid, n * (soldValue - promised) / paid end
         for _, x in ipairs({ b, out.total }) do
             x.n = x.n + n
             x.paid = x.paid + paid
@@ -1929,6 +1936,7 @@ function Ledger.Accuracy(state, keep, opts)
             x.units, x.soldUnits = x.units + units, x.soldUnits + soldUnits
             x.lo, x.hi, x.el = x.lo + (lo or promised), x.hi + (hi or promised), x.el + el
             if short > 0 then x.loss, x.losers = x.loss + short, x.losers + n end
+            x.rn, x.er, x.rd = x.rn + rn, x.er + er, x.rd + rd
         end
     end
     for _, r in ipairs(state.disenchants) do

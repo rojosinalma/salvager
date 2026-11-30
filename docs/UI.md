@@ -373,4 +373,6 @@ reply must say so.
    hover) it says which one.
    A date is always YYYY-MM-DD ("2026-11-29"), from one formatter, `Util.FormatDate(t)`; a time of day `ns.Clock(t)`
    ("14:05", "2:05 PM" on a 12-hour game clock), both `Util.FormatDateTime(t)`. No weekday, no month name, no "11-29"
-   (the user, 2026-11-29; `spec/times_spec.lua` fails on any other date format).
+   (the user, 2026-11-29; `spec/times_spec.lua` fails on any other date format). A whole hour of the day (an hour
+   axis, "Lowest at", "Active hours") is `Util.FormatHour(h)` ("04:00", "4 AM"); the spec fails on a "%02d:00" of
+   its own. A change of the game clock's settings draws the windows again (0.4.32).

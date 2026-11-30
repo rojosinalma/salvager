@@ -326,6 +326,7 @@ local Hour = { title = "Time of day", columns = Material.columns }
 Hour.Rows = Material.Rows
 
 function Hour.Chart(matID)
+    local hourText = ns.Util.FormatHour
     local points = History.Points(ns.db.history, matID, since())
     local byHour = History.ByHour(points, function(t) return tonumber(ns.Date("%H", t)) end)
     local low, high
@@ -335,14 +336,15 @@ function Hour.Chart(matID)
     end
     local text = #byHour < 2 and (GREY .. "Prices from one hour of the day only so far. This chart needs scans at "
         .. "different hours, best over several days.|r")
-        or string.format("%sLowest at|r %02d:00 (%s)    %sHighest at|r %02d:00 (%s)    %sHours with a price|r %d of 24",
-            GOLD, low[1], ns.Money(low[2]), GOLD, high[1], ns.Money(high[2]), GOLD, #byHour)
+        or string.format("%sLowest at|r %s (%s)    %sHighest at|r %s (%s)    %sHours with a price|r %d of 24",
+            GOLD, hourText(low[1]), ns.Money(low[2]), GOLD, hourText(high[1]), ns.Money(high[2]), GOLD, #byHour)
     return {
-        from = 0, to = 23, xFormat = function(h) return string.format("%02d:00", h) end,
+        -- (The hours on the Times option's clock, as it shows them: "04:00", or "4 AM" on a 12-hour clock.)
+        from = 0, to = 23, xFormat = hourText,
         -- A mark at every hour, labelled every 3 hours, so each point reads as a time of day.
         xTicks = (function()
             local ticks = {}
-            for h = 0, 23 do ticks[#ticks + 1] = { h, h % 3 == 0 and string.format("%02d:00", h) or nil } end
+            for h = 0, 23 do ticks[#ticks + 1] = { h, h % 3 == 0 and hourText(h) or nil } end
             return ticks
         end)(),
         lines = { { points = byHour, color = { 1, 0.82, 0 }, label = "Average price at each hour of the day" } },

@@ -12,11 +12,24 @@ A /reload is enough for this update.
 
 - Tables grouped by date (Ledger Sold and History, Reports Gold All): a heading shows only its own part of the date (2026, Nov, 30; the full date on hover), and each level sits one step right of the one above it.
 
-## Salvager 0.4.33
+## Salvager 0.4.34
 
 A /reload is enough for this update.
 
 - Ledger, Sales: the subtab Open and sold is now called Auctions (your saved tab, sort and columns stay).
+
+## Salvager 0.4.33
+
+A /reload is enough for this update.
+
+- Reports, Accuracy: three new columns before the profit columns: Average expected return (ER %), Actual return (AR %)
+  and Average return deviation (ER/AR %).
+
+## Salvager 0.4.32
+
+A /reload is enough for this update.
+
+- Times: the Charts' Time of day view (Lowest at, Highest at, the hour axis and its hover) and the Reports' Active hours follow the Times option's 12 or 24 hours, and a change of the game clock's settings shows at once.
 
 ## Salvager 0.4.30
 

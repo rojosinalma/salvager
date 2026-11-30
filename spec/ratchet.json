@@ -96,6 +96,18 @@
       "overlap": 0,
       "width": 766
     },
+    "ledger/Sales/Auctions/default": {
+      "cut": 0,
+      "gap": 16,
+      "overlap": 0,
+      "width": 477
+    },
+    "ledger/Sales/Auctions/smallest": {
+      "cut": 0,
+      "gap": 16,
+      "overlap": 0,
+      "width": 477
+    },
     "ledger/Sales/Competition/default": {
       "cut": 0,
       "gap": 17,
@@ -119,18 +131,6 @@
       "gap": 17,
       "overlap": 0,
       "width": 568
-    },
-    "ledger/Sales/Auctions/default": {
-      "cut": 0,
-      "gap": 16,
-      "overlap": 0,
-      "width": 477
-    },
-    "ledger/Sales/Auctions/smallest": {
-      "cut": 0,
-      "gap": 16,
-      "overlap": 0,
-      "width": 477
     },
     "ledger/Sales/default": {
       "cut": 0,
@@ -372,6 +372,18 @@
       "overlap": 0,
       "width": 766
     },
+    "pop.ledger.sales/-/Auctions/default": {
+      "cut": 0,
+      "gap": 16,
+      "overlap": 0,
+      "width": 477
+    },
+    "pop.ledger.sales/-/Auctions/smallest": {
+      "cut": 0,
+      "gap": 16,
+      "overlap": 0,
+      "width": 477
+    },
     "pop.ledger.sales/-/Competition/default": {
       "cut": 0,
       "gap": 17,
@@ -395,18 +407,6 @@
       "gap": 17,
       "overlap": 0,
       "width": 568
-    },
-    "pop.ledger.sales/-/Auctions/default": {
-      "cut": 0,
-      "gap": 16,
-      "overlap": 0,
-      "width": 477
-    },
-    "pop.ledger.sales/-/Auctions/smallest": {
-      "cut": 0,
-      "gap": 16,
-      "overlap": 0,
-      "width": 477
     },
     "pop.ledger.sales/-/default": {
       "cut": 0,
@@ -436,13 +436,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 967
+      "width": 1146
     },
     "pop.reports.accuracy/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 967
+      "width": 1146
     },
     "pop.reports.gear/-/Bands/default": {
       "cut": 0,
@@ -568,13 +568,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 967
+      "width": 1146
     },
     "reports/Accuracy/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 967
+      "width": 1146
     },
     "reports/Gold/All/default": {
       "cut": 0,
@@ -874,6 +874,14 @@
       "cut": 0,
       "width": 1071
     },
+    "Ledger / Sales / Auctions/default": {
+      "cut": 0,
+      "width": 1014
+    },
+    "Ledger / Sales / Auctions/smallest": {
+      "cut": 0,
+      "width": 1014
+    },
     "Ledger / Sales / Competition/default": {
       "cut": 0,
       "width": 1234
@@ -889,14 +897,6 @@
     "Ledger / Sales / History/smallest": {
       "cut": 0,
       "width": 911
-    },
-    "Ledger / Sales / Auctions/default": {
-      "cut": 0,
-      "width": 1014
-    },
-    "Ledger / Sales / Auctions/smallest": {
-      "cut": 0,
-      "width": 1014
     },
     "Ledger / Sales/default": {
       "cut": 0,
@@ -946,6 +946,14 @@
       "cut": 0,
       "width": 1817
     },
+    "LedgerSalesPopOut / Auctions/default": {
+      "cut": 0,
+      "width": 1014
+    },
+    "LedgerSalesPopOut / Auctions/smallest": {
+      "cut": 0,
+      "width": 1014
+    },
     "LedgerSalesPopOut / Competition/default": {
       "cut": 0,
       "width": 1234
@@ -961,14 +969,6 @@
     "LedgerSalesPopOut / History/smallest": {
       "cut": 0,
       "width": 911
-    },
-    "LedgerSalesPopOut / Auctions/default": {
-      "cut": 0,
-      "width": 1014
-    },
-    "LedgerSalesPopOut / Auctions/smallest": {
-      "cut": 0,
-      "width": 1014
     },
     "LedgerSalesPopOut/default": {
       "cut": 0,
@@ -1448,6 +1448,18 @@
       "overlap": 0,
       "width": 1221
     },
+    "ledger/Sales/Auctions/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 812
+    },
+    "ledger/Sales/Auctions/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 812
+    },
     "ledger/Sales/Competition/default": {
       "cut": 0,
       "gap": 17,
@@ -1471,18 +1483,6 @@
       "gap": 17,
       "overlap": 0,
       "width": 703
-    },
-    "ledger/Sales/Auctions/default": {
-      "cut": 0,
-      "gap": 17,
-      "overlap": 0,
-      "width": 812
-    },
-    "ledger/Sales/Auctions/smallest": {
-      "cut": 0,
-      "gap": 17,
-      "overlap": 0,
-      "width": 812
     },
     "ledger/Sales/default": {
       "cut": 0,
@@ -1724,6 +1724,18 @@
       "overlap": 0,
       "width": 1221
     },
+    "pop.ledger.sales/-/Auctions/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 812
+    },
+    "pop.ledger.sales/-/Auctions/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 812
+    },
     "pop.ledger.sales/-/Competition/default": {
       "cut": 0,
       "gap": 17,
@@ -1747,18 +1759,6 @@
       "gap": 17,
       "overlap": 0,
       "width": 703
-    },
-    "pop.ledger.sales/-/Auctions/default": {
-      "cut": 0,
-      "gap": 17,
-      "overlap": 0,
-      "width": 812
-    },
-    "pop.ledger.sales/-/Auctions/smallest": {
-      "cut": 0,
-      "gap": 17,
-      "overlap": 0,
-      "width": 812
     },
     "pop.ledger.sales/-/default": {
       "cut": 0,
@@ -1788,13 +1788,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1290
+      "width": 1469
     },
     "pop.reports.accuracy/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1290
+      "width": 1469
     },
     "pop.reports.gear/-/Bands/default": {
       "cut": 0,
@@ -1920,13 +1920,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1290
+      "width": 1469
     },
     "reports/Accuracy/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1290
+      "width": 1469
     },
     "reports/Gold/All/default": {
       "cut": 0,
@@ -2086,16 +2086,16 @@
     }
   },
   "perf": {
-    "disenchant": 25.107,
+    "disenchant": 26.319,
     "judge per listing (us)": 0.166,
-    "ledger/Purchases": 42.279,
+    "ledger/Purchases": 47.277,
     "ledger/Purchases/All purchases": 51.089,
-    "ledger/Purchases/Mail": 14.672,
-    "ledger/Purchases/Pending": 27.892,
+    "ledger/Purchases/Mail": 16.141,
+    "ledger/Purchases/Pending": 29.027,
     "ledger/Sales": 3.204,
+    "ledger/Sales/Auctions": 3.031,
     "ledger/Sales/Competition": 2.598,
     "ledger/Sales/History": 7.854,
-    "ledger/Sales/Auctions": 3.031,
     "limits": 0.526,
     "log": 0.053,
     "log/5000 lines": 104.001,
@@ -2117,7 +2117,7 @@
     "reports/Gold/Statement": 0.923,
     "reports/Odds": 13.900,
     "reports/Purchases": 13.303,
-    "reports/Purchases/Bands": 12.727,
+    "reports/Purchases/Bands": 12.102,
     "reports/Purchases/History": 14.480,
     "reports/Sales": 11.079,
     "reports/Sales/Competition": 0.463,
@@ -2150,7 +2150,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 823
+      "specs": 830
     }
   }
 }
