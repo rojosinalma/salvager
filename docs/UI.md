@@ -152,8 +152,8 @@ reply must say so.
 8. One justification rule for every table (the user, 2026-11-29, SDD 153): the first column (the row's name) is
    left-aligned, its title too; every other column is centred, its title and its cells, whatever they hold (numbers,
    money, percentages, times, dates, names). One place decides it, `Widgets.ColumnJustify`; no column sets its own.
-   Two kinds keep theirs: a statement's amounts are flush right (Statements 2), and a column of running text cut to
-   the room left (the Log's Message, `col.prose`, Tables 18) is left-aligned.
+   Two kinds keep theirs: a statement's amounts are flush right (Statements 2), and a column of running text that
+   wraps in the room left (the Log's Message, `col.prose`, Tables 18) is left-aligned.
 9. The numbers of a column have the same decimals and unit. Silver and copper show two digits after a larger coin,
    so the amounts of a column read alike. A percentage keeps its "%".
 10. Every column that can be sorted is sorted by a click on its title (the user, 2026-11-28), a second click reverses
@@ -163,7 +163,8 @@ reply must say so.
     sortable: a statement, a column of controls or buttons, a list whose order is its meaning (the Post and Stand
     price ladders). The Scan List's profit range sorts by its average. One implementation: `Widgets.SortRows`.
 11. Rows are told apart by space and a highlight under the pointer, faint stripes in wide tables. No grid.
-12. The titles stay in view when the table scrolls. Rows have one height in every table; the title band is one line,
+12. The titles stay in view when the table scrolls. Rows have one height in every table but the Log, whose rows are
+    as tall as their wrapped message (Tables 18); the title band is one line,
     taller only by two kinds of line (SDD 153): a column that holds a range has its parts as a second, grey line under
     its title ("Profit" over "low - avg - high", `col.sub`, never "Profit: low - avg - high"); a long title may take
     two lines (`col.wrap`: the Accuracy's full names). A column is as wide as the wider of its lines (its title, its
@@ -194,10 +195,15 @@ reply must say so.
 18. The Log window (SDD 129f): Time | Level | Category | Message, oldest first, a heading row per day. The level's
     word in its color (ERROR red, WARN orange, INFO white, DEBUG grey; the message in that color but for INFO).
     Filters: Search (the message), Level (the least level shown, a one-choice list, Info and up at first),
-    Category (tick or untick each, at least one stays). The message is the last column, cut with "..." to the room
-    the other three leave; its hover shows the level, category and time, the whole message and its data, one field
-    per line. The Message is left-aligned (running text, Tables 8). Its smallest width is its filter row's, measured. A message is one short sentence in the player's words:
-    names, never IDs (the IDs are in its data).
+    Category (tick or untick each, at least one stays). The message is the last column, as wide as the room the
+    other three leave; a longer message wraps onto more lines at that width, never cut, and its row is as tall as
+    its lines (the user, 2026-11-30: "Add word wrap to the log to whatever its size is"; SDD 156). The wrap follows
+    the window's width while the player resizes it. Time, Level and Category stay one line, level with the
+    message's first line. The last row is whole at the bottom; the list follows the last line unless the player
+    scrolled up, and a resize keeps the row he looked at. The hover shows the level, category and time, the whole
+    message and its data, one field per line. The Message is left-aligned (running text, Tables 8). Its smallest
+    width is its filter row's, measured. A message is one short sentence in the player's words: names, never IDs
+    (the IDs are in its data).
 19. The main window's Arcane Salvager tab (SDD 131c): the items' table (Item | Price now | Age of the price | Highest
     at | Lowest at; the four items the auction house sells, no Runed Golden Rod: the user, 2026-11-29) as tall as its
     rows, the statement of one craft under it in two insets (the user, 2026-11-29): Craft Cost as tall as its rows,

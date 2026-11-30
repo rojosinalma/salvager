@@ -10,7 +10,6 @@ ns.LogView = View
 
 local GOLD, GREY = "|cffffd100", "|cff808080"
 View.COLOR = { ERROR = "|cffff4040", WARN = "|cffff8040", INFO = "|cffffffff", DEBUG = GREY }
-local CUT_MEMO_MAX = 4000   -- cut messages kept (emptied past it)
 
 View.COLUMNS = {
     { "Time", 60, "RIGHT", help = ns.TimeHelp("Time", "When it happened.") },
@@ -19,8 +18,8 @@ View.COLUMNS = {
         .. "detail of each search and page." } },
     { "Category", 80, "LEFT", help = { "Category", "The part of the trade a line is about: session, scan, search, buy, "
         .. "mail, disenchant, post, sale, ledger, books, gold, competition, layout, ui, options." } },
-    { "Message", 300, prose = true, help = { "Message", "What happened. A line too long for the window ends with \"...\": "
-        .. "hover it for the whole line and its data." } },
+    { "Message", 300, prose = true, help = { "Message", "What happened. A long line wraps onto more lines at the "
+        .. "column's width. Hover a line for its time, level and category and its data." } },
 }
 
 View.LEVEL_OPTIONS = {
@@ -63,8 +62,8 @@ local function widest(title, words)
     return w, word
 end
 
---- The room the Message column has in `list` now, in px: the list's width less the other three columns (at their
---- widest texts) and the gaps. nil where the client cannot measure text.
+--- The room the Message column has in `list` now, in px (its lines wrap at it): the list's width less the other
+--- three columns (at their widest texts) and the gaps. nil where the client cannot measure text.
 function View.MessageRoom(list)
     -- (The widest time ns.Clock can give: "00:00:00", or with AM / PM on a 12-hour game clock.)
     local samples = ns.Clock12() and { "00:00:00 AM", "00:00:00 PM" } or { "00:00:00" }
@@ -73,7 +72,7 @@ function View.MessageRoom(list)
     local level, levelWord = widest("Level", Book.LEVELS)
     local cat, catWord = widest("Category", Book.CATEGORIES)
     if not (time and level and cat) then return nil end
-    -- The three columns keep the widths this room is cut for (their widest possible text, `sample`): measured from
+    -- The three columns keep the widths this room is made for (their widest possible text, `sample`): measured from
     -- the lines on show they were narrower, and the first column (Time, left-aligned since SDD 153) took the rest as
     -- a gap of 15 px before Level (the sim's Log: "wider by 15").
     View.COLUMNS[1].sample, View.COLUMNS[2].sample, View.COLUMNS[3].sample = timeWord, levelWord, catWord
@@ -85,38 +84,14 @@ function View.MessageRoom(list)
     -- (Widgets.List: 18 px of scroll bar and 8 px of margins; then the Message column's own pad, and 2 px to spare.)
     return math.floor((tonumber((list:GetWidth())) or 0) - 18 - 8 - fixed - pad - 2)
 end
+-- The Message wraps at that room (Widgets.List, `col.room`), so it follows the window's width live.
+View.COLUMNS[4].room = View.MessageRoom
 
-local cutMemo, cutCount = {}, 0
---- `text` as it fits in `room` px of the cells' font: in full, or cut with "..." (its plain text: no codes cut open).
-function View.Cut(text, room)
-    if not room then return text end
-    local key = room .. "\0" .. text
-    local done = cutMemo[key]
-    if done then return done end
-    local w = W.TextWidth(text, W.CELL_FONT)
-    local out = text
-    if w and w > room then
-        local plain = Book.Plain(text)
-        local lo, hi = 0, #plain
-        while lo < hi do
-            local mid = math.floor((lo + hi + 1) / 2)
-            local x = W.TextWidth(plain:sub(1, mid) .. "...", W.CELL_FONT) or 0
-            if x <= room then lo = mid else hi = mid - 1 end
-        end
-        -- (Never in the middle of a character of more than one byte.)
-        while lo > 0 and plain:byte(lo + 1) and plain:byte(lo + 1) >= 128 and plain:byte(lo + 1) < 192 do lo = lo - 1 end
-        out = plain:sub(1, lo) .. "..."
-    end
-    if cutCount >= CUT_MEMO_MAX then cutMemo, cutCount = {}, 0 end
-    cutMemo[key], cutCount = out, cutCount + 1
-    return out
-end
-
---- One record as a row: its four cells (the message cut to `room`), and its hover: level, category and time, the
---- whole message, then its data, one field per line.
-function View.Row(rec, room)
+--- One record as a row: its four cells (the whole message: it wraps in its column, SDD 156), and its hover: level,
+--- category and time, the whole message, then its data, one field per line.
+function View.Row(rec)
     local color = View.COLOR[rec.lvl] or "|cffffffff"
-    local msg = View.Cut(rec.msg, room)
+    local msg = rec.msg
     local tip = { string.format("%s %s, %s", rec.lvl, rec.cat, ns.Util.FormatDateTime(rec.t, true)),
         Book.Plain(rec.msg) }
     for _, line in ipairs(Book.Fields(rec)) do tip[#tip + 1] = line end
@@ -149,9 +124,9 @@ function View.Shown(records, flt)
 end
 
 --- The row of one entry of View.Shown.
-function View.Entry(e, room)
+function View.Entry(e)
     if e.day then return { cells = { GOLD .. ns.Util.FormatDate(e.day) .. "|r" }, span = true } end
-    return View.Row(e, room)
+    return View.Row(e)
 end
 
 --- Why nothing shows (UI.md Tables 6).

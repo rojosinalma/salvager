@@ -19,12 +19,12 @@ function Window.Refresh()
     local records = ns.LogBook.Records()
     local flt = View.Filter()
     local shown, n = View.Shown(records, flt)
-    local room = View.MessageRoom(list)
-    -- Oldest first, newest at the bottom. The view follows the last line unless you scrolled up.
+    -- Oldest first, newest at the bottom. The view follows the last line unless you scrolled up. A long message
+    -- wraps at the Message column's width (SDD 156): rows have the height of their text.
     list:SetSource(math.max(1, #shown), function(i)
         local e = shown[i]
         if not e then return { cells = { View.Empty(#records, flt) }, span = true } end
-        return View.Entry(e, room)
+        return View.Entry(e)
     end)
     if list.atBottom ~= false then list.offset = math.huge end
     list:Refresh()
