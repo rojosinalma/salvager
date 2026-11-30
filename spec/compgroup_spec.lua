@@ -27,7 +27,10 @@ describe("Competition: Group by competitor, material or date", function()
         C.Observe(ns.db.competition, VISION, { line(900, 5, { "Bob", "Ann" }) }, { { each = 1000, qty = 5 } }, day0 - 30)
         C.Observe(ns.db.competition, DUST, { line(450, 10, { "Ann", "" }) }, { { each = 500, qty = 20 } }, day0)
     end)
-    after_each(function() LW.SetCompetitionGroup(nil) end)
+    after_each(function()
+        LW.SetCompetitionGroup(nil)
+        LW.SetCompetitionPeriod("all")
+    end)
 
     local function heads(rows)
         local out = {}
@@ -115,11 +118,40 @@ describe("Competition: Group by competitor, material or date", function()
         h[3].onClick()
     end)
 
+    it("narrows to the Period picked (the shared date picker): rows, headings and totals, saved for the subtab", function()
+        assert.are.equal("all", LW.CompetitionPeriod())
+        LW.SetCompetitionPeriod("day")   -- the last 24 hours: today's 3 named undercuts, not the one 2 days ago
+        assert.are.equal("day", ns.db.windows.ledger.compPeriod)
+        local rows = LW.CompetitionRows()
+        assert.are.same({ "Total", "3" }, { rows[1].cells[1], rows[1].cells[2] })
+        local bob
+        for _, h in ipairs(heads(rows)) do if h.cells[1] == "Bob" then bob = h end end
+        assert.are.equal("1", bob.cells[2])
+        LW.SetCompetitionGroup("material")
+        local sum = 0
+        for _, h in ipairs(heads(LW.CompetitionRows())) do sum = sum + tonumber(h.cells[2]) end
+        assert.are.equal(3, sum)
+        LW.SetCompetitionGroup("date")
+        for _, h in ipairs(heads(LW.CompetitionRows())) do
+            assert.are_not.equal(ns.Util.FormatDate(day2), h.tip[1])
+        end
+        -- A day with none: the note says how to see every one.
+        LW.SetCompetitionPeriod("day:2001-01-01")
+        rows = LW.CompetitionRows()
+        assert.are.equal(1, #rows)
+        assert.is_truthy(rows[1].cells[1]:find("Pick All time", 1, true))
+        -- A value it does not know falls back to All time.
+        ns.db.windows.ledger.compPeriod = "nonsense"
+        assert.are.equal("all", LW.CompetitionPeriod())
+    end)
+
     it("shows the Group by row with its own Collapse all on the Competition subtab", function()
         LW.ShowView("sales")
         ns.db.windows.ledger.salesTab = "competition"
         LW.Refresh()
         assert.is_true(LW.bars.compFilters:IsShown())
+        assert.is_true(LW.bars.compPeriod:IsShown())
+        assert.is_true(LW.bars.compPeriod.uiPicker)
         assert.is_false(LW.bars.groupFilters:IsShown())
         LW.SetCompetitionGroup("date")
         assert.are.equal("date", LW.CompetitionGroup())

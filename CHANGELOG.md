@@ -1,12 +1,14 @@
 # Changelog
 
-## Salvager 0.4.35
+## Salvager (next)
 
 A /reload is enough for this update.
 
 - Ledger, Sales, Competition: new Group by: Competitor (as before), Material or Date (year, month, day; the sellers of each day under it), each heading with its group's numbers.
+- Charts: on Bands after Profit, Expand all no longer covers the Search and Time filters.
+- Ledger, Sales, Competition: a Period filter (the same date picker as History and Reports); the rows, headings and totals follow it.
 
-## Salvager 0.4.34
+## Salvager 0.4.35
 
 A /reload is enough for this update.
 
