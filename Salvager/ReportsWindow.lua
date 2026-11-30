@@ -238,7 +238,7 @@ local COLUMNS = {
             .. "one piece of that section." } },
         { "Average purchase price (APP)", 70,
             help = { "Average purchase price (APP)", "What you paid for one piece, on average." } },
-        { "Average expected disenchant value (EDV)", 120, sub = "low - avg - high",
+        { "Average expected disenchant value (EDV)", 120, sub = "low - avg - high", stack = true,
             help = { "Average expected disenchant value (EDV)",
             "What one piece's materials were worth at the material prices when you bought it, after the auction house "
                 .. "cut, the sell price ratio and the deposits lost (the Scan tab's value). The materials were not known "
@@ -284,7 +284,7 @@ local COLUMNS = {
             .. "of the row. + = the gear returned more than the Scan tab said when you bought it.",
             "Materials not sold yet count at their value when you disenchanted. Grey with * = fewer than 20 pieces, or "
             .. "more than half of the row's materials not sold yet." } },
-        { "Average expected profit (EP)", 120, sub = "low - avg - high",
+        { "Average expected profit (EP)", 120, sub = "low - avg - high", stack = true,
             help = { "Average expected profit (EP)", "The average expected "
             .. "disenchant value minus the price, part by part: pessimistic, average, optimistic, as the Scan tab "
             .. "showed it when you bought. Averaged over the pieces of the row.", "Sorted by the average." } },
@@ -564,7 +564,7 @@ function Reports.StatementRows()
                 "The total of the Summary, near the top, taken off." }) }
         if c.ok then
             section(rows, state, "missing", "Not explained: none", GREY .. flow(c.missing) .. "|r", { "Not explained",
-                "Change in gold and mail, minus the Summary. Near 0 (1s or less): every change of your "
+                "Change in gold and mail, minus the Summary. Near 0 (1s 00c or less): every change of your "
                     .. "gold has its record." }, lines)
         else
             section(rows, state, "missing", WARN .. "Not explained: a record is missing|r", WARN .. flow(c.missing)
@@ -780,11 +780,10 @@ local function diffPct(actual, expected, upGood, few)
 end
 Reports.DiffPct = diffPct   -- (the specs read it)
 
--- A range of values (no sign: a value, not a gain), "low - avg - high", in the short form of the Gear list's range.
+-- A range of values (no sign: a value, not a gain), "low - avg - high", in full as the Gear list's range.
 local function valueRange(lo, avg, hi)
-    local function v(c) return "|cffffffff" .. ns.Util.MoneyShort(math.floor(c + 0.5), true) .. "|r" end
-    local sep = GREY .. " - |r"
-    return v(lo) .. sep .. v(avg) .. sep .. v(hi)
+    local function v(c) return "|cffffffff" .. ns.Money(c) .. "|r" end
+    return ns.StackText(v(lo), v(avg), v(hi))
 end
 
 --- The expected loss of one piece (SDD 147d): the band's outcomes as the forecast counts them now (ns.Outcomes, with

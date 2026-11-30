@@ -65,7 +65,8 @@ local COLUMNS = {
         { "Expected disenchant value (EDV)", 84, key = "Avg value (EV)", help = { "Expected disenchant value (EDV)", "The expected "
             .. "disenchant value the Scan tab showed when you bought: the average over many pieces at the prices of that moment, after the "
             .. "auction house cut. On a heading or the totals: the sum of averages, an average too." } },
-        { "Expected profit (EP)", 84, key = "Profit", sub = "low - avg - high", help = { "Expected profit (EP): pessimistic - "
+        { "Expected profit (EP)", 84, key = "Profit", sub = "low - avg - high", stack = true,
+            help = { "Expected profit (EP): pessimistic - "
             .. "average - optimistic",
             "Before the disenchant: what one disenchant is expected to make against the purchase price (PP), as the Scan tab "
                 .. "showed it when you bought "

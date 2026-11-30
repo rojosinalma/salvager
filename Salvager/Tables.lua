@@ -367,6 +367,9 @@ end
 ---                                                         the free width, so the last column ends at the right
 ---                                                         edge, UI.md Tables 2, SDD 127)
 ---   col.sort = false                                      the column does not sort (Widgets.SortRows)
+---   col.stack = true                                      a column of values on lines (a range: low, avg, high,
+---                                                         ns.StackText): as wide as its widest value, each row as
+---                                                         tall as its lines, every cell centred in its row
 ---   col.room = function(list) -> px                       a column of running text (with `col.prose`) that wraps:
 ---                                                         at most this wide, its cells on as many lines as they
 ---                                                         need, each row as tall as its text (SDD 156: the Log's
@@ -427,6 +430,7 @@ function Widgets.List(parent, opts)
     local headers, helps, helpText, rows, subs = {}, {}, {}, {}, {}
     list.headers, list.helps, list.rows, list.subs = headers, helps, rows, subs
     list.headHeight = HEAD_H
+    list.rowHeight = ROW_H   -- (a row of one line; a row of more lines is taller: the layout specs read it)
     local SKIN = not opts.plain
     if SKIN then
         Widgets.Skin(list, 0, 0, 0, 0.5)
@@ -996,10 +1000,14 @@ function Widgets.List(parent, opts)
         -- Measured: the rows on screen and that last screen, no more (a 5000-line log stays fast). At the end before
         -- (the offset not moved since), it stays at the end: a resize keeps a log following its last line.
         local tops, heights, rowsOf
-        if prose then
+        -- Columns of values on lines (`col.stack`: a range, low, avg and high, ns.StackText): a row as tall as its
+        -- lines (the user, 2026-11-30: "one value per line").
+        local stack = {}
+        for i, col in ipairs(cols) do if shown[i] and fits[i] and col.stack then stack[#stack + 1] = i end end
+        if prose or #stack > 0 then
             pinned = false
             local room = Widgets.SettledHeight(self) - headH + Widgets.FIT_SLACK
-            local wrapW = math.max(10, ws[prose])
+            local wrapW = prose and math.max(10, ws[prose])
             local memo = {}
             rowsOf = {}
             local function heightOf(idx)
@@ -1008,9 +1016,17 @@ function Widgets.List(parent, opts)
                 local data = self.getRow(idx)
                 rowsOf[idx] = data
                 h = ROW_H
-                if data and fits[prose] and not data.span then
+                if data and prose and fits[prose] and not data.span then
                     local text = Widgets.CellText(data.cells[prose])
                     h = ROW_H + Widgets.WrapExtra(text, data.bold and BOLD_FONT or CELL_FONT, wrapW)
+                end
+                if data and not data.span and data.cells then
+                    for _, i in ipairs(stack) do
+                        local _, n = Widgets.CellText(data.cells[i]):gsub("\n", "")
+                        if n > 0 then
+                            h = math.max(h, ROW_H + math.ceil(n * Widgets.LineHeight(data.bold and BOLD_FONT or CELL_FONT)))
+                        end
+                    end
                 end
                 memo[idx] = h
                 return h
@@ -1130,21 +1146,14 @@ function Widgets.List(parent, opts)
                         local extra = i == 1 and textIndent or 0
                         fs:ClearAllPoints()
                         if heights then
-                            -- (Wrapping rows: every cell at the row's top, one line high; the wrapping one as tall
-                            -- as the row, its first line level with the others.)
-                            local wraps = i == prose and not data.span
-                            -- (The wrapping one starts its first line where a line centred in ROW_H starts, its
-                            -- text at the top of its box, whatever room the measure left under its last line.)
-                            local inset = wraps and math.max(0, (ROW_H - Widgets.LineHeight(data.bold and BOLD_FONT
-                                or CELL_FONT)) / 2) or 0
-                            fs:SetPoint("TOPLEFT", row, "TOPLEFT", xs[i] + extra, -inset)
-                            local fh = wraps and heights[r] - inset or ROW_H
+                            -- (Rows of their own heights: every cell as tall as its row, its text centred in it, one
+                            -- line or more: the user, 2026-11-30, "center lines in rows vertically", any row.)
+                            local wraps = (i == prose or (data.cells[i] or ""):find("\n", 1, true) ~= nil)
+                                and not data.span
+                            fs:SetPoint("TOPLEFT", row, "TOPLEFT", xs[i] + extra, 0)
+                            local fh = heights[r]
                             if rawget(fs, "wrapH") ~= fh then fs:SetHeight(fh) fs.wrapH = fh end
-                            if rawget(fs, "wraps") ~= wraps then
-                                fs:SetWordWrap(wraps)
-                                fs:SetJustifyV(wraps and "TOP" or "MIDDLE")
-                                fs.wraps = wraps
-                            end
+                            if rawget(fs, "wraps") ~= wraps then fs:SetWordWrap(wraps) fs.wraps = wraps end
                         else
                             fs:SetPoint("LEFT", row, "LEFT", xs[i] + extra, 0)
                         end
@@ -1154,6 +1163,8 @@ function Widgets.List(parent, opts)
                         fs:SetJustifyH(Widgets.ColumnJustify(i, cols))
                         fs.measureFont = data.bold and BOLD_FONT or CELL_FONT
                         fs:SetFontObject(fs.measureFont)
+                        -- (After the font: setting a font object sets its own vertical justification. Centred.)
+                        fs:SetJustifyV("MIDDLE")
                         fs:SetText(ownColour(data.cells[i]))
                         fs:Show()
                     else

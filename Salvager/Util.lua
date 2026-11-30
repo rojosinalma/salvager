@@ -20,32 +20,32 @@ function Util.PlainMoney(text)
     end))
 end
 
---- "1g 02s 03c" style text for a copper amount: a coin after a larger one has two digits, a zero coin at the end
---- is left out ("8g 08s"). Negative amounts get a minus sign.
---- With `icons`, coin icons replace the letters.
---- `aligned`: the form for a column of amounts (UI.md Tables 8): every unit under the largest one is shown, with two
---- digits ("12g 05s 00c", "5s 03c"), so right-aligned amounts keep their coins under each other.
+--- "1g 02s 03c" style text for a copper amount, always complete (the user, 2026-11-30: "every price, everywhere,
+--- complete: gold, silver and copper"): every coin from the largest one down, a coin after a larger one with two
+--- digits ("12g 05s 00c", "5s 03c", "7c", "0c"), so a column of amounts reads alike (UI.md Tables 9). Exact: never
+--- rounded to the silver. Negative amounts get a minus sign. With `icons`, coin icons replace the letters.
+--- (`aligned` is kept for old callers: there is one form.)
 -- (The texts made, per form: a table of thousands of rows asks for the same amounts again on every refresh.
 -- Bounded: emptied past MONEY_MEMO_MAX.)
 local MONEY_MEMO_MAX = 4096
-local moneyMemo, moneyMemoN = { {}, {}, {}, {} }, 0
+local moneyMemo, moneyMemoN = { {}, {} }, 0
 local formatMoney
-function Util.FormatMoney(copper, icons, aligned)
+function Util.FormatMoney(copper, icons, aligned) -- luacheck: ignore aligned
     if copper == nil then return "-" end
     copper = math.floor(copper + 0.5)
-    local memo = moneyMemo[(icons and 2 or 1) + (aligned and 2 or 0)]
+    local memo = moneyMemo[icons and 2 or 1]
     local text = memo[copper]
     if text then return text end
     if moneyMemoN >= MONEY_MEMO_MAX then
-        moneyMemo, moneyMemoN = { {}, {}, {}, {} }, 0
-        memo = moneyMemo[(icons and 2 or 1) + (aligned and 2 or 0)]
+        moneyMemo, moneyMemoN = { {}, {} }, 0
+        memo = moneyMemo[icons and 2 or 1]
     end
-    text = formatMoney(copper, icons, aligned)
+    text = formatMoney(copper, icons)
     memo[copper], moneyMemoN = text, moneyMemoN + 1
     return text
 end
 
-function formatMoney(copper, icons, aligned)
+function formatMoney(copper, icons)
     local sign = ""
     if copper < 0 then sign, copper = "-", -copper end
     local g = math.floor(copper / GOLD)
@@ -53,58 +53,16 @@ function formatMoney(copper, icons, aligned)
     local c = copper % SILVER
     local G, S, C = "g", "s", "c"
     if icons then G, S, C = Util.COIN.g, Util.COIN.s, Util.COIN.c end
-    local parts = {}
-    if aligned then
-        if g > 0 then parts[1] = g .. G end
-        if g > 0 then parts[#parts + 1] = string.format("%02d", s) .. S elseif s > 0 then parts[#parts + 1] = s .. S end
-        parts[#parts + 1] = ((g > 0 or s > 0) and string.format("%02d", c) or tostring(c)) .. C
-        return sign .. table.concat(parts, " ")
-    end
-    -- A coin after a larger one has two digits ("8g 08s", "130g 00s 64c", "5s 03c": UI.md Tables 9); a zero coin at
-    -- the end is left out.
-    if g > 0 then parts[#parts + 1] = g .. G end
-    if s > 0 or (g > 0 and c > 0) then parts[#parts + 1] = (g > 0 and string.format("%02d", s) or tostring(s)) .. S end
-    if c > 0 or #parts == 0 then parts[#parts + 1] = (#parts > 0 and string.format("%02d", c) or tostring(c)) .. C end
-    return sign .. table.concat(parts, " ")
+    if g > 0 then return string.format("%s%d%s %02d%s %02d%s", sign, g, G, s, S, c, C) end
+    if s > 0 then return string.format("%s%d%s %02d%s", sign, s, S, c, C) end
+    return sign .. c .. C
 end
 
---- Money in a short form for a range of three amounts in one cell (the Gear list's profit, SDD 116): from 1 gold up,
---- gold and silver (rounded to the silver, two digits); below, silver and copper. With its sign ("+" or "-") when
---- `signed`.
-function Util.MoneyShort(copper, icons, signed)
+--- Money with its sign: "+" for a gain, "-" for a loss, none for 0. Complete, as Util.FormatMoney.
+function Util.SignedMoney(copper, icons)
     if copper == nil then return "-" end
     copper = math.floor(copper + 0.5)
-    local sign = copper < 0 and "-" or (signed and copper > 0 and "+" or "")
-    copper = math.abs(copper)
-    if copper >= GOLD then
-        local silver = math.floor(copper / SILVER + 0.5)
-        local G, S = "g", "s"
-        if icons then G, S = Util.COIN.g, Util.COIN.s end
-        return string.format("%s%d%s %02d%s", sign, math.floor(silver / 100), G, silver % 100, S)
-    end
-    return sign .. Util.FormatMoney(copper, icons)
-end
-
---- A table cell's money in short (UI.md Tables 2, SDD 120): every amount of 1 gold or more in `text` loses its copper
---- ("12g 34s 56c" -> "12g 35s", rounded to the silver), the coins as icons or letters, any color and sign kept.
---- The full amount goes in the row's hover. Returns the text, and true when it changed.
-local function escaped(s) return (s:gsub("%p", "%%%0")) end
-local SHORT_PATTERNS = {}
-for _, set in ipairs({ { Util.COIN.g, Util.COIN.s, Util.COIN.c }, { "g", "s", "c" } }) do
-    SHORT_PATTERNS[#SHORT_PATTERNS + 1] = { "(%d+)" .. escaped(set[1]) .. " (%d+)" .. escaped(set[2]) .. " (%d+)"
-        .. escaped(set[3]), set[1], set[2] }
-end
-function Util.ShortMoneyText(text)
-    if type(text) ~= "string" then return text, false end
-    local changed = false
-    for _, p in ipairs(SHORT_PATTERNS) do
-        text = text:gsub(p[1], function(g, s, c)
-            local silver = tonumber(g) * 100 + tonumber(s) + (tonumber(c) >= 50 and 1 or 0)
-            changed = true
-            return string.format("%d%s %02d%s", math.floor(silver / 100), p[2], silver % 100, p[3])
-        end)
-    end
-    return text, changed
+    return (copper > 0 and "+" or "") .. Util.FormatMoney(copper, icons)
 end
 
 --- Parses "1g50s", "20s", "35c", "1g 2s 3c". A bare number means silver.
@@ -128,8 +86,8 @@ function Util.ParseMoney(text)
     return total
 end
 
---- The value a table cell sorts by (UI.md Tables 10), from its full text (before Widgets.CellText shortens money):
---- money with coin icons -> copper; "12%" -> 12; a number (signed, decimals) -> the number; a range "a - b - c" of
+--- The value a table cell sorts by (UI.md Tables 10), from its text:
+--- money with coin icons -> copper; "12%" -> 12; a number (signed, decimals) -> the number; a range of three lines of
 --- money -> its middle part (the average); "MM-DD HH:MM" -> a number in time order; "3d 4h", "12m", "1h 05m" -> seconds;
 --- "" and "-" -> nil (unknown: last both ways); any other text -> its lowercase letters without color codes, links
 --- or icons. Returns the value and its kind ("number" or "text").
@@ -153,9 +111,9 @@ function Util.SortValue(text)
     if type(text) == "number" then return text, "number" end
     if type(text) ~= "string" then return nil end
     if text:find("Interface\\MoneyFrame", 1, true) then
-        -- A range "low - avg - high": its average (the middle).
+        -- A range, low, avg and high on three lines (ns.StackText): its average (the middle line).
         local parts = {}
-        for part in (text .. " - "):gmatch("(.-) %- ") do parts[#parts + 1] = part end
+        for part in (text .. "\n"):gmatch("([^\n]*)\n") do parts[#parts + 1] = part end
         if #parts == 3 then
             local mid = moneyOf(parts[2])
             if mid then return mid, "number" end

@@ -96,7 +96,9 @@ reply must say so.
 ## Tables
 
 1. One value per cell. A number and its percentage, or a rate and a quantity, are two columns. One exception (the
-   user, 2026-11-27): the Scan List's profit is one range cell, "pessimistic - average - optimistic" (title "Expected
+   user, 2026-11-27): the Scan List's profit is one range cell, pessimistic, average and optimistic on three lines, one
+   value per line, no " - " (the user, 2026-11-30; every range alike: Accuracy, Ledger Purchases, Disenchant panel; three
+   lines also where they are equal) (title "Expected
    profit" with "EP: low - avg - high" on a grey line under it, Tables 12; its help in full), each part green or red by its
    sign; the column sorts by the average, and the cell's hover lists every outcome. A range is never a single number in disguise: its parts are real outcomes
    and the average, each named.
@@ -121,7 +123,7 @@ reply must say so.
    first cell may end with "...", and it shows in full on hover; a text that can grow wraps or its row makes room. A tab change gives the window the new view's width (narrower too); a window
    shrinks when its table empties. A column is never left out silently: where the screen (or a window the player made
    narrower) is too narrow, the column chooser (⋮) shows it unticked with the reason on hover, and its own tooltip
-   names the ones left out (no note at the titles: it took room, the user 2026-11-28). Money of 1 gold or more shows gold and silver only in a cell, the copper on the row's hover; a value that
+   names the ones left out (no note at the titles: it took room, the user 2026-11-28). Money shows in full everywhere: gold, silver and copper (SDD 162); a value that
    rests on few results or sales is grey with "*", the column's help and the row's hover say what it means.
    A material price has one mark before it, and its hover says what it means (SDD 134): "*" the last price seen
    (the last scan found none), "~" from the other essence form or TSM's market value (ours was over 1.5 × it), grey
@@ -155,7 +157,8 @@ reply must say so.
    money, percentages, times, dates, names). One place decides it, `Widgets.ColumnJustify`; no column sets its own.
    Two kinds keep theirs: a statement's amounts are flush right (Statements 2), and a column of running text that
    wraps in the room left (the Log's Message, `col.prose`, Tables 18) is left-aligned.
-9. The numbers of a column have the same decimals and unit. Silver and copper show two digits after a larger coin,
+9. The numbers of a column have the same decimals and unit. Money is always complete, every coin from the largest one
+   down (`2g 07s 29c`, `5s 00c`, `7c`; never rounded to the silver: SDD 162). Silver and copper show two digits after a larger coin,
    so the amounts of a column read alike. A percentage keeps its "%".
 10. Every column that can be sorted is sorted by a click on its title (the user, 2026-11-28), a second click reverses
     it; one sort arrow, on the sorted column (counted in its width). The sort is remembered per table. It sorts by the
@@ -164,8 +167,10 @@ reply must say so.
     sortable: a statement, a column of controls or buttons, a list whose order is its meaning (the Post and Stand
     price ladders). The Scan List's profit range sorts by its average. One implementation: `Widgets.SortRows`.
 11. Rows are told apart by space and a highlight under the pointer, faint stripes in wide tables. No grid.
-12. The titles stay in view when the table scrolls. Rows have one height in every table but the Log, whose rows are
-    as tall as their wrapped message (Tables 18). One title rule, measured, in every table (the user, 2026-11-30, SDD
+12. The titles stay in view when the table scrolls. Rows have one height (one line), but a row with a range (three
+    lines, Words 1) or a wrapped Log message (Tables 18) is as tall as its lines. Every cell is centred vertically in its
+    row, in every table and every row, totals and headings too (the user, 2026-11-30: "center lines in rows vertically
+    too. The vertical align applies to any row."). One title rule, measured, in every table (the user, 2026-11-30, SDD
     159; `Widgets.TitleLayout`): a title that fits its column's widest value is one line, "Name (ABBR)"; a title wider
     than its values wraps its full name to their width (word wrap, up to 3 lines, never inside a word), and its
     abbreviation goes on a grey line under it (`Widgets.SUB_FONT`). A range's parts join it there: "EP: low - avg -

@@ -625,11 +625,22 @@ end
 
 --- The main window's Gear rows on screen with an enabled Buy: { row, ... }.
 function World:buyRows()
-    local out = {}
-    for _, row in ipairs(self.ns.UI.rows) do
-        if row:IsVisible() and row.buy:IsVisible() and row.buy:IsEnabled() and row.item and row.item.deal then
-            out[#out + 1] = row
+    local function scan()
+        local out = {}
+        for _, row in ipairs(self.ns.UI.rows) do
+            if row:IsVisible() and row.buy:IsVisible() and row.buy:IsEnabled() and row.item and row.item.deal then
+                out[#out + 1] = row
+            end
         end
+        return out
+    end
+    local out = scan()
+    -- (None on screen: the player scrolls down to the first one. Rows of a range are three lines tall, so fewer fit.)
+    local UI = self.ns.UI
+    while #out == 0 and UI.offset < (UI.maxOffset or 0) do
+        UI.offset = UI.offset + 1
+        UI.Refresh()
+        out = scan()
     end
     return out
 end

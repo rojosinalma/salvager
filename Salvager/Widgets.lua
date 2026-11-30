@@ -1616,39 +1616,18 @@ function Widgets.ColumnJustify(i, cols)
 end
 Widgets.SLACK, Widgets.GAP_TOL = 8, 4
 
---- The text a table cell shows: money of 1 gold or more as gold and silver (Util.ShortMoneyText; the full amount is
---- on the row's hover, Widgets.AddExactLines). Measured and drawn alike.
-local shortOf, shortN = {}, 0
+--- The text a table cell shows: its text as it is (money in full, gold, silver and copper: the user, 2026-11-30).
 function Widgets.CellText(text)
     if type(text) ~= "string" then return text == nil and "" or tostring(text) end
-    local hit = shortOf[text]
-    if hit then return hit end
-    local short = Util.ShortMoneyText(text)
-    if shortN > 60000 then shortOf, shortN = {}, 0 end
-    shortOf[text], shortN = short, shortN + 1
-    return short
+    return text
 end
 
-local function exactCells(cols, data)
-    local out = {}
-    if type(data) ~= "table" or type(data.cells) ~= "table" then return out end
-    for i, text in ipairs(data.cells) do
-        if type(text) == "string" and Widgets.CellText(text) ~= text then
-            local col = cols and cols[i]
-            local title = col and (type(col) == "table" and Widgets.ColumnKey(col) or col) or ""
-            out[#out + 1] = { tostring(title), text }
-        end
-    end
-    return out
+--- Has the row a note (data.notes)?
+function Widgets.HasExactLines(cols, data) -- luacheck: ignore cols
+    return type(data) == "table" and type(data.notes) == "table" and #data.notes > 0
 end
---- Has the row a cell shown short, or a note?
-function Widgets.HasExactLines(cols, data)
-    return #exactCells(cols, data) > 0 or (type(data) == "table" and type(data.notes) == "table" and #data.notes > 0)
-end
---- Adds to a tooltip the full amounts of the row's cells shown short, and its notes (data.notes: lines, the
---- explanation of a "*" in a cell).
-function Widgets.AddExactLines(tip, cols, data)
-    for _, x in ipairs(exactCells(cols, data)) do tip:AddDoubleLine(x[1], x[2], 1, 0.82, 0, 1, 1, 1) end
+--- Adds to a tooltip the row's notes (data.notes: lines, the explanation of a "*" in a cell).
+function Widgets.AddExactLines(tip, cols, data) -- luacheck: ignore cols
     if type(data) == "table" and type(data.notes) == "table" then
         for _, line in ipairs(data.notes) do tip:AddLine(line, 0.5, 0.5, 0.5, true) end
     end
@@ -2003,6 +1982,21 @@ end
 
 -- The least height of a table (its titles and two rows, SDD 113), and the share of a split's upper table.
 Widgets.TABLE_MIN, Widgets.SPLIT_LO, Widgets.SPLIT_HI = 66, 0.1, 0.9
+
+--- The height of a table row (`data`: its cells) in a table of `rowH` px rows: one more line height for each line under
+--- the first of its tallest cell (a range on three lines, ns.StackText), as Widgets.List draws it.
+function Widgets.RowHeightOf(data, rowH, font)
+    local n = 0
+    if type(data) == "table" and type(data.cells) == "table" and not data.span then
+        for _, c in ipairs(data.cells) do
+            if type(c) == "string" then
+                local _, k = c:gsub("\n", "")
+                n = math.max(n, k)
+            end
+        end
+    end
+    return rowH + math.ceil(n * Widgets.LineHeight(font or (data and data.bold and Widgets.BOLD_FONT) or Widgets.CELL_FONT))
+end
 
 --- The upper table's height when two tables share `room` px at `share` (0.1 to 0.9): each keeps `least` (TABLE_MIN).
 function Widgets.SplitHeight(room, share, least)

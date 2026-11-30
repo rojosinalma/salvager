@@ -70,7 +70,7 @@ describe("The money text memo", function()
             end
         end
         assert.are.equal("1g 05s 00c", a.Util.FormatMoney(10500, false, true))
-        assert.are.equal("1g 05s", a.Util.FormatMoney(10500))
+        assert.are.equal("1g 05s 00c", a.Util.FormatMoney(10500))
     end)
 end)
 

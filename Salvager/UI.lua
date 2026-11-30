@@ -45,8 +45,8 @@ local VIEWS = {
                 .. "Hover a value for every outcome of one disenchant. The average is over many pieces; one disenchant "
                 .. "gives one of the outcomes.\n\nClick to list the deals by the average profit." },
             [6] = { "Loss risk", "The chance that ONE disenchant of this gear is worth less than its buyout, after the cut.\n\n"
-                .. "Example: you pay 10s for a piece of gear. 3 times out of 4 it gives dust worth 5s: you lose 5s. 1 time "
-                .. "out of 4 it gives an essence worth 30s: you gain 20s. Loss risk is 75%. Over many pieces you still "
+                .. "Example: you pay 10s 00c for a piece of gear. 3 times out of 4 it gives dust worth 5s 00c: you lose 5s 00c. 1 time "
+                .. "out of 4 it gives an essence worth 30s 00c: you gain 20s 00c. Loss risk is 75%. Over many pieces you still "
                 .. "gain: the average is 11s 25c per piece, so 1s 25c of profit each.\n\n"
                 .. "Green: under 30%. Yellow: 30% or more. Red: 60% or more.\n\n"
                 .. "A high Loss risk with a good average profit needs many pieces before the average shows. A low "
@@ -129,6 +129,7 @@ local function rangeText(d)
     return ns.RangeText(d.low and d.low - d.buyout, d.profit, d.high and d.high - d.buyout, sp and sp.unproven)
 end
 UI.RangeText = rangeText
+UI.VIEWS = VIEWS   -- (the specs read the views: their columns and title lines)
 
 --- Is the deal's average return unusually high (Options, "Highlight returns from (%)"; 0 = off)? SDD 116.
 function UI.HighReturn(d)
@@ -594,7 +595,43 @@ local function fitRows()
 end
 
 function UI.UpdateScrollBar(total)
-    if UI.bar then UI.bar:Update(UI.offset, total - ROWS) end
+    if UI.bar then UI.bar:Update(UI.offset, UI.maxOffset or (total - ROWS)) end
+end
+
+--- The rows of a view as tall as their lines (a range, low, avg and high on three lines, ns.StackText; the user,
+--- 2026-11-30): each row ROW_H for one line and one line height more for each line under it. From `UI.offset`, as many
+--- as fit in the list's `room` (px under the titles). Sets UI.maxOffset: the first row of the last screen that fits.
+--- @return number rows, table heights (per row on screen), table tops (px under the titles)
+function UI.RowHeights(view, data, room)
+    local lineH = W.LineHeight(W.CELL_FONT)
+    local function rowH(item)
+        local n = 0
+        if item and type(item.cells) == "table" then
+            for i, c in ipairs(item.cells) do
+                if type(c) == "string" and view.cols[i] and colShown(view, i) then
+                    local _, k = c:gsub("\n", "")
+                    n = math.max(n, k)
+                end
+            end
+        end
+        return ROW_H + math.ceil(n * lineH)
+    end
+    local k, used = #data, 0
+    while k >= 1 and #data - k < MAX_ROWS do
+        local h = rowH(data[k])
+        if k < #data and used + h > room then break end
+        used, k = used + h, k - 1
+    end
+    UI.maxOffset = math.max(0, k)
+    UI.offset = math.max(0, math.min(UI.offset, UI.maxOffset))
+    local heights, tops, y, n = {}, {}, 0, 0
+    while n < MAX_ROWS and UI.offset + n < #data do
+        local h = rowH(data[UI.offset + n + 1])
+        if n > 0 and y + h > room then break end
+        n = n + 1
+        heights[n], tops[n], y = h, y, y + h
+    end
+    return math.max(1, n), heights, tops
 end
 
 --- Does a scan run (Play's auto scan, paused or not, or a scan once)? The toggle then shows Stop.
@@ -653,13 +690,13 @@ function UI.AddDealLines(tip, d)
         tip:AddDoubleLine("Chance   What one disenchant gives", "Value   Profit", 1, 0.82, 0, 1, 0.82, 0)
         for _, x in ipairs(sp.list) do
             tip:AddDoubleLine(string.format("%3d%%   %s", math.floor(x.chance * 100 + 0.5), ns.OutcomeWhat(x)),
-                (x.missing and (GREY .. "no price|r") or ns.Money(x.value)) .. "   " .. ns.SignedShort(x.value - d.buyout),
+                (x.missing and (GREY .. "no price|r") or ns.Money(x.value)) .. "   " .. ns.SignedProfit(x.value - d.buyout),
                 1, 1, 1, 1, 1, 1)
         end
         tip:AddLine(" ")
         local function outcome(label, x, note)
             if not x then return end
-            line(label, ns.OutcomeWhat(x) .. ": " .. ns.Money(x.value) .. ", profit " .. ns.SignedShort(x.value - d.buyout)
+            line(label, ns.OutcomeWhat(x) .. ": " .. ns.Money(x.value) .. ", profit " .. ns.SignedProfit(x.value - d.buyout)
                 .. (note and (GREY .. " (" .. note .. ")|r") or ""))
         end
         outcome("Pessimistic (9 in 10 get this or more)", sp.low)
@@ -986,7 +1023,9 @@ function draw()
             if limits then ns.LimitsWindow.Fill(P.limits) end   -- (its columns and boxes at the new width)
         end
     end
-    UI.offset = math.max(0, math.min(UI.offset, #data - ROWS))
+    -- (Rows as tall as their lines: as many as fit, UI.RowHeights.)
+    local heights, tops
+    ROWS, heights, tops = UI.RowHeights(view, data, ROWS * ROW_H)
     scrollOf()[UI.view] = UI.offset
     UI.UpdateScrollBar(#data)
     if columnsView ~= UI.view then columnsButton.Close() columnsView = UI.view end
@@ -1017,10 +1056,25 @@ function draw()
         for i, fs in ipairs(row.cells) do
             local col = view.cols[i]
             if col and item and colShown(view, i) then
-                fs:SetWidth(w[i]) fs:SetJustifyH(W.ColumnJustify(i)) fs:SetText(W.CellText(item.cells[i])) fs:Show()
+                local text = W.CellText(item.cells[i])
+                fs:SetWidth(w[i]) fs:SetJustifyH(W.ColumnJustify(i)) fs:SetText(text) fs:Show()
             else
                 fs:Hide()
             end
+        end
+        -- (A row as tall as its lines, the rows under it lower; every cell as tall as the row, its text centred in it.)
+        local h = heights[r] or ROW_H
+        local y = ROW_H + (view.groupHeader and ROW_H or 0) + UI.HeadExtra(view) + (tops[r] or (r - 1) * ROW_H)
+        row:ClearAllPoints()
+        -- (TOPLEFT and TOPRIGHT: a middle anchor (RIGHT) would make its height the distance to the list's middle.)
+        row:SetPoint("TOPLEFT", UI.list, "TOPLEFT", 0, -y)
+        row:SetPoint("TOPRIGHT", UI.list, "TOPRIGHT", 0, -y)
+        row:SetHeight(h)
+        for _, fs in ipairs(row.cells) do
+            if fs:GetHeight() ~= h then fs:SetHeight(h) end
+            local multi = h > ROW_H
+            if rawget(fs, "multi") ~= multi then fs:SetWordWrap(multi) fs.multi = multi end
+            fs:SetJustifyV("MIDDLE")
         end
         local deals = UI.view == "deals" and item ~= nil
         row.tint:SetShown(deals and item.high and true or false)
@@ -1390,7 +1444,7 @@ local function buildSettings()
     local mrLabel = W.Label(box, "Min return", "GameFontHighlightSmall")
     mrLabel:SetPoint("LEFT", minProfit:Right(), "RIGHT", 16, 0)
     W.HelpArea(box, mrLabel, "Min return", "The least return a piece of gear must make as well, in percent of its price: "
-        .. "15 = each 1g you pay must bring 1g 15s back on average. Both rules hold: cheap gear needs the return, "
+        .. "15 = each 1g 00s 00c you pay must bring 1g 15s 00c back on average. Both rules hold: cheap gear needs the return, "
         .. "expensive gear the profit. 0 = off.")
     minReturn = W.Edit(box, 30, true)
     minReturn:SetMaxLetters(3)
