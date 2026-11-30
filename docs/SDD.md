@@ -3253,3 +3253,14 @@ kind from all bands (118).
     - f. `make install`: quick, the copy, then check-all in the background (the result in `.ratchet/last-check.txt`).
        `make install-gated`: check-all first, the copy only when green. `make release` needs a green check-all whose
        file hash is HEAD's, on a clean tree (`make release-ready`).
+
+161. **"This session" = since the game client started** (the user, 2026-11-30: "Any datepicker should also add the
+    option to filter for this session; we define 'this session' everywhere as since the client launched.").
+    - a. Every date picker (Reports' Period, the Ledger History's and Competition's Period, the Charts' Time) has
+       This session (key `session`) right after All time; `Widgets.DatePicker` adds it where the caller has none.
+    - b. One helper, `ns.SessionStart()`: `time() - GetSessionTime()`. `GetSessionTime()` is in the Forever API
+       (`SystemTimeDocumentation.lua`) and gives the seconds since the client was opened (Warcraft Wiki); the
+       game's own use is the Battle.net "time played" alert. `GetTime()` is not it: that is the computer's uptime.
+       A client without `GetSessionTime`: the start of the login session (97), else now.
+    - c. The gold sessions of 97 (login to logout, a /reload keeps one) stay as they are: the Sessions subtab and the
+       calendars list them, the open one now with its own `s:<start>` key like the closed ones.

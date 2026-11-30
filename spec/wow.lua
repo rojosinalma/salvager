@@ -498,7 +498,7 @@ M.widget = widget
 function M.install(opts)
     opts = opts or {}
     local env = {
-        now = 1000, clock = 1700000000, chat = {}, timers = {}, frames = {}, tooltipCalls = {},
+        now = 1000, clock = 1700000000, launch = 1700000000 - 3600, chat = {}, timers = {}, frames = {}, tooltipCalls = {},
         items = {}, bags = {}, auras = {}, loot = {}, inbox = {}, money = 1000000, casts = {},
         cvars = { timeMgrUseLocalTime = true, timeMgrUseMilitaryTime = true },
         ah = { browse = {}, fullBrowse = true, commodities = {}, itemResults = {}, sent = {}, bids = {},
@@ -518,6 +518,8 @@ function M.install(opts)
     _G.GetScreenHeight = function() return 1080 end
 
     _G.GetTime = function() return env.now end
+    -- Seconds since the game client opened (the client here opened an hour before the clock's start; env.launch).
+    _G.GetSessionTime = function() return math.max(0, env.clock - (env.launch or env.clock)) end
     _G.time = function() return env.clock end
     _G.date = os.date
     _G.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end

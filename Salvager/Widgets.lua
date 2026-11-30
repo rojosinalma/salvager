@@ -21,6 +21,7 @@ end
 --- panel under it; a second click, or a click anywhere else, closes it.
 --- `opts.glyph` = "chart": a bar chart in place of the "?"; `opts.tooltip` = { title, text }; `opts.left`: it opens
 --- to the right; `opts.up`: it opens over the button.
+Widgets.helpButtons = {}   -- every "?" button: an open box is fitted again when its window is laid out
 function Widgets.HelpButton(parent, title, getLines, opts)
     opts = opts or {}
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -106,6 +107,9 @@ function Widgets.HelpButton(parent, title, getLines, opts)
         fill()
         panel:Show()
     end)
+    -- (Open while its window gets narrower, columns hidden: fitted again, Widgets.PlaceOpenLists; monkey seed 404.)
+    b.Refit, b.windowOf = fill, windowOf
+    Widgets.helpButtons[#Widgets.helpButtons + 1] = b
     b:SetScript("OnHide", function() panel:Hide() end)
     local tip = opts.tooltip or { "Help", "Click to see what the columns and marks in this list mean." }
     Widgets.Tooltip(b, tip[1], tip[2])
@@ -728,9 +732,13 @@ end
 
 --- Places the open list of each dropdown in `f` again, inside the window: the window got narrower (or its field
 --- moved) while the list was open, and the list, placed at its opening, would stand out past the window's edge.
+--- The same for an open "?" help box (Widgets.HelpButton).
 function Widgets.PlaceOpenLists(f)
     for _, d in ipairs(Widgets.dropdowns) do
         if d.list:IsShown() and windowOf(d) == f then d.Place() end
+    end
+    for _, b in ipairs(Widgets.helpButtons) do
+        if b.panel:IsShown() and b.windowOf() == f then b.Refit() end
     end
 end
 

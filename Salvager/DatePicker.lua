@@ -1,8 +1,9 @@
 -- Salvager: the date picker of the time filters (SDD 154, UI.md Controls 17): Reports' Period, the Ledger History's
 -- Period, the Charts' Time. A one-choice dropdown (Widgets.Dropdown with `single`) whose list has All time first,
--- then the presets, then a calendar of one month: a day with entries (sessions, scans) shows their number in gold;
--- a click picks the day (one entry) or opens its entries at the right of the calendar ("Whole day" first). With
--- "Range (from - to)" ticked, the first click is From and the second To. Days on the Times option's clock.
+-- then This session (since the game client started), then the presets, then a calendar of one month: a day with
+-- entries (sessions, scans) shows their number in gold; a click picks the day (one entry) or opens its entries at
+-- the right of the calendar ("Whole day" first). With "Range (from - to)" ticked, the first click is From and the
+-- second To. Days on the Times option's clock.
 local _, ns = ...
 local W, Util = ns.Widgets, ns.Util
 
@@ -93,6 +94,15 @@ end
 --- d.nav (py, pm, nm, ny), d.rangeCheck, d.sub (the entries of a day) and d.subRows, d.state, d:ShowMonth(y, m).
 function W.DatePicker(parent, width, o)
     local options = { { "all", o.allLabel or "All time" } }
+    -- This session (since the game client started, ns.SessionStart) in every picker, the first preset (the user,
+    -- 2026-11-30); the caller's span reads the key "session".
+    local hasSession = false
+    for _, p in ipairs(o.presets) do if p[1] == "session" then hasSession = true end end
+    if not hasSession then
+        local presets = { { "session", "This session" } }
+        for _, p in ipairs(o.presets) do presets[#presets + 1] = p end
+        o.presets = presets
+    end
     for _, p in ipairs(o.presets) do options[#options + 1] = { p[1], p[2] } end
     local b
     local function textOf(key) return W.PeriodText(key, options, o.entryName) or options[1][2] end

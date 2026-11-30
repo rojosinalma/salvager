@@ -62,6 +62,7 @@ end
 --- The time picked: from (nil: all) and to (nil: now). A preset goes from then to now; a day, a range of days or
 --- one scan ("scan:<from>:<to>") is only that time (SDD 154).
 local function since()
+    if Market.range == "session" then return ns.SessionStart(), nil end
     for _, r in ipairs(RANGES) do
         if r[1] == Market.range then return time() - r[3], nil end
     end
@@ -468,6 +469,14 @@ function draw()
     local need = rawget(list, "neededWidth")
     local lw = type(need) == "number" and math.ceil(need) or list:GetWidth()
     lw = math.min(lw, math.floor(W.ScreenWidth()) - 24 - 10 - CHART_MIN)
+    -- The search first, where the view has one; the Time filter first where it has none. (Before the room for
+    -- the filters is measured: from Profit, which has none, the Time filter moves back right; monkey seed 505.)
+    local searchable = not NO_SEARCH[Market.view]
+    for _, x in ipairs(searchParts) do x:SetShown(searchable) end
+    if searchable then searchBox:Update() end
+    timeLabel:ClearAllPoints()
+    if searchable then timeLabel:SetPoint("LEFT", searchBox, "RIGHT", 16, 0)
+    else timeLabel:SetPoint("LEFT", filterBar, "LEFT", 2, 0) end
     -- (With its Collapse all over its right end, at least as wide as the filters before it, 16 px, and the button.)
     -- (`controlsWidth`: the self-check lets its first column take that, Widgets.CheckLayout.)
     local all = rawget(list, "marketAll")
@@ -486,13 +495,6 @@ function draw()
     -- (A list widened for its Collapse all keeps the chart its least width beside it.)
     W.FitTables(f, { list }, Market.view, list.controlsWidth and (lw + list.margin) or nil)
     rangeDrop:Update()
-    -- The search first, where the view has one; the Time filter first where it has none.
-    local searchable = not NO_SEARCH[Market.view]
-    for _, x in ipairs(searchParts) do x:SetShown(searchable) end
-    if searchable then searchBox:Update() end
-    timeLabel:ClearAllPoints()
-    if searchable then timeLabel:SetPoint("LEFT", searchBox, "RIGHT", 16, 0)
-    else timeLabel:SetPoint("LEFT", filterBar, "LEFT", 2, 0) end
     for key, b in pairs(tabs) do b:SetSelected(key == Market.view) end
     if picked ~= nil or Market.view == "profit" then
         local data, name, text = view.Chart(picked)
@@ -523,7 +525,7 @@ local function loadState()
     if VIEWS[s.view] then Market.view, ownView = s.view, s.view end
     for key, value in pairs(s.pick or {}) do Market.pick[key] = value end
     for _, r in ipairs(RANGES) do if r[1] == s.range then Market.range = r[1] end end
-    if s.range == "all" or ns.Util.DaySpan(s.range) or scanStart(s.range) then Market.range = s.range end
+    if s.range == "all" or s.range == "session" or ns.Util.DaySpan(s.range) or scanStart(s.range) then Market.range = s.range end
     -- 0.3.145: the lists of materials start in the materials' order once (a sort picked before is dropped).
     if not s.materialOrder then
         s.materialOrder = true
@@ -595,7 +597,8 @@ local function build(host)
     searchParts = { searchLabel, searchArea, searchBox }
     if not host then Market.searchBox = searchBox end   -- (the specs type in it)
     -- The time the charts cover: one choice, or a day, a range of days or one scan on the calendar (SDD 154).
-    local TIME_HELP = "The time the charts and the change columns cover: all time, from a preset's time ago to now, "
+    local TIME_HELP = "The time the charts and the change columns cover: all time, " .. ns.SESSION_HELP
+        .. ", from a preset's time ago to now, "
         .. "or on the calendar only a day, one material scan or a range of days."
     local options = {}
     for _, r in ipairs(RANGES) do options[#options + 1] = { r[1], r[2] } end

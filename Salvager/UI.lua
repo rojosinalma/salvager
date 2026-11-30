@@ -1104,6 +1104,8 @@ function draw()
         UI.refooting = false
         return
     end
+    -- (An open dropdown list or "?" box inside the window again: its width follows the view, narrower too.)
+    W.PlaceOpenLists(f)
     -- The self-check (SDD 120): no wider than the content, normal gaps.
     if not UI.fitting then
         W.CheckLayout(f, salvager and { UI.mainTable, P.statement, P.profit } or (limits and { P.limits.list })
