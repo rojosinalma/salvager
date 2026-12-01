@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.65
+
+A /reload is enough for this update.
+
+- Fix: the "Salvager DE" macro disenchants also with the game's "cast on key down" on (it did nothing there, while the Log said "Disenchanting ...").
+
 ## Salvager 0.4.64
 
 A /reload is enough for this update.

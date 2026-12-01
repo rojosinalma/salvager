@@ -3496,3 +3496,12 @@ kind from all bands (118).
        values carry signs); the three equal: the value alone. The title's grey line says "EP: low / avg / high"; the
        column stays an estimate with its formula on hover. The Ledger's and the other tables' ranges keep three lines.
     - c. The kept widths (172) measure the one-line cell; a result's profit is seeded with its widest part.
+
+174. **The Disenchant button acts on the up click** (the user approved, 2026-12-02). 0.4.65. The macro "Salvager DE"
+     is `/click SalvagerDisenchantButton LeftButton`; a `/click` sends only an up click (down = false), and
+     `SecureActionButton_OnClick` acts only when `down` equals "cast on key down" (the attribute `useOnKeyDown`, else
+     the CVar `ActionButtonUseKeyDown`). With the CVar at 1 the macro did nothing, while the PreClick still logged
+     "Disenchanting ... from the panel.". Fix: `button:SetAttribute("useOnKeyDown", false)` after `RegisterForClicks`:
+     a mouse click, the key binding (down and up) and the macro each cast once, on the up click, whatever the CVar
+     is. It corrects 112's "a mouse click and a key both cast once" for the macro. The stand-in's secure button
+     honours the attribute and the CVar; `spec/disenchant_spec.lua`.

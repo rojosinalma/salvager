@@ -104,6 +104,20 @@ describe("The Disenchant panel", function()
         -- A click casts on bag 0, slot 1.
         b:Click("LeftButton")
         assert.are.same({ spell = 13262, bag = 0, slot = 1 }, env.casts[#env.casts])
+        -- The macro's /click is an up click: it casts with the game's "cast on key down" on too (SDD 174; it did
+        -- nothing there), once per press: the down click of a key does not cast, its up click does.
+        assert.is_false(b:GetAttribute("useOnKeyDown"))
+        for _, keyDown in ipairs({ true, false }) do
+            env.cvars.ActionButtonUseKeyDown = keyDown
+            local n = #env.casts
+            b:Click("LeftButton")                                       -- (the macro: up only)
+            assert.are.equal(n + 1, #env.casts)
+            b:Click("LeftButton", true)                                 -- (a key: down, then up)
+            assert.are.equal(n + 1, #env.casts)
+            b:Click("LeftButton", false)
+            assert.are.equal(n + 2, #env.casts)
+        end
+        env.cvars.ActionButtonUseKeyDown = nil
         -- While it casts: off, with the reason; a click (or the key) does nothing.
         wow.fire(ns, "UNIT_SPELLCAST_START", "player", "guid", 13262)
         assert.is_false(b:IsEnabled())

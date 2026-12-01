@@ -188,6 +188,9 @@ local function buildButton(parent)
     button:SetText("Disenchant")
     -- A click on the mouse and a key press both cast, whichever way the game's "cast on key down" is set.
     button:RegisterForClicks("AnyUp", "AnyDown")
+    -- It acts on the up click, whatever "cast on key down" is (SDD 174): the macro's /click sends only an up click,
+    -- and with the game's setting on, the secure click acted on a down click only, so the macro did nothing.
+    button:SetAttribute("useOnKeyDown", false)
     -- Before the secure click: the slot must still hold the piece it aims at (bags can change between two updates).
     -- Out of combat the aim can still change here; in combat the click does nothing (no aim), and says why.
     button:SetScript("PreClick", function(self)

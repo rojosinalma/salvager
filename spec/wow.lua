@@ -79,11 +79,13 @@ local function newMethods()
         end,
         GetRect = function(self) return 0, 0, self:GetWidth(), self:GetHeight() end,
         -- As the client: PreClick, OnClick, PostClick; a disabled button does nothing.
-        Click = function(self, button)
+        -- (`down`: a down click; a /click of a macro and a spec's click are up clicks, down = false.)
+        Click = function(self, button, down)
             if self.enabled == false then return end
-            if self.scripts.PreClick then self.scripts.PreClick(self, button) end
-            if self.scripts.OnClick then self.scripts.OnClick(self, button) end
-            if self.scripts.PostClick then self.scripts.PostClick(self, button) end
+            down = down and true or false
+            if self.scripts.PreClick then self.scripts.PreClick(self, button, down) end
+            if self.scripts.OnClick then self.scripts.OnClick(self, button, down) end
+            if self.scripts.PostClick then self.scripts.PostClick(self, button, down) end
         end,
         SetAttribute = function(self, k, v)
             rawset(self, "attrs", rawget(self, "attrs") or {})
@@ -576,8 +578,13 @@ function M.install(opts)
         -- combat (env.combat), as in the client.
         if template and template:find("SecureActionButtonTemplate") then
             f.secure = true
-            f.scripts.OnClick = function(self)
+            f.scripts.OnClick = function(self, _, down)
                 local a = rawget(self, "attrs") or {}
+                -- (SecureActionButton_OnClick: it acts only on the click that matches "cast on key down", the
+                -- attribute useOnKeyDown where set, else the CVar ActionButtonUseKeyDown.)
+                local onDown = a.useOnKeyDown
+                if onDown == nil then onDown = env.cvars.ActionButtonUseKeyDown and true or false end
+                if (down and true or false) ~= onDown then return end
                 if a.type == "spell" then
                     table.insert(env.casts, { spell = a.spell, bag = a["target-bag"], slot = a["target-slot"] })
                 end
