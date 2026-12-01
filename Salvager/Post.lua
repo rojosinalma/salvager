@@ -101,7 +101,7 @@ function Post.Start(itemID, breakEven)
     local info = ns.PriceInfo(itemID)
     if info and info.p and info.p > 0 then
         local age = info.t and ns.LastScan.AgoText(math.max(0, time() - info.t))
-        local what = info.src == "tsm" and "TSM's market value" or info.src == "last" and "the last price seen"
+        local what = info.src == "last" and "the last price seen"
             or "Salvager's price"
         return math.floor(info.p + 0.5), what .. (age and (", " .. age) or "")
     end

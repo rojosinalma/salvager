@@ -659,33 +659,18 @@ describe("The Live scan", function()
         assert.is_true(looks >= 1 and looks <= 4, tostring(looks))  -- in 8 rounds: a few looks, not 8
     end)
 
-    -- TSM's gear prices order the round's searches (SDD 140): far over the limit at TSM after the rest; without TSM
-    -- the order is the Live scan's own.
-    local function firstRoundSearches(withTsm)
+    -- The round's searches are cut at the item checks setting, the best first (no other source changes the order,
+    -- SDD 166).
+    it("searches the best gear first, at most the item checks setting", function()
         fresh({ 30 })
         local L = limit(30)
         for i = 1, 4 do add(500000 + i, 28, math.floor(L / 2) + i) end   -- best margin first: 1, 2, 3, 4
         ns.db.settings.maxChecks = 2
-        ns.db.settings.tsmData = "missing"
-        _G.TSM_API = withTsm and { GetCustomPriceValue = function(source, itemString)
-            local id = tonumber(itemString:match("^i:(%d+)$"))
-            if source == "DBMarket" and (id == 500001 or id == 500002) then return L * 10 end
-        end } or nil
         ns.Scanner.Play()
         untilRound(1)
-        _G.TSM_API = nil
         local ids = {}
         for _, x in ipairs(searches(0)) do ids[#ids + 1] = x.key.itemID end
-        return ids
-    end
-
-    it("searches gear that TSM values far over its buy limit after the rest, and keeps the order without TSM",
-        function()
-        assert.are.same({ 500001, 500002 }, firstRoundSearches(false))   -- the item checks: the best two
-        assert.is_nil(roundLine(1):find("TSM", 1, true))
-        assert.are.same({ 500003, 500004 }, firstRoundSearches(true))    -- the two far over at TSM wait
-        assert.is_truthy(roundLine(1):find("; 2 put last on TSM's price, 2 to come first next round", 1, true),
-            roundLine(1))
-        assert.is_true(ns.Live.tsm.deferred["500001:28:0"] ~= nil)       -- never left out: first in the next round
+        assert.are.same({ 500001, 500002 }, ids)
+        assert.is_nil(roundLine(1):find("put last", 1, true))
     end)
 end)

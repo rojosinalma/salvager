@@ -1,25 +1,12 @@
--- The price marks of the Materials table (UI.md Tables 2, 7; SDD 134h, 139a): the one mark of ns.PriceMark before the
--- price ("*" the last price seen, "~" the other essence form or TSM's market value, grey "TSM" TSM filling a gap), the
--- age cell grey "TSM, 3 h old" for a price TSM filled, the mark's meaning on the row's hover; no mark without TSM but
--- "*" and the other form's "~". Every cell has its own colour code, in the tab and the window, after another table's
--- rows left red text in the font strings. TSM's values are its AppHelper values of 2026-11-28 (Normal-Horde), copper.
+-- The price marks of the Materials table (UI.md Tables 2, 7; SDD 139a, 166): the one mark of ns.PriceMark before the
+-- price ("*" the last price seen, "~" the other essence form), the mark's meaning on the row's hover. Every cell has
+-- its own colour code, in the tab and the window, after another table's rows left red text in the font strings.
 local wow = require("spec.wow")
 
 describe("Materials price marks (SDD 139a)", function()
     local env, ns
     local LGS, SRS, GASTRAL, LASTRAL, DUST = 11084, 11177, 11082, 10998, 11083
-    local WHITE, GREY, RED = "ffffffff", "ff808080", "ffff4040"
-    -- TSM's values: minimum buyout, recent value, market value (Normal-Horde).
-    local NORMAL = { [LGS] = { 3197, 3797, 3998 }, [SRS] = { 7235, 7235, 7570 }, [DUST] = { 426, 426, 425 } }
-
-    local function tsm(values)
-        local v = { DBMinBuyout = {}, DBRecent = {}, DBMarket = {} }
-        for id, x in pairs(values) do
-            v.DBMinBuyout["i:" .. id], v.DBRecent["i:" .. id], v.DBMarket["i:" .. id] = x[1], x[2], x[3]
-        end
-        return { GetCustomPriceValue = function(source, item) return v[source] and v[source][item] end }
-    end
-
+    local WHITE, RED = "ffffffff", "ffff4040"
     local function plain(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
     local function colourOf(t) return (tostring(t or ""):match("^|c(%x%x%x%x%x%x%x%x)") or "own"):lower() end
     local function rowOf(id)
@@ -38,10 +25,6 @@ describe("Materials price marks (SDD 139a)", function()
     end)
 
     before_each(function()
-        ns.Tsm.Clear()
-        ns.Tsm.loaded = {}
-        _G.TSM_API = nil
-        ns.db.settings.tsmData = "missing"
         for _, m in ipairs(ns.Data.MATERIALS) do ns.db.prices[m.id] = nil end
         -- Large Glimmering Shard at the ceiling (its jump to 92.20s), Greater Astral Essence scanned, Soul Dust's last
         -- price seen (the last scan found none).
@@ -50,56 +33,24 @@ describe("Materials price marks (SDD 139a)", function()
         ns.db.prices[DUST] = { last = 437, lastT = env.clock - 3600, t = env.clock - 3600 }
     end)
 
-    teardown(function() _G.TSM_API = nil end)
-
-    it("marks each source with TSM installed: ~ for the guard and the other form, grey TSM for a gap, * last seen",
-        function()
-        _G.TSM_API = tsm(NORMAL)
-        ns.Tsm.loaded["AUCTIONDB_NON_COMMODITY_DATA|Normal-Horde"] = env.clock - 3 * 3600 - 100
-        local lgs = rowOf(LGS)
-        assert.are.equal("~" .. plain(ns.Money(3998)), plain(lgs.cells[3]))
-        assert.are.equal(WHITE, colourOf(lgs.cells[3]))
-        assert.is_true(hasNote(lgs, "TSM's average market value"))
-        assert.are.equal(3998, lgs.sort[3])
-        local srs = rowOf(SRS)
-        assert.are.equal("TSM " .. plain(ns.Money(7235)), plain(srs.cells[3]))
-        assert.are.equal(GREY, colourOf(srs.cells[3]))
-        assert.truthy(srs.cells[3]:find("|r " .. "|cffffffff", 1, true))   -- the price itself white
-        assert.are.equal("TSM, 3 h old", plain(srs.cells[4]))
-        assert.are.equal(GREY, colourOf(srs.cells[4]))
-        assert.is_true(hasNote(srs, "TSM, 3 h old: TSM's lowest value"))
-        assert.are.equal(7235, srs.sort[3])
-        local lastral = rowOf(LASTRAL)
-        assert.are.equal("~", plain(lastral.cells[3]):sub(1, 1))
-        assert.is_true(hasNote(lastral, "other essence form"))
-        local dust = rowOf(DUST)
-        assert.are.equal("*" .. plain(ns.Money(437)), plain(dust.cells[3]))
-        assert.is_true(hasNote(dust, "The last price seen"))
-        -- TSM's age not known: "TSM" alone.
-        ns.Tsm.loaded = {}
-        assert.are.equal("TSM", plain(rowOf(SRS).cells[4]))
-    end)
-
-    it("shows no TSM mark without TSM: the ceiling's price plain, no price '-'; * and the other form's ~ stay",
+    it("marks each source: the ceiling's price plain, no price '-', ~ the other essence form, * the last seen",
         function()
         local lgs = rowOf(LGS)
         assert.are.equal(plain(ns.Money(6239)), plain(lgs.cells[3]))
         assert.are.equal(WHITE, colourOf(lgs.cells[3]))
-        assert.is_false(hasNote(lgs, "TSM"))
+        assert.is_false(hasNote(lgs, "price seen") or hasNote(lgs, "essence form"))
+        assert.are.equal(6239, lgs.sort[3])
+        assert.are.equal(600, lgs.sort[4])
         local srs = rowOf(SRS)
         assert.are.same({ "-", "-" }, { plain(srs.cells[3]), plain(srs.cells[4]) })
         assert.are.equal(false, srs.sort[3])
-        assert.are.equal("~", plain(rowOf(LASTRAL).cells[3]):sub(1, 1))
-        assert.are.equal("*", plain(rowOf(DUST).cells[3]):sub(1, 1))
-        for _, r in ipairs(ns.Materials.Rows()) do
-            assert.is_nil(plain(r.cells[3]):find("TSM", 1, true), r.cells[1])
-            assert.is_nil(plain(r.cells[4]):find("TSM", 1, true), r.cells[1])
-        end
-        -- TSM installed but turned off in the options: the same.
-        _G.TSM_API = tsm(NORMAL)
-        ns.db.settings.tsmData = "none"
-        assert.are.equal(plain(ns.Money(6239)), plain(rowOf(LGS).cells[3]))
-        assert.are.equal("-", plain(rowOf(SRS).cells[3]))
+        local lastral = rowOf(LASTRAL)
+        assert.are.equal("~", plain(lastral.cells[3]):sub(1, 1))
+        assert.are.equal(WHITE, colourOf(lastral.cells[3]))
+        assert.is_true(hasNote(lastral, "other essence form"))
+        local dust = rowOf(DUST)
+        assert.are.equal("*" .. plain(ns.Money(437)), plain(dust.cells[3]))
+        assert.is_true(hasNote(dust, "The last price seen"))
     end)
 
     it("draws a price below the break-even white: the Profit says the loss (SDD 139c)", function()
@@ -134,7 +85,6 @@ describe("Materials price marks (SDD 139a)", function()
     end
 
     it("gives every price and age cell its own colour in the tab and the window", function()
-        _G.TSM_API = tsm(NORMAL)
         ns.UI.Show()
         ns.UI.view = "materials"
         dirty(ns.UI.rows)

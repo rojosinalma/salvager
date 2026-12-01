@@ -145,14 +145,6 @@ local function store(itemID)
     if e then
         e.t, e.cap = time(), cap
         ns.db.prices[itemID] = e
-        local info = ns.PriceInfo(itemID)
-        if info and info.src == "guard" then
-            ns.Log("WARN", "scan", string.format("price %s: the average %s is over %.1f× TSM's average market value "
-                .. "%s (%s data): %s used", ns.MaterialName(itemID), ns.Money(info.ours, "average"), ns.Tsm.GUARD,
-                ns.Money(info.tsm, "average"), ns.TSM_KIND_NAME[info.tsmKind] or info.tsmKind,
-                ns.Money(info.p, "average")),
-                { item = itemID, price = info.ours, tsm = info.tsm, kind = info.tsmKind })
-        end
     else
         local old = ns.db.prices[itemID]
         ns.db.prices[itemID] = { p = nil, units = 0, listings = 0, t = time(),

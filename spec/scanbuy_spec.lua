@@ -1,4 +1,4 @@
--- Buying during the background scan, ForeverForge Auction's and TSM's way (SDD 145, the user 2026-11-29): Buy never
+-- Buying during the background scan, ForeverForge Auction's way (SDD 145, the user 2026-11-29): Buy never
 -- follows the scan (it stays on while Play runs), a click turns it off once and on again once, when the state is
 -- stable (no flicker); a click while the scan's message holds the lock sends nothing, holds the scan, and the next
 -- click buys; selecting a gear stops the auto scan and searches it, Play continues. Played on spec/player.lua's

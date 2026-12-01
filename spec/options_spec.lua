@@ -1,6 +1,6 @@
 local wow = require("spec.wow")
 
--- The Options in seven tabs (SDD 133): every setting in its tab, a row each (name, control, a grey line), sliders whose
+-- The Options in six tabs (SDD 133): every setting in its tab, a row each (name, control, a grey line), sliders whose
 -- last step is "Unlimited", the log's and the archive's bounds following them, the sizes on the Data tab, the game's
 -- AddOns panel with the same tabs, and no top text.
 
@@ -38,7 +38,6 @@ local ROWS = {
     disenchant = { "Quality", "Gear", "Item level", "Open by itself" },
     windows = { "Times shown in", "Tooltips show", "Open with the auction house", "Reopen windows", "Minimap button", "Mini panel" },
     macros = { "Macros" },
-    integrations = { "TradeSkillMaster", "Material prices from TSM" },
     data = { "Log lines kept", "Days kept in full", "Estimated size", "Backup", "History" },
 }
 
@@ -50,10 +49,10 @@ describe("The Options (SDD 133)", function()
         win = _G.SalvagerOptionsFrame
     end)
 
-    it("has seven tabs, each with its settings, one page shown at a time", function()
+    it("has six tabs, each with its settings, one page shown at a time", function()
         local keys = {}
         for _, t in ipairs(ns.Options.TABS) do keys[#keys + 1] = t[2] end
-        assert.are.same({ "Scanning", "Buying", "Disenchant", "Windows", "Macros", "Integrations", "Data" }, keys)
+        assert.are.same({ "Scanning", "Buying", "Disenchant", "Windows", "Macros", "Data" }, keys)
         for key, names in pairs(ROWS) do
             local page = tab(win, key)
             assert.is_true(page:IsVisible(), key)
@@ -213,42 +212,13 @@ describe("The Options (SDD 133)", function()
         end
     end)
 
-    it("keeps the TSM setting on the Integrations tab, its status by the heading, off while TSM is not loaded",
-        function()
-        local page = tab(win, "integrations")
-        local data, status = page.tsmData, page.tsmStatus
-        _G.TSM_API = nil
-        ns.Options.Refresh()
-        assert.is_false(data:IsEnabled())
-        assert.are.equal("TradeSkillMaster is not loaded.", data.reason)
-        assert.are.equal("|cffff2020Not loaded|r", status.text)
-        assert.is_true(status:IsVisible())
-        -- The default: only missing data.
-        assert.are.equal("missing", ns.db.settings.tsmData)
-        assert.are.equal("Only missing data", data:GetText())
-        _G.TSM_API = {}
-        ns.Options.Refresh()
-        assert.is_true(data:IsEnabled())
-        assert.is_nil(rawget(data, "reason"))
-        assert.are.equal("|cff1eff00Loaded|r", status.text)
-        -- A one-choice list (UI.md Controls 2): three values, a click picks one and closes the list.
-        assert.is_true(data.single)
-        local values = {}
-        for _, o in ipairs(data.options) do values[#values + 1] = o[2] end
-        assert.are.same({ "No data", "Only missing data", "All data (override Salvager data)" }, values)
-        data:Click()
-        assert.is_true(data.list:IsShown())
-        data.checks[3]:Click()
-        assert.is_false(data.list:IsShown())
-        assert.are.equal("all", ns.db.settings.tsmData)
-        data:Click() data.checks[1]:Click()
-        assert.are.equal("none", ns.db.settings.tsmData)
-        data:Click() data.checks[2]:Click()
-        assert.are.equal("missing", ns.db.settings.tsmData)
-        -- The window is as wide as the heading with its status needs.
-        assert.is_true(page.need >= 4 + ns.Widgets.TextWidth("TradeSkillMaster", "GameFontNormal"))
-        _G.TSM_API = nil
-        ns.Options.Refresh()
+    it("has no Integrations tab and reads no other addon's prices (SDD 166)", function()
+        assert.is_nil(win.tabs.integrations)
+        assert.is_nil(win.pages.integrations)
+        for _, k in ipairs({ "tsmData", "tsmPrices", "tsmRealm" }) do assert.is_nil(ns.db.settings[k], k) end
+    end)
+
+    it("keeps a check box's box when it is off", function()
         -- Off, a check box keeps its box (greyed), not a lone tick (UI.md Controls 2, 5).
         assert.are.equal("Interface\\Buttons\\UI-CheckBox-Up", rawget(tab(win, "windows").miniBox, "disabledTexture"))
     end)
@@ -289,7 +259,6 @@ describe("The Options (SDD 133)", function()
             end
             return out
         end
-        _G.TSM_API = nil
         _G.SalvagerBackup = nil                        -- (no copy yet: Restore backup is off)
         local off = 0
         for _, panel in ipairs({ win, _G.SalvagerOptionsPanel }) do
@@ -305,7 +274,7 @@ describe("The Options (SDD 133)", function()
                 end
             end
         end
-        assert.is_true(off >= 2)   -- (the TSM row and Restore backup, before a copy)
+        assert.is_true(off >= 1)   -- (Restore backup, before a copy)
     end)
 
     it("shows and hides the mini panel and the minimap button from the Windows tab", function()

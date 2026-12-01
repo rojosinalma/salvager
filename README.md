@@ -137,8 +137,7 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    starting odds, the high-return highlight), **Disenchant** (which bought gear the Disenchant panel
    offers, and whether it opens by itself), **Windows** (**Times shown in**: Follow clock settings (the game clock's
    local or server time and 12 or 24 hours, the default), your computer's clock or the realm's; opening with the
-   auction house, the minimap button, the mini panel), **Macros** (create the macros again), **Integrations**
-   (TradeSkillMaster, loaded or not: what the material prices take from it, No data, Only missing data, or All data)
+   auction house, the minimap button, the mini panel), **Macros** (create the macros again)
    and **Data** (how many log lines and how
    many days of full records are kept, up to Unlimited, with the saved size now and at that setting; Clear history
    and Restore backup). Records older than the days kept are rolled up per day: every total stays. Purchases that
@@ -172,15 +171,7 @@ your minimum profit.
 - Material price: the average of the cheapest 20 units listed (your own listings left out).
   When those 20 units reach listings over 1.5 × the cheapest, their median instead; when fewer than 20 units are
   listed, never more than the median of the last 24 hours.
-- TradeSkillMaster (optional; Options, Integrations, "Material prices from TSM"): with Only missing data (the
-  default), its market value checks each material price; a price over 1.5 × TSM's is valued at TSM's and marked
-  "~". A price that is missing or older than a day takes TSM's lowest value (marked "TSM", with the age of TSM's
-  data). All data: every material price TSM has is TSM's lowest value. No data: TSM is not read. TSM's values are
-  those of your realm (the region's where TSM has none of your realm). The Materials list and the Arcane
-  Salvager tab show the mark before the price (grey "TSM" with "TSM, 3 h old" in Age); hover the row for what it
-  means.
-- With TSM installed, Play's Live scan searches gear that TSM values at over 3 × its buy limit after the other
-  gear, and never leaves it out.
+- Every material price is from Salvager's own scans; no other addon is read.
 
 ## Cost tracking
 

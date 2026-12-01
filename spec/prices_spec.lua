@@ -1,42 +1,13 @@
 local wow = require("spec.wow")
 local helper = require("spec.helper")
 
--- Thin markets and TSM as a second source (SDD 3, 67b, 134). Game facts only: the auction house's prices of
--- 2026-11-28 (Large Glimmering Shard 11084, Small Radiant Shard 11177, Soul Dust 11083: price each, units listed) and
--- TSM's AppHelper values of that day (Normal-Horde, PvP-Horde, region Forever-US), in copper.
+-- Thin markets (SDD 3, 67b, 134a-b, 166). Game facts only: the auction house's prices of 2026-11-28 (Large Glimmering
+-- Shard 11084, Small Radiant Shard 11177, Soul Dust 11083: price each, units listed), in copper. The prices are
+-- Salvager's own scans only: no other addon is read.
 describe("Material price sanity", function()
     local env, ns
     local DUST, LGS, SRS = 11083, 11084, 11177
     local GASTRAL, LASTRAL = 11082, 10998
-    -- TSM's values (AppData.lua of 2026-11-28): minimum buyout, recent value, market value; region market value.
-    local NORMAL = { [LGS] = { 3197, 3797, 3998 }, [SRS] = { 7235, 7235, 7570 }, [DUST] = { 426, 426, 425 } }
-    local PVP = { [LGS] = { 5000, 5366, 5659 }, [SRS] = { 8699, 8699, 8712 }, [DUST] = { 409, 409, 460 } }
-    local REGION = { [LGS] = 5792, [SRS] = 11556, [DUST] = 455 }
-
-    -- A fake TSM_API: values[source][itemString] = copper; `calls` counts the questions.
-    local function fakeTsm(values)
-        local api = { calls = 0 }
-        function api.GetCustomPriceValue(source, itemString)
-            api.calls = api.calls + 1
-            if source == "Broken" then error("boom") end
-            return values[source] and values[source][itemString]
-        end
-        return api
-    end
-
-    -- TSM's API with `realm` as its realm, `alt` as its alt realm and the region's values (each optional).
-    local function tsmWith(realm, alt, region)
-        local v = { DBMinBuyout = {}, DBRecent = {}, DBMarket = {}, DBAltMinBuyout = {}, DBAltRecent = {},
-            DBAltMarket = {}, DBRegionMarketAvg = {} }
-        for id, x in pairs(realm or {}) do
-            v.DBMinBuyout["i:" .. id], v.DBRecent["i:" .. id], v.DBMarket["i:" .. id] = x[1], x[2], x[3]
-        end
-        for id, x in pairs(alt or {}) do
-            v.DBAltMinBuyout["i:" .. id], v.DBAltRecent["i:" .. id], v.DBAltMarket["i:" .. id] = x[1], x[2], x[3]
-        end
-        for id, x in pairs(region or {}) do v.DBRegionMarketAvg["i:" .. id] = x end
-        return fakeTsm(v)
-    end
 
     -- The scans before one, as price history: { seconds before it, price each, lowest, units listed }.
     local function history(id, points)
@@ -58,13 +29,8 @@ describe("Material price sanity", function()
     end)
 
     before_each(function()
-        ns.Tsm.Clear()
-        _G.TSM_API = nil
-        ns.db.settings.tsmData = "missing"
         for _, m in ipairs(ns.Data.MATERIALS) do ns.db.prices[m.id], ns.db.history[m.id] = nil, nil end
     end)
-
-    teardown(function() _G.TSM_API = nil end)
 
     describe("a thin scan", function()
         it("keeps the average when the cheapest 20 units lie close together (dust: unchanged)", function()
@@ -111,8 +77,7 @@ describe("Material price sanity", function()
             env.ah.commodities[SRS] = nil
         end)
 
-        it("Large Glimmering Shard: the jump to 98.33s is capped; TSM's Normal-Horde value guards it, PvP-Horde's not",
-            function()
+        it("Large Glimmering Shard: the jump to 98.33s is capped at the ceiling", function()
             history(LGS, { { 10204, 4800, 4800, 351 }, { 9601, 4799, 4795, 300 }, { 8948, 4800, 4800, 302 },
                 { 8334, 4968, 4900, 200 }, { 7711, 4997, 4997, 286 }, { 7095, 4900, 4900, 310 },
                 { 6476, 4899, 4899, 445 }, { 5855, 4958, 4900, 579 }, { 5244, 4998, 4998, 570 },
@@ -122,30 +87,22 @@ describe("Material price sanity", function()
             env.ah.commodities[LGS] = { { unitPrice = 9833, quantity = 308 } }
             ns.Prices.Store(LGS)
             assert.are.same({ 9833, 6248 }, { ns.db.prices[LGS].p, ns.db.prices[LGS].cap })
-            assert.are.equal(6248, ns.PriceOf(LGS))   -- no TSM: the ceiling, as before
-            _G.TSM_API = tsmWith(NORMAL)
             local info = ns.PriceInfo(LGS)
-            assert.are.same({ 3998, "guard", 6248, "~" }, { info.p, info.src, info.ours, ns.PriceMark(info) })
-            ns.Tsm.Clear()
-            _G.TSM_API = tsmWith(PVP)
-            assert.are.same({ 6248, "scan" }, { ns.PriceInfo(LGS).p, ns.PriceInfo(LGS).src })   -- 6248 < 1.5 x 5659
+            assert.are.same({ 6248, "scan", 9833 }, { info.p, info.src, info.raw })
+            assert.is_nil(ns.PriceMark(info))
             env.ah.commodities[LGS] = nil
         end)
 
-        it("Soul Dust: 20 units at 4.37s stay 4.37s, with or without TSM", function()
+        it("Soul Dust: 20 units at 4.37s stay 4.37s, unmarked", function()
             history(DUST, { { 2927, 403, 403, 2336 }, { 2281, 409, 409, 2082 }, { 1678, 408, 408, 2147 },
                 { 1002, 410, 410, 1871 }, { 662, 429, 429, 1586 } })
             env.ah.commodities[DUST] = { { unitPrice = 437, quantity = 1388 } }
             ns.Prices.Store(DUST)
             assert.are.equal(437, ns.PriceOf(DUST))
             assert.is_nil(ns.db.prices[DUST].thin)
-            for _, realm in ipairs({ NORMAL, PVP }) do
-                ns.Tsm.Clear()
-                _G.TSM_API = tsmWith(realm, nil, REGION)
-                local info = ns.PriceInfo(DUST)
-                assert.are.same({ 437, "scan" }, { info.p, info.src })
-                assert.is_nil(ns.PriceMark(info))
-            end
+            local info = ns.PriceInfo(DUST)
+            assert.are.same({ 437, "scan" }, { info.p, info.src })
+            assert.is_nil(ns.PriceMark(info))
             env.ah.commodities[DUST] = nil
         end)
     end)
@@ -164,145 +121,75 @@ describe("Material price sanity", function()
         end)
     end)
 
-    describe("the TSM reader", function()
-        local Tsm
-
-        before_each(function()
-            Tsm = helper.load().Tsm
+    describe("the price's source", function()
+        it("fills an essence from its other form, marked ~", function()
+            ns.db.prices[GASTRAL] = { p = 1718, units = 20, t = env.clock }
+            local info = ns.PriceInfo(LASTRAL)
+            assert.are.same({ 573, "pair", "~" }, { info.p, info.src, ns.PriceMark(info) })
+            assert.truthy(ns.PriceNote(info):find("other essence form", 1, true))
         end)
 
-        it("gives nothing without TSM's API", function()
-            assert.is_nil(Tsm.Values(nil, LGS, 0))
-            assert.is_nil(Tsm.Values({}, LGS, 0))
-            assert.is_nil(Tsm.Fill(nil))
-            assert.are.same({ 500, false }, { (Tsm.Guard(500, nil)), select(2, Tsm.Guard(500, nil)) })
+        it("takes a fresh price before an old one: own, the other form, then own older than a day", function()
+            ns.db.prices[LASTRAL] = { p = 600, units = 20, t = env.clock - 2 * 86400 }
+            assert.are.same({ 600, "scan" }, { ns.PriceInfo(LASTRAL).p, ns.PriceInfo(LASTRAL).src })
+            ns.db.prices[GASTRAL] = { p = 1718, units = 20, t = env.clock }
+            assert.are.same({ 573, "pair" }, { ns.PriceInfo(LASTRAL).p, ns.PriceInfo(LASTRAL).src })
+            ns.db.prices[LASTRAL].t = env.clock - 600
+            assert.are.same({ 600, "scan" }, { ns.PriceInfo(LASTRAL).p, ns.PriceInfo(LASTRAL).src })
         end)
 
-        it("reads AuctionDB's sources by item string, caches them, asks again soon when empty, survives an error",
-            function()
-            local api = fakeTsm({ DBMinBuyout = { ["i:11084"] = 3197 }, DBMarket = { ["i:11084"] = 3998 },
-                DBRegionMarketAvg = { ["i:11084"] = 5792 }, DBAltMarket = { ["i:11084"] = 5659 } })
-            -- (TSM's other realm, the DBAlt sources, is not read: your realm only, SDD 134d.)
-            assert.are.same({ min = 3197, market = 3998, region = 5792 }, Tsm.Values(api, LGS, 100))
-            local calls = api.calls
-            Tsm.Values(api, LGS, 200)
-            assert.are.equal(calls, api.calls)                -- cached
-            Tsm.Values(api, LGS, 100 + Tsm.CACHE_SECONDS)
-            assert.are.equal(calls * 2, api.calls)            -- asked again
-            -- Nothing yet (TSM not loaded its data): asked again after EMPTY_SECONDS, not CACHE_SECONDS.
-            assert.are.same({}, Tsm.Values(api, SRS, 100))
-            calls = api.calls
-            Tsm.Values(api, SRS, 100 + Tsm.EMPTY_SECONDS - 1)
-            assert.are.equal(calls, api.calls)
-            Tsm.Values(api, SRS, 100 + Tsm.EMPTY_SECONDS)
-            assert.is_true(api.calls > calls)
-            Tsm.SOURCES = { min = "Broken" }
-            Tsm.Clear()
-            assert.are.same({}, Tsm.Values(api, LGS, 0))
-        end)
-
-        it("guards with the kind's market value, else the region's, and fills with the kind's lowest value", function()
-            local v = { min = 3197, recent = 3797, market = 3998, region = 5792 }
-            assert.are.same({ 3998, true, 3998, "realm" }, { Tsm.Guard(6248, v, "realm") })
-            assert.are.same({ 5792, true, 5792, "region" }, { Tsm.Guard(9833, { region = 5792 }, "realm") })
-            assert.are.same({ 3197, "realm" }, { Tsm.Fill(v, "realm") })
-            assert.are.same({ 5792, "region" }, { Tsm.Fill(v, "region") })
-            assert.are.same({ 5792, "region" }, { Tsm.Fill({ region = 5792 }, "realm") })
-        end)
-
-        it("notes the age of TSM's data from the AppHelper's calls, and TSM still gets each call", function()
-            local got = {}
-            local G = { TSM_APPHELPER_LOAD_DATA = function(tag, where, data) got[#got + 1] = { tag, where, data } end }
-            assert.is_true(Tsm.Hook(G))
-            assert.is_false(Tsm.Hook(G))                      -- once
-            G.TSM_APPHELPER_LOAD_DATA("AUCTIONDB_NON_COMMODITY_DATA", "Normal-Horde",
-                "return {downloadTime=1795886783,fields={\"itemString\"},data={}}")
-            G.TSM_APPHELPER_LOAD_DATA("AUCTIONDB_NON_COMMODITY_DATA", "PvP-Horde", "return {downloadTime=1795886782}")
-            G.TSM_APPHELPER_LOAD_DATA("AUCTIONDB_REGION_STAT", "Forever-US", "return {downloadTime=1795853485}")
-            G.TSM_APPHELPER_LOAD_DATA("APP_INFO", "Global", "return {version=1}")
-            G.TSM_APPHELPER_LOAD_DATA(nil, nil, nil)          -- TSM's own check answers that one
-            assert.are.equal(5, #got)
-            assert.are.equal("PvP-Horde", got[2][2])
-            assert.are.equal(1.4 * 3600, Tsm.Age("realm", 1795886783 + 1.4 * 3600))
-            assert.are.equal(3600, Tsm.Age("region", 1795853485 + 3600))
-            assert.is_nil(helper.load().Tsm.Age("realm", 0))  -- nothing noted
-            assert.is_false(helper.load().Tsm.Hook({}))       -- no TSM
+        it("shows the last price seen when the last scan found none, marked *; no price without a scan", function()
+            ns.db.prices[DUST] = { last = 437, lastT = env.clock - 3600, t = env.clock - 3600 }
+            local info = ns.PriceInfo(DUST)
+            assert.are.same({ 437, "last", "*" }, { info.p, info.src, ns.PriceMark(info) })
+            assert.is_nil(ns.PriceInfo(SRS))
+            assert.is_nil(ns.PriceOf(SRS))
         end)
     end)
 
-    describe("prices with TSM installed", function()
-        it("uses TSM's market value when ours is over 1.5x it, marked ~ with a note; off turns it off", function()
-            ns.db.prices[LGS] = { p = 9220, lo = 9220, units = 20, listings = 1, t = env.clock, cap = 6239 }
-            _G.TSM_API = tsmWith(NORMAL)
-            local info = ns.PriceInfo(LGS)
-            assert.are.same({ 3998, "guard", 6239, 3998, "realm" }, { info.p, info.src, info.ours, info.tsm, info.tsmKind })
-            assert.are.equal(string.format("TSM's average market value %s, your average %s: the lower is used", ns.Money(3998),
-                ns.Money(6239)), ns.PriceNote(info))
-            ns.db.settings.tsmData = "none"
+    -- No other addon's prices (SDD 166, the user 2026-12-01: "Remove all TSM integration and traces of it, we won't
+    -- rely on it").
+    describe("no second price source", function()
+        it("asks another addon's price API nothing, whatever it holds", function()
+            local calls = 0
+            _G.TSM_API = setmetatable({}, { __index = function()
+                calls = calls + 1
+                return function() calls = calls + 1 return 1 end
+            end })
+            ns.db.prices[LGS] = { p = 9220, lo = 9220, units = 20, t = env.clock - 600, cap = 6239 }
+            env.ah.commodities[SRS] = { { unitPrice = 8350, quantity = 40 } }
+            ns.Prices.Store(SRS)
             assert.are.equal(6239, ns.PriceOf(LGS))
-        end)
-
-        it("fills a missing or day-old price with TSM's lowest value, marked TSM with its age", function()
-            _G.TSM_API = tsmWith(NORMAL)
-            local info = ns.PriceInfo(SRS)
-            assert.are.same({ 7235, "tsm", "TSM" }, { info.p, info.src, ns.PriceMark(info) })
-            assert.are.equal("TSM", ns.PriceAgeText(info))    -- the age not known (no AppHelper call seen)
-            ns.Tsm.loaded["AUCTIONDB_NON_COMMODITY_DATA|Normal-Horde"] = env.clock - 3 * 3600 - 100
-            info = ns.PriceInfo(SRS)
-            assert.are.equal("TSM, 3 h old", ns.PriceAgeText(info))
-            assert.truthy(ns.PriceNote(info):find("^TSM, 3 h old: TSM's lowest value"))
-            ns.db.prices[SRS] = { p = 8350, units = 20, t = env.clock - 25 * 3600 }
-            assert.are.equal(7235, ns.PriceOf(SRS))           -- older than a day
+            assert.are.equal(8350, ns.PriceOf(SRS))
+            assert.is_nil(ns.PriceInfo(DUST))
+            assert.are.equal(0, calls)
             _G.TSM_API = nil
-            assert.are.equal(8350, ns.PriceOf(SRS))           -- no TSM: the old price, as before
-            ns.Tsm.loaded = {}
+            env.ah.commodities[SRS] = nil
         end)
 
-        it("fills an essence from its other form before TSM", function()
-            ns.db.prices[GASTRAL] = { p = 1718, units = 20, t = env.clock }
-            _G.TSM_API = fakeTsm({ DBMinBuyout = { ["i:10998"] = 700 } })
-            local info = ns.PriceInfo(LASTRAL)
-            assert.are.same({ 573, "pair", "~" }, { info.p, info.src, ns.PriceMark(info) })
-        end)
-
-        it("reads your realm's values only; All data takes TSM's value over a fresh price of ours", function()
-            ns.db.prices[LGS] = { p = 6248, units = 20, t = env.clock }
-            _G.TSM_API = tsmWith(PVP, NORMAL, REGION)
-            assert.are.equal(6248, ns.PriceOf(LGS))           -- your realm (PvP-Horde 56.59s): under 1.5 x it
-            assert.are.equal("realm", ns.TsmKind())
-            ns.db.settings.tsmData = "all"
-            local info = ns.PriceInfo(LGS)
-            assert.are.same({ "tsm", "realm", "TSM" }, { info.src, info.tsmKind, ns.PriceMark(info) })
-            assert.are.equal(math.min(PVP[LGS][1], PVP[LGS][2], PVP[LGS][3]), info.p)   -- TSM's lowest value
-            assert.truthy(ns.PriceNote(info):find("take all data from TSM", 1, true))
-            ns.db.settings.tsmData = "none"
-            assert.are.equal(6248, ns.PriceOf(LGS))
-            assert.is_nil(ns.TsmKind())
-            ns.db.settings.tsmData = "missing"
-        end)
-
-        it("moves the old settings once: check and fill off -> No data, on -> Only missing data", function()
-            local s = { tsmPrices = false, tsmRealm = "alt" }
-            local lines = ns.MigrateSettings(s)
-            assert.are.same({ "none", nil, nil }, { s.tsmData, s.tsmPrices, s.tsmRealm })
-            assert.truthy(lines[1][1]:find("TSM data: none", 1, true))
-            s = { tsmPrices = true, tsmRealm = "region" }
+        it("drops the old settings of it from the saved settings", function()
+            local s = { tsmData = "all", tsmPrices = false, tsmRealm = "alt", maxChecks = 7 }
             ns.MigrateSettings(s)
-            assert.are.equal("missing", s.tsmData)
-            s = { tsmData = "all", tsmPrices = false }
-            ns.MigrateSettings(s)
-            assert.are.equal("all", s.tsmData)                -- (moved already: kept)
-            assert.is_nil(s.tsmPrices)
+            assert.are.same({ 7 }, { s.maxChecks, s.tsmData, s.tsmPrices, s.tsmRealm })
         end)
 
-        it("logs the guard at the scan", function()
-            _G.TSM_API = tsmWith(NORMAL)
-            env.ah.commodities[LGS] = { { unitPrice = 9220, quantity = 703 } }
-            ns.Prices.Store(LGS)
-            assert.are.equal(9220, ns.db.prices[LGS].p)
-            assert.are.equal(3998, ns.PriceOf(LGS))
-            assert.truthy(logged("is over 1.5× TSM's average market value"))
-            env.ah.commodities[LGS] = nil
+        it("names it in no addon file but the one line that drops its old settings", function()
+            local named = {}
+            local files = { "Salvager.toc" }
+            for line in io.lines("Salvager/Salvager.toc") do
+                if line:match("^[%w_]+%.lua$") then files[#files + 1] = line end
+            end
+            for _, file in ipairs(files) do
+                local n = 0
+                for line in io.lines("Salvager/" .. file) do
+                    n = n + 1
+                    if line:find("TSM", 1, true) or line:find("[Tt]sm") or line:find("TradeSkillMaster", 1, true) then
+                        named[#named + 1] = file .. ":" .. n
+                    end
+                end
+            end
+            assert.are.equal(1, #named, table.concat(named, ", "))
+            assert.truthy(named[1]:find("^Core%.lua:"))
         end)
     end)
 end)

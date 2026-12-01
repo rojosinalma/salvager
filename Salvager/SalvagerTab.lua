@@ -34,10 +34,9 @@ Tab.HELP = {
     [2] = { "Average price now", "The price of one now. Arcane Salvager, Vision Dust and Lesser Nether Essence are sold as "
         .. "commodities: the average of the cheapest units (20 by default, Options), without your own listings, as in "
         .. "the Materials tab. The Blueprint is sold as single auctions: the cheapest buyout.\n\n* = none listed now: "
-        .. "the last price seen.\n\n~ = worked out from the other essence form, or TSM's market value: yours was over "
-        .. "1.5 times it.\n\nGrey TSM = TSM's lowest value, as your price is missing or older than a day." },
+        .. "the last price seen.\n\n~ = worked out from the other essence form "
+        .. "(3 lesser = 1 greater)." },
     [3] = { "Age of the price", "How long ago this price was scanned. Orange = older than twice your rescan setting.\n\n"
-        .. "Grey \"TSM, 3 h old\": the price is TSM's, downloaded that long ago.\n\n"
         .. "Scan (above the table) searches these items again." },
     [4] = ns.Materials.HELP[13],
     [5] = ns.Materials.HELP[14],
@@ -62,11 +61,11 @@ function Tab.Rows()
         local age = e and e.t and (time() - e.t)
         -- (As the Materials' cells, SDD 139: the one mark of ns.PriceMark, each cell its own colour code.)
         local priceText = ns.Materials.PriceCell(info, e and "none listed" or "not scanned")
-        local ageText = ns.Materials.AgeCell(info, age, maxAge)
+        local ageText = ns.Materials.AgeCell(age, maxAge)
         local highText, highAt, highNote = ns.Materials.BestCell(x.id, "high")
         local lowText, lowAt, lowNote = ns.Materials.BestCell(x.id, "low")
         row.cells = ns.Materials.OwnColours({ name, priceText, ageText, highText, lowText })
-        row.sort = { nil, price or false, (info and info.src == "tsm") and (info.age or false) or (age or false),
+        row.sort = { nil, price or false, age or false,
             highAt or false, lowAt or false }
         row.notes[#row.notes + 1] = ns.PriceNote(info)
         row.notes[#row.notes + 1] = highNote
@@ -99,8 +98,7 @@ local NOT_SCANNED = grey("not scanned")
 
 -- What a price's mark says, in words, for a statement line that uses it (one mark rule, UI.md Tables 2, SDD 139a: the
 -- table marks the price, the statement's label says it; an amount column has no marks).
-local MARK_WORDS = { last = "the last price seen", pair = "from the other essence form", guard = "TSM's market value",
-    tsm = "TSM's value" }
+local MARK_WORDS = { last = "the last price seen", pair = "from the other essence form" }
 function Tab.MarkWords(id)
     local info = ns.PriceInfo(id)
     local w = info and MARK_WORDS[info.src]

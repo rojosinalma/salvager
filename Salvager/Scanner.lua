@@ -732,7 +732,7 @@ function Scanner.Stop()
     ns.Fire("SALVAGER_SCAN")
 end
 
---- The player selects a gear (a click on its Gear row, or on the gear above Buy Top): TSM's rule (SDD 145). While
+--- The player selects a gear (a click on its Gear row, or on the gear above Buy Top), SDD 145. While
 --- Play runs, the auto scan stops (the toggle shows Play again; the list and what the Live scan learned stay) and
 --- that gear is searched again, first in line, so its Gear Details show what is listed now. Play continues from
 --- there, the list kept. With no auto scan running only the search goes (not while one of its purchases is out).

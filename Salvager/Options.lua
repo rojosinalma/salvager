@@ -1,5 +1,4 @@
--- Salvager: the options, in seven tabs (SDD 133, 143): Scanning, Buying, Disenchant, Windows, Macros, Integrations,
--- Data. Each setting is one row:
+-- Salvager: the options, in six tabs (SDD 133, 143, 166): Scanning, Buying, Disenchant, Windows, Macros, Data. Each setting is one row:
 -- its name at the left (one column of names per tab), its control (one column of controls), and a grey line under it
 -- that says what it does; the help on hover says the rest. The same tabs are shown in two places:
 --   a window of its own (the Options button, the minimap button's right-click, /salv config), which
@@ -50,16 +49,9 @@ RESCAN_STEPS[#RESCAN_STEPS + 1] = 0
 local UNIT_STEPS = steps(10, 100, 5, { 1, 2, 3, 4, 5 })
 local HIGHLIGHT_STEPS = steps(0, 200, 10)
 
--- What the material prices take from TSM (settings.tsmData, SDD 134h): one choice.
-Options.TSM_DATA = { { "none", "No data" }, { "missing", "Only missing data" },
-    { "all", "All data (override Salvager data)" } }
-
 -- The clock of every shown time (settings.timeZone, SDD 110): one choice.
 Options.TIME_ZONES = { { "clock", "Follow clock settings" }, { "local", "Local time (your computer)" },
     { "server", "Server time (the realm)" } }
-
---- Is TradeSkillMaster loaded? Its public API is what the prices read (Prices.lua, SDD 134).
-function Options.TsmLoaded() return rawget(_G, "TSM_API") ~= nil end
 
 ------------------------------------------------------------------ a tab's page: rows in two columns
 
@@ -73,12 +65,11 @@ local function newPage(panel, top)
     page.items = {}
     page.controls = {}
 
-    --- A heading; `status` (optional): a small text right of it (TSM loaded or not), set by the caller.
-    function page.Heading(_, text, status)
+    --- A heading.
+    function page.Heading(_, text)
         local h = W.Label(page, text, "GameFontNormal")
-        local st = status and W.Label(page, "", LABEL_FONT) or nil
-        page.items[#page.items + 1] = { heading = h, status = st }
-        return h, st
+        page.items[#page.items + 1] = { heading = h }
+        return h
     end
     --- A row: `name`, the `control` (`width` wide) and the grey `hint` lines under it (texts, or font strings the
     --- caller fills: `{ fs }`). `help`: the hover help of the name. `after`: a text right of the control (a slider's
@@ -114,10 +105,6 @@ local function newPage(panel, top)
                 y = y - (first and 0 or 6)
                 it.heading:ClearAllPoints()
                 it.heading:SetPoint("TOPLEFT", page, "TOPLEFT", 4, y)
-                if it.status then
-                    it.status:ClearAllPoints()
-                    it.status:SetPoint("LEFT", it.heading, "RIGHT", 8, 0)
-                end
                 y = y - HEAD_H
             else
                 local mid = y - ROW_H / 2
@@ -159,8 +146,7 @@ local function newPage(panel, top)
         local need = 0
         for _, it in ipairs(page.items) do
             if it.heading then
-                need = math.max(need, 4 + tw(it.heading:GetText(), "GameFontNormal")
-                    + (it.status and (8 + tw(it.status:GetText() or "", LABEL_FONT)) or 0))
+                need = math.max(need, 4 + tw(it.heading:GetText(), "GameFontNormal"))
             else
                 -- (The control as wide as the client made it: the game's dropdown fits its own text.)
                 local w = it.width
@@ -228,7 +214,6 @@ local TABS = {
     { "disenchant", "Disenchant", "Which gear the Disenchant panel offers, and when it opens." },
     { "windows", "Windows", "The clock of the times shown, where tooltips show, and which windows and buttons show." },
     { "macros", "Macros", "The macros Salvager Buy and Salvager DE." },
-    { "integrations", "Integrations", "Other addons Salvager reads: TradeSkillMaster's prices." },
     { "data", "Data", "How much the addon keeps, its size, and the history with its backups." },
 }
 Options.TABS = TABS
@@ -322,37 +307,6 @@ local function macrosTab(page)
             .. "piece it aimed at before the fight, or does nothing.")
     page:Row("Macros", macros, 170, { "Salvager Buy and Salvager DE, where one is missing (/macro)." },
         "Made once at your first login; this makes a deleted one again.")
-end
-
--- Other addons (SDD 133h, 134): TradeSkillMaster as a second source of material prices. Its heading says whether TSM
--- is loaded (green) or not (red), in words too (UI.md Tables 7); the row is off, with the reason, while it is not.
-local function integrationsTab(page, s)
-    local _, status = page:Heading("TradeSkillMaster", true)
-    page.tsmStatus = status
-    local tsmData
-    tsmData = W.Dropdown(page, 250, Options.TSM_DATA,
-        function(v) return (s.tsmData or "missing") == v end,
-        function(v)
-            tsmData:Close()
-            if (s.tsmData or "missing") == v then tsmData:Update() return end
-            s.tsmData = v
-            changed("tsmData", v)
-        end, "No data: TSM is not asked.\n\nOnly missing data: a material price missing or older than a day comes "
-            .. "from TSM, marked \"TSM\"; a price over " .. ns.Tsm.GUARD .. " times TSM's market value counts as wrong "
-            .. "and takes that value, marked \"~\".\n\nAll data: every material price TSM has comes from TSM, marked "
-            .. "\"TSM\"; your scans' prices only where TSM has none.\n\nTSM's values are your realm's (the region's "
-            .. "where your realm has none); TSM's lowest of minimum buyout, recent and market value. TSM's data is only "
-            .. "read, never changed.", "Material prices from TSM", nil, true)
-    W.ReasonTip(tsmData)
-    page:Row("Material prices from TSM", tsmData, 250, { "What the material prices take from TSM's data of your realm." })
-    page.tsmData = tsmData
-    page.controls[#page.controls + 1] = { refresh = function()
-        local on = Options.TsmLoaded()
-        status:SetText(on and "|cff1eff00Loaded|r" or "|cffff2020Not loaded|r")
-        tsmData:Update()
-        tsmData:SetEnabled(on)
-        tsmData.reason = not on and "TradeSkillMaster is not loaded." or nil
-    end }
 end
 
 local function disenchantTab(page, s)
@@ -627,7 +581,7 @@ local function dataTab(page, s, refit)
 end
 
 local BUILD = { scanning = scanningTab, buying = buyingTab, disenchant = disenchantTab, windows = windowsTab,
-    macros = macrosTab, integrations = integrationsTab, data = dataTab }
+    macros = macrosTab, data = dataTab }
 
 ------------------------------------------------------------------ the panel: tabs over the pages
 

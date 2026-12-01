@@ -2216,7 +2216,7 @@ local function build(host)
             if item and item.onClick then
                 item.onClick()
             elseif item and item.deal then
-                -- (Selecting a gear stops the auto scan and searches it again, TSM's rule, SDD 145.)
+                -- (Selecting a gear stops the auto scan and searches it again, SDD 145.)
                 ns.Scanner.Select(item.deal)
                 ns.GearWindow.Open(item.deal)
             elseif item and UI.view == "materials" then

@@ -20,7 +20,7 @@ flipping is out of scope for now.
    units costs more than 1.5 × the cheapest (a thin scan), their units-weighted median instead (`Prices.PriceOfLines`,
    134a). When a scan finds none, the
    last price stays in use (marked `*`) for one day at most (67). A missing essence price is filled from the other
-   form (3 lesser = 1 greater, marked `~`). With TSM installed, TSM's values check and fill it (134). The price itself stays the market's; what the forecast counts a unit at
+   form (3 lesser = 1 greater, marked `~`). The price itself stays the market's; what the forecast counts a unit at
    is price × the material's **sell price ratio** (`ns.SellRatio`, `Ledger.SellRatios`): what one unit of it
    really sold for (the sale price each, before the cut) against its price when that auction was posted. Per
    material, the median of its sales weighted by units × the sale's weight by age (118; until 0.4.0: the sales of
@@ -1530,7 +1530,7 @@ flipping is out of scope for now.
 ## Files
 
 The TOC's order: pure modules first (no game API, the specs load them alone: `Util`, `Data`, `NoDisenchant`,
-`Model`, `Ledger`, `History`, `Tsm` TSM's prices through `TSM_API` (134), `Craft` the recipe in money (128), `Journal`, `Statement`, `Competition`, `Depth` market depth (139)), then `Core` (namespace, saved data, events,
+`Model`, `Ledger`, `History`, `Craft` the recipe in money (128), `Journal`, `Statement`, `Competition`, `Depth` market depth (139)), then `Core` (namespace, saved data, events,
 the forecast glue, slash commands), `Log` (the activity log, 129), the game glue (`Queue` searches, `Items` item levels, `Prices`, `Scanner` the
 gear scan and buying, `Buy` buying from a price list (128), `Live` Play's Live scan (122), `Disenchant`, `Mail`, `Gold`
 the journal's glue, `Report` the chat report, `Backup`,
@@ -2211,7 +2211,7 @@ kind from all bands (118).
     brief-options.md, branch options). Was: one long panel under a line "Disenchant trading: what gear to buy, and what
     your materials cost you." (gone, in the window and in the game's panel), number boxes for every number, the
     log's bound (5000) and the full records' 30 days fixed.
-    - a. (Since 143 seven tabs: Macros and Integrations added, the TSM rows and the macros moved there.) Five tabs (`Widgets.Tab`, the tab seen last remembered, `windows.options.tab`): Scanning (Required level,
+    - a. (Since 166 six tabs: Integrations gone. Since 143 seven tabs: Macros and Integrations added, the TSM rows and the macros moved there.) Five tabs (`Widgets.Tab`, the tab seen last remembered, `windows.options.tab`): Scanning (Required level,
        Rest between Live rounds, Full round every, Scan prices again after, Price from the cheapest, the two TSM rows
        of h), Buying
        (Starting odds, Highlight returns from, Macros), Disenchant (Quality, Gear, Item level, Open by itself: the
@@ -2255,7 +2255,7 @@ kind from all bands (118).
        same tabs; the TSM rows off with the reason without TSM, their defaults, the one-choice list; the macros
        button. The fit, tight and sim gates walk each tab at both sizes (the sim's `check.sh` adds the Options where
        the source has `Slider.lua`; Scanning 465 px, Buying, Disenchant and Windows 399, Data 480; nothing cut).
-    - h. (Replaced by 143c: one row "Material prices from TSM" on the Integrations tab.) TradeSkillMaster rows on the Scanning tab, the settings of the price sanity (134d, 134h, which reads them):
+    - h. (Removed by 166; before that replaced by 143c: one row "Material prices from TSM" on the Integrations tab.) TradeSkillMaster rows on the Scanning tab, the settings of the price sanity (134d, 134h, which reads them):
        "Check and fill material prices with TSM" (check box, `settings.tsmPrices`, on by default) and "TSM prices from" (one-choice dropdown, `settings.tsmRealm`: `auto` Automatic (nil), `realm`
        Your realm, `alt` TSM's other realm, `region` Region; `Options.TSM_REALMS`). Both are off, with "TradeSkillMaster
        is not loaded." on hover (UI.md Actions 3), unless `TSM_API` exists (what 134 reads; `Options.TsmLoaded`,
@@ -2265,7 +2265,7 @@ kind from all bands (118).
        tabs stacked (about 1300 px) would overflow without a scroll frame, and one page at a time is the same
        control as the window's.
 
-134. **Price sanity: thin markets and TSM as a second source** (0.4.2, the agent's brief of 2026-11-28 on the user's
+134. **Price sanity: thin markets and TSM as a second source** (c to h, the TSM part, removed by 166; a and b stay) (0.4.2, the agent's brief of 2026-11-28 on the user's
     standing order, branch prices; open request 7). Measured: the user's prices against TSM's AppHelper data of that
     day, most within 10-20 %; two far over Normal-Horde's: Large Glimmering Shard and Small Radiant Shard. The saved
     scans keep no price lines, only price, lowest and units listed; the history of 2026-11-28 shows what happened:
@@ -2285,7 +2285,7 @@ kind from all bands (118).
     - b. The ceiling's thin market (67b): fewer units listed than `priceUnits` (was: under 5) caps the price at the
        24 h median. Small Radiant Shard's scan of 8 units: 1g04s63c → 83.70s. A scan of 20 units or more: unchanged
        (1.25 × the median).
-    - c. `Tsm.lua` (pure, the API passed in): TSM's values only through its public `TSM_API.GetCustomPriceValue(source,
+    - c. (Removed by 166.) `Tsm.lua` (pure, the API passed in): TSM's values only through its public `TSM_API.GetCustomPriceValue(source,
        "i:<id>")` with AuctionDB's sources `DBMinBuyout`, `DBRecent`, `DBMarket` (TSM's realm), `DBAltMinBuyout`,
        `DBAltRecent`, `DBAltMarket` (the "alt realm" set in TSM's own settings) and `DBRegionMarketAvg`; each call in
        pcall, a missing value or an error counts as none; cached 5 min per item, 30 s when TSM had nothing (it may not
@@ -2293,30 +2293,30 @@ kind from all bands (118).
        Facts read from TSM 4.15 (no code taken): on Forever TSM names its realm from the game rules (PvP rules →
        "PvP", else "Normal", plus the faction: "PvP-Horde"), as `GetRealmName` gives nothing (75b); it loads that
        realm's data, its alt realm's and the region's, and no other realm's.
-    - d. (Replaced by 143d: always your realm, the region's where it has none; `tsmRealm` and `Tsm.Choose` gone.)
+    - d. (Removed by 166; before that replaced by 143d: always your realm, the region's where it has none; `tsmRealm` and `Tsm.Choose` gone.)
        The realm (`settings.tsmRealm`): "auto" (default): TSM's realm, that is the player's, when TSM has values of
        it; else of the alt realm and the region the one whose market values lie closest to the last scans (the
        median of |ln(TSM ÷ ours)| over the materials scanned in the last day, `Tsm.Choose`, `Tsm.Gap`); worked out
        again every 5 minutes, a change logged as INFO `scan` "TSM prices: your realm's values (...)". "realm", "alt",
        "region": that one. The Options row (a one-choice dropdown "TSM prices from": Automatic, Your realm, TSM's
        other realm, Region) is on the Options' Scanning tab (133h).
-    - e. Outlier guard: our price (after the ceiling) over `Tsm.GUARD` (1.5) × TSM's market value of that kind (the
+    - e. (Removed by 166.) Outlier guard: our price (after the ceiling) over `Tsm.GUARD` (1.5) × TSM's market value of that kind (the
        region's when it has none) takes that value. `ns.PriceInfo` src "guard", marked `~` (`ns.PriceMark`), its note
        "TSM's market value N, yours M: the lower is used" (`ns.PriceNote`; the material tooltip shows it); a WARN
        `scan` record at the scan. Large Glimmering Shard at the ceiling 62.48s: 39.98s with Normal-Horde's data,
        unchanged with PvP-Horde's (1.5 × 56.59s = 84.89s).
-    - f. Gap filler: no price of ours fresher than a day (own, then the other essence form) → TSM's pessimistic
+    - f. (Removed by 166.) Gap filler: no price of ours fresher than a day (own, then the other essence form) → TSM's pessimistic
        value: the lowest of that kind's minimum buyout, recent and market value, else the region's market value (src
        "tsm", marked "TSM" in grey; the age cell `ns.PriceAgeText`: "TSM, 3 h old"). As the lowest of TSM's values,
        a buy limit never rests on more than it. No TSM value: the old price (older than a day) or the other form's,
        as before. Order: own fresh, pair fresh, TSM, own old, pair old (until 0.4.1 an old own price came before a
        fresh pair).
-    - g. The age of TSM's data: TSM_API gives none. The TOC loads Salvager after TSM (`OptionalDeps:
+    - g. (Removed by 166.) The age of TSM's data: TSM_API gives none. The TOC loads Salvager after TSM (`OptionalDeps:
        TradeSkillMaster`) and so before its AppHelper, whose data file hands each data set to TSM's global
        `TSM_APPHELPER_LOAD_DATA(tag, realm, text)`: `Tsm.Hook` wraps it once, notes the text's `downloadTime` (its
        first 64 characters only) and passes every call on unchanged. Age = now − the newest
        `AUCTIONDB_NON_COMMODITY_DATA` (realm, alt) or `AUCTIONDB_REGION_STAT` (region) download; not known → "TSM".
-    - h. (Replaced by 143c: `settings.tsmData`.) `settings.tsmPrices` (on): off = TSM is not asked. Its Options box (133h), and the marks in the tables
+    - h. (Removed by 166; before that replaced by 143c: `settings.tsmData`.) `settings.tsmPrices` (on): off = TSM is not asked. Its Options box (133h), and the marks in the tables
        (`ns.PriceMark(ns.PriceInfo(id))` before the price, `ns.PriceAgeText` in the age cell, `ns.PriceNote` on the
        row's hover), are wired at the merge: the window files are not in this branch. `spec/prices_spec.lua` (the
        scans of 2026-11-28 as fixtures: game prices only).
@@ -2565,7 +2565,7 @@ kind from all bands (118).
 139. **Price marks and market depth in the Materials table; the picture review's cell faults** (stream M, open request
     14, 2026-11-28; the review of the sim pictures, `.agents/handoff/review-pictures.md` items 7, 8, 10, 15, 17, 18,
     20, 21, 40).
-    - a. Price marks (the hooks of 134h): the Materials tab and window and the Arcane Salvager tab show the one mark of
+    - a. (Since 166 the marks are "*" and "~" the other essence form only; no TSM mark, age or guard.) Price marks (the hooks of 134h): the Materials tab and window and the Arcane Salvager tab show the one mark of
        `ns.PriceMark(ns.PriceInfo(id))` before the price (`Materials.PriceCell`): "*" the last price seen, "~" the
        other essence form or the TSM guard, grey "TSM" a TSM gap fill (the price white after it); the age cell
        `Materials.AgeCell`: grey `ns.PriceAgeText` ("TSM, 3 h old", "TSM") for a TSM fill, else the scan's age, white,
@@ -2623,7 +2623,7 @@ kind from all bands (118).
        the auction house open and closed, no price, a material scan running, a price search and the Breakdown's scan
        on their way.
 
-140. **TSM's gear prices as a hint for the Live scan's order of work** (the coordinator's brief of 2026-11-28, open
+140. **TSM's gear prices as a hint for the Live scan's order of work** (removed by 166: `TsmGear.lua` is gone, the Live scan's order is its own) (the coordinator's brief of 2026-11-28, open
     request 13, branch tsmgear; after 134). `TsmGear.lua` (pure: TSM's API passed in, read through `Tsm.lua`; the state
     is the caller's, `TsmGear.New()`). A TSM price is a hint for the order, never a reason to skip gear or a target:
     every gear under its limit is still searched and every target still looked at. Without TSM, with `tsmPrices` off,
@@ -2713,7 +2713,7 @@ kind from all bands (118).
        Tables 18). `ns.LoseText` stays (the Scan List and Gear Details use it). `spec/loadline_spec.lua`.
     - f. Depth, Camp, Fault and TsmGear use no game API (TsmGear gets TSM's API passed in): pure modules.
        Tables 18). `ns.LoseText` stays (the Gear list and Gear Details use it). `spec/loadline_spec.lua`.
-    - f. Depth and TsmGear use no game API (Camp and Fault went with 143) (TsmGear gets TSM's API passed in): pure modules.
+    - f. Depth uses no game API (Camp and Fault went with 143, TsmGear with 166): a pure module.
     - g. 2026-11-29 (0.4.14; the real client's self-check in the user's saved data of 04:45, which the stand-in and
        the sim missed): "materials/materials cut text: Material", "... cut text: Price: the average of the cheapest
        20 un", "main/deals column gaps over 16 px: Gear>Type 26", "main/salvager cut text: One Arcane Salvager, at the
@@ -2757,7 +2757,7 @@ kind from all bands (118).
     - b. Options tabs (`Options.TABS`): Scanning, Buying, Disenchant, Windows, Macros (Create the macros again),
        Integrations, Data: seven, an exception to UI.md Controls 9 by the user's request. `page:Heading(text, true)`
        gives a heading a status text at its right, measured with it.
-    - c. Integrations: heading "TradeSkillMaster" with "Loaded" (green) or "Not loaded" (red), from `TSM_API`
+    - c. (Removed by 166: no Integrations tab, six tabs.) Integrations: heading "TradeSkillMaster" with "Loaded" (green) or "Not loaded" (red), from `TSM_API`
        (`Options.TsmLoaded`), read each time the Options draw. One row, "Material prices from TSM" (one-choice
        dropdown, `settings.tsmData`, `Options.TSM_DATA`): "none" No data (TSM not asked, gear hints of 140 off too);
        "missing" Only missing data (default; what `tsmPrices` on did: a price missing or older than a day takes TSM's
@@ -2766,7 +2766,7 @@ kind from all bands (118).
        says the options take all data), ours only where TSM has none. Off with "TradeSkillMaster is not loaded."
        without TSM. Migration once at load (`ns.MigrateSettings`, before the defaults): `tsmPrices` false → "none",
        else "missing"; `tsmPrices` and `tsmRealm` removed; logged INFO `options`.
-    - d. No "TSM prices from": `ns.TsmKind()` is "realm" while TSM is on; `Tsm.Reference` and `Tsm.Fill` fall back to
+    - d. (Removed by 166.) No "TSM prices from": `ns.TsmKind()` is "realm" while TSM is on; `Tsm.Reference` and `Tsm.Fill` fall back to
        the region's values. `Tsm.Choose`, `Tsm.Gap` and the DBAlt sources are gone (fewer TSM calls).
     - e. Renames in the UI, help and docs (no saved key changes): "Starting chance" → "Starting odds"
        (`salvagerChance`); "Gear list" → "Scan List" (texts the player reads; code comments in other files left).
@@ -3337,3 +3337,22 @@ kind from all bands (118).
     - a. Four rows of two, then one full-width row each: Disenchant, Tracker.
     - b. Salvager (the Arcane Salvager pop-out) is not in his list: kept, on a full-width row of its own, last, until
        he says where it goes or that it goes.
+
+166. **No TradeSkillMaster: Salvager's own scans are the only price source** (the user, 2026-12-01: "Remove all TSM
+     integration and traces of it, we won't rely on it."). 0.4.52. Replaces 134c-h, 140 and 143c-d.
+    - a. Gone: `Tsm.lua`, `TsmGear.lua`, the TOC's `OptionalDeps`, the Options' Integrations tab (six tabs: Scanning,
+       Buying, Disenchant, Windows, Macros, Data; UI.md Controls 9 needs no exception), `settings.tsmData`, the
+       "guard" and "tsm" price sources with the grey "TSM" mark and age, the WARN line of the guard, the Live scan's
+       hints (far-over gear last, cold targets later) and their part of the round's log line.
+    - b. What stands in their place: nothing new. A material price (`ns.PriceInfo`) is a scan's ("scan"), the last one
+       seen for a day ("last", `*`) or the other essence form's ("pair", `~`); a fresh one (a day) before an old one;
+       none: no price ("-", "not scanned"). The outlier protection is our own: the thin-scan median (134a) and the
+       ceiling (134b). The Live round searches the best gear first, cut at the item checks setting, and takes its
+       targets round-robin (122, 137), as it did without TSM.
+    - c. Saved settings: `ns.MigrateSettings` drops `tsmData`, `tsmPrices` and `tsmRealm` (the one place the addon
+       still names them).
+    - d. Specs: `spec/prices_spec.lua` "no second price source" (a `TSM_API` in the client is asked nothing; the old
+       settings go; no addon file names TSM but that one line); `spec/tsmgear_spec.lua` gone.
+    - e. Kept as they are: the measured facts about how TSM and ForeverForge Auction pace their requests (118, 137,
+       145) and the Disenchant panel's model (112): behaviour we measured, no reading of TSM. Old CHANGELOG entries
+       stay: they say what those versions did.

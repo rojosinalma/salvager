@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.52
+
+A /reload is enough for this update.
+
+- TradeSkillMaster is no longer read: every material price is from your own scans (marks "*" the last price seen and "~" from the other essence form stay; the "~" check against TSM and the grey "TSM" fill are gone), Play's Live scan keeps its own order, and the Options have no Integrations tab.
+
 ## Salvager 0.4.51
 
 A /reload is enough for this update.

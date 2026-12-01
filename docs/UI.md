@@ -40,7 +40,7 @@ reply must say so.
    "Cautious", "Arcane Salvager", the Options' check boxes). Picking one of several values is a one-choice dropdown
    (`Widgets.Dropdown` with `single`; every list opens inside its window, leftwards from the field's right end where
    the right has no room, SDD 142b): a plain list, the current value tinted with a gold marker, a click picks it
-   and closes the list (Period, Show, Lines, Time, Times shown in, Material prices from TSM, Salvager all/with/without, Material). The Sell
+   and closes the list (Period, Show, Lines, Time, Times shown in, Salvager all/with/without, Material). The Sell
    tab's Duration is a row of radio buttons as in the game's auction house (`Widgets.Radio`, the user, 2026-11-29).
    Never a row of check boxes where one is on, never an on/off setting as a dropdown of two. A spec opens every
    dropdown and checks both.
@@ -59,8 +59,6 @@ reply must say so.
    destructive action stands apart from the frequent ones and is never the default.
 8. Tabs separate different content. A choice that only narrows or re-sorts the same content is a filter.
 9. The selected tab shows it in two ways (shape and text color). Tab titles are nouns, one or two words; six at most.
-   One exception (the user, 2026-11-29): the Options have seven (Scanning, Buying, Disenchant, Windows, Macros,
-   Integrations, Data).
 10. What belongs together is close and aligned; what does not is apart by a clearly larger gap; a group of settings
     sits in its own inset with a heading (the main window's Scan settings), apart from the tabs and the list.
 11. Text that cannot be clicked never looks like a control.
@@ -129,9 +127,8 @@ reply must say so.
    narrower) is too narrow, the column chooser (⋮) shows it unticked with the reason on hover, and its own tooltip
    names the ones left out (no note at the titles: it took room, the user 2026-11-28). Money shows in full everywhere: gold, silver and copper (SDD 162); a value that
    rests on few results or sales is grey with "*", the column's help and the row's hover say what it means.
-   A material price has one mark before it, and its hover says what it means (SDD 134): "*" the last price seen
-   (the last scan found none), "~" from the other essence form or TSM's market value (ours was over 1.5 × it), grey
-   "TSM" TSM's value filling a missing or day-old price, its age cell grey "TSM, 3 h old". The mark is the one of
+   A material price has one mark before it, and its hover says what it means (SDD 139a, 166): "*" the last price seen
+   (the last scan found none), "~" from the other essence form (3 lesser = 1 greater). The mark is the one of
    `ns.PriceMark` in every table (Materials tab and window, Arcane Salvager tab); a statement line that uses such a
    price says it in its label ("at the price now (from the other essence form)"), its amount has no mark. A price is
    no signed number: white, never red (the Profit next to it is red with its "-"); an age is white, orange only when
