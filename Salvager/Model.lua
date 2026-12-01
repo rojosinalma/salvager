@@ -208,6 +208,13 @@ function Model.Blended(outcomes, seen, opts)
         for q, c in pairs(mine and mine.qty or {}) do w[q] = (w[q] or 0) + c end
         for _, x in pairs(w) do total = total + x end
         if total <= 0 then return end
+        -- The Salvager's average extra units in the table's part: its mean with the Salvager less the table's middle
+        -- (0 without the Salvager). Cautious pricing adds it to the lowest amount (Model.Value's `low`).
+        local extra = 0
+        if base and opts.salvager then
+            for q, p in pairs(tableDist(base)) do extra = extra + q * p end
+            extra = math.max(0, extra - (base.min + base.max) / 2)
+        end
         local dist, mean, lo, hi = {}, 0, math.huge, -math.huge
         for _, q in ipairs(sortedKeys(w)) do
             dist[q] = w[q] / total
@@ -217,6 +224,7 @@ function Model.Blended(outcomes, seen, opts)
         out.results[#out.results + 1] = {
             id = base and base.id or mine.id, chance = total / (K + n), dist = dist, mean = mean,
             min = base and base.min or lo, max = base and base.max or hi, bonus = base and base.bonus or false,
+            extra = extra,
             tableChance = base and base.chance or 0, hits = mine and mine.hits or 0, unexpected = base == nil,
             seenQty = mine and mine.qty or nil,   -- ({ [quantity] = times you got it }: Model.Spread marks them seen)
         }
@@ -241,6 +249,14 @@ local function meanQty(r, bonusChance)
     local qty = (r.min + r.max) / 2
     if r.bonus then qty = qty + bonusChance end
     return qty
+end
+
+--- The lowest amount of a result as cautious pricing counts it: the table's lowest amount, plus with the Salvager
+--- its average extra units (blended outcomes bring theirs, the learned shape's; else `bonusChance` on dust and
+--- essence). Without the Salvager: the lowest amount alone.
+local function lowQty(r, bonusChance)
+    if r.extra then return r.min + r.extra end
+    return r.min + (r.bonus and bonusChance or 0)
 end
 
 local function one() return 1 end
@@ -280,14 +296,16 @@ function Model.Value(outcomes, priceOf, opts)
             local each, d = price * ratioOf(r.id), depositOf(r.id)
             local v = r.chance * qty * each
             gross = gross + v
-            low = low + r.chance * r.min * each
+            local least = lowQty(r, bonusChance)
+            low = low + r.chance * least * each
             dep = dep + r.chance * qty * d
-            lowDep = lowDep + r.chance * r.min * d
+            lowDep = lowDep + r.chance * least * d
             parts[#parts + 1] = { id = r.id, value = v }
         end
     end
-    -- net = the average over many disenchants. low = the same with every material at its lowest
-    -- amount and no Salvager bonus (cautious pricing).
+    -- net = the average over many disenchants. low = the same with every material at its lowest amount (cautious
+    -- pricing); with the Salvager (opts.salvager, the "Arcane Salvager" box) its average extra units on top: the
+    -- box decides with or without the Salvager, never cautious pricing (the user, 2026-12-01).
     return { gross = gross, net = math.floor(gross * (1 - cut) - dep + 0.5),
         low = math.floor(low * (1 - cut) - lowDep + 0.5), deposits = dep, missing = missing, parts = parts }
 end

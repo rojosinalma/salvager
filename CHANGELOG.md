@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.56
+
+A /reload is enough for this update.
+
+- Cautious pricing counts every material at its lowest amount, with or without the Arcane Salvager as the "Arcane Salvager" box beside it says: box checked, the Salvager's average extra units count on top of the lowest amount (before, Cautious always priced without the Salvager); box unchecked, nothing changes.
+
 ## Salvager 0.4.55
 
 A /reload is enough for this update.

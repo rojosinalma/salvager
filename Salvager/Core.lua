@@ -26,7 +26,8 @@ local DEFAULTS = {
         -- none), minProfit (copper), minReturn (percent of the price, 0 = off).
         typeFilters = { armor = TYPE_DEFAULTS, weapons = TYPE_DEFAULTS },
         materialsDataOnly = false, -- the materials list shows only the materials you hold, list, sold or got
-        cautious = false,          -- buy limits count every material at its lowest amount (1 dust, not 1.5)
+        cautious = false,          -- buy limits count every material at its lowest amount (1 dust, not 1.5), with the
+                                   -- Salvager's average extra units while its box is checked
         -- salvagerBuy: the main window's "Arcane Salvager" box (true: buys are valued with the bonus); nil until the
         -- old `salvager` setting ("auto" | "on" | "off", the Options until 0.4.0) is settled (ns.SettleSalvager).
         salvagerChance = 0.5,      -- the prior of the Salvager shape: one extra dust or essence half of the time (SDD 118)
@@ -969,7 +970,7 @@ ns.BandKey = Ledger.BandKey
 
 --- The recommended buy limit: value after cut minus the minimum profit.
 --- What a buy limit is measured from: the average value, or with cautious pricing the value with
---- every material at its lowest amount.
+--- every material at its lowest amount (with the Salvager's average extra units while its box is checked).
 --- For a band whose rule is inferred (not measured on Forever, SDD 116) the pessimistic value, when lower: no unproven
 --- upside in the limit. `outcomes` (ns.Outcomes) may be nil: the average alone.
 --- @return number copper, boolean true when the pessimistic value set it

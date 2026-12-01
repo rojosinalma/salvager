@@ -1467,8 +1467,9 @@ local function buildSettings()
     W.Tooltip(P.salvager, "Arcane Salvager", ns.SALVAGER_BOX_HELP)
     P.salvager:SetPoint("LEFT", maxChecks, "RIGHT", 16, 0)
     cautious = W.Check(box, "Cautious", "Cautious pricing: the buy limit counts every material at its lowest amount "
-        .. "(1 dust, not the average 1.5) and no Arcane Salvager bonus. You see fewer deals, and they lose less often. "
-        .. "Value and Profit still show the average.", function(on)
+        .. "(1 dust, not the average 1.5). With or without the Arcane Salvager is the box beside it: checked, the "
+        .. "Salvager's average extra units count on top of the lowest amount. You see fewer deals, and they lose less "
+        .. "often. Value and Profit still show the average.", function(on)
         ns.db.settings.cautious = on
         ns.Log("INFO", "options", "cautious pricing " .. (on and "on" or "off"), { cautious = on and true or false })
         ns.Fire("SALVAGER_SETTINGS")

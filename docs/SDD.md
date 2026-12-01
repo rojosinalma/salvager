@@ -197,6 +197,12 @@ flipping is out of scope for now.
     has a title.
 36. **Cautious pricing** (`cautious`): the buy limit is measured from `Model.Value(...).low` (every material at
     its lowest amount, no Salvager bonus) and not from the average. Value, Profit and Lose % are unchanged.
+    Since 0.4.56 (the user, 2026-12-01: "Cautious mode should count the lowest materials, but not without salvager,
+    thats taken care of by the check beside it"): with or without the Salvager is the "Arcane Salvager" box alone.
+    Box checked, `low` counts each material at its lowest amount plus the Salvager's average extra units (the learned
+    shape's mean less the table's middle, `extra` of Model.Blended; the 50% rule without results; never on shards
+    and crystals); unchecked, the lowest amount alone, as before. Measured on the user's data at the saved prices,
+    box checked: Uncommon bands +17% to +48% (Armor 26-30 10s 26c to 13s 80c, average 17s 36c); Rare and Epic the same.
 37. **Level filter** (main window, "Levels" row): tick boxes for the 11 item level bands of uncommon gear
     (`levelBandsOff`) and a custom item level range (`ilvlMin`, `ilvlMax`, 0 = none). An item must pass both.
     It is applied to each listing as its page arrives, by item level. It does not narrow what the auction house

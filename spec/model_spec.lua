@@ -79,9 +79,31 @@ describe("Model", function()
         local priceOf = function(id) return p[id] end
         local o = Model.Outcomes(2, Data.CLASS_ARMOR, 29)
         local v = Model.Value(o, priceOf, { salvager = true, salvagerChance = 0.5 })
-        -- lowest amounts, no bonus: 0.75 x 1 x 4s + 0.2 x 1 x 16s + 0.05 x 60s = 9s 20c, x 0.95
-        assert.are.equal(math.floor(920 * 0.95 + 0.5), v.low)
+        -- With the Salvager (the box beside Cautious decides it, the user 2026-12-01): the lowest amounts plus its
+        -- average extra unit on dust and essence: 0.75 x 1.5 x 4s + 0.2 x 1.5 x 16s + 0.05 x 60s = 12s 30c, x 0.95
+        assert.are.equal(math.floor(1230 * 0.95 + 0.5), v.low)
         assert.is_true(v.low < v.net)
+        -- Without it: the lowest amounts alone: 0.75 x 1 x 4s + 0.2 x 1 x 16s + 0.05 x 60s = 9s 20c, x 0.95
+        local off = Model.Value(o, priceOf, {})
+        assert.are.equal(math.floor(920 * 0.95 + 0.5), off.low)
+        assert.is_true(off.low < off.net)
+    end)
+
+    it("counts the learned Salvager shape's average extra units in the lowest amounts of blended outcomes", function()
+        local p = { [Data.DUST.soul] = 400, [Data.ESS.gastral] = 1600, [Data.SHARD.lglim] = 6000 }
+        local priceOf = function(id) return p[id] end
+        local o = Model.Outcomes(2, Data.CLASS_ARMOR, 29)
+        -- The Salvager always gives one more dust, never one more essence (a shape of your results).
+        local shapeOf = function(r)
+            if r.id == Data.DUST.soul then return { [2] = 0.5, [3] = 0.5 } end
+            return Model.TableDist(r, 0)
+        end
+        local on = Model.Blended(o, nil, { salvager = true, salvagerChance = 0.5, shapeOf = shapeOf })
+        local v = Model.Value(on, priceOf, { salvager = true, salvagerChance = 0.5 })
+        -- 0.75 x (1 + 1) x 4s + 0.2 x 1 x 16s + 0.05 x 60s = 12s 20c, x 0.95
+        assert.are.equal(math.floor(1220 * 0.95 + 0.5), v.low)
+        local off = Model.Blended(o, nil, { salvager = false, shapeOf = shapeOf })
+        assert.are.equal(math.floor(920 * 0.95 + 0.5), Model.Value(off, priceOf, {}).low)
     end)
 
     it("refuses non-gear and common items", function()

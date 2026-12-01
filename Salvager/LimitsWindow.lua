@@ -13,11 +13,17 @@ local WIDTH, ROW_H = 780, 24   -- the width it opens with (Widgets.FitTables set
 local EDIT_W = W.MONEY_W + 14
 local EDIT = { [3] = "armor", [5] = "weapon" }   -- the columns with the gold, silver and copper boxes
 
+--- What cautious pricing adds to the lowest amounts: the Salvager's part while the "Arcane Salvager" box is checked.
+function Limits.SalvagerPart()
+    return ns.SalvagerForBuy() and " plus the Arcane Salvager's average extra units" or ""
+end
+
 --- How a recommended price is made, for a gear type ("armor's", "the weapons'"): the column's formula (its hover).
 function Limits.Formula(whose)
     local cut = math.floor(ns.Cut() * 100 + 0.5) .. "%"
     local value = ns.db and ns.db.settings and ns.db.settings.cautious
-        and "the value of one disenchant with every material at its lowest amount (cautious pricing)"
+        and ("the value of one disenchant with every material at its lowest amount" .. Limits.SalvagerPart()
+            .. " (cautious pricing)")
         or "the Expected disenchant value (EDV) of one disenchant of the band at today's prices"
     return value .. ", after the " .. cut .. " cut, minus " .. whose .. " min profit; or that value after the cut / "
         .. "(1 + " .. whose .. " min return), when that is lower"
@@ -91,7 +97,8 @@ function Limits.HelpLines()
     local cut = math.floor(ns.Cut() * 100 + 0.5) .. "%"
     return {
         "Armor and Weapons: two columns each. The rows are the bands of every quality.",
-        ns.db.settings.cautious and ("Calculated recommended price: the value with every material at its lowest amount, after the "
+        ns.db.settings.cautious and ("Calculated recommended price: the value with every material at its lowest amount"
+            .. Limits.SalvagerPart() .. ", after the "
             .. cut .. " cut, minus that gear type's min profit (cautious pricing is on).")
             or ("Calculated recommended price: the Expected disenchant value (EDV) after the " .. cut .. " cut, minus "
                 .. "that gear type's min profit, or "
@@ -151,7 +158,8 @@ end
 
 --- The status line of the table: what cautious pricing does to it, or "".
 local function statusText()
-    return ns.db.settings.cautious and "Cautious pricing is on: the limits count every material at its lowest amount."
+    return ns.db.settings.cautious and ("Cautious pricing is on: the limits count every material at its lowest amount"
+        .. Limits.SalvagerPart() .. ".")
         or ""
 end
 
