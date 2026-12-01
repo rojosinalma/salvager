@@ -1138,14 +1138,6 @@
       "cut": 0,
       "width": 960
     },
-    "Options / Buying/default": {
-      "cut": 0,
-      "width": 568
-    },
-    "Options / Buying/smallest": {
-      "cut": 0,
-      "width": 568
-    },
     "Options / Data/default": {
       "cut": 0,
       "width": 568
@@ -1178,13 +1170,13 @@
       "cut": 0,
       "width": 568
     },
-    "Options / Windows/default": {
+    "Options / UI/default": {
       "cut": 0,
-      "width": 568
+      "width": 398
     },
-    "Options / Windows/smallest": {
+    "Options / UI/smallest": {
       "cut": 0,
-      "width": 568
+      "width": 398
     },
     "Options/default": {
       "cut": 0,
@@ -2314,7 +2306,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 897
+      "specs": 900
     }
   }
 }
