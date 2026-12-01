@@ -542,15 +542,12 @@ function nextPass()
         pass.full = true   -- nothing of it can be a deal
         return finishPass("no buy limit above zero, skipped")
     end
-    local s = ns.db.settings
     local query = {
         searchString = "",
         sorts = { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } },
         filters = { QUALITY_FILTER[pass.quality] },
         itemClassFilters = { { classID = pass.classID } },
     }
-    if s.minLevel > 0 then query.minLevel = s.minLevel end
-    if s.maxLevel > 0 then query.maxLevel = s.maxLevel end
     pass.query = query
     -- Through the request gate (SDD 137): it waits for buying and the lock; a browse with no answer is asked again,
     -- then the pass is skipped this round (no listings read; the rows of its gear stay as they are).
@@ -608,7 +605,6 @@ function Scanner.Scan(clear)
     if clear then Scanner.ClearDeals() end
     local names = {}
     for _, p in ipairs(passes) do names[#names + 1] = p.name end
-    local s = ns.db.settings
     local rules = {}
     for _, kind in ipairs({ "armor", "weapons" }) do
         local t = ns.TypeFilter(kind)
@@ -619,10 +615,9 @@ function Scanner.Scan(clear)
                 t.maxPrice > 0 and ns.Money(t.maxPrice, "raw") or "none")
         end
     end
-    ns.Log("INFO", "scan", string.format("gear scan started: %s; levels %d-%d; %s", table.concat(names, ", "),
-        s.minLevel, s.maxLevel, table.concat(rules, "; ")),
-        { passes = #names, minLevel = s.minLevel, maxLevel = s.maxLevel, armor = ns.TypeFilter("armor"),
-            weapons = ns.TypeFilter("weapons") })
+    ns.Log("INFO", "scan", string.format("gear scan started: %s; %s", table.concat(names, ", "),
+        table.concat(rules, "; ")),
+        { passes = #names, armor = ns.TypeFilter("armor"), weapons = ns.TypeFilter("weapons") })
     setState("browsing")
     nextPass()
 end

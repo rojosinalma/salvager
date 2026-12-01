@@ -144,12 +144,12 @@ describe("Free floating tooltips and the placer (SDD 151)", function()
     end)
 end)
 
-describe("Options, Windows tab: Tooltips show (SDD 151)", function()
+describe("Options, UI tab: Tooltips show (SDD 151)", function()
     it("one choice of three; Set place only for Free floating, and picking it opens the placer", function()
         local _, ns = load()
         ns.Options.Open()
         local win = _G.SalvagerOptionsFrame
-        win.tabs.windows:Click()
+        win.tabs.ui:Click()
         local drop, set = win.tipsDrop, win.tipPlaceButton
         assert.is_true(drop.single)
         local names = {}

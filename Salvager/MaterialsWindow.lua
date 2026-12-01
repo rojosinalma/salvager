@@ -60,7 +60,7 @@ Materials.COLUMNS = {
     { "Material", 160, kind = "raw" },
     { "Cheapest at", 80, kind = "raw" },
     { "Average Price Each", 80, kind = "average", formula = function() local n = ns.db.settings.priceUnits
-        return string.format("the sum of the prices of the cheapest %d units others list (Options, Buying) / %d. "
+        return string.format("the sum of the prices of the cheapest %d units others list (Options, Scanning) / %d. "
             .. "Held at a ceiling from its prices of the last 24 hours (3 or more): their median when fewer than %d "
             .. "units are listed, 1.25 x their median otherwise.", n, n, n) end },
     { "Age", 36, sample = "00m", kind = "raw" },

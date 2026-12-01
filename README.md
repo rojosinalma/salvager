@@ -132,12 +132,13 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
    its window; click it, or the pop-out's X or its icon, to put it back. Several can be out at once, and they stay
    out after a /reload; filters, sort and scroll are the same in both places. `/salv popout ledger sales` does it
    from the chat.
-7. Options: Esc > Options > AddOns > Salvager, the **Options** button, or right-click the minimap button. Seven
-   tabs: **Scanning** (required level, Play's rests, material price rescans and units), **Buying** (the Salvager's
-   starting odds, the high-return highlight), **Disenchant** (which bought gear the Disenchant panel
-   offers, and whether it opens by itself), **Windows** (**Times shown in**: Follow clock settings (the game clock's
+7. Options: Esc > Options > AddOns > Salvager, the **Options** button, or right-click the minimap button. Five
+   tabs: **Scanning** (Play's rests, material price rescans and units, the Arcane Salvager's default odds, the
+   high-return highlight), **Disenchant** (which bought gear the Disenchant panel
+   offers, and whether it opens by itself), **UI** (**Times shown in**: Follow clock settings (the game clock's
    local or server time and 12 or 24 hours, the default), your computer's clock or the realm's; opening with the
-   auction house, the minimap button, the mini panel), **Macros** (create the macros again)
+   auction house, the minimap button, the mini panel; where Salvager's tooltips show, and **Salvager info in item
+   tooltips**, on or off), **Macros** (create the macros again)
    and **Data** (how many log lines and how
    many days of full records are kept, up to Unlimited, with the saved size now and at that setting; Clear history
    and Restore backup). Records older than the days kept are rolled up per day: every total stays. Purchases that
@@ -166,7 +167,7 @@ your minimum profit.
   return per day (Avg return ÷ the days until its materials sell, at least one day).
 - Arcane Salvager: how often it gives one more unit is learned per material kind from all your disenchants with
   it, starting from the community figure (a 50% chance of one extra dust or essence, never on shards) as if it were
-  50 results; Options, Buying, "Starting odds", sets that start. It is included in the
+  50 results; Options, Scanning, "Starting odds", sets that start. It is included in the
   buy prices while the main window's **Arcane Salvager** box is ticked (`/salv salvager on|off`).
 - Material price: the average of the cheapest 20 units listed (your own listings left out).
   When those 20 units reach listings over 1.5 × the cheapest, their median instead; when fewer than 20 units are

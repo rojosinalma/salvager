@@ -1,4 +1,5 @@
--- Salvager: the options, in six tabs (SDD 133, 143, 166): Scanning, Buying, Disenchant, Windows, Macros, Data. Each setting is one row:
+-- Salvager: the options, in five tabs (SDD 133, 143, 166, 170): Scanning, Disenchant, UI, Macros, Data.
+-- Each setting is one row:
 -- its name at the left (one column of names per tab), its control (one column of controls), and a grey line under it
 -- that says what it does; the help on hover says the rest. The same tabs are shown in two places:
 --   a window of its own (the Options button, the minimap button's right-click, /salv config), which
@@ -20,7 +21,7 @@ local ROW_X = 12          -- a row's name from the page's left edge (a heading i
 local COLUMN_GAP = 16     -- between the column of names and the column of controls
 local ROW_H, HINT_H, ROW_GAP, HEAD_H = 24, 13, 8, 22
 local SLIDER_W = 180
-local TIP_W, SET_PLACE_W = 150, 80   -- the "Tooltips show" dropdown, its "Set place" button (Windows tab)
+local TIP_W, SET_PLACE_W = 150, 80   -- the "Tooltips show" dropdown, its "Set place" button (UI tab)
 local BIG = 20 * 1024 * 1024   -- saved data over this: the game loads it at every login (a grey warning)
 
 local function tw(text, font)
@@ -163,7 +164,7 @@ local function newPage(panel, top)
     return page
 end
 
--- A number box (exact values: item levels, required levels).
+-- A number box (exact values: item levels).
 local function numberBox(parent, width, get, set, title, help, controls)
     local e = W.Edit(parent, width, false)
     e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
@@ -209,10 +210,9 @@ end
 ------------------------------------------------------------------ the tabs
 
 local TABS = {
-    { "scanning", "Scanning", "What Play and the scans look at, and how often." },
-    { "buying", "Buying", "How the deals are valued and marked." },
+    { "scanning", "Scanning", "How often Play and the scans look, and how the deals are valued and marked." },
     { "disenchant", "Disenchant", "Which gear the Disenchant panel offers, and when it opens." },
-    { "windows", "Windows", "The clock of the times shown, where tooltips show, and which windows and buttons show." },
+    { "ui", "UI", "The clock of the times shown, the tooltips, and which windows and buttons show." },
     { "macros", "Macros", "The macros Salvager Buy and Salvager DE." },
     { "data", "Data", "How much the addon keeps, its size, and the history with its backups." },
 }
@@ -220,14 +220,6 @@ Options.TABS = TABS
 
 local function scanningTab(page, s, refit)
     page:Heading("Gear scan")
-    local levels, lw = rangeBoxes(page,
-        function() return s.minLevel end, function(n) s.minLevel = math.max(0, math.floor(n)) changed("minLevel", n) end,
-        function() return s.maxLevel end, function(n) s.maxLevel = math.max(0, math.floor(n)) changed("maxLevel", n) end,
-        "Required level", "The lowest required level the gear scan asks the auction house for. 0 and 0 = all levels.",
-        "The highest required level the gear scan asks for. 0 and 0 = all levels.")
-    page:Row("Required level", levels, lw, { "0 and 0 = all levels. The auction house filters by it." },
-        "The auction house filters the gear by the level a character needs to wear it.")
-    page.levels = levels
     local function seconds(v) return v .. " s" end
     local live = W.Slider(page, SLIDER_W, steps(3, 30, 1), function() return s.liveInterval end,
         function(v) s.liveInterval = math.max(3, v) changed("liveInterval", s.liveInterval) end, seconds, refit,
@@ -269,12 +261,8 @@ local function scanningTab(page, s, refit)
             .. "More units = a price that one cheap listing moves less.", "Price from the cheapest")
     page:Row("Price from the cheapest", units, SLIDER_W, { "A material's price: the average of these cheapest units." },
         "More units = a price that one cheap listing moves less.", units.valueText)
-    page.sliders = { live = live, life = life, full = full, rescan = rescan, units = units }
-    for _, sl in pairs(page.sliders) do page.controls[#page.controls + 1] = { refresh = sl.Update } end
-end
 
-local function buyingTab(page, s, refit)
-    page:Heading("Arcane Salvager")
+    page:Heading("Arcane Salvager Default Odds")
     local chance = W.Slider(page, SLIDER_W, steps(0, 100, 5), function() return math.floor(s.salvagerChance * 100 + 0.5) end,
         function(v) s.salvagerChance = v / 100 changed("salvagerChance", s.salvagerChance) end,
         function(v) return v .. "%" end, refit,
@@ -284,7 +272,7 @@ local function buyingTab(page, s, refit)
     page:Row("Starting odds", chance, SLIDER_W, { "Of one extra dust or essence, while your own results are few." },
         "The Salvager's extra unit: where your results with it are few, the forecast starts from these odds.",
         chance.valueText)
-    page:Heading("Scan List")
+    page:Heading("Appearance")
     local high = W.Slider(page, SLIDER_W, HIGHLIGHT_STEPS, function() return s.highlightReturn end,
         function(v) s.highlightReturn = v changed("highlightReturn", v) end,
         function(v) return v == 0 and "Off" or (v .. "%") end, refit,
@@ -293,7 +281,8 @@ local function buyingTab(page, s, refit)
     page:Row("Highlight returns from", high, SLIDER_W, { "Such a deal is orange with \"!\" after its buyout: check it first." },
         "An unusually high average return is often a mistake in the data: a price that is old, or an item level read "
             .. "wrong.", high.valueText)
-    page.sliders = { chance = chance, high = high }
+    page.sliders = { live = live, life = life, full = full, rescan = rescan, units = units, chance = chance,
+        high = high }
     for _, sl in pairs(page.sliders) do page.controls[#page.controls + 1] = { refresh = sl.Update } end
 end
 
@@ -357,7 +346,7 @@ local function disenchantTab(page, s)
     end }
 end
 
-local function windowsTab(page, s)
+local function uiTab(page, s)
     page:Heading("Times")
     -- The clock of every time shown (SDD 110): one choice.
     local TIMES_HELP = "Follow clock settings: as the game clock (the clock at the minimap) is set, local or server "
@@ -402,6 +391,15 @@ local function windowsTab(page, s)
     end
     tipBox:SetSize(tipWidth(), 24)
     page:Row("Tooltips show", tipBox, tipWidth, { "Where Salvager's tooltips open." })
+    -- The addon's lines in the game's item tooltips (Tooltip.lua), on or off.
+    local tipInfo = checkBox(page, "Salvager info in item tooltips",
+        "On: the tooltip of a piece of gear shows its expected disenchant value (EDV), its pessimistic and optimistic "
+            .. "outcomes and its calculated buy limit; a material's shows its average price, its median sell price "
+            .. "ratio and time to sell, and your stock.\n\nOff: the game's item tooltips show no Salvager lines. "
+            .. "Salvager's own windows and their tooltips stay as they are.",
+        function(on) s.tooltipInfo = on changed("tooltipInfo", on) end)
+    page:Row("Salvager info in item tooltips", tipInfo, 24, { "Salvager's lines in the tooltips of gear and materials." })
+    page.tipInfoBox = tipInfo
     page.tipsDrop, page.tipPlaceButton = tips, setPlace
     page:Heading("Opening")
     local autoOpen = checkBox(page, "Open with the auction house", "The main window opens when you open the auction house.",
@@ -435,6 +433,7 @@ local function windowsTab(page, s)
         tips:Update()
         setPlace:SetShown(ns.TipPlace.Mode() == "free")
         tipBox:SetWidth(tipWidth())
+        tipInfo:SetChecked(s.tooltipInfo ~= false)
         autoOpen:SetChecked(s.autoOpen) restore:SetChecked(s.restoreWindows) mini:SetChecked(not s.minimap.hide)
         panelBox:SetChecked(miniShown())
     end }
@@ -580,8 +579,7 @@ local function dataTab(page, s, refit)
     page.controls[#page.controls + 1] = { refresh = function() logSlider.Update() daySlider.Update() end }
 end
 
-local BUILD = { scanning = scanningTab, buying = buyingTab, disenchant = disenchantTab, windows = windowsTab,
-    macros = macrosTab, data = dataTab }
+local BUILD = { scanning = scanningTab, disenchant = disenchantTab, ui = uiTab, macros = macrosTab, data = dataTab }
 
 ------------------------------------------------------------------ the panel: tabs over the pages
 
@@ -643,13 +641,15 @@ local function populate(panel, standalone)
     end
     -- (The specs reach these controls.)
     panel.disenchantAutoBox = panel.pages.disenchant.disenchantAutoBox
-    panel.timesDrop = panel.pages.windows.timesDrop
-    panel.tipsDrop, panel.tipPlaceButton = panel.pages.windows.tipsDrop, panel.pages.windows.tipPlaceButton
+    panel.timesDrop = panel.pages.ui.timesDrop
+    panel.tipsDrop, panel.tipPlaceButton = panel.pages.ui.tipsDrop, panel.pages.ui.tipPlaceButton
 
     local version = W.Label(panel, "Version " .. ns.VERSION, "GameFontDisableSmall")
     version:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 16, 16)
     panel:SetScript("OnShow", function() Options.Refresh(true) fit() end)
-    pick(BUILD[saved.tab or ""] and saved.tab or "scanning")
+    -- (A tab remembered under its name before 0.4.50: Buying is in Scanning, Windows is UI.)
+    local was = ({ buying = "scanning", windows = "ui" })[saved.tab or ""] or saved.tab
+    pick(BUILD[was or ""] and was or "scanning")
 end
 
 local function refresh(panel, shown)

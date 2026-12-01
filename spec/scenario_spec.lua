@@ -1260,8 +1260,8 @@ describe("Journey h: every option: its effect at once, kept over a /reload; Clea
     end)
 
     -- The Options in five tabs (0.4.9, SDD 133): { key, tab title }.
-    local OPTION_TABS = { { "scanning", "Scanning" }, { "buying", "Buying" }, { "disenchant", "Disenchant" },
-        { "windows", "Windows" }, { "data", "Data" } }
+    local OPTION_TABS = { { "scanning", "Scanning" }, { "disenchant", "Disenchant" }, { "ui", "UI" },
+        { "data", "Data" } }
     local KIND = { check = "check", dropdown = "dropdown", slider = "slider" }
 
     --- The Options window, on tab `key` (clicked as the player does).
@@ -1276,7 +1276,7 @@ describe("Journey h: every option: its effect at once, kept over a /reload; Clea
     end
 
     --- The controls of tab `key` that are on: { kind = "edit" | "check" | "dropdown" | "slider", region, label (the
-    --- row's name) }, in the rows' order. (A row of two boxes, the required level: both.)
+    --- row's name) }, in the rows' order. (A row of two boxes, the item level: both.)
     local function controls(key)
         local win = optionsOn(key)
         local out = {}
@@ -1329,7 +1329,7 @@ describe("Journey h: every option: its effect at once, kept over a /reload; Clea
         return out
     end
 
-    -- What an option changes: the settings, and whether the mini panel shows (the Windows tab's Mini panel box; no
+    -- What an option changes: the settings, and whether the mini panel shows (the UI tab's Mini panel box; no
     -- `open` saved yet = it shows).
     local function state()
         local mini = ns.db.windows.mini
@@ -1425,7 +1425,7 @@ describe("Journey h: every option: its effect at once, kept over a /reload; Clea
         assert.are.equal("", table.concat(bad, "\n"))
     end)
 
-    it("Highlight returns from (Buying tab): the Gear list's orange rows follow it at once", function()
+    it("Highlight returns from (Scanning tab): the Gear list's orange rows follow it at once", function()
         local function orange()
             local n = 0
             for _, d in ipairs(ns.Scanner.deals) do if ns.UI.HighReturn(d) then n = n + 1 end end
@@ -1434,10 +1434,10 @@ describe("Journey h: every option: its effect at once, kept over a /reload; Clea
         assert(w:scanOnce())
         assert.is_true(#ns.Scanner.deals > 5, #ns.Scanner.deals .. " deals")
         local slider
-        for _, c in ipairs(controls("buying")) do
+        for _, c in ipairs(controls("scanning")) do
             if c.kind == "slider" and c.label == "Highlight returns from" then slider = c.region end
         end
-        assert.is_table(slider, "no Highlight returns from slider on the Buying tab")
+        assert.is_table(slider, "no Highlight returns from slider on the Scanning tab")
         -- (Its lowest step is Off: the one after it is the lowest highlight.)
         step(w, "Options: drag Highlight returns from to its lowest", function() slider:Pick(2) end)
         local many = orange()
@@ -1447,14 +1447,14 @@ describe("Journey h: every option: its effect at once, kept over a /reload; Clea
             slider.values[#slider.values]))
     end)
 
-    it("the minimap button box (Windows tab) hides and shows the button at once and after a /reload", function()
+    it("the minimap button box (UI tab) hides and shows the button at once and after a /reload", function()
         local function box()
-            for _, c in ipairs(controls("windows")) do
+            for _, c in ipairs(controls("ui")) do
                 if c.kind == "check" and c.label == "Minimap button" then return c.region end
             end
         end
         local function shown() local b = rawget(_G, "SalvagerMinimapButton") return b ~= nil and b:IsShown() end
-        assert.is_table(box(), "no Minimap button box on the Windows tab")
+        assert.is_table(box(), "no Minimap button box on the UI tab")
         local was = shown()
         step(w, "Options: click Minimap button", function() w:click(box()) end)
         assert.are_not.equal(was, shown())

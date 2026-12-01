@@ -7,6 +7,7 @@ local COLOR = "|cff9370db"
 
 local function addLines(tooltip, link)
     if not ns.db or not link then return end
+    if ns.db.settings.tooltipInfo == false then return end   -- (Options, UI, "Salvager info in item tooltips")
     local id = ns.ItemID(link)
     if not id then return end
     if Data.MATERIAL_BY_ID[id] then

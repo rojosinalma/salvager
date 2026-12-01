@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.61
+
+A /reload is enough for this update.
+
+- Options: the new "Salvager info in item tooltips" box (UI tab) shows or hides Salvager's lines in the game's item tooltips; the Buying tab's settings are in the Scanning tab, under "Arcane Salvager Default Odds" and "Appearance"; the Windows tab is named "UI"; "Required level" is gone with its filter and `/salv levels` (the Scan tab sets what is scanned).
+
 ## Salvager 0.4.60
 
 A /reload is enough for this update.

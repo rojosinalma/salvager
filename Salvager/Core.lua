@@ -35,8 +35,6 @@ local DEFAULTS = {
         priceUnits = 20,           -- material price = average of the cheapest N units
         priceMaxAge = 6 * 3600,    -- seconds before a material price counts as old (when priceRescan is 0)
         priceRescan = 10,          -- minutes: Play scans the material prices again when they are older (0 = never)
-        minLevel = 0,              -- required-level filter for the gear scan (0 = none)
-        maxLevel = 0,
         autoInterval = 20,         -- seconds between Play's full gear rounds (when the Live scan fell back, SDD 122)
         liveInterval = 8,          -- seconds Play's Live scan rests between rounds (SDD 122)
         findLife = 30,             -- seconds the deals of a Live round wait before the next look (SDD 137, 142d)
@@ -56,6 +54,7 @@ local DEFAULTS = {
         logLines = 5000,           -- log records kept (Log.lua; 0 = unlimited), Options, Data (SDD 133)
         fullDays = 30,             -- days the records are kept in full before the roll-up (Ledger.Archive; 0 = never
                                    -- rolled up), Options, Data (SDD 133)
+        tooltipInfo = true,        -- the addon's lines in the game's item tooltips (Tooltip.lua; Options, UI)
         tipPlace = "edge",         -- where the addon's tooltips show: "edge" | "free" (at tipSpot) | "mouse" (SDD 151)
     },
     prices = {},                   -- [matID] = { p = copper each, units, listings, t }
@@ -1171,6 +1170,13 @@ function ns.MigrateSettings(s)
     local out = {}
     if type(s) ~= "table" then return out end
     for _, k in ipairs(REMOVED_SETTINGS) do s[k] = nil end
+    -- The required-level filter left with it (the user, 2026-12-01: the main window's Scan tab sets what is scanned).
+    if (tonumber(s.minLevel) or 0) > 0 or (tonumber(s.maxLevel) or 0) > 0 then
+        out[#out + 1] = { string.format("required levels %s-%s: the filter is gone, the Scan tab's item levels and "
+            .. "bands set what is scanned", tostring(s.minLevel or 0), tostring(s.maxLevel or 0)),
+            { minLevel = s.minLevel, maxLevel = s.maxLevel } }
+    end
+    s.minLevel, s.maxLevel = nil, nil
     local OLD = { "qualities", "levelBandsOff", "ilvlMin", "ilvlMax", "minProfit", "minReturn", "maxPrice", "gearClasses" }
     local any = false
     for _, k in ipairs(OLD) do if s[k] ~= nil then any = true end end
@@ -1336,7 +1342,6 @@ local HELP = {
     "/salv gear weapons|armor|both - which gear types the scan looks at",
     "/salv ilvl [armor|weapons] 41 45 - item level range of the gear scan (0 0 = any)",
     "/salv config - the options panel",
-    "/salv levels 20 60 - required level range for the gear scan (0 0 = all)",
     "/salv interval 20 - seconds between Play's full gear rounds (when the Live scan fell back)",
     "/salv rescan 10 - minutes after which Play scans the material prices again (0 = never)",
     "/salv stock <material> <quantity> <cost each> - opening stock, e.g. /salv stock 11137 40 6s",
@@ -1428,11 +1433,6 @@ SlashCmdList.SALVAGER = function(msg)
         ns.Fire("SALVAGER_SETTINGS")
     elseif cmd == "config" or cmd == "options" then
         if ns.Options then ns.Options.Open() end
-    elseif cmd == "levels" then
-        local lo, hi = tonumber(args[2]), tonumber(args[3])
-        if not lo or not hi then ns.Print("usage: /salv levels 20 60") return end
-        s.minLevel, s.maxLevel = lo, hi
-        ns.Print("gear scan required levels: %s", (lo == 0 and hi == 0) and "all" or (lo .. "-" .. hi))
     elseif cmd == "interval" then
         local n = tonumber(args[2])
         if not n or n < 5 then ns.Print("usage: /salv interval 20 (5 or more)") return end

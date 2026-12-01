@@ -3413,3 +3413,18 @@ kind from all bands (118).
     - c. Not tables of gear: the Gear Breakdown's and the Gear Details' auctions of one gear (no name column).
     - d. With it: the title row's line (168a) sits 1 px higher in `Widgets.List` and the main window (`lift`): the
        strip of a heading in the first row covered it.
+
+170. **Options: five tabs, no required level, the item tooltip lines can be off** (the user, 2026-12-01: "Add an option
+     to show/hide the salvager tooltip info in the options panel", "the buying tab should in the scanning tab", "the
+     arcane salvager section should be named Arcane Salvager Default Odds", "Scan List section should be named
+     Appearance", "Remove required level, this is taken care of in the scan tab in the main window", "The Windows tab
+     should me named UI"; 0.4.61).
+    - a. Tabs: Scanning, Disenchant, UI, Macros, Data. Scanning holds Buying's rows under its headings "Arcane Salvager
+       Default Odds" (Starting odds) and "Appearance" (Highlight returns from). Windows is "UI" (key `ui`); a tab
+       saved as `buying` or `windows` opens Scanning or UI.
+    - b. The required-level filter is gone, not only its row: `settings.minLevel` / `maxLevel`, `/salv levels` and their
+       use in the gear scan's and the Live scan's queries. A hidden filter nobody can see or change would narrow the
+       scans; a saved non-zero range is removed at load with one Log line (`ns.MigrateSettings`). The Scan tab's item
+       levels and bands per gear type (163) set what is scanned.
+    - c. `settings.tooltipInfo` (default on; Options, UI, Tooltips, "Salvager info in item tooltips"): off, `Tooltip.lua`
+       adds no line to the game's item tooltips. The addon's own windows and their tooltips do not follow it.

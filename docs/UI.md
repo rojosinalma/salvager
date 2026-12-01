@@ -59,6 +59,8 @@ reply must say so.
    destructive action stands apart from the frequent ones and is never the default.
 8. Tabs separate different content. A choice that only narrows or re-sorts the same content is a filter.
 9. The selected tab shows it in two ways (shape and text color). Tab titles are nouns, one or two words; six at most.
+   The Options have five (the user, 2026-12-01: Scanning, Disenchant, UI, Macros, Data; Buying is in Scanning,
+   Windows is named UI).
 10. What belongs together is close and aligned; what does not is apart by a clearly larger gap; a group of settings
     sits in its own inset with a heading (the main window's Scan settings), apart from the tabs and the list.
 11. Text that cannot be clicked never looks like a control.
@@ -85,7 +87,7 @@ reply must say so.
     without a text of its own, as in the game's settings), and one grey line under it that says what it does; the
     rest is its help on hover (Words 4). A number is a slider (`Widgets.Slider`: its value in words next to it; the
     right end "Unlimited" or "Never" where none is a choice, the left end "Off"), or a one-choice dropdown; a number
-    box only for an exact value (item levels, required levels, copper). No line about what the addon is.
+    box only for an exact value (item levels, copper). No line about what the addon is.
 17. A time filter (Reports' Period, the Ledger History's and Competition's Period, the Charts' Time) is the date
     picker (`Widgets.DatePicker`, SDD 154): All time first, then This session (since the game client started,
     `ns.SessionStart`, SDD 161; in every picker), then the presets, then a calendar of the month whose days show
@@ -148,7 +150,7 @@ reply must say so.
 5. A marker that belongs to a row (your price, your break-even) is on that row, not on a line
    next to it.
 6. An empty table says why it is empty and what fills it, in full: the note spans the row, never cut.
-7. Money has coin icons, centred as every value (Tables 8). An unusually high average return (Options, Buying, "Highlight returns from",
+7. Money has coin icons, centred as every value (Tables 8). An unusually high average return (Options, Scanning, Appearance, "Highlight returns from",
    default 50) tints the Gear row orange with "!" after its buyout and its reason on hover (orange: a warning, as
    everywhere). Every signed number (gold, a profit, a forecast, a gap from a forecast,
    a percent change) is green when it is good (a gain, more than planned) and red when it is bad, with its + or -
@@ -420,7 +422,7 @@ reply must say so.
     The tab's state (subtab, filters, sort, scroll) is one object, read in both places. A row of tabs never holds the
     icon (Controls 3): many views have no filter row, and an icon that moved with the subtab would jump.
 
-14. Tooltips show where the player set (Options, Windows, "Tooltips show", SDD 151): at the edge of the window the
+14. Tooltips show where the player set (Options, UI, "Tooltips show", SDD 151): at the edge of the window the
     hovered control is in (the default), at one place he chose, or at the mouse. Every tooltip the addon opens goes
     through `Widgets.TipOwner`, never `GameTooltip:SetOwner` (a spec checks it); the game's and other addons' tooltips
     are left where they are.

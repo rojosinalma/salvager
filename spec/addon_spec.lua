@@ -605,6 +605,30 @@ describe("Salvager in a simulated client", function()
         assert.is_nil(ns.tooltipErrorShown)
     end)
 
+    it("Salvager info in item tooltips (Options, UI): off, the item tooltips get no Salvager line", function()
+        local lines = {}
+        local old = { GameTooltip.AddDoubleLine, GameTooltip.AddLine }
+        GameTooltip.AddDoubleLine = function(_, l) lines[#lines + 1] = l end
+        GameTooltip.AddLine = function(_, l) lines[#lines + 1] = l end
+        ns.Options.Open()
+        local win = _G.SalvagerOptionsFrame
+        if not win:IsShown() then ns.Options.Open() end
+        win.tabs.ui:Click()
+        local box = win.pages.ui.tipInfoBox
+        assert.is_true(box:GetChecked())
+        box:SetChecked(false) box:Click()
+        assert.is_false(ns.db.settings.tooltipInfo)
+        env.tooltipPost(GameTooltip, { hyperlink = BOOTS_LINK })
+        env.tooltipPost(GameTooltip, { hyperlink = "|Hitem:11083|h" })
+        assert.are.equal(0, #lines)
+        box:SetChecked(true) box:Click()
+        assert.is_true(ns.db.settings.tooltipInfo)
+        env.tooltipPost(GameTooltip, { hyperlink = BOOTS_LINK })
+        assert.is_true(#lines >= 1)
+        GameTooltip.AddDoubleLine, GameTooltip.AddLine = old[1], old[2]
+        assert.is_nil(ns.tooltipErrorShown)
+    end)
+
     it("draws every view and runs the slash commands", function()
         for _, v in ipairs({ "deals", "materials" }) do
             ns.UI.view = v

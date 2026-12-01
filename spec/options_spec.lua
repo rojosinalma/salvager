@@ -1,6 +1,6 @@
 local wow = require("spec.wow")
 
--- The Options in six tabs (SDD 133): every setting in its tab, a row each (name, control, a grey line), sliders whose
+-- The Options in five tabs (SDD 133): every setting in its tab, a row each (name, control, a grey line), sliders whose
 -- last step is "Unlimited", the log's and the archive's bounds following them, the sizes on the Data tab, the game's
 -- AddOns panel with the same tabs, and no top text.
 
@@ -31,12 +31,12 @@ local function tab(panel, key) panel.tabs[key]:Click() return panel.pages[key] e
 
 -- The settings each tab has, by the names of their rows (the brief of 2026-11-28).
 local ROWS = {
-    scanning = { "Required level", "Rest between Live rounds", "Play, Live: deals wait before the next look (seconds)",
+    scanning = { "Rest between Live rounds", "Play, Live: deals wait before the next look (seconds)",
         "Full round every", "Scan prices again after",
-        "Price from the cheapest" },
-    buying = { "Starting odds", "Highlight returns from" },
+        "Price from the cheapest", "Starting odds", "Highlight returns from" },
     disenchant = { "Quality", "Gear", "Item level", "Open by itself" },
-    windows = { "Times shown in", "Tooltips show", "Open with the auction house", "Reopen windows", "Minimap button", "Mini panel" },
+    ui = { "Times shown in", "Tooltips show", "Salvager info in item tooltips",
+        "Open with the auction house", "Reopen windows", "Minimap button", "Mini panel" },
     macros = { "Macros" },
     data = { "Log lines kept", "Days kept in full", "Estimated size", "Backup", "History" },
 }
@@ -49,10 +49,10 @@ describe("The Options (SDD 133)", function()
         win = _G.SalvagerOptionsFrame
     end)
 
-    it("has six tabs, each with its settings, one page shown at a time", function()
+    it("has five tabs, each with its settings, one page shown at a time", function()
         local keys = {}
         for _, t in ipairs(ns.Options.TABS) do keys[#keys + 1] = t[2] end
-        assert.are.same({ "Scanning", "Buying", "Disenchant", "Windows", "Macros", "Data" }, keys)
+        assert.are.same({ "Scanning", "Disenchant", "UI", "Macros", "Data" }, keys)
         for key, names in pairs(ROWS) do
             local page = tab(win, key)
             assert.is_true(page:IsVisible(), key)
@@ -90,12 +90,32 @@ describe("The Options (SDD 133)", function()
         end
     end)
 
+    it("has no required level: the setting and its saved values are gone (the user, 2026-12-01)", function()
+        assert.is_nil(ns.db.settings.minLevel)
+        assert.is_nil(ns.db.settings.maxLevel)
+        local old = { minLevel = 20, maxLevel = 60 }
+        local lines = ns.MigrateSettings(old)
+        assert.is_nil(old.minLevel)
+        assert.is_nil(old.maxLevel)
+        local said = false
+        for _, l in ipairs(lines) do if l[1]:find("required levels 20-60", 1, true) then said = true end end
+        assert.is_true(said)
+    end)
+
+    it("names the sections of Buying in Scanning: Arcane Salvager Default Odds, Appearance", function()
+        local shown = texts(tab(win, "scanning"))
+        assert.is_true(has(shown, "Arcane Salvager Default Odds"))
+        assert.is_true(has(shown, "Appearance"))
+        assert.is_false(has(shown, "Scan List"))
+        assert.is_false(has(shown, "Required level"))
+    end)
+
     it("remembers its tab, and is as wide and as tall as the tab on show", function()
         local data = tab(win, "data")
         assert.are.equal("data", ns.db.windows.options.tab)
         assert.is_true(math.abs(win:GetWidth() - math.max(ns.Widgets.ControlsWidth(win), data.need + 24)) < 1)
         local tall = win:GetHeight()
-        tab(win, "buying")
+        tab(win, "macros")
         assert.is_true(win:GetHeight() < tall)
     end)
 
@@ -134,7 +154,7 @@ describe("The Options (SDD 133)", function()
         scan:Pick(#scan.values)
         assert.are.same({ 0, "Never" }, { ns.db.settings.priceRescan, scan.valueText.text })
         scan:Pick(scan.StepOf(10))
-        local high = tab(win, "buying").sliders.high
+        local high = tab(win, "scanning").sliders.high
         high:Pick(1)
         assert.are.same({ 0, "Off" }, { ns.db.settings.highlightReturn, high.valueText.text })
         high:Pick(high.StepOf(50))
@@ -220,7 +240,7 @@ describe("The Options (SDD 133)", function()
 
     it("keeps a check box's box when it is off", function()
         -- Off, a check box keeps its box (greyed), not a lone tick (UI.md Controls 2, 5).
-        assert.are.equal("Interface\\Buttons\\UI-CheckBox-Up", rawget(tab(win, "windows").miniBox, "disabledTexture"))
+        assert.are.equal("Interface\\Buttons\\UI-CheckBox-Up", rawget(tab(win, "ui").miniBox, "disabledTexture"))
     end)
 
     it("makes the macros again from the Macros tab", function()
@@ -277,8 +297,8 @@ describe("The Options (SDD 133)", function()
         assert.is_true(off >= 1)   -- (Restore backup, before a copy)
     end)
 
-    it("shows and hides the mini panel and the minimap button from the Windows tab", function()
-        local page = tab(win, "windows")
+    it("shows and hides the mini panel and the minimap button from the UI tab", function()
+        local page = tab(win, "ui")
         ns.MiniPanel.Show()
         ns.Options.Refresh()
         assert.is_true(page.miniBox:GetChecked())

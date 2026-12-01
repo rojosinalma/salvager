@@ -150,9 +150,6 @@ describe("Each gear type's filters", function()
         SlashCmdList.SALVAGER("ilvl armor 41 45")
         assert.are.same({ 41, 45, 0, 0 }, { ns.TypeFilter("armor").ilvlMin, ns.TypeFilter("armor").ilvlMax,
             ns.TypeFilter("weapons").ilvlMin, ns.TypeFilter("weapons").ilvlMax })
-        SlashCmdList.SALVAGER("levels 20 60")                               -- the required level: shared
-        assert.are.same({ 20, 60 }, { ns.db.settings.minLevel, ns.db.settings.maxLevel })
-        ns.db.settings.minLevel, ns.db.settings.maxLevel = 0, 0
     end)
 end)
 

@@ -154,13 +154,10 @@ local function allowedRange(lo, up, classID)
 end
 
 --- The required levels a look asks for: `lo` = the lowest item level (nil: from 0, so gear without a required level is
---- in it), `hi` = the highest. The options' required-level filter narrows it. nil when nothing is left.
+--- in it), `hi` = the highest. nil when nothing is left.
 local function reqRange(lo, hi)
-    local s = ns.db.settings
     local minL = lo and lo - REQ_BELOW > 1 and lo - REQ_BELOW or nil
     local maxL = hi and hi < REQ_TOP and hi or nil
-    if s.minLevel > 0 then minL = math.max(minL or 0, s.minLevel) end
-    if s.maxLevel > 0 then maxL = math.min(maxL or math.huge, s.maxLevel) end
     if minL and maxL and minL > maxL then return nil end
     return true, minL, maxL
 end
@@ -201,7 +198,7 @@ local function buildTargets()
             end
             -- Gear with no required level (0 or 1) is in no band's look: one look for it, at the highest limit.
             local ok, minL, maxL = reqRange(nil, NO_REQ_MAX)
-            if ok and ns.db.settings.minLevel <= NO_REQ_MAX then add(pass.name .. ", no level", top, minL, maxL) end
+            if ok then add(pass.name .. ", no level", top, minL, maxL) end
         end
     end
     return out
