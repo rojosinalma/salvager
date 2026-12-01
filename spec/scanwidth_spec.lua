@@ -48,6 +48,23 @@ describe("The Scan tab's width", function()
         assert.are.equal(empty, shape())
     end)
 
+    it("keeps the money samples at their full length where the widest digit is 0 (the game's font)", function()
+        local W = ns.Widgets
+        local real = W.WidestDigits
+        W.WidestDigits = function(sample) return (sample:gsub("%d", "0")) end
+        local ok, samples = pcall(ns.UI.DealSamples)
+        W.WidestDigits = real
+        assert.is_true(ok, tostring(samples))
+        local plain = samples[4]:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        assert.are.equal("0000 00 00 !", plain)
+        assert.is_truthy(samples[4]:find("|T", 1, true))                       -- (its coin icons are whole)
+        for line in (samples[5] .. "\n"):gmatch("([^\n]*)\n") do
+            local text = line:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+            assert.is_truthy(text:match("^[+-]0000 00 00%?$"), text)
+        end
+        ns.UI.DealSamples()   -- (the real digit again for the specs after this one)
+    end)
+
     it("has a sample for every column, as wide as its widest text or wider", function()
         local samples = ns.UI.DealSamples()
         assert.is_true(samples.fixed)

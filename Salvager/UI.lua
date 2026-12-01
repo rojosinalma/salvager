@@ -246,7 +246,19 @@ local function dealSamples()
     if not digit then return nil end
     if scanSamples and scanSamplesDigit == digit then return scanSamples end
     local S = UI.SCAN_WIDEST
-    local money = tonumber(digit:rep(S.goldDigits + 4))
+    -- (Money of the most digits, then each digit made the widest one: a number of the widest digit itself is 0 where
+    -- that digit is "0", as in the game's font. The coin icons' and colours' escapes keep their own digits.)
+    local money = tonumber(("1"):rep(S.goldDigits + 4))
+    local function widest(text)
+        local kept = {}
+        local function keep(m)
+            kept[#kept + 1] = m
+            return "\1" .. ("\3"):rep(#kept) .. "\2"
+        end
+        text = text:gsub("|T.-|t", keep):gsub("|c%x%x%x%x%x%x%x%x", keep)
+        text = text:gsub("%d", digit)
+        return (text:gsub("\1(\3+)\2", function(n) return kept[#n] end))
+    end
     local types = {}
     for _, name in pairs(CLASS_NAME) do types[#types + 1] = name end
     table.sort(types)
@@ -254,8 +266,8 @@ local function dealSamples()
         S.name,
         digit:rep(S.levelDigits),
         table.concat(types, "\n"),   -- (a text of more lines measures as its widest line)
-        ns.Money(money, "column") .. " " .. ORANGE .. "!|r",
-        ns.SignedProfit(money) .. GREY .. "?|r\n" .. ns.SignedProfit(-money) .. GREY .. "?|r",
+        widest(ns.Money(money, "column")) .. " " .. ORANGE .. "!|r",
+        widest(ns.SignedProfit(money)) .. GREY .. "?|r\n" .. widest(ns.SignedProfit(-money)) .. GREY .. "?|r",
         digit:rep(3) .. "%",
         "+" .. digit:rep(S.returnDigits) .. "%",
         fixed = true,

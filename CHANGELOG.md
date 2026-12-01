@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.69
+
+A /reload is enough for this update.
+
+- Fix: the Scan tab's Purchase price and Expected profit columns keep their full width too (0.4.66 measured them from a price of 0 where the font's widest digit is "0", so they still followed the rows).
+
 ## Salvager 0.4.68
 
 A /reload is enough for this update.
