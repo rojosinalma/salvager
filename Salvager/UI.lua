@@ -828,7 +828,7 @@ local function updateBuyTop()
     local w = math.max(1, tw + 2)   -- (as wide as its name, never cut: the footer's texts wrap in what is left)
     topItem.text:SetWidth(w)
     topItem:SetWidth(w + (icon and 17 or 0))   -- the icon (14) and its gap (3)
-    topItem:SetShown(d ~= nil and UI.view ~= "materials")
+    topItem:SetShown(d ~= nil and UI.view == "deals")
     if buyTop.hover then buyTopTooltip(buyTop) end
     if topItem.hover and d then topItemTooltip(topItem) end
 end
@@ -946,15 +946,19 @@ function draw()
     P.limits.list:SetShown(limits)
     P.inset:SetShown(not limits)
     -- The footer per tab: Play only on Gear (the user, 2026-11-29); the Materials tab has the Materials window's
-    -- footer (its scans), no gold, bags or Buy Top.
+    -- footer (its scans), no gold or bags.
     -- (Their hover areas with them: left on show, they lay over Scan owned and Scan materials and took their clicks.)
-    for _, x in ipairs({ gold, bags, buyTop, gold.helpArea, bags.helpArea }) do x:SetShown(not materials) end
+    for _, x in ipairs({ gold, bags, gold.helpArea, bags.helpArea }) do x:SetShown(not materials) end
+    -- Buy Top (and the gear above it) only on the Scan tab, where its list is (the user, 2026-12-01: "In the arcane
+    -- salvager tab and limits tab we dont need to display the buy top button").
+    buyTop:SetShown(UI.view == "deals")
     playButton:SetShown(UI.view == "deals")
     P.materialsFooter:SetShown(materials)
     helpButton:SetShown(not materials)
-    -- (The bag space next to Play, or to Buy Top where Play is not shown.)
+    -- (The bag space next to Play, or at the footer's right end where Play and Buy Top are not shown.)
     bags:ClearAllPoints()
-    bags:SetPoint("RIGHT", UI.view == "deals" and playButton or buyTop, "LEFT", -12, 0)
+    if UI.view == "deals" then bags:SetPoint("RIGHT", playButton, "LEFT", -12, 0)
+    else bags:SetPoint("RIGHT", P.footerBar, "RIGHT", -2, 0) end
     P.salvagerBar:SetShown(salvager)
     P.statement:SetShown(salvager)
     P.profit:SetShown(salvager)

@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.60
+
+A /reload is enough for this update.
+
+- The Arcane Salvager and Limits tabs of the main window have no Buy Top button (and no gear name above it): it shows on the Scan tab only; the gold and the bag space stay.
+
 ## Salvager 0.4.59
 
 A /reload is enough for this update.

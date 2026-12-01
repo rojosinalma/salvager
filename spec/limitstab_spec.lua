@@ -57,7 +57,7 @@ describe("The main window's Limits tab", function()
         assert.is_false(ns.UI.materialsBar:IsVisible())
         assert.are.equal(#ns.LimitsWindow.Rows(), c.list.count)
         assert.is_true(boxesOf(c.list) > 0, "no limit box on show")
-        assert.is_true(ns.UI.buyTop:IsVisible())              -- its footer as the Arcane Salvager tab's
+        assert.is_false(ns.UI.buyTop:IsVisible())             -- no Buy Top here (the user, 2026-12-01), as Arcane Salvager's
         assert.is_false(ns.UI.playButton:IsVisible())
         -- A limit typed in the tab is the scan's: the tab draws it in yellow with its x.
         local lim

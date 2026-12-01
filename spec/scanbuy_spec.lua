@@ -152,15 +152,24 @@ describe("The Gear tab's footer and Buy Top's tooltip (the user, 2026-11-29)", f
         assert.is_true(w:scanOnce(200))
     end)
 
-    it("shows Play only on the Gear tab; the Materials tab has the Materials window's footer", function()
+    it("shows Play and Buy Top only on the Scan tab; the Materials tab has the Materials window's footer", function()
         ns.UI.ShowView("deals")
         w:run(0.3)
         assert.is_true(ns.UI.playButton:IsVisible())
         assert.is_true(ns.UI.buyTop:IsVisible())
-        for _, tab in ipairs({ "materials", "salvager" }) do
+        assert.is_true(ns.UI.topItem:IsVisible())             -- (the gear Buy Top buys, over it: the scan found deals)
+        -- (The user, 2026-12-01: "In the arcane salvager tab and limits tab we dont need to display the buy top button".)
+        for _, tab in ipairs({ "materials", "salvager", "limits" }) do
             ns.UI.ShowView(tab)
             w:run(0.3)
             assert.is_false(ns.UI.playButton:IsVisible(), "Play on the " .. tab .. " tab")
+            assert.is_false(ns.UI.buyTop:IsVisible(), "Buy Top on the " .. tab .. " tab")
+            assert.is_false(ns.UI.topItem:IsVisible(), "the gear Buy Top buys on the " .. tab .. " tab")
+            if tab ~= "materials" then
+                -- The gold and the bag space stay, at the footer's right end.
+                assert.is_true(ns.UI.bags:IsVisible(), "no bag space on the " .. tab .. " tab")
+                assert.is_true(math.abs(ns.UI.bags:GetRight() - (ns.UI.footerBar:GetRight() - 2)) < 0.5)
+            end
         end
         ns.UI.ShowView("materials")
         w:run(0.3)
