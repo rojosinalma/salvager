@@ -3219,14 +3219,14 @@ describe("Sessions and the statement in a simulated client", function()
         assert.is_false(bars.gear:IsShown())
         assert.is_false(bars.sales:IsShown())
         assert.are.equal(-88, ns.Reports.list.points[1][5])
-        -- Sales: its subtabs Materials and Competition, then the filter row.
-        ns.Reports.view = "materials"
+        -- Sales: its subtabs, then the filter row (Materials: one filter row; Gear, the first, has two).
+        ns.Reports.view, ns.Reports.salesTab = "materials", "materials"
         ns.Reports.Refresh()
         assert.is_true(bars.sales:IsShown())
         assert.are.equal(58, bars.sales.top)
         assert.are.equal(86, bars.filters.top)
         assert.are.equal(-116, ns.Reports.list.points[1][5])
-        -- Purchases: its subtabs Bands and History, the filter row (Search, Period), then a second one with the
+        -- Purchases: its subtabs Gear and Bands, the filter row (Search, Period), then a second one with the
         -- gear's filters (SDD 152).
         ns.Reports.view = "gear"
         ns.Reports.Refresh()
@@ -3645,8 +3645,8 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         ns.Queue.Clear()
     end)
 
-    it("has the Reports tabs Gold, Sales, Purchases, Bands Breakdown, Disenchant Odds; Purchases has Bands then History; an old Items view "
-        .. "moves over", function()
+    it("has the Reports tabs Gold, Sales, Purchases, Bands Breakdown, Disenchant Odds; Purchases has Gear (History "
+        .. "before) then Bands; an old Items view moves over", function()
         ns.db.windows.reports = { view = "items" }                           -- saved by 0.3.128: the Items tab
         ns.Reports.Show()
         assert.are.same({ "gear", "history" }, { ns.Reports.view, ns.Reports.gearTab })
@@ -3655,7 +3655,7 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         assert.are.same({ "Gold", "Sales", "Purchases", "Bands Breakdown", "Disenchant Odds" }, names)
         names = {}
         for _, t in ipairs(ns.Reports.bars.gear.items) do names[#names + 1] = t:GetText() end
-        assert.are.same({ "Bands", "History" }, names)
+        assert.are.same({ "Gear", "Bands" }, names)
         assert.is_true(ns.Reports.gearTabs.history.selected)
         assert.are.equal("reports.items", rawget(ns.Reports.list, "columnSet"))
         ns.Reports.gearTabs.bands:Click()

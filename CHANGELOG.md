@@ -1,5 +1,13 @@
 # Changelog
 
+## Salvager 0.4.67
+
+A /reload is enough for this update.
+
+- Reports, Sales: the subtabs are Gear, Materials, Auctions, Competition. The new Auctions subtab lists your auctions, one row each: the ones for sale first, then the sold ones and the ones that expired or were cancelled, with their units, status, post and end times, prices, deposit, cost and calculated profit.
+- Reports, Sales: Gear and Materials have a new Group by filter, Item (the table as before) or Date: a heading per year, month and day, newest first, each with its sums, and under a day its gear or materials with that day's numbers.
+- Reports, Purchases: the History subtab is now called Gear and comes first, Bands second (your saved subtab stays); Gear has the same Group by, Item or Date.
+
 ## Salvager 0.4.66
 
 A /reload is enough for this update.

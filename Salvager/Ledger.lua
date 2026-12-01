@@ -1455,7 +1455,10 @@ end
 ---   sums = { n, paid, value (disenchant value), sold (sold value), salvager (disenchants with it) }
 --- `keep(record)` (optional): only the disenchants it says yes to count (filters by gear type, quality, ...).
 --- `to` (optional): the end of the time (included); nil = up to now.
-function Ledger.Profits(state, from, keep, to)
+--- `dayOf(t)` (optional): the day of a time ("YYYY-MM-DD"); with it `items` and `mats` are per day and gear or
+--- material (each with `day`: the day of the disenchant; a material's units got at their disenchant's day, its
+--- sales at the sale's), for the tables grouped by date.
+function Ledger.Profits(state, from, keep, to, dayOf)
     from = from or 0
     local function inTime(t) t = t or 0 return t >= from and (not to or t <= to) end
     local each = {}
@@ -1480,21 +1483,24 @@ function Ledger.Profits(state, from, keep, to)
     end
     local out = { total = sums(), groups = {}, items = {}, mats = {} }
     local groups, bands, items, mats = {}, {}, {}, {}
-    local function mat(id)
-        local m = mats[id]
+    local function mat(id, t)
+        local day = dayOf and dayOf(t or 0) or nil
+        local key = day and (day .. "|" .. id) or id
+        local m = mats[key]
         if not m then
-            m = { id = id, got = 0, sold = 0, net = 0, cost = 0, profit = 0, untracked = 0, depositsLost = 0 }
-            mats[id] = m
+            m = { id = id, day = day, got = 0, sold = 0, net = 0, cost = 0, profit = 0, untracked = 0, depositsLost = 0 }
+            mats[key] = m
             out.mats[#out.mats + 1] = m
         end
         return m
     end
     -- A disenchant record, or a rolled-up day of them (`a`: n, known, paid, kvalue, mats).
     local function add(r, a)
+        local t = a and a.ts / a.n or r.t
         if a then
-            for id, m in pairs(a.mats) do mat(id).got = mat(id).got + m.u end
+            for id, m in pairs(a.mats) do mat(id, t).got = mat(id, t).got + m.u end
         else
-            for id, qty in pairs(r.got or {}) do mat(id).got = mat(id).got + qty end
+            for id, qty in pairs(r.got or {}) do mat(id, t).got = mat(id, t).got + qty end
         end
         if (a and a.known > 0) or (not a and r.costKnown) then
             local soldValue = 0
@@ -1526,10 +1532,12 @@ function Ledger.Profits(state, from, keep, to)
                 bands[bkey] = b
                 g.bands[#g.bands + 1] = b
             end
-            local it = items[r.itemID or 0]
+            local day = dayOf and dayOf(t or 0) or nil
+            local ikey = day and (day .. "|" .. (r.itemID or 0)) or (r.itemID or 0)
+            local it = items[ikey]
             if not it then
-                it = sums({ itemID = r.itemID, link = r.link })
-                items[r.itemID or 0] = it
+                it = sums({ itemID = r.itemID, link = r.link, day = day })
+                items[ikey] = it
                 out.items[#out.items + 1] = it
             end
             it.ilvl = it.ilvl or r.ilvl   -- (the level its disenchant record or rolled-up day kept, SDD 126)
@@ -1550,7 +1558,7 @@ function Ledger.Profits(state, from, keep, to)
     end
     for _, s in ipairs(state.sales) do
         if inTime(s.t) then
-            local m = mat(s.id)
+            local m = mat(s.id, s.t)
             if s.lost then
                 m.depositsLost = m.depositsLost - (s.net or 0)
             else
@@ -1564,7 +1572,7 @@ function Ledger.Profits(state, from, keep, to)
     end
     for _, s in ipairs(archived(state, "s")) do
         if inTime(s.ts / s.n) then
-            local m = mat(s.id)
+            local m = mat(s.id, s.ts / s.n)
             if s.lost then
                 m.depositsLost = m.depositsLost - (s.net or 0)
             else
@@ -1596,7 +1604,9 @@ end
 --- @return table { { itemID, link, ilvl, quality, classID, n, paid, units, sold, used, left (lesser units),
 ---   leftQty (units not sold), net, deposits, reinvested, unsold, adv }, ... }, adv = net - deposits + reinvested
 ---   + unsold; in no order
-function Ledger.GearSales(state, from, to, keep)
+--- `dayOf(t)` (optional): the day of a time ("YYYY-MM-DD"); with it one entry per day and gear, `day` the day of its
+--- disenchants (the tables grouped by date).
+function Ledger.GearSales(state, from, to, keep, dayOf)
     from = from or 0
     local function fam(id)
         local p = Data.ESSENCE_PAIR[id]
@@ -1679,12 +1689,14 @@ function Ledger.GearSales(state, from, to, keep)
     for _, d in ipairs(list) do
         local r = d.r
         if d.n > 0 and d.t >= from and (not to or d.t <= to) and (not keep or keep(r)) then
-            local it = items[r.itemID or 0]
+            local day = dayOf and dayOf(d.t) or nil
+            local ikey = day and (day .. "|" .. (r.itemID or 0)) or (r.itemID or 0)
+            local it = items[ikey]
             if not it then
                 it = { itemID = r.itemID, link = r.link, quality = r.quality, classID = r.classID, n = 0, paid = 0,
                     units = 0, sold = 0, used = 0, left = 0, leftQty = 0, net = 0, deposits = 0, reinvested = 0,
-                    unsold = 0 }
-                items[r.itemID or 0] = it
+                    unsold = 0, day = day }
+                items[ikey] = it
                 out[#out + 1] = it
             end
             it.ilvl, it.link = it.ilvl or r.ilvl, it.link or r.link

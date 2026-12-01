@@ -3519,3 +3519,27 @@ kind from all bands (118).
        21 px from the next column's text (16 + 4 is the normal most); sim-check reports it, it is no gate.
     - d. `spec/scanwidth_spec.lua`: one width and the same column places with no deal, at every tick of a scan and
        with a name longer than the room; no shown cell wider than its sample.
+176. **Reports, Sales: Gear, Materials, Auctions, Competition** (the user, 2026-12-01: "Within the sales tab, the subtab
+    order: Gear, Materials, Competition. Add a subtab called Auctions before Competition, should list our auctions and
+    their relevant info"). The words name the Reports' subtabs (the Ledger's Sales had Auctions, History, Competition).
+    - a. Gear is the first subtab, so the one a new install opens on; a saved subtab stays.
+    - b. Auctions (`Reports.AuctionRows`, set "reports.auctions", search key "sales.auctions"): one row per auction.
+       The posts made through Salvager in the period (`SalvagerDB.posted`, by post time), each with what became of
+       it: for sale (as your auctions were last read, with the undercut check's word and the units left), sold (its
+       listing shows as sold, or a booked sale keeps that post's time), expired or cancelled (`posted.lost`, its
+       deposit lost), else grey "ended" (the addon saw neither). While the period runs to now: also every auction
+       still for sale posted before it, and the listed ones posted another way (no post time, no deposit).
+    - c. For sale first, then sold, then lost; the newest first; the totals first. Ends is a time (the last read + the
+       seconds left), not a countdown: the Reports have no tick. The money of an auction not sold yet is grey
+       (expected); Cost total is the material's average cost now x the units, as the Ledger's Open auctions.
+    - d. Group by (the user, 2026-12-01: "In sales, materials and gear subtabs should have the option to group by date
+       or item"; "In purchases tab rename history to gear and move it to be the first subtab, bands second. Make the
+       gear subtab groupable by item or date"): a one-choice filter after the Period on Sales' Gear and Materials and
+       Purchases' Gear (`Reports.GroupKey`, `Reports.Group`, saved per view in `windows.reports.group`). Item = the
+       table as it was. Date = year, month and day headings as the Ledger's (Tables 27; years and months open, days
+       closed, their own group states "reports.<set>.date"), each with the sums of its rows; under a day one row per
+       gear or material (`Ledger.Profits` and `Ledger.GearSales` take `dayOf` and key by day and item). Gear counts
+       at the day of its disenchant (what the Period counts); a material's units got at their disenchant's day, its
+       sales at the sale's; Held, Listed and Expected value are of now, so only the totals have them.
+    - e. Purchases: Gear (History before; its key stays "history": the saved subtab, the search "gear.history", the
+       set "reports.items") first, so the one a new install opens on, then Bands.

@@ -120,6 +120,7 @@ describe("The gold journal in a simulated client", function()
         -- Every view draws, with data and the time picked: Gear (its subtabs Bands and History), Materials.
         for _, v in ipairs({ { "gear", "bands" }, { "gear", "history" }, { "materials" } }) do
             ns.Reports.view, ns.Reports.gearTab = v[1], v[2] or ns.Reports.gearTab
+            ns.Reports.salesTab = "materials"                                    -- (Sales opens on Gear, its first subtab)
             for _, range in ipairs({ "24h", "all" }) do ns.Reports.range = range ns.Reports.Refresh() end
             local set = rawget(ns.Reports.list, "columnSet")
             assert.are.equal(v[2] == "history" and "reports.items" or v[2] == "bands" and "reports.profit"

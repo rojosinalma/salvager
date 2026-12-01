@@ -19,19 +19,24 @@ local function texts(bar)
 end
 
 describe("The Reports' tabs and subtabs (SDD 152)", function()
-    it("are Gold, Sales, Purchases, Bands Breakdown, Disenchant Odds; Gold has Statement, Sessions, All; Sales Materials, "
-        .. "Gear, Competition", function()
+    it("are Gold, Sales, Purchases, Bands Breakdown, Disenchant Odds; Gold has Statement, Sessions, All; Sales Gear, "
+        .. "Materials, Auctions, Competition", function()
         local _, ns = load({})
         ns.Reports.Show()
         assert.are.same({ "Gold", "Sales", "Purchases", "Bands Breakdown", "Disenchant Odds" }, texts(ns.Reports.bars.tabs))
         assert.are.same({ "Statement", "Sessions", "All" }, texts(ns.Reports.bars.gold))
-        assert.are.same({ "Bands", "History" }, texts(ns.Reports.bars.gear))
-        assert.are.same({ "Materials", "Gear", "Competition" }, texts(ns.Reports.bars.sales))
+        assert.are.same({ "Gear", "Bands" }, texts(ns.Reports.bars.gear))   -- (History before)
+        -- (The user, 2026-12-01: "the subtab order: Gear, Materials, Competition. Add a subtab called Auctions before
+        -- Competition".)
+        assert.are.same({ "Gear", "Materials", "Auctions", "Competition" }, texts(ns.Reports.bars.sales))
         assert.is_nil(ns.Reports.tabs.competition)
-        -- Competition: the Sales tab's second subtab, its three tables; Materials its first, the one table.
+        -- Competition: the Sales tab's last subtab, its three tables; Gear its first, the one table.
         ns.Reports.tabs.materials:Click()
-        assert.is_true(ns.Reports.salesTabs.materials.selected)
+        assert.is_true(ns.Reports.salesTabs.gear.selected)
         assert.is_true(ns.Reports.list:IsShown())
+        ns.Reports.salesTabs.materials:Click()
+        assert.is_true(ns.Reports.salesTabs.materials.selected)
+        assert.are.equal("reports.materials", rawget(ns.Reports.list, "columnSet"))
         ns.Reports.salesTabs.competition:Click()
         assert.is_true(ns.Reports.OnCompetition())
         assert.is_false(ns.Reports.list:IsShown())

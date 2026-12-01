@@ -116,12 +116,12 @@ describe("The Reports' Sales > Gear subtab", function()
         return out
     end
 
-    it("comes after Materials, with its columns, the Purchases filters, its search and its headings", function()
+    it("comes first, with its columns, the Purchases filters, its search and its headings", function()
         local _, ns = load()
         local R = ns.Reports
         local subtabs = {}
         for _, b in ipairs(R.bars.sales.items) do subtabs[#subtabs + 1] = b:GetText() end
-        assert.are.same({ "Materials", "Gear", "Competition" }, subtabs)
+        assert.are.same({ "Gear", "Materials", "Auctions", "Competition" }, subtabs)
         assert.are.equal("gear", ns.db.windows.reports.salesTab)
         assert.are.equal("reports.gearSales", rawget(R.list, "columnSet"))
         local titles = {}

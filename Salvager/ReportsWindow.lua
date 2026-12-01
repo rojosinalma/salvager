@@ -2,18 +2,18 @@
 -- hours or days, or all time):
 --   Gold       Statement: the trading profit, what the records explain, other sources, the total, the check against
 --              your gold; Sessions: each session of the period; All: every change of your gold, newest first
---   Purchases  (key "gear") Bands: the profit by gear type, quality and item level band; History: every piece of gear
---              you bought and disenchanted, best first
---   Sales      (key "materials") Materials: what each material gave, sold for and cost, and what is left; Gear:
---              what each gear's materials really sold for against its price (Ledger.GearSales); Competition: who
---              undercut you, what it cost you and how you answered
+--   Purchases  (key "gear") Gear (key "history", History before): every piece of gear you bought and
+--              disenchanted, best first; Bands: the profit by gear type, quality and item level band
+--   Sales      (key "materials") Gear: what each gear's materials really sold for against its price
+--              (Ledger.GearSales); Materials: what each material gave, sold for and cost, and what is left; Auctions:
+--              your auctions, for sale and ended; Competition: who undercut you, what it cost you and how you answered
 --   Bands Breakdown (key "accuracy") per item level band, the values when bought against what the disenchants really made (SDD 147)
 --   Odds       per band, the game's disenchant table against your disenchants (OddsWindow.lua; it pops out)
 local _, ns = ...
 
 local Ledger, W = ns.Ledger, ns.Widgets
 
-local Reports = { view = "gold", range = "24h", goldTab = "statement", gearTab = "bands", salesTab = "materials",
+local Reports = { view = "gold", range = "24h", goldTab = "statement", gearTab = "history", salesTab = "gear",
     -- The Gear view's filters (kept in the window's saved data).
     filter = { classes = { [4] = true, [2] = true }, qualities = { [2] = true, [3] = true, [4] = true }, bandsOff = {},
         salvager = "all" } }
@@ -40,9 +40,9 @@ local TITLES = { gold = "Gold", gear = "Purchases", materials = "Sales", odds = 
 local HELP = {
     gold = "What the trading made, what the records explain, other sources and the total, checked against your gold; "
         .. "each session; every change of your gold.",
-    gear = "What the gear you bought and disenchanted made: by band, and piece by piece.",
-    materials = "Each material: how many you got and sold, what they sold for and cost, and what is left; each "
-        .. "gear: what its materials really sold for against its price; who "
+    gear = "What the gear you bought and disenchanted made: gear by gear, and by band.",
+    materials = "Each gear: what its materials really sold for against its price; each material: how many you got "
+        .. "and sold, what they sold for and cost, and what is left; your auctions, for sale and ended; who "
         .. "undercut your auctions, what it cost you and how you answered.",
     odds = "Every item level band of every quality and gear type: how often each material comes and how many, by the "
         .. "game's table, against your own disenchants (with and without the Arcane Salvager), and the chance to lose "
@@ -321,6 +321,43 @@ local COLUMNS = {
         { "Actual Return (AR %)", 50, key = "Actual return (AR %)", kind = "calculated", formula = "AP / APP x 100",
             help = { "Actual Return (AR %)", "AP / APP: the actual profit as a share "
             .. "of the price paid." } } },
+    -- Sales > Auctions (the user, 2026-12-01): your auctions, one row each, for sale first.
+    auctions = { { "Auction", 170, kind = "raw", help = { "Auction", "What the auction sells. The auctions still for "
+            .. "sale first, then the sold ones, then the ones that expired or were cancelled; in each the newest first." } },
+        { "Units", 44, kind = "raw", help = { "Units", "The units of the auction, as posted (an auction read from the "
+            .. "auction house that was not posted through Salvager: the units it has now)." } },
+        { "Status", 110, kind = "raw", help = { "Status", "For sale: \"listed\", \"lowest\", \"only yours\" or "
+            .. "\"undercut\" as of the last undercut check, with the units left when a part sold.",
+            "\"sold\"; \"expired\" or \"cancelled\" (its deposit lost).",
+            "\"ended\": no longer listed, and the addon saw neither its sale nor its end: sold, or expired while "
+                .. "the addon did not look." } },
+        { "Posted", 110, kind = "raw", help = ns.TimeHelp("Posted", "When you posted it through Salvager. \"-\": "
+            .. "posted another way, its time is not known.") },
+        { "Ends", 110, kind = "raw", help = ns.TimeHelp("Ends", "An auction still for sale: when it ends, as the "
+            .. "auction house said the last time the addon read your auctions. Where the game gave no seconds: its "
+            .. "band (\"2 h - 12 h\").") },
+        { "Price each", 64, kind = "raw", help = { "Price each", "The price of one unit, before the auction house cut: "
+            .. "the price it was posted at." } },
+        { "Price total", 76, kind = "calculated", formula = "Price each x Units; on the totals the sum of its rows.",
+            help = { "Price total", "Price each times the units, before the cut: what the buyers pay." } },
+        { "Net you get", 76, kind = "calculated", formula = "Price total x (1 - the auction house cut); on the totals "
+            .. "the sum of the auctions for sale and sold.",
+            help = { "Net you get", "Price total after the auction house cut: the money that comes by mail when every "
+                .. "unit sells. Empty for an auction that expired or was cancelled." } },
+        { "Deposit", 70, kind = "raw", help = { "Deposit", "The deposit you paid at the post: it comes back with a "
+            .. "sale, and the auction house keeps it when the auction expires or is cancelled (red, with its \"-\").",
+            "\"not known\": posted another way." } },
+        { "Cost total", 84, kind = "calculated",
+            formula = "Avg cost each of the material now (what its known-cost units cost you / those units) x Units; on "
+                .. "the totals the sum of its rows.",
+            help = { "Cost total", "What the units cost you: their share of what you paid for the gear they came "
+                .. "from, at the material's average cost now.", "\"not known\": no unit of it has a recorded cost." } },
+        { "Calculated profit total", 84, kind = "calculated",
+            formula = "Net you get - Cost total; an auction that expired or was cancelled: - its deposit; on the totals "
+                .. "the sum of its rows.",
+            help = { "Calculated profit total", "Net you get minus Cost total: what the auction makes when every unit "
+                .. "sells at its price.", "An auction not sold yet: grey, what it is expected to make.",
+            "The profit of each sale as it was booked is in the Materials subtab and in the Ledger." } } },
     -- Accuracy (SDD 147): every value is the average of one piece of gear of the row; the comparisons at their right.
     accuracy = { { "Band", 150, kind = "raw" },
         { "Disenchanted", 70, kind = "raw", help = { "Disenchanted", "Pieces of gear you bought and disenchanted in the "
@@ -425,6 +462,7 @@ function Reports.SearchKey()
     if key == "gear" then key = "gear." .. Reports.gearTab end
     if onCompetition() then key = "competition" end
     if key == "materials" and Reports.salesTab == "gear" then key = "sales.gear" end
+    if key == "materials" and Reports.salesTab == "auctions" then key = "sales.auctions" end
     if NO_SEARCH[key] then return nil end
     return key
 end
@@ -466,7 +504,7 @@ function Reports.MinDeView()
     if Reports.view == "gear" then key = "reports.gear." .. (Reports.gearTab == "history" and "history" or "bands") end
     if Reports.view == "accuracy" then key = "reports.accuracy" end
     if Reports.view == "materials" then
-        key = Reports.salesTab == "gear" and "reports.sales.gear" or (Reports.salesTab ~= "competition"
+        key = Reports.salesTab == "gear" and "reports.sales.gear" or (Reports.salesTab == "materials"
             and "reports.sales.materials" or nil)
     end
     return MINDE_COUNT[key] and key or nil
@@ -491,6 +529,82 @@ function Reports.Keep(r)
 end
 
 ------------------------------------------------------------------ rows
+
+-- Group by (the user, 2026-12-01: "materials and gear subtabs should have the option to group by date or item";
+-- "Make the gear subtab groupable by item or date"): the Sales tab's Gear and Materials and the Purchases tab's Gear
+-- group by item (the table as it was: a row per gear or material) or by date (a heading per year, month and day,
+-- newest first, each with its sums; under a day a row per gear or material with that day's numbers). The key of a
+-- view is its search key; the choice is kept per view with the window.
+local GROUPED = { materials = "reports.materials.date", ["sales.gear"] = "reports.gearSales.date",
+    ["gear.history"] = "reports.items.date" }
+--- The key of the view on show where it can be grouped by item or date, else nil.
+function Reports.GroupKey()
+    local key = Reports.view == "gear" and ("gear." .. Reports.gearTab)
+        or (Reports.view == "materials" and ({ gear = "sales.gear", materials = "materials" })[Reports.salesTab]) or nil
+    return key and GROUPED[key] and key or nil
+end
+--- "item" or "date": how view `key` (default: the one on show) groups.
+function Reports.Group(key)
+    key = key or Reports.GroupKey()
+    local g = ns.db.windows.reports and ns.db.windows.reports.group
+    return (key and type(g) == "table" and g[key] == "date") and "date" or "item"
+end
+function Reports.SetGroup(v)
+    local key = Reports.GroupKey()
+    if not key then return end
+    ns.db.windows.reports = ns.db.windows.reports or {}
+    local w = ns.db.windows.reports
+    w.group = type(w.group) == "table" and w.group or {}
+    w.group[key] = (v == "date") and "date" or nil
+    Reports.Refresh()
+end
+--- The day of a time, as the date headings name it (the Times option's clock).
+local function dayOf(t) return ns.Util.FormatDate(t or 0) end
+
+local DATE_PART = { 4, 7, 10 }   -- the year, the month, the day of "YYYY-MM-DD"
+--- Adds `entries` (each with `day`, "YYYY-MM-DD") to `rows` under a heading per year, month and day, newest first,
+--- as the Ledger's tables grouped by date (UI.md Tables 27): each level one step right of its parent, its label only
+--- its own part of the date, the full date on its hover. `headRow(list, label)`: the heading's row, with the sums of
+--- its entries; `entryRow(e)`: an entry's row. The years and months start open, the days closed (their sums);
+--- remembered in ns.GroupState(stateId). The entries keep their order under their day.
+local function dateRows(rows, entries, stateId, headRow, entryRow)
+    local state, changed = ns.GroupState(stateId), function() Reports.Refresh() end
+    local groups, order = {}, {}
+    for _, e in ipairs(entries) do
+        local parent
+        for level = 1, 3 do
+            local key = e.day:sub(1, DATE_PART[level])
+            local g = groups[key]
+            if not g then
+                g = { key = key, level = level, kids = {}, all = {}, own = {} }
+                groups[key] = g
+                local into = parent and parent.kids or order
+                into[#into + 1] = g
+            end
+            g.all[#g.all + 1] = e
+            parent = g
+        end
+        parent.own[#parent.own + 1] = e
+    end
+    local function newest(a, b) return a.key > b.key end
+    local function emit(g)
+        local h = headRow(g.all, GOLD .. ns.Util.DateHeading(g.key, g.level) .. "|r")
+        h.group, h.indent, h.depth = true, (g.level - 1) * INDENT, g.level > 1 and g.level - 1 or nil
+        h.tip = { g.key, "Click to open or close. Days in " .. ns.TimesName() .. "." }
+        rows[#rows + 1] = h
+        if ns.HeadingToggle(h, state, "d" .. g.key, changed, g.level == 3) then
+            table.sort(g.kids, newest)
+            for _, kid in ipairs(g.kids) do emit(kid) end
+            for _, e in ipairs(g.own) do
+                local r = entryRow(e)
+                r.indent, r.depth = 3 * INDENT, 3
+                rows[#rows + 1] = r
+            end
+        end
+    end
+    table.sort(order, newest)
+    for _, g in ipairs(order) do emit(g) end
+end
 
 -- Amounts. flow: + or - and the coins, no color. real: the same in green (gain) or red (loss), for real gold.
 -- est: values at today's prices, green or red like gold (UI.md Tables 7).
@@ -905,12 +1019,34 @@ function Reports.MaterialRows()
         money(total.net), money(total.cost), total.depositsLost > 0 and signed(-total.depositsLost) or "-",
         signed(total.profit), tostring(total.held), tostring(total.listed), money(total.value) } }, "Total",
         "reports.sales.materials")
+    if Reports.Group("materials") ~= "date" then return rows end
+    -- By date: the same totals; under them each day's materials, got at the day of their disenchant, sold at the day
+    -- of the sale. Held, Listed and Expected value are of now, so only the totals have them. Only the materials the
+    -- table by item shows (the search, Min disenchants over the whole period).
+    local days, shown = {}, {}
+    for _, m in ipairs(list) do shown[m.id] = true end
+    for _, m in ipairs(Ledger.Profits(ns.db.ledger, from, nil, to, dayOf).mats) do
+        if shown[m.id] then days[#days + 1] = m end
+    end
+    ns.Data.SortMaterials(days, function(m) return m.id end)
+    local function cells(name, m)
+        return { name, tostring(m.got), tostring(m.sold), money(m.net), money(m.cost),
+            m.depositsLost > 0 and signed(-m.depositsLost) or "-", signed(m.profit), "", "", "" }
+    end
+    rows = { rows[1] }
+    dateRows(rows, days, GROUPED.materials, function(of, label)
+        local t = { got = 0, sold = 0, net = 0, cost = 0, profit = 0, depositsLost = 0 }
+        for _, m in ipairs(of) do for k in pairs(t) do t[k] = t[k] + m[k] end end
+        return { cells = cells(label, t) }
+    end, function(m) return { itemID = m.id, cells = cells(ns.MaterialName(m.id) or tostring(m.id), m) } end)
+    if #rows == 1 then rows[2] = note("Nothing got or sold in this time: only what you hold or have listed now.") end
     return rows
 end
 
 --- Each piece of gear, the best first (the Gear view's History).
 function Reports.ItemRows()
     local from, _, to = Reports.From()
+    local byDate = Reports.Group("gear.history") == "date"
     local p = Ledger.Profits(ns.db.ledger, from, Reports.Keep, to)
     if #p.items == 0 then MinDe.SetHidden("reports.gear.history", 0) end
     if #p.items == 0 and Reports.SearchText() ~= "" then return { note(W.NoMatch(Reports.SearchText())) } end
@@ -923,14 +1059,32 @@ function Reports.ItemRows()
     local tp = math.floor(t.sold + 0.5) - t.paid
     local rows = { shownOnly({ rule = "under", bold = true, pinned = true, cells = { totalLabel(), "", count(t.n),
         money(t.paid / t.n), money(t.sold / t.n), signed(tp), pct(tp, t.paid) } }, "Total", "reports.gear.history") }
-    for _, it in ipairs(items) do
+    local function row(it)
         local profit = math.floor(it.sold + 0.5) - it.paid
         -- The item level: the disenchant's record, else the link's, else the one the Scan learned (as the Ledger's).
         local ilvl = it.ilvl or (it.link and ns.ItemLevelOf(it.link)) or (it.itemID and ns.db.ilvl[it.itemID])
-        rows[#rows + 1] = { itemID = it.itemID, link = it.link, cells = { it.link or tostring(it.itemID),
+        return { itemID = it.itemID, link = it.link, cells = { it.link or tostring(it.itemID),
             ilvl and tostring(ilvl) or (GREY .. "-|r"), count(it.n),
             money(it.paid / it.n), money(it.sold / it.n), signed(profit), pct(profit, it.paid) } }
     end
+    if byDate then
+        -- By date (the day of the disenchant, as the Period counts): each heading the sums of its pieces. Only the
+        -- gear the table by item shows (Min disenchants counts a gear's disenchants over the whole period).
+        local days, shown = {}, {}
+        for _, it in ipairs(items) do shown[it.itemID or 0] = true end
+        for _, it in ipairs(Ledger.Profits(ns.db.ledger, from, Reports.Keep, to, dayOf).items) do
+            if shown[it.itemID or 0] then days[#days + 1] = it end
+        end
+        dateRows(rows, days, GROUPED["gear.history"], function(of, label)
+            local h = { n = 0, paid = 0, sold = 0 }
+            for _, it in ipairs(of) do h.n, h.paid, h.sold = h.n + it.n, h.paid + it.paid, h.sold + it.sold end
+            local hp = math.floor(h.sold + 0.5) - h.paid
+            return { cells = { label, "", count(h.n), money(h.paid / h.n), money(h.sold / h.n), signed(hp),
+                pct(hp, h.paid) } }
+        end, row)
+        return rows
+    end
+    for _, it in ipairs(items) do rows[#rows + 1] = row(it) end
     return rows
 end
 
@@ -953,6 +1107,7 @@ end
 
 function Reports.GearSalesRows()
     local from, _, to = Reports.From()
+    local byDate = Reports.Group("sales.gear") == "date"
     local list = Ledger.GearSales(ns.db.ledger, from, to, Reports.Keep)
     if #list == 0 then MinDe.SetHidden("reports.sales.gear", 0) end
     if #list == 0 and Reports.SearchText() ~= "" then return { note(W.NoMatch(Reports.SearchText())) } end
@@ -974,6 +1129,24 @@ function Reports.GearSalesRows()
     local total = shownOnly(gearSalesRow(sum(list), totalLabel()), "Total", "reports.sales.gear")
     total.rule, total.bold, total.pinned = "under", true, true
     local rows, sec = { total }, 0
+    if byDate then
+        -- By date (the day of the disenchant, as the Period counts): the best average actual profit first in a day.
+        -- Only the gear the table by item shows (Min disenchants counts a gear's disenchants over the whole period).
+        local days, shown = {}, {}
+        for _, x in ipairs(list) do shown[x.itemID or 0] = true end
+        for _, x in ipairs(Ledger.GearSales(ns.db.ledger, from, to, Reports.Keep, dayOf)) do
+            if shown[x.itemID or 0] then days[#days + 1] = x end
+        end
+        table.sort(days, function(a, b) return ap(a) > ap(b) end)
+        dateRows(rows, days, GROUPED["sales.gear"], function(of, label) return gearSalesRow(sum(of), label) end,
+            function(x)
+                local ilvl = x.ilvl or (x.link and ns.ItemLevelOf(x.link)) or (x.itemID and ns.db.ilvl[x.itemID])
+                local r = gearSalesRow(x, x.link or tostring(x.itemID), ilvl)
+                r.itemID, r.link = x.itemID, x.link
+                return r
+            end)
+        return rows
+    end
     for _, classID in ipairs({ ns.Data.CLASS_ARMOR, ns.Data.CLASS_WEAPON }) do
         local ofType = {}
         for _, x in ipairs(list) do if x.classID == classID then ofType[#ofType + 1] = x end end
@@ -1007,6 +1180,130 @@ function Reports.GearSalesRows()
             end
         end
     end
+    return rows
+end
+
+------------------------------------------------------------------ auctions
+
+-- The game's time-left bands of an auction where it gives no seconds (as the Ledger names them).
+local BAND_TEXT = { [0] = "under 30 min", [1] = "30 min - 2 h", [2] = "2 h - 12 h", [3] = "over 12 h" }
+
+--- Sales > Auctions (the user, 2026-12-01: "should list our auctions and their relevant info"): one row per auction
+--- of yours. The posts made through Salvager in the period (SalvagerDB.posted, kept 30 days), each with what became
+--- of it: still for sale (as your auctions were last read), sold (its listing shows as sold, or sales of that post
+--- were booked), expired or cancelled (its deposit lost), else "ended". While the period runs to now, also every
+--- auction still for sale posted before the period, and the listed ones posted another way (no post time, no
+--- deposit). For sale first (UI.md Tables 4), then sold, then lost; the newest first; the totals first. The money of
+--- an auction not sold yet is expected: grey (UI.md Words 2).
+function Reports.AuctionRows()
+    local from, _, to = Reports.From()
+    local l = ns.db.listings or {}
+    local open, soldNow = {}, {}
+    for _, r in ipairs(l.rows or {}) do
+        if r.sold then soldNow[r.auctionID] = (soldNow[r.auctionID] or 0) + (r.qty or 0)
+        elseif not open[r.auctionID] then open[r.auctionID] = r end
+    end
+    -- The units of each post the booked sales took (a sale keeps its post's time).
+    local booked = {}
+    for _, s in ipairs(ns.db.ledger.sales or {}) do
+        if s.postedAt and not s.lost then
+            local key = s.id .. ":" .. s.postedAt
+            booked[key] = (booked[key] or 0) + (s.count or 0)
+        end
+    end
+    local function grey(t) return GREY .. tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. "|r" end
+    local function forSale(r, units)
+        local under, lowest = ns.Listings.Undercut(r), ns.Listings.Lowest(r)
+        local left = (units and r.qty < units) and (", " .. r.qty .. " left") or ""
+        if under then return RED .. "undercut" .. left .. "|r" end
+        if lowest == false then return GREEN .. "only yours" .. left .. "|r" end
+        if lowest then return GREEN .. "lowest" .. left .. "|r" end
+        return "listed" .. left
+    end
+    local function ends(r)
+        if r.left and l.t then return when(l.t + r.left), l.t + r.left end
+        return GREY .. (BAND_TEXT[r.band] or "no time given") .. "|r", nil
+    end
+    local list, seen = {}, {}
+    local total = { n = 0, units = 0, gross = 0, net = 0, deposit = 0, cost = 0, profit = 0, costKnown = false }
+    -- One auction: rank 1 for sale, 2 sold, 3 lost.
+    local function add(x)
+        local name = (x.link and x.link:match("%[(.-)%]")) or ns.MaterialName(x.itemID)
+        if not matches(name) then return end
+        local gross = x.qty * x.each
+        local lost = x.rank == 3
+        local net = not lost and math.floor(gross * (1 - ns.Cut()) + 0.5) or nil
+        local avg = Ledger.AvgCost(ns.db.ledger, x.itemID)
+        local cost = avg and math.floor(avg * x.qty + 0.5) or nil
+        local profit = (lost and -(x.deposit or 0)) or (cost and net - cost) or nil
+        local pending = x.rank == 1
+        local function shown(text) return pending and grey(text) or text end
+        total.n, total.units, total.gross = total.n + 1, total.units + x.qty, total.gross + gross
+        total.net, total.deposit = total.net + (net or 0), total.deposit + (x.deposit or 0)
+        if cost then total.cost, total.costKnown = total.cost + cost, true end
+        total.profit = total.profit + (profit or 0)
+        list[#list + 1] = { rank = x.rank, t = x.t or 0, row = { itemID = x.itemID, link = x.link,
+            hover = (pending and "Not sold yet: its money values (grey) are expected." or x.hover),
+            sort = { [2] = x.qty, [4] = x.t, [5] = x.endsAt, [9] = x.deposit },
+            cells = { name, tostring(x.qty), x.status, x.t and when(x.t) or (GREY .. "-|r"), x.ends or (GREY .. "-|r"),
+                money(x.each), shown(money(gross)), net and shown(money(net)) or "",
+                x.deposit and (lost and lostCol(x.deposit) or money(x.deposit)) or (GREY .. "not known|r"),
+                cost and shown(money(cost)) or (GREY .. "not known|r"), profit and shown(signed(profit)) or "" } } }
+    end
+    for _, p in ipairs(ns.db.posted or {}) do
+        local r = open[p.auctionID]
+        seen[p.auctionID] = true
+        local t = p.t or 0
+        if (t >= (from or 0) and (not to or t <= to)) or (r and not to) then
+            local x = { itemID = p.itemID, link = r and r.link, qty = p.qty or 0, each = p.each or 0, t = p.t,
+                deposit = p.deposit }
+            if p.lost then
+                x.rank, x.status = 3, GREY .. (p.lost == "cancelled" and "cancelled" or "expired") .. "|r"
+            elseif r then
+                x.rank, x.status = 1, forSale(r, x.qty)
+                x.ends, x.endsAt = ends(r)
+            elseif (soldNow[p.auctionID] or 0) > 0 or (booked[p.itemID .. ":" .. t] or 0) > 0 then
+                x.rank, x.status = 2, "sold"
+            else
+                x.rank, x.status = 2, GREY .. "ended|r"
+                x.hover = "No longer listed, and the addon saw neither its sale nor its end: sold, or expired while "
+                    .. "the addon did not look."
+            end
+            add(x)
+        end
+    end
+    -- The auctions the auction house lists that were not posted through Salvager: only as they are now.
+    if not to then
+        for _, r in ipairs(l.rows or {}) do
+            if not seen[r.auctionID] then
+                local x = { itemID = r.itemID, link = r.link, qty = r.qty or 0, each = r.each or 0 }
+                if r.sold then x.rank, x.status = 2, "sold"
+                else
+                    x.rank, x.status = 1, forSale(r)
+                    x.ends, x.endsAt = ends(r)
+                end
+                add(x)
+            end
+        end
+    end
+    if #list == 0 and Reports.SearchText() ~= "" then return { note(W.NoMatch(Reports.SearchText())) } end
+    if #list == 0 then
+        return { note("No auction of yours in this time. An auction posted through Salvager shows here from its post; "
+            .. "one posted another way while it is listed, once the addon has read your auctions at the auction house.") }
+    end
+    for i, x in ipairs(list) do x.index = i end
+    table.sort(list, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        if a.t ~= b.t then return a.t > b.t end
+        return a.index < b.index
+    end)
+    local rows = { { rule = "under", bold = true, pinned = true,
+        cells = { "Total" .. GREY .. "  " .. total.n .. (total.n == 1 and " auction" or " auctions") .. "|r",
+            tostring(total.units), "", "", "", "", money(total.gross), money(total.net), money(total.deposit),
+            total.costKnown and money(total.cost) or (GREY .. "not known|r"), signed(total.profit) },
+        tip = { "Total", "Every auction listed here. The auctions not sold yet count at what they are expected to "
+            .. "make; the ones that expired or were cancelled at their deposit, lost." } } }
+    for _, x in ipairs(list) do rows[#rows + 1] = x.row end
     return rows
 end
 
@@ -1336,19 +1633,24 @@ local GOLD_TABS = {
         .. "and its Total: how much richer it made you. Click one: its statement." },
     { "changes", "All", "Every change of your gold, newest first, with its kind." },
 }
--- The Sales view's subtabs (SDD 152): Materials first (the main one), then Competition (a tab of its own before).
+-- The Sales view's subtabs (the user, 2026-12-01): Gear, Materials, Auctions, Competition (a tab of its own before
+-- SDD 152).
 local SALES_TABS = {
-    { "materials", "Materials", "Each material: how many you got and sold, what they sold for and cost, and what is "
-        .. "left." },
     { "gear", "Gear", "Each gear you disenchanted: what its materials really sold for against what you paid, the best "
         .. "profit per piece first. Which sale took which unit is an estimate (first in, first out)." },
+    { "materials", "Materials", "Each material: how many you got and sold, what they sold for and cost, and what is "
+        .. "left." },
+    { "auctions", "Auctions", "Your auctions, one row each: the ones for sale first, then the sold ones and the ones "
+        .. "that expired or were cancelled, with their units, prices, deposit, cost and profit." },
     { "competition", "Competition", "Who undercut your auctions in this period, what it cost you, and how you answered: "
         .. "per competitor and per material. The Ledger's Sales, Competition subtab is the live list." },
 }
--- The Gear view's subtabs: Bands first (the main one), then History.
+-- The Purchases view's subtabs (the user, 2026-12-01: "rename history to gear and move it to be the first subtab,
+-- bands second"): Gear (its key stays "history": the saved subtab, its search), then Bands.
 local GEAR_TABS = {
+    { "history", "Gear", "Every piece of gear you bought and disenchanted, the best first; grouped by item or by "
+        .. "date." },
     { "bands", "Bands", "The profit by gear type, quality and item level band. A heading opens and closes." },
-    { "history", "History", "Every piece of gear you bought and disenchanted, the best first." },
 }
 -- The rows from the top (UI.md Controls 1): the tabs, the subtabs (Gold, Purchases, Sales), the filter row (two on
 -- Purchases), the content.
@@ -1548,7 +1850,12 @@ function draw()
     for key, b in pairs(gearTabs) do b:SetSelected(key == Reports.gearTab) end
     -- Collapse all / Expand all (SDD 149): the filter row's, for the table under it with headings that open and close.
     local function groups(id) return id and { ns.GroupState(id) } or nil end
-    local groupId = (gold and ({ changes = "reports.goldLog", statement = "reports.statement" })[Reports.goldTab])
+    local groupKey = Reports.GroupKey()
+    local byDate = groupKey and Reports.Group(groupKey) == "date"
+    for _, x in ipairs(bars.groupControls) do x:SetShown(groupKey ~= nil) end
+    if groupKey then bars.groupDrop:Update() end
+    local groupId = (byDate and GROUPED[groupKey])
+        or (gold and ({ changes = "reports.goldLog", statement = "reports.statement" })[Reports.goldTab])
         or (gear and Reports.gearTab ~= "history" and "reports.bands") or (accuracy and "reports.accuracy")
         or (sales and Reports.salesTab == "gear" and "reports.gearSales") or nil
     if not competition and not odds then list:SetGroupAll(bars.groupAll, groups(groupId), Reports.Refresh) end
@@ -1576,6 +1883,8 @@ function draw()
         show(list, COLUMNS.accuracy, Reports.AccuracyRows(), "reports.accuracy")
     elseif Reports.salesTab == "gear" then
         show(list, COLUMNS.gearSales, Reports.GearSalesRows(), "reports.gearSales")
+    elseif Reports.salesTab == "auctions" then
+        show(list, COLUMNS.auctions, Reports.AuctionRows(), "reports.auctions")
     else
         show(list, COLUMNS.materials, Reports.MaterialRows(), "reports.materials")
     end
@@ -1584,7 +1893,9 @@ function draw()
     bars.minDe:SetShown(minDeOn)
     if minDeOn then
         bars.minDe.label:ClearAllPoints()
-        bars.minDe.label:SetPoint("LEFT", accuracy and accCheck.label or rangeDrop, "RIGHT", 16, 0)
+        -- (After the Group by where the view has one.)
+        bars.minDe.label:SetPoint("LEFT", (accuracy and accCheck.label) or (Reports.GroupKey() and bars.groupDrop)
+            or rangeDrop, "RIGHT", 16, 0)
     end
     bars.minDe:Update()
     bars.minDeGear:Update()
@@ -1665,7 +1976,8 @@ local function build(host)
     bars.groupAll = W.GroupAllButton(filterRow)
     filterRow:AddRight(bars.groupAll, bars.groupAll:GetWidth())
     local SEARCH_HELP = "Shows the rows whose name has this text, in any case: the gear's name (Purchases; Sales, "
-        .. "Gear), the material's (Sales, Materials), the competitor's and the material's (Sales, Competition), what changed your "
+        .. "Gear), the material's (Sales, Materials and Auctions), the competitor's and the material's (Sales, "
+        .. "Competition), what changed your "
         .. "gold (Gold, All). Each view keeps its own."
     searchBox = W.Search(filterRow, SEARCH_W, on(function() return Reports.SearchText() end), on(function(text)
         local key = Reports.SearchKey()
@@ -1783,6 +2095,27 @@ local function build(host)
     comp.controls = { matLabel, matArea, comp.drop }
     filterRow:Track(matLabel, "L")
     filterRow:Track(comp.drop, "L")
+    -- Group by (Sales: Gear, Materials; Purchases: Gear), in the same place: one choice, Item or Date.
+    local GROUP_HELP = "How the table groups: by item (a row per gear or material) or by date (a heading per year, "
+        .. "month and day, newest first, each with its sums; under a day its gear or materials with that day's "
+        .. "numbers). Gear counts at the day of its disenchant; a material's units got at the day of their disenchant, "
+        .. "its sales at the day of the sale."
+    local groupDrop
+    groupDrop = W.Dropdown(filterRow, 80, { { "item", "Item" }, { "date", "Date" } },
+        function(key) return Reports.Group() == key end,
+        on(function(key)
+            groupDrop:Close()
+            list.offset = 0
+            Reports.SetGroup(key)
+        end), GROUP_HELP, "Group by", nil, true)
+    local groupLabel = W.Label(filterRow, "Group by:", "GameFontHighlightSmall")
+    groupLabel:SetPoint("LEFT", rangeDrop, "RIGHT", 16, 0)
+    groupDrop:ClearAllPoints()
+    groupDrop:SetPoint("LEFT", groupLabel, "RIGHT", 6, 0)
+    local groupArea = W.HelpArea(filterRow, groupLabel, "Group by", GROUP_HELP)
+    bars.groupControls, bars.groupDrop = { groupLabel, groupArea, groupDrop }, groupDrop
+    filterRow:Track(groupLabel, "L")
+    filterRow:Track(groupDrop, "L")
     -- The Accuracy view's check box after the period (UI.md Controls 2: a lone on/off setting): with it, the
     -- disenchants with the Arcane Salvager's bonus count too; without it, only those without (SDD 147e).
     accCheck = W.Check(filterRow, "Salvager", "Ticked: the disenchants with the Arcane Salvager's bonus count too. "
@@ -1810,7 +2143,7 @@ local function build(host)
         bars.gold:Add(b, 70)
         goldTabs[t[1]] = b
     end
-    -- The Gear view's subtabs: Bands, then History.
+    -- The Purchases view's subtabs: Gear, then Bands.
     bars.gear = W.Bar(f, "subtabs"):Place(top0(), 12, 12)
     for _, t in ipairs(GEAR_TABS) do
         local b = W.Subtab(bars.gear, t[2], on(function()
@@ -1822,7 +2155,7 @@ local function build(host)
         bars.gear:Add(b, 70)
         gearTabs[t[1]] = b
     end
-    -- The Sales view's subtabs: Materials, then Competition.
+    -- The Sales view's subtabs: Gear, Materials, Auctions, Competition.
     bars.sales = W.Bar(f, "subtabs"):Place(top0(), 12, 12)
     for _, t in ipairs(SALES_TABS) do
         local b = W.Subtab(bars.sales, t[2], on(function()
