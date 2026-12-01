@@ -3356,3 +3356,24 @@ kind from all bands (118).
     - e. Kept as they are: the measured facts about how TSM and ForeverForge Auction pace their requests (118, 137,
        145) and the Disenchant panel's model (112): behaviour we measured, no reading of TSM. Old CHANGELOG entries
        stay: they say what those versions did.
+
+167. **Breakdown windows for materials and gear, one band's odds** (the user, 2026-12-01: "Clicking on a row of a table
+     that displays Gear should open a window ... similar to the salvager breakdown for materials, but for the gear.
+     These windows should open any time we click on a piece of material/gear anywhere"). 0.4.54.
+    - a. One click rule, `ns.RowClick` / `ns.RowKind` (BreakdownWindow.lua): material -> `ns.Breakdown.Open`, band
+       (`row.bandRef` = { quality, classID or nil, band }) -> `ns.Odds.OpenBand`, gear (`ns.GearBreakdown.Is`: armor
+       or a weapon, or anything disenchanted; never a material or a Salvager item) -> `ns.GearBreakdown.Open`. A row
+       with `onClick` keeps its own click (headings, the Scan tab's auctions -> Gear Details, selections, the Charts'
+       picks). `ns.GroupedRows` sets `bandRef` on every band row; the Limits' rows have no gear type (both cards).
+    - b. "Salvager Materials Breakdown" (was "Salvager Breakdown") and "Salvager Gear Breakdown"
+       (GearBreakdownWindow.lua, `Ledger.GearBreakdown`: a gear's disenchants per material and per band, live and
+       archived). Tables, in his order: By gear / By material, By item level band, Auction house; one layout,
+       `Breakdown.Stack` (three tables share the height, two bars, each at least its title band and two rows).
+    - c. Auction house, no sellers: the material's last scan as the Buy tab shows it (Price each | Yours | Units |
+       Total units up to here); the gear's is its auctions in the Scan list now (`Scanner.deals`: the ones under the
+       buy limits; no store of all gear auctions exists), a click on one opens its Gear Details.
+    - d. "Salvager Disenchant Odds" (`Odds.OpenBand`, OddsWindow.lua): the Odds card of one band, Game, Your and
+       Salvager rates, whatever the Reports' filters say (`Odds.BandFilter`, `Odds.Bands(x)` with `x.only`).
+    - e. "Calculated actual return" is "Actual Return (AR %)" everywhere; "return" joined the calculated words
+       (`Widgets.VALUE_WORDS`), so the kind gate of SDD 164 holds.
+    - f. `/salv gearbreakdown <gear>`, `/salv bandodds <quality> <band> [armor|weapons]` (the sim draws them).

@@ -128,7 +128,7 @@ describe("The Reports' Sales > Gear subtab", function()
         for _, c in ipairs(R.COLUMNS.gearSales) do titles[#titles + 1] = c[1] end
         assert.are.same({ "Gear", "Item level", "Disenchanted", "Sold share", "Total units not sold",
             "Average purchase price (APP)", "Average actual disenchant value (ADV)", "Average actual profit (AP)",
-            "Calculated actual return (AR %)" }, titles)                              -- no Actual profit total (the user)
+            "Actual Return (AR %)" }, titles)                              -- no Actual profit total (the user)
         -- The help says the trace is an estimate.
         assert.is_truthy(table.concat(R.COLUMNS.gearSales[7].help, " "):find("estimate", 1, true))
         assert.is_truthy(table.concat(R.COLUMNS.gearSales[4].help, " "):find("estimate", 1, true))

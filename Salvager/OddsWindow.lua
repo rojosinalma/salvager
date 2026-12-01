@@ -59,8 +59,9 @@ Odds.FEW_NOTE = "* = few results: the weight of your disenchants of this band is
 --- disenchants gave. With "Show with and without the Salvager" on, the observed columns are the disenchants
 --- without it, and the materials it adds to (dust, essence) have the rate and quantity with it too.
 --- @return table bands  { quality, classID, band, n, nWith, both, value, limit, lose, average, outcomes, rows }
-function Odds.Bands()
-    local x = Odds.Filter()
+--- `x`: another filter than the Reports' Odds tab's (Odds.BandFilter: one band, for the Band Odds window).
+function Odds.Bands(x)
+    x = x or Odds.Filter()
     local both = x.both and true or false
         -- Two passes over the records (without and with the Salvager); the filter's view and all of them are their sums.
     -- (Four passes made the view twice as slow, 0.4.0.)
@@ -107,7 +108,7 @@ function Odds.Bands()
                 local mine, mineWith = filtered[key], nil
                 if both then mine, mineWith = without[key], with[key] end
                 local n, nWith = mine and mine.n or 0, mineWith and mineWith.n or 0
-                if inRange and (n + nWith > 0 or not x.dataOnly) then
+                if inRange and (x.only == nil or x.only == up) and (n + nWith > 0 or not x.dataOnly) then
                     -- The rates used (SDD 99): the table blended with your results of the band, with or without the
                     -- Salvager as buying counts it (not the filter's): Buy below and the loss chance rest on them.
                     local outcomes = ns.Outcomes(quality, classID, up, opts.salvager)
@@ -334,6 +335,16 @@ local function moreLines(band)
     return lines
 end
 
+--- One band's card: its title, its facts with their help, its material rows, the rest behind its "?".
+function Odds.BandCard(band, title, indent)
+    return { title = title, indent = indent, pair = true, rows = band.rows, band = band,
+        facts = { { Odds.ResultsText(band.results), help = RESULTS_HELP },
+            { DOT .. Odds.DisenchantsText(band.dWithout, band.dWith), help = DISENCHANTS_HELP },
+            { DOT .. Odds.WeightedText(band.outcomes), help = WEIGHT_HELP },
+            { DOT .. factLabel("Estimated loss risk") .. " " .. value(band.lose and pct(band.lose) or "-"), help = LOSS_HELP } },
+        more = function() return moreLines(band) end }
+end
+
 --- The cards: a heading per gear type, a heading per quality under it (both open and close, remembered), and a
 --- card per band under those, two per row where they fit, titled with the band's range.
 function Odds.Cards()
@@ -357,13 +368,7 @@ function Odds.Cards()
             cards[#cards + 1] = { heading = true, title = r.cells[1], open = r.open, onClick = r.onClick, indent = r.indent,
                 summary = r.summary, help = HEADING_HELP, results = r.results, dWithout = r.dWithout, dWith = r.dWith }
         else
-            local band = byKey[r.key]
-            cards[#cards + 1] = { title = r.cells[1], indent = r.indent, pair = true, rows = band.rows, band = band,
-                facts = { { Odds.ResultsText(band.results), help = RESULTS_HELP },
-                    { DOT .. Odds.DisenchantsText(band.dWithout, band.dWith), help = DISENCHANTS_HELP },
-                    { DOT .. Odds.WeightedText(band.outcomes), help = WEIGHT_HELP },
-                    { DOT .. factLabel("Estimated loss risk") .. " " .. value(band.lose and pct(band.lose) or "-"), help = LOSS_HELP } },
-                more = function() return moreLines(band) end }
+            cards[#cards + 1] = Odds.BandCard(byKey[r.key], r.cells[1], r.indent)
         end
     end
     if #cards == 0 then cards[1] = { title = grey(note()), rows = {} } end
@@ -459,3 +464,78 @@ function Odds.PopOut() ns.Reports.pops.PopOut("odds") end
 
 --- Puts the odds back in the Reports' Odds tab, and shows it.
 function Odds.PutBack() ns.Reports.pops.PutBack("odds") end
+
+------------------------------------------------------------------ one band's odds, in a window of its own
+
+-- "Salvager Disenchant Odds" (the user, 2026-12-01: "when clicking a band range another window should open displaying the
+-- odds for that specific item/rarity/band. This applies from any table displaying a band range"): the Odds card of
+-- one gear type, quality and item level band, with and without the Salvager, whatever the Reports' filters say. A
+-- band row without a gear type (the Limits: Armor and Weapons in one row) shows both cards.
+local bandWin = {}
+Odds.bandWin = bandWin   -- (the specs read it)
+
+--- Is this a band the window can show? `ref` = { quality, classID or nil, band }.
+function Odds.IsBand(ref)
+    return type(ref) == "table" and ns.QUALITY_NAME[ref.quality] ~= nil and type(ref.band) == "number"
+end
+
+--- The filter that shows one band alone: every Salvager state, both sets of rates.
+function Odds.BandFilter(ref)
+    local x = ns.LedgerWindow.FilterSet({})
+    x.qualities = { [ref.quality] = true }
+    if ref.classID then x.classes = { [ref.classID] = true } end
+    x.both, x.only = true, ref.band
+    return x
+end
+
+--- The cards of the band on show: one, or Armor's and Weapons' where the row had no gear type.
+function Odds.BandCards(ref)
+    local cards = {}
+    for _, band in ipairs(Odds.Bands(Odds.BandFilter(ref))) do
+        cards[#cards + 1] = Odds.BandCard(band, ns.BandShort(band.quality, band.classID, band.band))
+    end
+    -- (One card alone is as wide as it needs: no room kept for a second one beside it.)
+    if #cards == 1 then cards[1].pair = nil end
+    if #cards == 0 then cards[1] = { title = grey("The game has no disenchant table for this band."), rows = {} } end
+    return cards
+end
+
+function Odds.RefreshBand()
+    local f = bandWin.f
+    if not (f and f:IsShown() and bandWin.ref) then return end
+    local cols = {}
+    for _, c in ipairs(COLUMNS) do cols[#cols + 1] = c end
+    for _, c in ipairs(SALVAGER_COLUMNS) do cols[#cols + 1] = c end
+    bandWin.stack:SetColumns(cols, "odds.salvager")
+    bandWin.stack:SetCards(Odds.BandCards(bandWin.ref))
+    bandWin.stack:Refresh()
+    local ref = bandWin.ref
+    W.FitTables(f, { bandWin.stack }, ref.quality .. ":" .. tostring(ref.classID) .. ":" .. ref.band)
+end
+
+--- Opens the Band Odds window on one band.
+function Odds.OpenBand(ref)
+    if not Odds.IsBand(ref) then return end
+    if not bandWin.f then
+        local f = W.Window("SalvagerBandOddsFrame", "Salvager Disenchant Odds", "bandodds", 560, 260, 300, 200)
+        f.layoutName = "bandodds"
+        bandWin.f = f
+        bandWin.stack = W.CardList(f)
+        bandWin.stack:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -32)
+        bandWin.stack:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 14)
+        bandWin.stack.widthOf = function() return (tonumber((f:GetWidth())) or 0) - 24 end
+        bandWin.stack.sortId = "odds"
+        bandWin.stack.onColumnsChanged = Odds.RefreshBand
+        f.onResize = Odds.RefreshBand
+        f:HookScript("OnShow", Odds.RefreshBand)
+    end
+    bandWin.ref = { quality = ref.quality, classID = ref.classID, band = ref.band }
+    bandWin.stack.offset = 0
+    bandWin.f:Show()
+    if bandWin.f.Raise then bandWin.f:Raise() end
+    Odds.RefreshBand()
+end
+
+for _, e in ipairs({ "SALVAGER_LEDGER", "SALVAGER_PRICES_DONE", "SALVAGER_SETTINGS" }) do
+    ns.On(e, function() Odds.RefreshBand() end)
+end

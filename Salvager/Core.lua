@@ -860,6 +860,8 @@ function ns.GroupedRows(entries, row, head, indent, opts)
                     for _, e in ipairs((collapsed and collapsed[qKey]) and {} or of) do
                         local r = row(e)
                         r.cells[1] = ns.BandRange(e.quality, e.band)
+                        -- (A click on a band's row shows its odds, ns.RowClick: every table of bands alike.)
+                        r.bandRef = r.bandRef or { quality = e.quality, classID = e.classID, band = e.band }
                         r.indent, r.section = 2 * indent, section
                         rows[#rows + 1] = r
                     end
@@ -1336,6 +1338,8 @@ local HELP = {
     "/salv macros - create the Salvager Buy and Salvager DE macros again (a deleted one)",
     "/salv disenchant - the Disenchant panel: each click on its Disenchant button (or the key bound to it) is one cast",
     "/salv breakdown <material> - where a material came from, e.g. /salv breakdown 11083",
+    "/salv gearbreakdown <gear> - what a gear gave you, by material and band",
+    "/salv bandodds <quality> <band> [armor|weapons] - the disenchant odds of one band, e.g. /salv bandodds 2 30 armor",
     "/salv log - the log window; /salv log 20 prints the last 20 lines in chat; /salv log export writes the log as "
         .. "text to the saved data (on /reload)",
     "/salv reset ledger confirm - clear all purchases, stock and history (a backup is kept)",
@@ -1461,6 +1465,17 @@ SlashCmdList.SALVAGER = function(msg)
         local id = parseItem(args[2])
         if not (id and ns.Breakdown.Is(id)) then ns.Print("usage: /salv breakdown <material id or link>") return end
         ns.Breakdown.Open(id)
+    elseif cmd == "gearbreakdown" then
+        local id = parseItem(args[2])
+        if not (id and ns.GearBreakdown.Is(id)) then ns.Print("usage: /salv gearbreakdown <gear id or link>") return end
+        ns.GearBreakdown.Open(id)
+    elseif cmd == "bandodds" then
+        -- /salv bandodds <quality 2-4> <band's top item level> [armor|weapons]
+        local kind = (args[4] or ""):lower()
+        local ref = { quality = tonumber(args[2]), band = tonumber(args[3]),
+            classID = (kind == "armor" and ns.Data.CLASS_ARMOR) or (kind == "weapons" and ns.Data.CLASS_WEAPON) or nil }
+        if not ns.Odds.IsBand(ref) then ns.Print("usage: /salv bandodds <quality 2-4> <band's top item level> [armor|weapons]") return end
+        ns.Odds.OpenBand(ref)
     elseif cmd == "disenchant" or cmd == "de" then
         ns.DisenchantPanel.Toggle()
     elseif cmd == "ledger" or cmd == "results" then

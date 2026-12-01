@@ -190,8 +190,8 @@ local COLUMNS = {
         { "Calculated actual profit (AP)", 80, key = "Profit", kind = "calculated", formula = "ADV - PP",
             help = { "Calculated actual profit (AP)", "ADV - PP: the actual "
             .. "disenchant value minus the purchase price." } },
-        { "Calculated actual return (AR %)", 50, key = "Return", kind = "calculated", formula = "AP / PP x 100",
-            help = { "Calculated actual return (AR %)", "AP / PP: the actual "
+        { "Actual Return (AR %)", 50, key = "Return", kind = "calculated", formula = "AP / PP x 100",
+            help = { "Actual Return (AR %)", "AP / PP: the actual "
             .. "profit as a share of the purchase price." } },
         { "Average actual profit each", 70, key = "Profit each", kind = "average", formula = "AP / Disenchanted",
             help = { "Average actual profit each", "The actual profit (AP) "
@@ -282,8 +282,8 @@ local COLUMNS = {
         { "Calculated actual profit (AP)", 80, key = "Profit", kind = "calculated",
             formula = "ADV - PP, over all the pieces", help = { "Calculated actual profit (AP)", "ADV - PP, over all the "
             .. "pieces." } },
-        { "Calculated actual return (AR %)", 50, key = "Return", kind = "calculated", formula = "AP / PP x 100",
-            help = { "Calculated actual return (AR %)", "AP / PP: the actual "
+        { "Actual Return (AR %)", 50, key = "Return", kind = "calculated", formula = "AP / PP x 100",
+            help = { "Actual Return (AR %)", "AP / PP: the actual "
             .. "profit as a share of the purchase price." } } },
     -- Sales > Gear: each gear, what its materials really sold for, traced from the sales (Ledger.GearSales).
     gearSales = { { "Gear", 220, kind = "raw" },
@@ -318,8 +318,8 @@ local COLUMNS = {
         { "Average actual profit (AP)", 70, kind = "average", formula = "ADV - APP",
             help = { "Average actual profit (AP)", "ADV - APP: what one piece "
             .. "really made, on average. The best payers first." } },
-        { "Calculated actual return (AR %)", 50, key = "Actual return (AR %)", kind = "calculated", formula = "AP / APP x 100",
-            help = { "Calculated actual return (AR %)", "AP / APP: the actual profit as a share "
+        { "Actual Return (AR %)", 50, key = "Actual return (AR %)", kind = "calculated", formula = "AP / APP x 100",
+            help = { "Actual Return (AR %)", "AP / APP: the actual profit as a share "
             .. "of the price paid." } } },
     -- Accuracy (SDD 147): every value is the average of one piece of gear of the row; the comparisons at their right.
     accuracy = { { "Band", 150, kind = "raw" },
@@ -376,9 +376,9 @@ local COLUMNS = {
             .. "profit when you bought as a share of the purchase price, for each piece, averaged over the pieces of the "
             .. "row.", "A piece bought for nothing has no return and is left out. A day rolled up after the days kept in "
             .. "full counts as its average piece." } },
-        { "Calculated actual return (AR %)", 50, key = "Actual return (AR %)", kind = "calculated",
+        { "Actual Return (AR %)", 50, key = "Actual return (AR %)", kind = "calculated",
             formula = "(Average ADV - APP) / APP x 100",
-            help = { "Calculated actual return (AR %)", "AP / APP: the average actual profit as a "
+            help = { "Actual Return (AR %)", "AP / APP: the average actual profit as a "
             .. "share of the average purchase price, so the actual profit of all the row's pieces over all they cost.",
             "Materials not sold yet count at their value when you disenchanted, as in the ADV." } },
         { "Average return deviation (ER/AR %)", 50, kind = "average",

@@ -2,7 +2,7 @@
 ## Title: Salvager
 ## Notes: Disenchant trading: material prices, gear deals with their profit range, and cost tracking from purchase to sale.
 ## Author: rojo
-## Version: 0.4.53
+## Version: 0.4.54
 ## X-License: MIT
 ## SavedVariables: SalvagerDB, SalvagerBackup
 ## IconTexture: Interface\Icons\inv_enchant_disenchant
@@ -49,6 +49,7 @@ UI.lua
 LedgerWindow.lua
 StandWindow.lua
 BreakdownWindow.lua
+GearBreakdownWindow.lua
 GearWindow.lua
 MarketWindow.lua
 OddsWindow.lua

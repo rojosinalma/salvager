@@ -82,7 +82,7 @@ describe("The Reports' Accuracy tab", function()
         assert.are.same({ "Band", "Disenchanted", "Average purchase price (APP)", "Average expected disenchant value (EDV)",
             "Average actual disenchant value (ADV)", "Average disenchant value deviation (EDV/ADV %)", "Average expected loss (EL)",
             "Average actual loss (AL)", "Average loss deviation (EL/AL %)", "Average expected return (ER %)",
-            "Calculated actual return (AR %)", "Average return deviation (ER/AR %)", "Average expected profit (EP)",
+            "Actual Return (AR %)", "Average return deviation (ER/AR %)", "Average expected profit (EP)",
             "Average actual profit (AP)", "Average profit deviation (EP/AP %)" }, titles(cols))
         for i = 2, #cols do
             assert.is_table(cols[i].help, cols[i][1])

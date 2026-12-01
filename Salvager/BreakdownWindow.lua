@@ -1,7 +1,8 @@
--- Salvager: the Breakdown window. Click a material anywhere in the addon to see where it came
--- from: which gear and which item level bands gave it, what it cost from each, and whether
--- that source pays. A window of its own. At its top the material's last auction house scan (LastScan, SDD 132), with
--- a Scan button for it and the Auction window (Buy, Sell) in the footer.
+-- Salvager: the Materials Breakdown window ("Salvager Materials Breakdown"). Click a material anywhere in the addon
+-- to see where it came from: which gear and which item level bands gave it, what it cost from each, and whether that
+-- source pays; under them the material's last auction house scan (LastScan, SDD 132), with a Scan button for it and
+-- the Auction window (Buy, Sell) in the footer. The tables' order (the user, 2026-12-01): By gear, By item level
+-- band, Auction house. A click on a gear's row opens its Gear Breakdown, on a band's row its odds (ns.RowClick).
 local _, ns = ...
 
 local Ledger, Data, W = ns.Ledger, ns.Data, ns.Widgets
@@ -52,7 +53,93 @@ local function columns(first)
 end
 Breakdown.Columns = columns   -- (the specs read them)
 
-local f, parts, summary, icon, name = nil, {}, {}, nil, nil
+--- The three tables of a breakdown window (this one and the Gear Breakdown), one under the other, each under its
+--- title, sharing the height (UI.md Layout 6): two bars move the borders. `o` = { f, top (the first title's y),
+--- bottom (px kept under the last table), parts = { { columns, id, rowHeight }, x3 }, refresh }.
+--- @return table { titles = { x3 }, lists = { x3 }, bars = { x2 }, Room(), Layout() }
+function Breakdown.Stack(o)
+    local f = o.f
+    local s = { titles = {}, lists = {}, h = { 0, 0, 0 } }
+    local prev
+    for i, part in ipairs(o.parts) do
+        local title = W.Label(f, "", "GameFontNormal")
+        local list = W.List(f, { rowHeight = part.rowHeight or 22 })
+        list:SetColumns(part.columns, part.id)
+        if prev then
+            title:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 2, -6)
+            list:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -24)
+            list:SetPoint("TOPRIGHT", prev, "BOTTOMRIGHT", 0, -24)
+        else
+            title:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -o.top)
+            list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -o.top - 18)
+            list:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -o.top - 18)
+        end
+        list:SetHeight(100)
+        list.onColumnsChanged = o.refresh
+        list:SetSource(0, function() return nil end)   -- (a size change may draw it before its first refresh)
+        s.titles[i], s.lists[i], prev = title, list, list
+    end
+    --- The height the three tables share: the window less what is over the first table, the two other titles and
+    --- what is under the last table.
+    function s.Room() return math.max(0, (tonumber((f:GetHeight())) or 0) - o.top - 18 - 24 - 24 - o.bottom) end
+    -- (Each table keeps its titles and two rows, UI.md Layout 6: its title band is as tall as its titles need.)
+    local function least(i)
+        local l = s.lists[i]
+        return math.max(W.TABLE_MIN, (tonumber(rawget(l, "headHeight")) or 0) + 2 * (o.parts[i].rowHeight or 22) + 2)
+    end
+    local function lastHeight(room, share)
+        return math.max(least(3), math.min(room - least(1) - least(2), math.floor(room * share)))
+    end
+    --- Sets the three heights: the last table its share of the room (0.3 at first), the first a little over half of
+    --- the rest (SDD 113); each at least its titles and two rows. @return boolean a height changed
+    function s.Layout()
+        local room = s.Room()
+        local share = math.max(W.SPLIT_LO, math.min(W.SPLIT_HI, f.saved.scanSplit or 0.3))
+        local split = math.max(W.SPLIT_LO, math.min(W.SPLIT_HI, f.saved.split or 0.55))
+        local h3 = lastHeight(room, share)
+        local h1 = math.max(least(1), math.min(room - h3 - least(2), math.floor((room - h3) * split)))
+        local now = { h1, room - h3 - h1, h3 }
+        local changed = false
+        for i, l in ipairs(s.lists) do
+            if now[i] ~= s.h[i] then changed = true end
+            s.h[i] = now[i]
+            l:SetHeight(now[i])
+        end
+        return changed
+    end
+    --- Draws the three tables: their rows (`sources[i]` = the rows of table i), and again where a title band that
+    --- grew or shrank moved the heights.
+    function s.Show(sources)
+        s.Layout()
+        for i, l in ipairs(s.lists) do
+            local rows = sources[i]
+            l:SetSource(#rows, function(r) return rows[r] end)
+            l:Refresh()
+        end
+        if s.Layout() then for _, l in ipairs(s.lists) do l:Refresh() end end
+    end
+    s.bars = {
+        W.SplitBar(f, s.lists[1], function() return s.Room() - s.h[3] end, function(part)
+            f.saved.split = part
+            o.refresh()
+        end),
+        -- (The bar over the last table moves its border alone: the first table keeps its height.)
+        W.SplitBar(f, s.lists[2], s.Room, function(part)
+            local room = s.Room()
+            if not part or room <= 0 then
+                f.saved.scanSplit = nil
+            else
+                local last = lastHeight(room, (room - s.h[1] - part * room) / room)
+                f.saved.scanSplit = last / room
+                if room - last > 0 then f.saved.split = s.h[1] / (room - last) end
+            end
+            o.refresh()
+        end),
+    }
+    return s
+end
+
+local f, stack, summary, icon, name = nil, nil, {}, nil, nil
 local scan = {}   -- the last scan's title, table and split bar; the footer's buttons
 Breakdown.scanParts = scan   -- (the specs read them)
 Breakdown.scanning = {}   -- [matID] = true: its Scan is on its way
@@ -155,20 +242,7 @@ function Breakdown.BandRows(matID)
         or Breakdown.Rows(b.bands, matID, bandLabel)
 end
 
---- The height the three tables share: the window less the heading and the first title (122 px), the depth line under
---- the last scan (DEPTH_H), the two other titles (24 each) and the footer (42).
-local DEPTH_H = 20
-function Breakdown.RoomAll() return math.max(0, (tonumber((f:GetHeight())) or 0) - 122 - DEPTH_H - 24 - 24 - 42) end
-
---- The last scan's table height: its share of the room (a bar under it moves it), each table at least TABLE_MIN.
-function Breakdown.ScanHeight()
-    local room, least = Breakdown.RoomAll(), W.TABLE_MIN
-    local share = math.max(W.SPLIT_LO, math.min(W.SPLIT_HI, f.saved.scanSplit or 0.3))
-    return math.max(least, math.min(room - 2 * least, math.floor(room * share)))
-end
-
---- The height the two breakdown tables share: what the last scan's table leaves.
-function Breakdown.Room() return math.max(0, Breakdown.RoomAll() - Breakdown.ScanHeight()) end
+local DEPTH_H = 20   -- the depth line under the last scan's table
 
 --- Why the Scan button cannot scan now, or nil; and the line its tooltip adds while a purchase holds it.
 function Breakdown.ScanBlocked(matID)
@@ -223,84 +297,71 @@ function Breakdown.Refresh()
     local a, c = Breakdown.Summary(matID)
     summary[1]:SetText(a)
     summary[2]:SetText(c)
-    parts[1]:SetText(GOLD .. "By gear|r" .. GREY .. "  the worst first|r")
-    parts[3]:SetText(GOLD .. "By item level band|r")
-    -- The last scan first (SDD 132): its share of the room; the bar under it moves it.
+    stack.titles[1]:SetText(GOLD .. "By gear|r" .. GREY .. "  the worst first|r")
+    stack.titles[2]:SetText(GOLD .. "By item level band|r")
     scan.title:SetText(ns.LastScan.Heading(matID))
-    scan.list:SetHeight(Breakdown.ScanHeight())
-    local lines = ns.LastScan.Rows(matID)
-    scan.list:SetSource(#lines, function(i) return lines[i] end)
-    scan.list:Refresh()
+    stack.lists[2]:SetGroupAll(Breakdown.bandsAll, { ns.GroupState("breakdown.bands") }, Breakdown.Refresh)
+    -- The last scan (SDD 132), without the sellers (the user, 2026-12-01): your units in "Yours".
+    stack.Show({ Breakdown.Rows(b.items, matID, itemLabel), Breakdown.BandRows(matID),
+        ns.LastScan.Rows(matID, nil, { yours = true }) })
     -- Market depth from the same scan (SDD 139b), under its table.
     scan.depth:SetText(ns.Depth.Line(ns.Depth.Of(ns.LastScan.Get(matID), time()),
         function(copper) return ns.Money(copper, "raw") end))
     Breakdown.RefreshFooter()
-    -- The upper table takes a little over half of the room at first; the bar between the tables moves it (SDD 113).
-    parts[2]:SetHeight(W.SplitHeight(Breakdown.Room(), f.saved.split or 0.55))
-    local items = Breakdown.Rows(b.items, matID, itemLabel)
-    parts[2]:SetSource(#items, function(i) return items[i] end)
-    parts[2]:Refresh()
-    local bands = Breakdown.BandRows(matID)
-    parts[4]:SetGroupAll(Breakdown.bandsAll, { ns.GroupState("breakdown.bands") }, Breakdown.Refresh)
-    parts[4]:SetSource(#bands, function(i) return bands[i] end)
-    parts[4]:Refresh()
     -- As wide as its tables and its heading need, no wider; a new material is a new view (SDD 113, 120).
-    W.FitTables(f, { scan.list, parts[2], parts[4] }, matID)
+    W.FitTables(f, stack.lists, matID)
+end
+
+--- The heading of a breakdown window: the icon, the name and two summary lines under them.
+--- @return texture icon, fontstring name, table { line, line }
+function Breakdown.Heading(win)
+    local ic = win:CreateTexture(nil, "ARTWORK")
+    ic:SetSize(26, 26)
+    ic:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -30)
+    local nm = W.Label(win, "", "GameFontNormalLarge")
+    nm:SetPoint("LEFT", ic, "RIGHT", 8, 0)
+    local lines = {}
+    for i = 1, 2 do
+        local l = W.Label(win, "", "GameFontHighlightSmall")
+        l:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -46 - i * 16)
+        l:SetPoint("TOPRIGHT", win, "TOPRIGHT", -14, -46 - i * 16)   -- (TOPRIGHT, not RIGHT: one line high)
+        l:SetJustifyH("LEFT")
+        l:SetWordWrap(false)
+        lines[i] = l
+    end
+    return ic, nm, lines
+end
+
+--- The width a breakdown window's heading and titles need (SDD 120): the name, the summary lines, the tables' titles
+--- (`labels`), the band table's title with its Collapse all (`all`) at the right end of its line.
+function Breakdown.HeadingNeed(nm, labels, bandTitle, all)
+    local function sw(fs) return tonumber((fs:GetStringWidth())) or 0 end
+    local w = 14 + 26 + 8 + sw(nm) + 14
+    for _, l in ipairs(labels) do w = math.max(w, 14 + sw(l) + 14) end
+    if all:IsShown() then w = math.max(w, 14 + sw(bandTitle) + 16 + (tonumber((all:GetWidth())) or 0) + 12) end
+    return math.ceil(w)
 end
 
 local function build()
-    f = W.Window("SalvagerBreakdownFrame", "Salvager Breakdown", "breakdown", MIN_W, 600, MIN_W, 410 + DEPTH_H)
+    f = W.Window("SalvagerBreakdownFrame", "Salvager Materials Breakdown", "breakdown", MIN_W, 660, MIN_W, 520 + DEPTH_H)
     f.layoutName = "breakdown"
-    icon = f:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(26, 26)
-    icon:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -30)
-    name = W.Label(f, "", "GameFontNormalLarge")
-    name:SetPoint("LEFT", icon, "RIGHT", 8, 0)
-    for i = 1, 2 do
-        local l = W.Label(f, "", "GameFontHighlightSmall")
-        l:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -46 - i * 16)
-        l:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -46 - i * 16)   -- (TOPRIGHT, not RIGHT: one line high)
-        l:SetJustifyH("LEFT")
-        l:SetWordWrap(false)
-        summary[i] = l
-    end
-    -- The last scan of the material at the auction house (SDD 132), then the two breakdown tables.
-    scan.title = W.Label(f, "", "GameFontNormal")
-    scan.title:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -104)
-    scan.list = W.List(f, { rowHeight = 20 })
-    scan.list:SetColumns(ns.LastScan.Columns(), "breakdown.scan")
-    scan.list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -122)
-    scan.list:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -122)
-    scan.list:SetHeight(100)
-    scan.list.onColumnsChanged = function() Breakdown.Refresh() end
-    scan.list:SetSource(0, function() return nil end)   -- (a size change may draw it before its first refresh)
-    scan.split = W.SplitBar(f, scan.list, Breakdown.RoomAll, function(part)
-        f.saved.scanSplit = part
-        Breakdown.Refresh()
-    end)
-    -- (Under the split bar's handle: the bar lies over this line and the next title, as it lay over the title.)
+    icon, name, summary = Breakdown.Heading(f)
+    -- By gear, by item level band, then the last scan of the material at the auction house (the user, 2026-12-01).
+    stack = Breakdown.Stack({ f = f, top = 104, bottom = 42 + DEPTH_H, refresh = function() Breakdown.Refresh() end,
+        parts = { { columns = columns("Gear"), id = "breakdown.item" }, { columns = columns("Band"), id = "breakdown.band" },
+            { columns = ns.LastScan.Columns({ yours = true }), id = "breakdown.lastscan", rowHeight = 20 } } })
+    Breakdown.stack = stack   -- (the specs read it)
+    scan.title, scan.list = stack.titles[3], stack.lists[3]
     scan.depth = W.Label(f, "", "GameFontHighlightSmall")
-    scan.depth:SetPoint("TOPLEFT", scan.list, "BOTTOMLEFT", 2, -8)
+    scan.depth:SetPoint("TOPLEFT", scan.list, "BOTTOMLEFT", 2, -5)
     scan.depth:SetJustifyH("LEFT")
     scan.depth:SetWordWrap(false)
-    local titleA = W.Label(f, "", "GameFontNormal")
-    titleA:SetPoint("TOPLEFT", scan.list, "BOTTOMLEFT", 2, -6 - DEPTH_H)
-    local listA = W.List(f, { rowHeight = 22 })
-    listA:SetColumns(columns("Gear"), "breakdown.item")
-    listA:SetPoint("TOPLEFT", scan.list, "BOTTOMLEFT", 0, -24 - DEPTH_H)
-    listA:SetPoint("TOPRIGHT", scan.list, "BOTTOMRIGHT", 0, -24 - DEPTH_H)
-    listA:SetHeight(140)
-    local titleB = W.Label(f, "", "GameFontNormal")
-    titleB:SetPoint("TOPLEFT", listA, "BOTTOMLEFT", 2, -6)
-    local listB = W.List(f, { rowHeight = 22 })
-    listB:SetColumns(columns("Band"), "breakdown.band")
-    listB:SetPoint("TOPLEFT", listA, "BOTTOMLEFT", 0, -24)
-    listB:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 42)
     -- The footer: the window's actions at its right end, the main one (Scan) last (UI.md Controls 7).
     local footer = W.Bar(f, "footer"):PlaceBottom(8, 14, 14)
     scan.footer = footer
     scan.button = W.Button(footer, "Scan", 120, function() Breakdown.Scan() end, "One search of this material at the "
-        .. "auction house now, ahead of the background scans: the table above and its price update with the answer.")
+        .. "auction house now, ahead of the background scans: the Auction house table and its price update with the "
+        .. "answer.")
     W.ReasonTip(scan.button)
     footer:AddRight(scan.button, 120)
     local auctionW = buttonW("Auction")
@@ -308,24 +369,12 @@ local function build()
         if Breakdown.matID then ns.Auction.Open(Breakdown.matID) end
     end, "Opens the Salvager Auction window for this material: Sell posts it, Buy buys the cheapest units.")
     footer:AddRight(scan.auction, auctionW)
-    for _, l in ipairs({ listA, listB }) do l.onColumnsChanged = function() Breakdown.Refresh() end end
     -- The band table's Collapse all / Expand all on its title's line, at its right end (SDD 149).
-    Breakdown.bandsAll = W.GroupAllButton(f):Over(listB)
-    -- The heading (the name, its two summary lines) and the tables' titles are content too (SDD 120).
+    Breakdown.bandsAll = W.GroupAllButton(f):Over(stack.lists[2])
     f.extraNeed = function()
-        local function sw(fs) return tonumber((fs:GetStringWidth())) or 0 end
-        local w = 14 + 26 + 8 + sw(name) + 14
-        for _, l in ipairs({ summary[1], summary[2] }) do w = math.max(w, 14 + sw(l) + 14) end
-        for _, l in ipairs({ scan.title, scan.depth, titleA, titleB }) do w = math.max(w, 14 + sw(l) + 14) end
-        -- (The band table's title with its Collapse all at the right end of the line, 16 px after it.)
-        local all = Breakdown.bandsAll
-        if all:IsShown() then w = math.max(w, 14 + sw(titleB) + 16 + (tonumber((all:GetWidth())) or 0) + 12) end
-        return math.ceil(w)
+        return Breakdown.HeadingNeed(name, { summary[1], summary[2], stack.titles[1], stack.titles[2], scan.title,
+            scan.depth }, stack.titles[2], Breakdown.bandsAll)
     end
-    parts = { titleA, listA, titleB, listB, W.SplitBar(f, listA, Breakdown.Room, function(part)
-        f.saved.split = part
-        Breakdown.Refresh()
-    end) }
     f.onResize = Breakdown.Refresh
     f:HookScript("OnShow", Breakdown.Refresh)
 end
@@ -340,15 +389,36 @@ function Breakdown.Open(matID)
     Breakdown.Refresh()
 end
 
---- A row anywhere in the addon was clicked: a material opens its breakdown.
+--- A row anywhere in the addon was clicked (the user, 2026-12-01: "These windows should open any time we click on a
+--- piece of material/gear anywhere"): a material opens its Materials Breakdown, a band (`data.bandRef`) its odds, a
+--- gear its Gear Breakdown. A row with a click of its own (`onClick`: a heading, a selection, an auction) keeps it.
+--- @return string|nil  what opened: "material" | "band" | "gear"
+function ns.RowKind(data)
+    if type(data) ~= "table" then return nil end
+    if Breakdown.Is(data.itemID) then return "material" end
+    if ns.Odds.IsBand(data.bandRef) then return "band" end
+    if ns.GearBreakdown.Is(data.itemID or ns.ItemID(data.link)) then return "gear" end
+    return nil
+end
+
 function ns.RowClick(data)
-    if data and Breakdown.Is(data.itemID) then Breakdown.Open(data.itemID) end
+    local kind = ns.RowKind(data)
+    if kind == "material" then
+        Breakdown.Open(data.itemID)
+    elseif kind == "band" then
+        ns.Odds.OpenBand(data.bandRef)
+    elseif kind == "gear" then
+        ns.GearBreakdown.Open(data.itemID or ns.ItemID(data.link), data.link)
+    end
+    return kind
 end
 
 --- The line added to a row's tooltip when a click does something.
+local HINTS = { material = "Click: where this material came from, and what pays",
+    band = "Click: the disenchant odds of this band", gear = "Click: what this gear gave you, by material and band" }
 function ns.RowHint(data)
     if data and data.onClick then return nil end
-    if data and Breakdown.Is(data.itemID) then return "Click: where this material came from, and what pays" end
+    return HINTS[ns.RowKind(data) or ""]
 end
 
 for _, e in ipairs({ "SALVAGER_LEDGER", "SALVAGER_PRICES_DONE", "SALVAGER_SETTINGS", "AUCTION_HOUSE_SHOW",

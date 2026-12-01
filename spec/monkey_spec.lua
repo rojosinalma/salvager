@@ -20,7 +20,8 @@ local LAYOUT_EVERY = tonumber(os.getenv("MONKEY_LAYOUT_EVERY") or "") or 50
 -- Windows that open only from a click (a button, a row, a command): never on a tick or a game event.
 local CLICK_ONLY = { SalvagerLedgerFrame = true, SalvagerOddsFrame = true, SalvagerMaterialsFrame = true,
     SalvagerMarketFrame = true, SalvagerReportsFrame = true, SalvagerLogFrame = true, SalvagerLimitsFrame = true,
-    SalvagerOptionsFrame = true, SalvagerGearFrame = true, SalvagerBreakdownFrame = true, SalvagerTrackerFrame = true }
+    SalvagerOptionsFrame = true, SalvagerGearFrame = true, SalvagerBreakdownFrame = true, SalvagerTrackerFrame = true,
+    SalvagerGearBreakdownFrame = true, SalvagerBandOddsFrame = true }
 -- Windows a click opens a moment later (after the price of the material comes): Post, Stand.
 local LATE = { SalvagerPostFrame = true, SalvagerStandFrame = true }
 

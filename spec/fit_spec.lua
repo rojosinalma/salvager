@@ -6,7 +6,8 @@ local wow = require("spec.wow")
 
 local WINDOWS = { "SalvagerFrame", "SalvagerMiniFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
     "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLogFrame", "SalvagerLimitsFrame", "SalvagerOptionsFrame",
-    "SalvagerAuctionFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame",
+    "SalvagerAuctionFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerGearBreakdownFrame", "SalvagerBandOddsFrame",
+    "SalvagerStandFrame", "SalvagerDisenchantFrame",
     "SalvagerTrackerFrame" }
 local layoutcheck = require("spec.layoutcheck")
 local moneycheck = require("spec.moneycheck")
@@ -219,6 +220,16 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
             SalvagerOptionsFrame = function() ns.Options.Open() end,
             SalvagerAuctionFrame = function() ns.Post.Open(mat) answer() end,
             SalvagerBreakdownFrame = function() ns.Breakdown.Open(mat) end,
+            SalvagerGearBreakdownFrame = function()
+                local r = ns.db.ledger.disenchants[1]
+                if not r then return false end
+                ns.GearBreakdown.Open(r.itemID, r.link)
+            end,
+            SalvagerBandOddsFrame = function()
+                local r = ns.db.ledger.disenchants[1]
+                if not r then return false end
+                ns.Odds.OpenBand({ quality = r.quality, classID = r.classID, band = r.band })
+            end,
             SalvagerDisenchantFrame = function()
                 env.cvars.autoLootDefault = false   -- (its note shows)
                 ns.DisenchantPanel.Show()
@@ -402,6 +413,10 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         local mat = ns.Data.MATERIALS[#ns.Data.MATERIALS].id
         local cases = {
             { "SalvagerBreakdownFrame", function() ns.Breakdown.Open(mat) end },
+            { "SalvagerGearBreakdownFrame", function()
+                local r = ns.db.ledger.disenchants[1]
+                ns.GearBreakdown.Open(r.itemID, r.link)
+            end },
             { "SalvagerDisenchantFrame", function() ns.DisenchantPanel.Show() end },
             { "SalvagerLedgerFrame", function() ns.LedgerWindow.Show() ns.LedgerWindow.view = "sales" ns.LedgerWindow.Refresh() end },
             { "SalvagerReportsFrame", function() ns.Reports.Show() ns.Reports.view = "competition" ns.Reports.Refresh() end },
@@ -795,6 +810,16 @@ describe("Every window fits its texts with no data at all (an empty table says w
             SalvagerLogFrame = function() ns.LogWindow.Show() end,
             SalvagerTrackerFrame = function() ns.Tracker.Show() ns.Tracker.SetOpen(true) end,
             SalvagerBreakdownFrame = function() ns.Breakdown.Open(mat) end,
+            SalvagerGearBreakdownFrame = function()
+                local r = ns.db.ledger.disenchants[1]
+                if not r then return false end
+                ns.GearBreakdown.Open(r.itemID, r.link)
+            end,
+            SalvagerBandOddsFrame = function()
+                local r = ns.db.ledger.disenchants[1]
+                if not r then return false end
+                ns.Odds.OpenBand({ quality = r.quality, classID = r.classID, band = r.band })
+            end,
             SalvagerDisenchantFrame = function() ns.DisenchantPanel.Show() end,
         }
         local found = {}

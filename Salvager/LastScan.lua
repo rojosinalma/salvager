@@ -148,7 +148,7 @@ local function white(t) return WHITE .. t .. "|r" end
 --- `opts.yours`: your units at a price in a column of their own, "Yours" (the Buy tab, UI.md Tables 1); else they
 --- show as "+N yours" after the Units (the Breakdown window).
 function LastScan.Columns(opts)
-    -- (The Buy tab has no Seller (the user, 2026-11-29: a buyer does not care who sells): Price each is its first
+    -- (The Buy tab has no Seller (the user, 2026-11-29: a buyer does not care who sells; the Materials Breakdown has none either, 2026-12-01): Price each is its first
     -- column, the one that takes the spare width, right-aligned as money, Tables 2. Elsewhere the seller is first.)
     local upTo = { "Total units up to here", 100, kind = "calculated", formula = "the sum of the other sellers' "
         .. "units on this price line and on every cheaper line of the last scan", help = { "Total units up to here",

@@ -16,11 +16,13 @@ local popouts = require("spec.popouts")
 
 local WINDOWS = { "SalvagerFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
     "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLimitsFrame", "SalvagerAuctionFrame", "SalvagerGearFrame",
-    "SalvagerBreakdownFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame", "SalvagerTrackerFrame" }
+    "SalvagerBreakdownFrame", "SalvagerGearBreakdownFrame", "SalvagerBandOddsFrame",
+    "SalvagerStandFrame", "SalvagerDisenchantFrame", "SalvagerTrackerFrame" }
 local SHORT = { SalvagerFrame = "main", SalvagerLedgerFrame = "ledger", SalvagerOddsFrame = "odds",
     SalvagerMaterialsFrame = "materials", SalvagerMarketFrame = "market", SalvagerReportsFrame = "reports",
     SalvagerLimitsFrame = "limits", SalvagerAuctionFrame = "auction", SalvagerGearFrame = "gear",
-    SalvagerBreakdownFrame = "breakdown", SalvagerStandFrame = "stand", SalvagerDisenchantFrame = "disenchant",
+    SalvagerBreakdownFrame = "breakdown", SalvagerGearBreakdownFrame = "gearbreakdown",
+    SalvagerBandOddsFrame = "bandodds", SalvagerStandFrame = "stand", SalvagerDisenchantFrame = "disenchant",
     SalvagerTrackerFrame = "tracker" }
 -- Every tab's pop-out (SDD 138): a window of its own, with its subtabs.
 popouts.Add(nil, WINDOWS, SHORT)
@@ -164,6 +166,16 @@ local function openers(ns)
         SalvagerLimitsFrame = function() ns.LimitsWindow.Show() end,
         SalvagerAuctionFrame = function() ns.Post.Open(mat) answer() end,
         SalvagerBreakdownFrame = function() ns.Breakdown.Open(mat) end,
+        SalvagerGearBreakdownFrame = function()
+            local r = ns.db.ledger.disenchants[1]
+            if not r then return false end
+            ns.GearBreakdown.Open(r.itemID, r.link)
+        end,
+        SalvagerBandOddsFrame = function()
+            local r = ns.db.ledger.disenchants[1]
+            if not r then return false end
+            ns.Odds.OpenBand({ quality = r.quality, classID = r.classID, band = r.band })
+        end,
         SalvagerDisenchantFrame = function() ns.DisenchantPanel.Show() end,
         -- (Its table open: the widest it gets; tracker_spec checks it closed too.)
         SalvagerTrackerFrame = function() ns.Tracker.Show() ns.Tracker.SetOpen(true) end,

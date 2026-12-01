@@ -27,7 +27,9 @@ Widgets.VALUE_WORDS = {
     label = {},
     average = { "average", "avg", "median", "mean", "weighted" },
     estimate = { "expected", "estimated", "estimate", "forecast", "pessimistic", "optimistic", "projected" },
-    calculated = { "calculated", "total", "sum", "net", "ratio", "rate", "share", "difference" },
+    -- ("return": a return is a ratio by its name; the user, 2026-12-01: "Rename \"Calculated actual return\" to
+    -- \"Actual Return\"".)
+    calculated = { "calculated", "total", "sum", "net", "ratio", "rate", "share", "difference", "return" },
 }
 
 --- Does `text` carry one of the words of `kind`? (Whole words, any case; colour codes and abbreviations ignored.)
@@ -758,10 +760,11 @@ function Widgets.List(parent, opts)
             local first = self.cells[1]
             local cut = data and first:IsShown() and first:IsTruncated()
             local hover = link and data.hover
-            if cut or hover or Widgets.HasExactLines(list.columns, data) then
+            -- (A band's row has no item: its click, the band's odds, is said on the whole row.)
+            local hint = (link or (data and data.bandRef)) and ns.RowHint and ns.RowHint(data)
+            if cut or hover or (hint and not link) or Widgets.HasExactLines(list.columns, data) then
                 Widgets.TipOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetText(cut and first:GetText() or Widgets.CellText(data.cells[1]) or "", 1, 1, 1, 1, true)
-                local hint = link and ns.RowHint and ns.RowHint(data)
                 if hint then GameTooltip:AddLine(hint, 0.5, 0.8, 1) end
                 if hover then GameTooltip:AddLine(hover, 1, 1, 1, true) end
                 exact()

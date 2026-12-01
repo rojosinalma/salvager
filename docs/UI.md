@@ -240,11 +240,11 @@ reply must say so.
     values sits next to the comparison of profits it explains. No record is set apart as "bought under a pricing fault"
     (the user, 2026-11-29, SDD 147a).
 
-23. A last-scan table (the Breakdown window's top, the Auction window's Buy tab, SDD 132): Seller | Price each | Units
-    | Units up to here, cheapest first and sortable; the age of the scan in the heading ("Auction house  last scan 3
-    min ago", live); your units at a price as "+N yours" and "You" among its sellers. The Buy tab has no Seller (the
-    user, 2026-11-29: a buyer does not care who sells): Price each | Yours | Units | Units up to here, Price each first
-    (the first column: left-aligned, it takes the spare width) and your units in "Yours". Never scanned: "No scan of <material> yet: click Scan <material> at the auction house." Under it in the Breakdown window, the market depth
+23. A last-scan table (the Materials Breakdown window's last table, the Auction window's Buy tab, SDD 132): Price each
+    | Yours | Units | Total units up to here, cheapest first and sortable; the age of the scan in the heading ("Auction
+    house  last scan 3 min ago", live). No Seller in either (the user, 2026-11-29: a buyer does not care who sells;
+    2026-12-01: "For the auction house table we don't need a column with the seller names"): Price each first (the
+    first column: left-aligned, it takes the spare width) and your units in "Yours". Never scanned: "No scan of <material> yet: click Scan <material> at the auction house." Under it in the Breakdown window, the market depth
     of that scan: "Units within 5% 920   Within 10% 1288   of the cheapest 4s 37c" (SDD 139b).
 24. Market depth (SDD 139b): a line under the Breakdown window's last-scan table, "Units within 5% 920   Within 10%
     1288   of the cheapest 4s 37c": the other sellers' units at most that much over the cheapest of their listings at
@@ -272,6 +272,16 @@ reply must say so.
     the row's own lines (its notes, an auction's facts, a bag place) under the name, or nothing; a cell with its own
     tooltip keeps it. The row keeps its highlight and its click over the name. One place: `Widgets.NameArea`
     (Widgets.List, Widgets.CardList and the main window's table).
+
+29. A click on a row opens what the row is about (the user, 2026-12-01: "These windows should open any time we click
+    on a piece of material/gear anywhere", SDD 167; one place, `ns.RowClick`): a material's row the Salvager Materials
+    Breakdown, a gear's row the Salvager Gear Breakdown, a band range's row (`row.bandRef`; every table grouped by
+    `ns.GroupedRows`, the Limits, Gear Details' "Its band") the Salvager Disenchant Odds window of that band alone,
+    Armor and Weapons where the row has no gear type. The row's hover says so. A row with a click of its own keeps
+    it: a heading opens and closes, the Scan tab's auction opens its Gear Details (the gear's name there opens the
+    Gear Breakdown), an open auction is selected, a Charts row picks its series.
+    Both breakdown windows hold three tables in one order: By gear (a material) or By material (a gear), By item
+    level band, Auction house; they share the height, two bars move the borders, each keeps its titles and two rows.
 
 ## Statements
 
@@ -331,7 +341,8 @@ reply must say so.
    argument of `ns.Money` / `ns.MoneyColumn` ("column": a cell, its column declares it), and a non-raw one has its
    word in its label (`spec/valuekinds_spec.lua`).
    A value's title is its full name with its abbreviation ("Purchase price (PP)"); a percent or ratio column is its
-   full name with the abbreviations of its parts: Expected return (ER %), Actual return (AR %), Expected materials
+   full name with the abbreviations of its parts: Expected return (ER %), Actual Return (AR %; the user, 2026-12-01:
+   "Rename \"Calculated actual return\" to \"Actual Return\"": "return" is a word of the calculated kind), Expected materials
    deviation (EDV/EMV %), and in the Reports' Bands Breakdown (SDD 147c) Average purchase price (APP), Average expected
    disenchant value (EDV), Average actual disenchant value (ADV), Average disenchant value deviation (EDV/ADV %),
    Average loss deviation (EL/AL %), Average profit deviation (EP/AP %). Never "Diff" or a nickname. Where the
@@ -365,7 +376,7 @@ reply must say so.
 8. Only a question about a destructive action blocks the game. Every other window leaves the game usable.
 9. Every window has the close button at its top right. Escape closes the windows (`UISpecialFrames`).
 10. A window's title is "Salvager <Name>", the name capitalized like a name, every word: "Salvager Ledger",
-    "Salvager Gear Details". The main window is "Salvager Scan" (its mini panel button "Scan", the user 2026-11-29);
+    "Salvager Gear Details", "Salvager Materials Breakdown", "Salvager Gear Breakdown" (the user, 2026-12-01). The main window is "Salvager Scan" (its mini panel button "Scan", the user 2026-11-29);
     the mini panel is "Salvager".
 11. A window opens by itself only on an event the player expects, once per event (the user, 2026-11-28: "The
     disenchant window opens seemingly random after I close it"). Closed by the player, it stays closed until that

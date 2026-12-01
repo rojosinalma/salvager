@@ -1976,6 +1976,71 @@ function Ledger.Breakdown(state, matID)
     return out
 end
 
+--- What one gear gave you: every disenchant of `itemID`, per material and per item level band.
+--- @return table {
+---   link, all (its disenchants), known (those with a recorded purchase), paid, got (over the known ones: what they
+---   cost and the value of all their materials at the disenchant), units (of all materials),
+---   mats = { { id, gave (disenchants that gave it), units, knownUnits, cost (its part of the purchase prices) }, ... },
+---   bands = { { quality, classID, band, all, known, paid, got, units }, ... } }
+function Ledger.GearBreakdown(state, itemID)
+    local shareOf = bandShares(state)
+    local out = { all = 0, known = 0, paid = 0, got = 0, units = 0, mats = {}, bands = {} }
+    local byMat, byBand = {}, {}
+    local function mat(id)
+        local m = byMat[id]
+        if not m then
+            m = { id = id, gave = 0, units = 0, knownUnits = 0, cost = 0 }
+            byMat[id] = m
+            out.mats[#out.mats + 1] = m
+        end
+        return m
+    end
+    local function band(r)
+        local key = Ledger.BandKey(r.quality, r.classID, r.band)
+        local b = byBand[key]
+        if not b then
+            b = { quality = r.quality, classID = r.classID, band = r.band, all = 0, known = 0, paid = 0, got = 0, units = 0 }
+            byBand[key] = b
+            out.bands[#out.bands + 1] = b
+        end
+        return b
+    end
+    for _, r in ipairs(state.disenchants) do
+        if r.itemID == itemID then
+            out.link = out.link or r.link
+            local b = band(r)
+            for _, x in ipairs({ out, b }) do
+                x.all = x.all + 1
+                if r.costKnown then x.known, x.paid, x.got = x.known + 1, x.paid + (r.cost or 0), x.got + (r.value or 0) end
+            end
+            for id, qty in pairs(r.got or {}) do
+                local m = mat(id)
+                m.gave, m.units = m.gave + 1, m.units + qty
+                out.units, b.units = out.units + qty, b.units + qty
+                if r.costKnown then m.knownUnits, m.cost = m.knownUnits + qty, m.cost + (shareOf(r, id) or 0) end
+            end
+        end
+    end
+    for _, a in ipairs(archived(state, "d")) do
+        if a.itemID == itemID then
+            out.link = out.link or a.link
+            local b = band(a)
+            for _, x in ipairs({ out, b }) do
+                x.all, x.known, x.paid, x.got = x.all + a.n, x.known + a.known, x.paid + a.paid, x.got + a.kvalue
+            end
+            for id, am in pairs(a.mats) do
+                local m = mat(id)
+                m.gave, m.units, m.knownUnits = m.gave + am.h, m.units + am.u, m.knownUnits + am.ku
+                if a.known > 0 then m.cost = m.cost + (shareOf(a, id) or 0) end
+                out.units, b.units = out.units + am.u, b.units + am.u
+            end
+        end
+    end
+    for _, m in ipairs(out.mats) do m.cost = math.floor(m.cost + 0.5) end
+    Data.SortMaterials(out.mats, function(m) return m.id end)
+    return out
+end
+
 --- How well the promise held, in three steps: what the Gear list promised at the purchase, what the
 --- materials were worth at the disenchant, and what materials really sold for.
 --- Only disenchants with a recorded purchase count.

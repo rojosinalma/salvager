@@ -78,6 +78,7 @@ function Limits.Rows()
                 indent = 22,
                 sort = { r.up, r.armor and r.armor.recommended, nil, r.weapon and r.weapon.recommended },
                 limits = { armor = r.armor, weapon = r.weapon },
+                bandRef = { quality = r.quality, band = r.up },   -- (a click: the odds of the band, Armor and Weapons)
                 dim = { armor = dimA, weapon = dimW },
             }
         end

@@ -2654,7 +2654,7 @@ describe("Salvager column chooser", function()
         -- (Each wrapped to its values, its abbreviation on the grey line under it, SDD 159.)
         assert.are.same({ "Band", "Disenchanted", "Average purchase price", "Average expected disenchant value",
             "Average actual disenchant value", "Average disenchant value deviation", "Average expected loss",
-            "Average actual loss", "Average loss deviation", "Average expected return", "Calculated actual return",
+            "Average actual loss", "Average loss deviation", "Average expected return", "Actual Return",
             "Average return deviation", "Average expected profit", "Average actual profit",
             "Average profit deviation" }, shownTitles(byBand))
         local wide = byBand.neededWidth

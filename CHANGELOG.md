@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.54
+
+A /reload is enough for this update.
+
+- A click on a gear's row anywhere opens the new Salvager Gear Breakdown (By material, By item level band, Auction house); the material one is now Salvager Materials Breakdown, its tables in the order By gear, By item level band, Auction house, without sellers; a click on a band's range in any table opens that band's Disenchant Odds in a window of its own; "Calculated actual return" is "Actual Return".
+
 ## Salvager 0.4.53
 
 A /reload is enough for this update.

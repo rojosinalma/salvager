@@ -15,6 +15,7 @@ local WINDOWS = {
     main = "SalvagerFrame", ledger = "SalvagerLedgerFrame", odds = "SalvagerOddsFrame", log = "SalvagerLogFrame",
     materials = "SalvagerMaterialsFrame", reports = "SalvagerReportsFrame", market = "SalvagerMarketFrame",
     stand = "SalvagerStandFrame", breakdown = "SalvagerBreakdownFrame", auction = "SalvagerAuctionFrame",
+    gearbreakdown = "SalvagerGearBreakdownFrame", bandodds = "SalvagerBandOddsFrame",
     options = "SalvagerOptionsFrame", limits = "SalvagerLimitsFrame", gear = "SalvagerGearFrame",
     mini = "SalvagerMiniFrame", disenchant = "SalvagerDisenchantFrame", tracker = "SalvagerTrackerFrame",
 }

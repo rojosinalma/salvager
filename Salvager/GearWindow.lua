@@ -139,8 +139,8 @@ local SECTIONS = {
         { "Calculated actual profit (AP)", 80, kind = "calculated", formula = "ADV - PP: Calculated actual disenchant "
             .. "value (ADV) - Total purchase price (PP)", help = { "Calculated actual profit (AP)", "ADV - PP: the "
             .. "actual disenchant value minus the purchase price." } },
-        { "Calculated actual return (AR %)", 50, kind = "calculated", formula = "AP / PP: Calculated actual profit (AP) "
-            .. "/ Total purchase price (PP)", help = { "Calculated actual return (AR %)", "AP / PP: the actual profit "
+        { "Actual Return (AR %)", 50, kind = "calculated", formula = "AP / PP: Calculated actual profit (AP) "
+            .. "/ Total purchase price (PP)", help = { "Actual Return (AR %)", "AP / PP: the actual profit "
             .. "as a share of the purchase price." } } } },
     -- (The state first: a text column takes the spare width, so no money column stands alone at the left, 0.4.8.)
     others = { title = "Other auctions of this gear in the list", columns = {
@@ -228,8 +228,12 @@ function Gear.HistoryRows(d)
         local profit = math.floor(x.sold + 0.5) - x.paid
         return { cells = { label, count(x.n), money(x.paid), money(x.sold), real(profit), pct(profit, x.paid) } }
     end
-    return { row(plainName(d), item),
-        row("Its band: " .. (band and ns.BandShort(d.quality, d.classID, band) or "?"), ofBand) }
+    -- (A click on the gear's row: its Gear Breakdown; on its band's: the band's odds. ns.RowClick.)
+    local gearRow, bandRow = row(plainName(d), item),
+        row("Its band: " .. (band and ns.BandShort(d.quality, d.classID, band) or "?"), ofBand)
+    gearRow.itemID, gearRow.link = d.itemID, d.link
+    if band then bandRow.bandRef = { quality = d.quality, classID = d.classID, band = band } end
+    return { gearRow, bandRow }
 end
 
 function Gear.OtherRows(d)
@@ -393,9 +397,15 @@ local function build()
         if not self.link then return end
         W.TipOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink(self.link)
+        local hint = Gear.deal and ns.RowHint({ itemID = Gear.deal.itemID })
+        if hint then GameTooltip:AddLine(hint, 0.5, 0.8, 1) end
         GameTooltip:Show()
     end)
     nameArea:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- A click on the gear's name: its Gear Breakdown (the user, 2026-12-01: a click on a gear anywhere).
+    nameArea:SetScript("OnMouseUp", function()
+        if Gear.deal then ns.RowClick({ itemID = Gear.deal.itemID, link = Gear.deal.link }) end
+    end)
     facts = W.Label(f, "", "GameFontHighlightSmall")
     facts:SetPoint("TOPLEFT", nameText, "BOTTOMLEFT", 0, -5)
     facts:SetPoint("RIGHT", f, "RIGHT", -14, 0)
