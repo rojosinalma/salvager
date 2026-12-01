@@ -1262,6 +1262,39 @@ function Ledger.Results(state, now)
     return out
 end
 
+--- How many of your disenchants stand behind a band, a gear and a material (the Min disenchants filter, SDD 171):
+--- raw counts, no weights. `from`, `to` (optional): only the disenchants of that time (a rolled-up day by its
+--- average time, as Ledger.Profits).
+--- @return table { bands = { [bandKey] = n }, items = { [itemID] = n }, mats = { [matID] = disenchants that gave it } }
+function Ledger.Counts(state, from, to)
+    from = from or 0
+    local function inTime(t) t = t or 0 return t >= from and (not to or t <= to) end
+    local out = { bands = {}, items = {}, mats = {} }
+    local function add(r, n, gave)
+        if r.quality and r.classID and r.band then
+            local key = Ledger.BandKey(r.quality, r.classID, r.band)
+            out.bands[key] = (out.bands[key] or 0) + n
+        end
+        if r.itemID then out.items[r.itemID] = (out.items[r.itemID] or 0) + n end
+        for id, hits in pairs(gave) do out.mats[id] = (out.mats[id] or 0) + hits end
+    end
+    for _, r in ipairs(state.disenchants) do
+        if inTime(r.t) then
+            local gave = {}
+            for id in pairs(r.got or {}) do gave[id] = 1 end
+            add(r, 1, gave)
+        end
+    end
+    for _, a in ipairs(archived(state, "d")) do
+        if (a.n or 0) > 0 and inTime(a.ts / a.n) then
+            local gave = {}
+            for id, m in pairs(a.mats or {}) do gave[id] = m.h or 0 end
+            add(a, a.n, gave)
+        end
+    end
+    return out
+end
+
 --- Your results per material kind and Salvager state, at their place in the table's range of their band (SDD 118,
 --- Model.LearnedShape): a result of a material the band's table gives with m values (lo..hi) is at position
 --- quantity − lo, from 0 to m (one more than the table at the top; more than that counts as one more). Weighted by

@@ -25,6 +25,7 @@ Market.TIME_W = 250   -- the Time field at most: a range ("2026-11-18 to 2026-11
 local f, list, chart, title, facts, rangeDrop, tabs = nil, nil, nil, nil, nil, nil, {}
 local searchBox, searchParts, timeLabel = nil, {}, nil   -- the filter row's search, and the Time label after it
 local filterBar   -- the filter row
+local minDe       -- the Min disenchants filter after the Time
 
 -- The window and its pop-outs (SDD 138): each an instance of the widgets above (Widgets.Instances). `popTab`: the
 -- tab of the pop-out whose widgets are loaded (nil: the window itself); `ownView`: the window's own tab meanwhile.
@@ -32,10 +33,12 @@ local popTab, ownView
 local inst = W.Instances(function(t)
     t.f, t.list, t.chart, t.title, t.facts, t.rangeDrop, t.tabs = f, list, chart, title, facts, rangeDrop, tabs
     t.searchBox, t.searchParts, t.timeLabel, t.filterBar = searchBox, searchParts, timeLabel, filterBar
+    t.minDe = minDe
     if not t.tab then ownView = Market.view end
 end, function(t)
     f, list, chart, title, facts, rangeDrop, tabs = t.f, t.list, t.chart, t.title, t.facts, t.rangeDrop, t.tabs
     searchBox, searchParts, timeLabel, filterBar = t.searchBox, t.searchParts, t.timeLabel, t.filterBar
+    minDe = t.minDe
     popTab = t.tab
     Market.view = t.tab or ownView or Market.view
 end)
@@ -139,8 +142,12 @@ local Material = { title = "Materials", columns = { { "Material", 150, kind = "r
 
 function Material.Rows()
     local rows, from, to = {}, since()
+    -- Min disenchants (SDD 171): your disenchants that gave the material, all time (the list has no column of it).
+    local min, gave, hidden = ns.MinDisenchants(), ns.DisenchantCounts().mats, 0
     for _, m in ipairs(Data.MATERIALS) do
-        if hasHistory(m.id) and matches(ns.MaterialName(m.id)) then
+        local listed = hasHistory(m.id) and matches(ns.MaterialName(m.id))
+        if listed and not ns.MinDe.Passes(gave[m.id] or 0, min) then listed, hidden = false, hidden + 1 end
+        if listed then
             local price = ns.PriceOf(m.id)
             rows[#rows + 1] = pickRow(m.id, { ns.MaterialName(m.id), price and ns.Money(price, "column") or (GREY .. "-|r"),
                 percent((History.Change(History.Points(ns.db.history, m.id, from, to)))) }, m.id)
@@ -150,6 +157,7 @@ function Material.Rows()
                 (History.Change(History.Points(ns.db.history, m.id, from, to))) or -math.huge }
         end
     end
+    ns.MinDe.SetHidden("market." .. Market.view, hidden)
     return rows
 end
 
@@ -240,6 +248,13 @@ function Value.Rows()
             end
         end
     end
+    -- Min disenchants (SDD 171): your disenchants of the band, all time (the list has no column of it).
+    local ofBand = ns.DisenchantCounts().bands
+    local hidden
+    entries, hidden = ns.MinDe.Keep(entries, ns.MinDisenchants(), function(e)
+        return ofBand[Ledger.BandKey(e.quality, e.classID, e.band)] or 0
+    end)
+    ns.MinDe.SetHidden("market.value", hidden)
     return ns.GroupedRows(entries, function(e)
         local key = Ledger.BandKey(e.quality, e.classID, e.band)
         local r = pickRow(key, { "", ns.Money(e.net, "column"), percent(e.change) })
@@ -429,7 +444,9 @@ function Market.Rows()
     if #rows == 0 then
         local n = #view.columns
         local search = Market.SearchText()
-        local cells = { GREY .. (search ~= "" and W.NoMatch(search) or Market.view == "profit" and "No sale with a known "
+        local gone = Market.view ~= "profit" and ns.MinDe.Hidden("market." .. Market.view) > 0
+        local cells = { GREY .. (gone and ns.MinDe.Empty(Market.view == "value" and "band" or "material",
+            ns.MinDisenchants()) or search ~= "" and W.NoMatch(search) or Market.view == "profit" and "No sale with a known "
             .. "cost in this time." or "The addon has not seen a price for this yet.") .. "|r" }
         for i = 2, n do cells[i] = "" end
         rows[1] = { cells = cells, span = true }
@@ -495,6 +512,12 @@ function draw()
     -- (`controlsWidth`: the self-check lets its first column take that, Widgets.CheckLayout.)
     local all = rawget(list, "marketAll")
     list.controlsWidth = nil
+    -- Min disenchants: after the Time; where the list has its Collapse all (Bands), after that button, over the
+    -- chart, so the list is no wider than its columns need.
+    minDe:SetShown(Market.view ~= "profit")
+    minDe:Update()
+    minDe.label:ClearAllPoints()
+    minDe.label:SetPoint("LEFT", (all and all:IsShown()) and all or rangeDrop, "RIGHT", 16, 0)
     if all and all:IsShown() then
         local l, r = filterBar:GetLeft(), rangeDrop:GetRight()
         local before = (l and r) and (r - l) or filterBar.used
@@ -627,6 +650,11 @@ local function build(host)
         end), entries = Market.ScanEntries, entryTime = scanStart,
         entryName = function(key) local t = scanStart(key) return t and ns.Util.FormatDateTime(t) or nil end })
     timeLabel = filters:AddFilter("Time", rangeDrop, Market.TIME_W, TIME_HELP)
+    -- Min disenchants (SDD 171), after the Time: the lists of materials and of bands; Profit's days have none.
+    minDe = ns.MinDeBox(filters, { view = function() return "market." .. Market.view end, count = function()
+        return Market.view == "value" and "your disenchants of the band, all time (the list has no column of it)."
+            or "your disenchants that gave the material, all time (the list has no column of it)."
+    end })
     list = W.List(f, { rowHeight = 22 })
     if not host then Market.list = list end   -- (the specs scroll it)
     list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -(top + 30))

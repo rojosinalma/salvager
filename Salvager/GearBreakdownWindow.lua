@@ -105,7 +105,11 @@ end
 --- By material: one row per material your disenchants of the gear gave, in the materials' order (UI.md Tables 16).
 function Gear.MaterialRows(b)
     local rows = {}
-    for _, m in ipairs(b.mats) do
+    -- Min disenchants (SDD 171): a material stays with at least that many Disenchants (its column).
+    local mats, hidden = ns.MinDe.Keep(b.mats, ns.MinDisenchants(), function(m) return m.gave end)
+    Gear.hiddenMats = hidden
+    if hidden > 0 and #mats == 0 then return Breakdown.Emptied("material") end
+    for _, m in ipairs(mats) do
         local price = ns.PriceOf(m.id)
         local nowEach = price and math.floor(price * (1 - ns.Cut()) + 0.5) or nil
         local costEach = m.knownUnits > 0 and (m.cost / m.knownUnits) or nil
@@ -126,7 +130,10 @@ end
 --- close (remembered).
 function Gear.BandRows(b)
     local entries = {}
-    for _, s in ipairs(b.bands) do
+    local bands, hidden = Breakdown.Kept(b.bands)
+    Gear.hiddenBands = hidden
+    if hidden > 0 and #bands == 0 then return Breakdown.Emptied("band") end
+    for _, s in ipairs(bands) do
         entries[#entries + 1] = { quality = s.quality, classID = s.classID, band = s.band, row = {
             cells = { "", white(tostring(s.all)), white(tostring(s.units)),
                 s.known > 0 and white(ns.Money(s.paid, "column")) or grey("not known"),
@@ -198,16 +205,23 @@ function Gear.Refresh()
     stack.titles[2]:SetText(GOLD .. "By item level band|r")
     stack.titles[3]:SetText(GOLD .. "Auction house|r" .. GREY .. "  its auctions in the Scan list now|r")
     stack.lists[2]:SetGroupAll(Gear.bandsAll, { ns.GroupState("gearbreakdown.bands") }, Gear.Refresh)
-    stack.Show({ Gear.MaterialRows(b), Gear.BandRows(b), Gear.AuctionRows(id) })
+    local mats, bands = Gear.MaterialRows(b), Gear.BandRows(b)
+    ns.MinDe.SetHidden("gearbreakdown", (Gear.hiddenMats or 0) + (Gear.hiddenBands or 0))
+    Gear.minDe:Update()
+    stack.Show({ mats, bands, Gear.AuctionRows(id) })
     -- As wide as its tables and its heading need, no wider; another gear is a new view (SDD 113, 120).
     W.FitTables(f, stack.lists, id)
 end
 
 local function build()
-    f = W.Window("SalvagerGearBreakdownFrame", "Salvager Gear Breakdown", "gearbreakdown", MIN_W, 620, MIN_W, 490)
+    f = W.Window("SalvagerGearBreakdownFrame", "Salvager Gear Breakdown", "gearbreakdown", MIN_W, 620, MIN_W,
+        490 + Breakdown.FILTER_H)
     f.layoutName = "gearbreakdown"
     icon, name, summary = Breakdown.Heading(f)
-    stack = Breakdown.Stack({ f = f, top = 104, bottom = 14, refresh = function() Gear.Refresh() end,
+    Gear.minDe, Gear.filters = Breakdown.MinDeRow(f, 98, "gearbreakdown", "the row's Disenchants: your disenchants "
+        .. "of this gear that gave the material (By material), or of this gear in the band (By item level band), "
+        .. "all time.")
+    stack = Breakdown.Stack({ f = f, top = 104 + Breakdown.FILTER_H, bottom = 14, refresh = function() Gear.Refresh() end,
         parts = { { columns = MATERIAL_COLUMNS, id = "gearbreakdown.material" },
             { columns = BAND_COLUMNS, id = "gearbreakdown.band" },
             { columns = AUCTION_COLUMNS, id = "gearbreakdown.auction", rowHeight = 20 } } })

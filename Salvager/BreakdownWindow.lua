@@ -196,6 +196,25 @@ function Breakdown.Rows(sources, matID, label, gear)
     return rows
 end
 
+--- The Min disenchants filter of a breakdown window (SDD 171): a filter row of its own under the heading, `top` px
+--- down; `view`: the key its tables count their hidden rows under.
+Breakdown.FILTER_H = W.BAR_H.filters
+function Breakdown.MinDeRow(win, top, view, count)
+    local bar = W.Bar(win, "filters"):Place(top, 12, 12)
+    return ns.MinDeBox(bar, { view = view, count = count }), bar
+end
+
+--- The sources with at least Min disenchants of them (`s.all`, the row's Disenchants); how many went.
+function Breakdown.Kept(sources)
+    return ns.MinDe.Keep(sources, ns.MinDisenchants(), function(s) return s.all end)
+end
+
+-- The note of a table the filter emptied (UI.md Tables 6).
+local function emptied(what)
+    return { { cells = { GREY .. ns.MinDe.Empty(what, ns.MinDisenchants()) .. "|r" }, span = true } }
+end
+Breakdown.Emptied = emptied
+
 local function itemLabel(s)
     local text = s.link or (s.itemID and (ns.GetItemInfo(s.itemID))) or ("gear " .. tostring(s.itemID))
     return text, s.itemID, s.link
@@ -235,6 +254,10 @@ end
 --- open and close (remembered).
 function Breakdown.BandRows(matID)
     local b = Ledger.Breakdown(ns.db.ledger, matID)
+    local hidden
+    b.bands, hidden = Breakdown.Kept(b.bands)
+    Breakdown.hiddenBands = hidden
+    if hidden > 0 and #b.bands == 0 then return emptied("band") end
     local byBand = {}
     for _, s in ipairs(b.bands) do
         local r = Breakdown.Rows({ s }, matID, bandLabel)[1]
@@ -306,8 +329,13 @@ function Breakdown.Refresh()
     scan.title:SetText(ns.LastScan.Heading(matID))
     stack.lists[2]:SetGroupAll(Breakdown.bandsAll, { ns.GroupState("breakdown.bands") }, Breakdown.Refresh)
     -- The last scan (SDD 132), without the sellers (the user, 2026-12-01): your units in "Yours".
-    stack.Show({ Breakdown.Rows(b.items, matID, itemLabel, true), Breakdown.BandRows(matID),
-        ns.LastScan.Rows(matID, nil, { yours = true }) })
+    -- Min disenchants (SDD 171): a gear or a band stays with at least that many Disenchants (its column).
+    local items, hiddenItems = Breakdown.Kept(b.items)
+    local bands = Breakdown.BandRows(matID)
+    ns.MinDe.SetHidden("breakdown", hiddenItems + (Breakdown.hiddenBands or 0))
+    Breakdown.minDe:Update()
+    stack.Show({ (hiddenItems > 0 and #items == 0) and emptied("gear") or Breakdown.Rows(items, matID, itemLabel, true),
+        bands, ns.LastScan.Rows(matID, nil, { yours = true }) })
     -- Market depth from the same scan (SDD 139b), under its table.
     scan.depth:SetText(ns.Depth.Line(ns.Depth.Of(ns.LastScan.Get(matID), time()),
         function(copper) return ns.Money(copper, "raw") end))
@@ -347,11 +375,15 @@ function Breakdown.HeadingNeed(nm, labels, bandTitle, all)
 end
 
 local function build()
-    f = W.Window("SalvagerBreakdownFrame", "Salvager Materials Breakdown", "breakdown", MIN_W, 660, MIN_W, 520 + DEPTH_H)
+    f = W.Window("SalvagerBreakdownFrame", "Salvager Materials Breakdown", "breakdown", MIN_W, 660, MIN_W,
+        520 + DEPTH_H + Breakdown.FILTER_H)
     f.layoutName = "breakdown"
     icon, name, summary = Breakdown.Heading(f)
     -- By gear, by item level band, then the last scan of the material at the auction house (the user, 2026-12-01).
-    stack = Breakdown.Stack({ f = f, top = 104, bottom = 42 + DEPTH_H, refresh = function() Breakdown.Refresh() end,
+    Breakdown.minDe, Breakdown.filters = Breakdown.MinDeRow(f, 98, "breakdown", "the row's Disenchants: all your "
+        .. "disenchants of that gear or band, all time (By gear, By item level band).")
+    stack = Breakdown.Stack({ f = f, top = 104 + Breakdown.FILTER_H, bottom = 42 + DEPTH_H,
+        refresh = function() Breakdown.Refresh() end,
         parts = { { columns = columns("Gear"), id = "breakdown.item" }, { columns = columns("Band"), id = "breakdown.band" },
             { columns = ns.LastScan.Columns({ yours = true }), id = "breakdown.lastscan", rowHeight = 20 } } })
     Breakdown.stack = stack   -- (the specs read it)

@@ -349,7 +349,17 @@ end
 --- card per band under those, two per row where they fit, titled with the band's range.
 function Odds.Cards()
     local x = Odds.Filter()
-    local bands = Odds.Bands()
+    -- Min disenchants (SDD 171): a band's card stays with at least that many Disenchants (the first number of its
+    -- fact); a heading stays while one card under it stays, and sums the cards shown.
+    local min = ns.MinDisenchants()
+    local bands, hidden = ns.MinDe.Keep(Odds.Bands(), min, function(band) return band.dWithout + band.dWith end)
+    ns.MinDe.SetHidden("odds", hidden)
+    local headingHelp = HEADING_HELP
+    if min > 0 then
+        headingHelp = {}
+        for i, line in ipairs(HEADING_HELP) do headingHelp[i] = line end
+        headingHelp[#headingHelp + 1] = ns.MinDe.TotalNote(min, hidden)
+    end
     local byKey = {}
     for _, band in ipairs(bands) do byKey[Ledger.BandKey(band.quality, band.classID, band.band)] = band end
     -- Each heading (gear type, quality) sums up the bands under it: Results, Disenchants total / without / with.
@@ -366,12 +376,14 @@ function Odds.Cards()
     for _, r in ipairs(rows) do
         if r.head then
             cards[#cards + 1] = { heading = true, title = r.cells[1], open = r.open, onClick = r.onClick, indent = r.indent,
-                summary = r.summary, help = HEADING_HELP, results = r.results, dWithout = r.dWithout, dWith = r.dWith }
+                summary = r.summary, help = headingHelp, results = r.results, dWithout = r.dWithout, dWith = r.dWith }
         else
             cards[#cards + 1] = Odds.BandCard(byKey[r.key], r.cells[1], r.indent)
         end
     end
-    if #cards == 0 then cards[1] = { title = grey(note()), rows = {} } end
+    if #cards == 0 then
+        cards[1] = { title = grey(hidden > 0 and ns.MinDe.Empty("band", min) or note()), rows = {} }
+    end
     return cards
 end
 
@@ -423,6 +435,8 @@ function Odds.NewView(parent, bar, checkBar)
             changed()
         end)
     row:AddCheck(view.both)
+    view.minDe = ns.MinDeBox(row, { view = "odds", count = "the band card's Disenchants, its first number (all of "
+        .. "them; with or without the Salvager as the Salvager filter says)." })
     -- The cards' Collapse all / Expand all at the right end of the row over them (SDD 149).
     view.groupAll = W.GroupAllButton(row)
     row:AddRight(view.groupAll, view.groupAll:GetWidth())
@@ -446,6 +460,7 @@ function Odds.NewView(parent, bar, checkBar)
         self.stack:SetColumns(Odds.Columns(), f0.both and "odds.salvager" or "odds")
         local cards = Odds.Cards()
         self.stack:SetCards(cards)
+        self.minDe:Update()
         self.stack:Refresh()
         local any, open = W.HeadingsOf(cards)
         self.groupAll:Sync(any, open, { f0.collapsed }, Odds.Refresh)

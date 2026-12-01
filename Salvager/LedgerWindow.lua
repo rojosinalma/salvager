@@ -482,8 +482,16 @@ function Window.PurchaseRows()
     local search = (x.search or ""):lower()
     local all = Ledger.History(ns.db.ledger)
     local days, order = {}, {}
+    -- Min disenchants (SDD 171): a purchase stays when its gear has at least that many of your disenchants, all time
+    -- (a row is one purchase, so the count is its gear's); the headings sum the purchases shown.
+    local min, ofGear, gone, hidden = ns.MinDisenchants(), ns.DisenchantCounts().items, {}, 0
+    local function kept(e)
+        if ns.MinDe.Passes(ofGear[e.itemID] or 0, min) then return true end
+        if not gone[e.itemID or 0] then gone[e.itemID or 0], hidden = true, hidden + 1 end
+        return false
+    end
     for _, e in ipairs(all) do
-        if passes(e, x, search) then
+        if passes(e, x, search) and kept(e) then
             local t = e.boughtAt or e.t or 0
             local key = ns.Util.FormatDate(t)
             local d = days[key]
@@ -508,6 +516,7 @@ function Window.PurchaseRows()
                 .. "disenchant value (EDV); the expected materials value (EMV) and profit (EMP) for the pieces disenchanted so "
                     .. "far. Click to open or close. Days in "
                 .. ns.TimesName() .. "." } }
+        ns.MinDe.NoteRow(head, nil, min, hidden)
         rows[#rows + 1] = head
         if ns.HeadingToggle(head, x.collapsed, "d" .. d.key, refresh) then
             for _, st in ipairs({ { "waiting", "Not disenchanted" }, { "done", "Disenchanted" } }) do
@@ -518,6 +527,7 @@ function Window.PurchaseRows()
                         "", "", s.known > 0 and ns.Money(s.paid, "column") or (GREY .. "not recorded|r"), money(s.expected),
                         st[1] == "done" and money(s.got) or "", (st[1] == "done" and s.resultKnown > 0) and signed(s.result)
                         or "" } }
+                    ns.MinDe.NoteRow(sh, st[2], min, hidden)
                     rows[#rows + 1] = sh
                     if ns.HeadingToggle(sh, x.collapsed, "s" .. d.key .. ":" .. st[1], refresh) then
                         itemRows(rows, group, x, d.key .. ":" .. st[1], 2 * INDENT)
@@ -526,11 +536,14 @@ function Window.PurchaseRows()
             end
         end
     end
+    ns.MinDe.SetHidden("ledger.purchases", hidden)
     if #rows == 0 then
         -- Why it is empty, for the Show choice (UI.md Tables 6).
         local filtered = narrowed(x, search)
         local text
-        if #all == 0 then
+        if hidden > 0 then
+            text = ns.MinDe.Empty("gear", min)
+        elseif #all == 0 then
             text = "Nothing yet. Buy from the main window's Scan tab, or take your \"Auction won\" mail, then disenchant."
         elseif x.show == "done" then
             text = filtered and "No disenchanted gear matches the search and the filters."
@@ -1578,8 +1591,13 @@ function draw()
         or {}) do
         if c.Update then c:Update() end
     end
+    bars.purchaseFilters2:SetShown(filterBar == bars.purchaseFilters)
     if filterBar then
         filterBar:Place(top, 12, 12)
+        if filterBar == bars.purchaseFilters then
+            top = top + W.BAR_H.filters + 2
+            bars.purchaseFilters2:Place(top, 12, 12)
+        end
         top = top + W.BAR_H.filters + 4
     end
     contentTop = top
@@ -1656,6 +1674,7 @@ function draw()
         list:Refresh()
     else
         local rows = Window.PurchaseRows()
+        bars.purchaseMinDe:Update()   -- (after the rows: its "N hidden")
         local pf = purchaseFilter()
         list:SetGroupAll(bars.purchaseAll, { pf.collapsed, pf.open }, Window.Refresh)
         -- Ordered by the column picked (a click on its title, Widgets.SortClick), its arrow on it; the rows come
@@ -1971,6 +1990,11 @@ local function build(host)
                         end, SHOW_HELP, "Show", nil, true)
         fbar:AddFilter("Show", show, 150, SHOW_HELP)
         purchaseControls[#purchaseControls + 1] = show
+        -- Min disenchants (SDD 171) on a second filter row: the first is as wide as the table (UI.md Layout 6).
+        bars.purchaseFilters2 = W.Bar(f, "filters")
+        bars.purchaseFilters2:Hide()
+        bars.purchaseMinDe = ns.MinDeBox(bars.purchaseFilters2, { view = "ledger.purchases", count = "your disenchants of the same "
+            .. "gear, all time (a row is one purchase; the count is on no column)." })
         bars.purchaseAll = W.GroupAllButton(fbar)
         fbar:AddRight(bars.purchaseAll, bars.purchaseAll:GetWidth())
         fbar:Hide()

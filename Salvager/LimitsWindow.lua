@@ -67,6 +67,13 @@ function Limits.Rows()
     local qa, qw = ns.TypeFilter("armor").qualities, ns.TypeFilter("weapons").qualities
     local state = ns.GroupState("limits")
     local last, open
+    -- Min disenchants (SDD 171): no row is hidden here (a limit is a setting); a recommended price of a band with
+    -- fewer of your disenchants than the minimum has the grey mark "(<N)".
+    local min, ofBand = ns.MinDisenchants(), ns.DisenchantCounts().bands
+    local function mark(x, classID, up, quality)
+        if not x then return "" end
+        return ns.MinDe.Mark(ofBand[ns.Ledger.BandKey(quality, classID, up)] or 0, min)
+    end
     for _, r in ipairs(ns.Limits(true)) do
         if r.quality ~= last then
             last = r.quality
@@ -79,8 +86,9 @@ function Limits.Rows()
             local dimA = not qa[r.quality] or not classes[Data.CLASS_ARMOR]
             local dimW = not qw[r.quality] or not classes[Data.CLASS_WEAPON]
             out[#out + 1] = {
-                cells = { ns.BandRange(r.quality, r.up), recommendedText(r.armor, dimA), "",
-                    recommendedText(r.weapon, dimW), "" },
+                cells = { ns.BandRange(r.quality, r.up),
+                    recommendedText(r.armor, dimA) .. mark(r.armor, Data.CLASS_ARMOR, r.up, r.quality), "",
+                    recommendedText(r.weapon, dimW) .. mark(r.weapon, Data.CLASS_WEAPON, r.up, r.quality), "" },
                 indent = 22,
                 sort = { r.up, r.armor and r.armor.recommended, nil, r.weapon and r.weapon.recommended },
                 limits = { armor = r.armor, weapon = r.weapon },
@@ -107,6 +115,9 @@ function Limits.HelpLines()
             .. "x: back to the recommended one.",
         "Grey: a gear type, or a quality of it, that the scan does not look at.",
         "?: a material of that band has no price yet.",
+        ns.MinDisenchants() > 0 and string.format("(<%d): you have fewer than %d disenchants of that band and gear "
+            .. "type, your Min disenchants. No row is hidden here.", ns.MinDisenchants(), ns.MinDisenchants())
+            or "(<N): shows while Min disenchants is set, where you have fewer disenchants of that band and gear type.",
         "Each gear type's Max price, when set, still applies on top of these limits, and gear under its Min price is "
             .. "no deal.",
         "Min profit, Min return, Min price and Max price are set per gear type (the Armor and Weapons subtabs), Cautious "

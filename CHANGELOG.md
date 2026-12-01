@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.63
+
+A /reload is enough for this update.
+
+- New filter "Min disenchants" in every table of gear, bands or materials (Reports, Materials, Charts, the breakdown windows, the Ledger's purchases): type a number and only the rows with at least that many of your disenchants show, with "N hidden" next to it; one value for all windows, the X or Escape clears it, totals count only the rows shown. Limits, Gear Details and the item tooltips get a grey mark instead; the Scan tab is not filtered.
+
 ## Salvager 0.4.62
 
 A /reload is enough for this update.

@@ -5,6 +5,12 @@ local Data, Ledger = ns.Data, ns.Ledger
 
 local COLOR = "|cff9370db"
 
+-- Min disenchants (SDD 171): one grey line where the numbers above rest on fewer of your disenchants than the minimum.
+local function minDeLine(tooltip, count, what)
+    local why = ns.MinDe.MarkNote(count or 0, ns.MinDisenchants(), what)
+    if why then tooltip:AddLine("Salvager: " .. why, 0.5, 0.5, 0.5, true) end
+end
+
 local function addLines(tooltip, link)
     if not ns.db or not link then return end
     if ns.db.settings.tooltipInfo == false then return end   -- (Options, UI, "Salvager info in item tooltips")
@@ -43,6 +49,7 @@ local function addLines(tooltip, link)
                     ns.Money(be, "calculated"))
                 or string.format("%d, cost unknown", s.qty), 1, 1, 1, 1, 1, 1)
         end
+        minDeLine(tooltip, ns.DisenchantCounts().mats[id], "gave this material")
         return
     end
     local classID = ns.ClassOf(link)
@@ -70,6 +77,10 @@ local function addLines(tooltip, link)
     tooltip:AddDoubleLine(COLOR .. (manual and "Salvager buy below|r" or "Salvager calculated buy below|r"),
         (manual and ns.Money(limit, "raw") or ns.Money(limit, "calculated")) .. (manual and " (set by hand)" or "")
         .. (ns.SalvagerForBuy() and " (Arcane Salvager bonus)" or ""), 1, 1, 1, 1, 1, 1)
+    if outcomes and outcomes.band then
+        minDeLine(tooltip, ns.DisenchantCounts().bands[Ledger.BandKey(ns.QualityOf(link), classID, outcomes.band)],
+            "of this band")
+    end
     if outcomes and IsShiftKeyDown() then
         if sp and sp.list and #sp.list > 0 then
             tooltip:AddLine(COLOR .. "Salvager estimated chance and expected value of each outcome|r", 1, 1, 1)

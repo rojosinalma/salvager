@@ -94,6 +94,12 @@ reply must say so.
     their number of entries (sessions, scans) in gold. One entry: a click picks the whole day; more: their list opens
     at the right ("Whole day" first). "Range (from - to)": two clicks. A picked day, scan or range is only that time.
     The calendar's month heading and weekday initials are the one exception to Data 3's "no month name, no weekday".
+18. Min disenchants (SDD 171, the user 2026-12-01): one number for every window, in the filter row of every table of
+    gear, bands or materials (`ns.MinDeBox`): the rows with at least that many of your disenchants show (the raw
+    count the row shows, in the view's Period and filters), "N hidden" in orange next to the box, grey "All" while
+    it is off (empty or 0, the default); the X or Escape clears it. Totals and headings sum only the rows shown and
+    say so ("Total shown", the hover). Limits, Gear Details and the item tooltips only mark in grey ("(<N)"); the
+    Scan tab's deals have neither.
 
 ## Tables
 

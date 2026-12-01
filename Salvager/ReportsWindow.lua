@@ -437,6 +437,42 @@ end
 
 local function matches(name) return W.Matches(name, Reports.SearchText()) end
 
+-- The Min disenchants filter (SDD 171): the rows of `list` with at least that many disenchants (`countOf(row)`, the
+-- raw count the row shows); how many went is kept under the view's key for its control. `total(row)` / `heading(row,
+-- label)`: a totals row or a group heading says on its hover that it sums only the rows shown.
+local MinDe = ns.MinDe
+local function atLeast(view, list, countOf)
+    local kept, hidden = MinDe.Keep(list, ns.MinDisenchants(), countOf)
+    MinDe.SetHidden(view, hidden)
+    return kept, hidden
+end
+local function shownOnly(row, label, view)
+    return MinDe.NoteRow(row, label, ns.MinDisenchants(), MinDe.Hidden(view))
+end
+local function totalLabel(label) return MinDe.TotalLabel(ns.MinDisenchants(), label) end
+
+-- The views the filter narrows, and the count each filters on (its control's help).
+local MINDE_COUNT = {
+    ["reports.gear.bands"] = "the band row's Disenchanted, in the Period and the filters of this view.",
+    ["reports.gear.history"] = "the gear row's Disenchanted, in the Period and the filters of this view.",
+    ["reports.accuracy"] = "the band row's Disenchanted, in the Period (with or without the Salvager as its box says).",
+    ["reports.sales.gear"] = "the gear row's Disenchanted, in the Period and the filters of this view.",
+    ["reports.sales.materials"] = "your disenchants in the Period that gave the material (the table has no column of it).",
+}
+--- The key of the view on show for the Min disenchants filter; nil where the view has none (Gold, Competition, Odds:
+--- the Odds view has its own control).
+function Reports.MinDeView()
+    local key
+    if Reports.view == "gear" then key = "reports.gear." .. (Reports.gearTab == "history" and "history" or "bands") end
+    if Reports.view == "accuracy" then key = "reports.accuracy" end
+    if Reports.view == "materials" then
+        key = Reports.salesTab == "gear" and "reports.sales.gear" or (Reports.salesTab ~= "competition"
+            and "reports.sales.materials" or nil)
+    end
+    return MINDE_COUNT[key] and key or nil
+end
+local function minDeCount() return MINDE_COUNT[Reports.MinDeView() or ""] or "" end
+
 --- Does a disenchant pass the filters? (Gear type, quality, item level band, with or without the Salvager.)
 function Reports.Keep(r)
     local x = Reports.filter
@@ -785,6 +821,7 @@ function Reports.ProfitRows()
     local from, _, to = Reports.From()
     local p = Ledger.Profits(ns.db.ledger, from, Reports.Keep, to)
     if p.total.n == 0 then
+        MinDe.SetHidden("reports.gear.bands", 0)
         if Reports.SearchText() ~= "" then return { note(W.NoMatch(Reports.SearchText())) } end
         return { note("No disenchant of gear with a known price in this time and these filters. Buy from the "
             .. "main window's Scan tab, then disenchant.") }
@@ -792,15 +829,21 @@ function Reports.ProfitRows()
     local rows = {}
     local bands = {}
     for _, g in ipairs(p.groups) do for _, b in ipairs(g.bands) do bands[#bands + 1] = b end end
+    bands = atLeast("reports.gear.bands", bands, function(b) return b.n end)
+    if #bands == 0 then return { note(MinDe.Empty("band", ns.MinDisenchants())) } end
     local function sum(of)
         local t = { n = 0, paid = 0, value = 0, sold = 0, salvager = 0 }
         for _, b in ipairs(of) do for k in pairs(t) do t[k] = t[k] + b[k] end end
         return t
     end
-    -- The totals row is the first one, under the titles, with a line under it (UI.md Tables 13).
-    rows[1] = { rule = "under", bold = true, pinned = true, cells = profitCells(p.total, "Total") }
+    -- The totals row is the first one, under the titles, with a line under it (UI.md Tables 13): the bands shown.
+    local total = ns.MinDisenchants() > 0 and sum(bands) or p.total
+    rows[1] = shownOnly({ rule = "under", bold = true, pinned = true, cells = profitCells(total, totalLabel()) },
+        "Total", "reports.gear.bands")
     for _, r in ipairs(ns.GroupedRows(bands, function(b) return { cells = profitCells(b, "") } end,
-        function(of, label) return { group = true, cells = profitCells(sum(of), label) } end, INDENT,
+        function(of, label)
+            return shownOnly({ group = true, cells = profitCells(sum(of), label) }, label, "reports.gear.bands")
+        end, INDENT,
         { collapsed = ns.GroupState("reports.bands"), changed = function() Reports.Refresh() end })) do
         rows[#rows + 1] = r
     end
@@ -834,8 +877,13 @@ function Reports.MaterialRows()
                 depositsLost = 0 }
         end
     end
+    if #list == 0 then MinDe.SetHidden("reports.sales.materials", 0) end
     if #list == 0 and Reports.SearchText() ~= "" then return { note(W.NoMatch(Reports.SearchText())) } end
     if #list == 0 then return { note("No material got, sold, held or listed in this time.") } end
+    -- (Min disenchants: the disenchants of this time that gave the material; the table has no column of it.)
+    local gave = Ledger.Counts(ns.db.ledger, from, to).mats
+    list = atLeast("reports.sales.materials", list, function(m) return gave[m.id] or 0 end)
+    if #list == 0 then return { note(MinDe.Empty("material", ns.MinDisenchants())) } end
     ns.Data.SortMaterials(list, function(m) return m.id end)   -- (the materials' order, as every material list)
     local rows = { false }   -- (the totals first, filled in below)
     local crafted = ns.Crafted.UnitsUsed(ns.db.ledger, from, to)   -- (SDD 157: on the material's hover, no column)
@@ -852,9 +900,11 @@ function Reports.MaterialRows()
                 .. "lost.", crafted[m.id], from and " in this time" or "") or nil }
     end
     -- The totals row is the first one, under the titles, with a line under it (UI.md Tables 13).
-    rows[1] = { rule = "under", bold = true, pinned = true, cells = { "Total", tostring(total.got), tostring(total.sold),
+    rows[1] = shownOnly({ rule = "under", bold = true, pinned = true, cells = { totalLabel(), tostring(total.got),
+        tostring(total.sold),
         money(total.net), money(total.cost), total.depositsLost > 0 and signed(-total.depositsLost) or "-",
-        signed(total.profit), tostring(total.held), tostring(total.listed), money(total.value) } }
+        signed(total.profit), tostring(total.held), tostring(total.listed), money(total.value) } }, "Total",
+        "reports.sales.materials")
     return rows
 end
 
@@ -862,15 +912,18 @@ end
 function Reports.ItemRows()
     local from, _, to = Reports.From()
     local p = Ledger.Profits(ns.db.ledger, from, Reports.Keep, to)
+    if #p.items == 0 then MinDe.SetHidden("reports.gear.history", 0) end
     if #p.items == 0 and Reports.SearchText() ~= "" then return { note(W.NoMatch(Reports.SearchText())) } end
     if #p.items == 0 then return { note("No disenchant of gear with a known price in this time and these filters.") } end
+    local items = atLeast("reports.gear.history", p.items, function(it) return it.n end)
+    if #items == 0 then return { note(MinDe.Empty("gear", ns.MinDisenchants())) } end
     -- The totals row first, under the titles (UI.md Tables 13): every piece shown, "each" its average.
     local t = { n = 0, paid = 0, sold = 0 }
-    for _, it in ipairs(p.items) do t.n, t.paid, t.sold = t.n + it.n, t.paid + it.paid, t.sold + it.sold end
+    for _, it in ipairs(items) do t.n, t.paid, t.sold = t.n + it.n, t.paid + it.paid, t.sold + it.sold end
     local tp = math.floor(t.sold + 0.5) - t.paid
-    local rows = { { rule = "under", bold = true, pinned = true, cells = { "Total", "", count(t.n), money(t.paid / t.n),
-        money(t.sold / t.n), signed(tp), pct(tp, t.paid) } } }
-    for _, it in ipairs(p.items) do
+    local rows = { shownOnly({ rule = "under", bold = true, pinned = true, cells = { totalLabel(), "", count(t.n),
+        money(t.paid / t.n), money(t.sold / t.n), signed(tp), pct(tp, t.paid) } }, "Total", "reports.gear.history") }
+    for _, it in ipairs(items) do
         local profit = math.floor(it.sold + 0.5) - it.paid
         -- The item level: the disenchant's record, else the link's, else the one the Scan learned (as the Ledger's).
         local ilvl = it.ilvl or (it.link and ns.ItemLevelOf(it.link)) or (it.itemID and ns.db.ilvl[it.itemID])
@@ -901,11 +954,14 @@ end
 function Reports.GearSalesRows()
     local from, _, to = Reports.From()
     local list = Ledger.GearSales(ns.db.ledger, from, to, Reports.Keep)
+    if #list == 0 then MinDe.SetHidden("reports.sales.gear", 0) end
     if #list == 0 and Reports.SearchText() ~= "" then return { note(W.NoMatch(Reports.SearchText())) } end
     if #list == 0 then
         return { note("No disenchant of gear with a known price in this time and these filters. Buy from the main "
             .. "window's Scan tab, disenchant, then sell the materials.") }
     end
+    list = atLeast("reports.sales.gear", list, function(x) return x.n end)
+    if #list == 0 then return { note(MinDe.Empty("gear", ns.MinDisenchants())) } end
     local FIELDS = { "n", "paid", "units", "sold", "used", "leftQty", "adv" }
     local function sum(of)
         local t = {}
@@ -915,7 +971,7 @@ function Reports.GearSalesRows()
     end
     local function ap(x) return (x.adv - x.paid) / x.n end
     local state, changed = ns.GroupState("reports.gearSales"), function() Reports.Refresh() end
-    local total = gearSalesRow(sum(list), "Total")
+    local total = shownOnly(gearSalesRow(sum(list), totalLabel()), "Total", "reports.sales.gear")
     total.rule, total.bold, total.pinned = "under", true, true
     local rows, sec = { total }, 0
     for _, classID in ipairs({ ns.Data.CLASS_ARMOR, ns.Data.CLASS_WEAPON }) do
@@ -923,7 +979,8 @@ function Reports.GearSalesRows()
         for _, x in ipairs(list) do if x.classID == classID then ofType[#ofType + 1] = x end end
         if #ofType > 0 then
             sec = sec + 1
-            local h = gearSalesRow(sum(ofType), GOLD .. ns.CLASS_LABEL[classID] .. "|r")
+            local h = shownOnly(gearSalesRow(sum(ofType), GOLD .. ns.CLASS_LABEL[classID] .. "|r"),
+                ns.CLASS_LABEL[classID], "reports.sales.gear")
             h.group, h.head, h.section = true, true, sec
             rows[#rows + 1] = h
             if ns.HeadingToggle(h, state, tostring(classID), changed) then
@@ -932,7 +989,8 @@ function Reports.GearSalesRows()
                     for _, x in ipairs(ofType) do if x.quality == quality then of[#of + 1] = x end end
                     if #of > 0 then
                         sec = sec + 1
-                        local qh = gearSalesRow(sum(of), ns.QualityText(quality))
+                        local qh = shownOnly(gearSalesRow(sum(of), ns.QualityText(quality)),
+                            ns.QualityText(quality), "reports.sales.gear")
                         qh.group, qh.head, qh.section, qh.indent = true, true, sec, INDENT
                         rows[#rows + 1] = qh
                         if ns.HeadingToggle(qh, state, classID .. ":" .. quality, changed) then
@@ -1047,6 +1105,7 @@ end
 function Reports.AccuracyRows()
     local acc = Ledger.Accuracy(ns.db.ledger, accuracyKeep(), { lossOf = lossFunction() })
     if acc.total.n == 0 then
+        MinDe.SetHidden("reports.accuracy", 0)
         return { note("Nothing to compare in this period: it needs gear you bought and then disenchanted"
             .. (Reports.filter.accSalvager == false and ", without the Arcane Salvager." or ".")) }
     end
@@ -1058,11 +1117,18 @@ function Reports.AccuracyRows()
         for _, b in ipairs(of) do for _, k in ipairs(FIELDS) do t[k] = t[k] + b[k] end end
         return t
     end
-    local total = accuracyRow(acc.total, "All bands")
+    local bands = atLeast("reports.accuracy", acc.bands, function(b) return b.n end)
+    if #bands == 0 then return { note(MinDe.Empty("band", ns.MinDisenchants())) } end
+    local total = shownOnly(accuracyRow(ns.MinDisenchants() > 0 and sum(bands) or acc.total, totalLabel("All bands")),
+        "All bands", "reports.accuracy")
     total.bold, total.rule, total.pinned = true, "under", true
     local rows = { total }
-    for _, r in ipairs(ns.GroupedRows(acc.bands, function(b) return accuracyRow(b, "") end,
-        function(of, label) local h = accuracyRow(sum(of), label) h.group = true return h end, INDENT,
+    for _, r in ipairs(ns.GroupedRows(bands, function(b) return accuracyRow(b, "") end,
+        function(of, label)
+            local h = shownOnly(accuracyRow(sum(of), label), label, "reports.accuracy")
+            h.group = true
+            return h
+        end, INDENT,
         { collapsed = ns.GroupState("reports.accuracy"), changed = function() Reports.Refresh() end })) do
         rows[#rows + 1] = r
     end
@@ -1513,6 +1579,15 @@ function draw()
     else
         show(list, COLUMNS.materials, Reports.MaterialRows(), "reports.materials")
     end
+    -- Min disenchants: with the Purchases filters where the view has them, else on the first filter row.
+    local minDeOn = Reports.MinDeView() ~= nil and not gearRow
+    bars.minDe:SetShown(minDeOn)
+    if minDeOn then
+        bars.minDe.label:ClearAllPoints()
+        bars.minDe.label:SetPoint("LEFT", accuracy and accCheck.label or rangeDrop, "RIGHT", 16, 0)
+    end
+    bars.minDe:Update()
+    bars.minDeGear:Update()
     -- As wide as the table's columns need, up to the screen (SDD 107).
     local shown = (competition and { comp.summary, comp.names, comp.mats }) or (odds and { oddsView.stack })
         or { list }
@@ -1678,6 +1753,10 @@ local function build(host)
             changed()
                 end, "Disenchants with the Arcane Salvager's bonus, without it, or all.", "Salvager", nil, true)
     add("Salvager", salvDrop, "Disenchants with the Arcane Salvager's bonus, without it, or all.")
+    -- Min disenchants (SDD 171): the last filter of the Purchases filters' row; on the first row for the views
+    -- without them (Bands Breakdown after its Salvager box, Sales > Materials after the Period).
+    bars.minDeGear = ns.MinDeBox(gearRow, { view = Reports.MinDeView, count = minDeCount })
+    for _, x in ipairs(bars.minDeGear.parts) do filters[#filters + 1] = x end
     -- The Competition view's filter after the period: one material, or all.
     local MAT_HELP = "One material's undercuts, or all."
     comp.drop = W.Dropdown(filterRow, 200, Reports.MaterialOptions(),
@@ -1718,6 +1797,7 @@ local function build(host)
     accCheck:Hide()
     accCheck.label:Hide()
     if not host then Reports.accCheck = accCheck end   -- (the specs click it)
+    bars.minDe = ns.MinDeBox(filterRow, { view = Reports.MinDeView, count = minDeCount })
     -- The Gold view's subtabs, on the row under the tabs (subtabs only).
     bars.gold = W.Bar(f, "subtabs"):Place(top0(), 12, 12)
     for _, t in ipairs(GOLD_TABS) do

@@ -3428,3 +3428,34 @@ kind from all bands (118).
        levels and bands per gear type (163) set what is scanned.
     - c. `settings.tooltipInfo` (default on; Options, UI, Tooltips, "Salvager info in item tooltips"): off, `Tooltip.lua`
        adds no line to the game's item tooltips. The addon's own windows and their tooltips do not follow it.
+
+171. **Min disenchants: one filter for every table of gear and materials** (the user, 2026-12-01: "We need a filter to
+     show only data with more than X amount of disenchants anywhere we display data about items or materials"; his
+     picks on the draft, the same day). 0.4.63.
+    - a. One shared value, `settings.minDisenchants` (0 = off, up to 9999); the control is repeated in each affected
+       filter row (`ns.MinDeBox`): label "Min disenchants:", a number box built from the Search widget (the X and
+       Escape clear it), gold edge and number while on, right of it grey "All" (off) or orange "N hidden". Typed in
+       one window, every window follows (`SALVAGER_MINDE`).
+    - b. "At least X": a row stays with X or more. Default off: empty or 0 shows all rows.
+    - c. The count is the raw one the row shows, in the view's Period and filters; never the weighted count, which
+       keeps its "(few)" marks. Where the table has no such column (the Materials views, the Charts' lists, the
+       Ledger's purchases) the filter still counts, no column is added ("No column"), and the control's help says
+       which count the view uses (`MinDe.Help`).
+    - d. Totals and group headings sum only the rows shown ("Only the rows shown"): the totals row is "Total shown",
+       and it and each heading say so on their hover (`MinDe.NoteRow`). A heading stays while one row under it stays.
+    - e. Rows hidden: Reports > Purchases > Bands and History, Bands Breakdown, Disenchant Odds (cards), Sales > Gear,
+       Sales > Materials (the disenchants of the Period that gave the material); the Materials tab and window (the
+       disenchants that gave it, all time); Charts > Materials, Bands, Time of day (all time); the Materials
+       Breakdown's By gear and By item level band and the Gear Breakdown's By material and By item level band (the
+       row's Disenchants; a filter row of their own under the heading); Ledger > Purchases > All purchases (the
+       disenchants of the purchase's gear, all time; on a second filter row).
+    - f. A grey mark only, no row hidden: the Limits tab ("(<N)" after a recommended price whose band and gear type
+       has fewer), Gear Details (its history rows' counts, the facts of "What one disenchant gives"), the item
+       tooltips (one grey line). A limit is a setting and a tooltip is one item: hiding them would hide the thing asked
+       for.
+    - g. Not affected: the Scan tab's deals (the user: "This field is not needed in the scan tab"), Reports > Gold and
+       Sales > Competition, Ledger > Sales, Purchases > Mail and Pending, Charts > Profit, the Arcane Salvager tab,
+       Auction, Tracker, the Disenchant panel, one band's odds, Log, Options.
+    - h. Code: `MinDe.lua` (pure: Parse, Keep, State, Empty, TotalNote, Mark), `MinDeBox.lua` (the value, the control,
+       `ns.DisenchantCounts()` = `Ledger.Counts` over all time, kept until the ledger changes). Specs:
+       `spec/minde_spec.lua`.

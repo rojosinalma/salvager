@@ -26,6 +26,7 @@ local DEFAULTS = {
         -- none), minProfit (copper), minReturn (percent of the price, 0 = off).
         typeFilters = { armor = TYPE_DEFAULTS, weapons = TYPE_DEFAULTS },
         materialsDataOnly = false, -- the materials list shows only the materials you hold, list, sold or got
+        minDisenchants = 0,        -- the Min disenchants filter: tables show only rows with at least this many (0 = all, SDD 171)
         cautious = false,          -- buy limits count every material at its lowest amount (1 dust, not 1.5), with the
                                    -- Salvager's average extra units while its box is checked
         -- salvagerBuy: the main window's "Arcane Salvager" box (true: buys are valued with the bonus); nil until the

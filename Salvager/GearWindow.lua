@@ -210,6 +210,10 @@ function Gear.BuildRows(d)
     if math.abs(math.floor(sp.average + 0.5) - (d.value or 0)) >= 1 then
         from = from .. "; prices moved since the scan (its expected value then: " .. ns.Money(d.value, "estimate") .. ")"
     end
+    -- (Min disenchants, SDD 171: a grey mark where the band has fewer of your disenchants, all of them.)
+    local band = ns.Ledger.BandKey(d.quality, d.classID, outcomes.band)
+    local why = ns.MinDe.MarkNote(ns.DisenchantCounts().bands[band] or 0, ns.MinDisenchants(), "of this band")
+    if why then from = from .. "; " .. why end
     return rows, from
 end
 
@@ -227,7 +231,11 @@ function Gear.HistoryRows(d)
     local function row(label, x)
         if not x or x.n == 0 then return { cells = { label, "", grey("0"), grey("-"), grey("-"), grey("-"), grey("-") } } end
         local profit = math.floor(x.sold + 0.5) - x.paid
-        return { cells = { label, "", count(x.n), money(x.paid), money(x.sold), real(profit), pct(profit, x.paid) } }
+        -- (Min disenchants, SDD 171: no row is hidden here; a count under the minimum has the grey mark.)
+        local min = ns.MinDisenchants()
+        local why = ns.MinDe.MarkNote(x.n, min, "with a recorded price")
+        return { cells = { label, "", count(x.n) .. ns.MinDe.Mark(x.n, min), money(x.paid), money(x.sold), real(profit),
+            pct(profit, x.paid) }, notes = why and { why } or nil }
     end
     -- (A click on the gear's row: its Gear Breakdown; on its band's: the band's odds. ns.RowClick.)
     local gearRow, bandRow = row(plainName(d), item),
