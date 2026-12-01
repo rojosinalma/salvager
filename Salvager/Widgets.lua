@@ -2286,7 +2286,11 @@ end
 --- @param count number, cellsOf function(r) -> cells, extra (pixels before the first column's text), font (the font
 ---                     object the row's cells are drawn in: CELL_FONT where nil, BOLD_FONT for a total)
 --- @param samples table|nil  per column, the widest text it can hold (digits count as the widest digit),
----                           so a column whose values change (a countdown) keeps its width
+---                           so a column whose values change (a countdown) keeps its width. With `samples.fixed`
+---                           (the main window's Scan List: its width never follows a running scan, the user
+---                           2026-12-01) the samples are the texts as given, they hold with no rows too, and the
+---                           first column is as wide as its sample whatever its rows hold (a longer name ends with
+---                           "...", in full on hover); another column still grows for a text wider than its sample
 --- @return table|nil  widths per column; nil when the client cannot measure text
 --- @return table  per column the widest text measured, in px (the self-check places it in the column's box)
 -- Every row of the data is measured (UI.md Tables 2, BUG-05: the first 400 only cut wider rows after them), up to
@@ -2298,8 +2302,10 @@ function Widgets.FitColumns(titles, count, cellsOf, pad, samples, subs)
     -- (A live column keeps its sample's width while it has rows; an empty table is as wide as its titles.)
     local any = false
     for r = 1, count do if cellsOf(r) then any = true break end end
+    -- (The Scan List's samples are `fixed`: texts as given, kept with no rows too.)
+    local fixed = samples and rawget(samples, "fixed") and true or false
     -- (A width in px, not a text: a floor the window computed, kept with no rows too. The Disenchant panel, SDD 172.)
-    if not any and samples then
+    if not any and samples and not fixed then
         local floors = {}
         for i, x in pairs(samples) do if type(x) == "number" then floors[i] = x end end
         samples = next(floors) and floors or nil
@@ -2312,7 +2318,7 @@ function Widgets.FitColumns(titles, count, cellsOf, pad, samples, subs)
         if sub then w = math.max(w, Widgets.TextWidth(sub, Widgets.SUB_FONT) or 0) end
         local s = samples and samples[i] or 0
         if type(s) ~= "number" then
-            local sample = Widgets.WidestDigits(s)
+            local sample = fixed and s or Widgets.WidestDigits(s)
             s = sample and Widgets.TextWidth(sample, Widgets.CELL_FONT) or 0
         end
         if not s then return nil end
@@ -2321,7 +2327,7 @@ function Widgets.FitColumns(titles, count, cellsOf, pad, samples, subs)
     for r = 1, count do
         local cells, extra, font = cellsOf(r)
         font = font or Widgets.CELL_FONT
-        for i = 1, #titles do
+        for i = (fixed and 2 or 1), #titles do
             local w = cells and Widgets.TextWidth(Widgets.CellText(cells[i]), font) or 0
             if not w then return nil end
             if i == 1 then w = w + (extra or 0) end

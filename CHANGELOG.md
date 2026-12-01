@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.66
+
+A /reload is enough for this update.
+
+- The Scan tab keeps its width while a scan runs: each column of the Scan List is as wide as the widest text it can hold (prices and profits to 9999g 99s 99c, returns to +9999%, a long gear name), with deals and with none; a longer name ends with "..." and shows in full on hover.
+
 ## Salvager 0.4.65
 
 A /reload is enough for this update.

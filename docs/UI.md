@@ -121,7 +121,12 @@ reply must say so.
 2. Tight, measured, never a constant (the user, 2026-11-28; SDD 120). A column is as wide as the widest text it shows
    now: its title (with its sort arrow) and its rows (on show and in the data), plus 2 px; an empty table is as wide as
    its titles (or its note, Tables 6). Only a live column (a countdown, an age) keeps the width of its widest possible
-   value (`sample`), and only while it has rows; nothing else uses an extreme sample. The texts of two columns next to
+   value (`sample`), and only while it has rows; nothing else uses an extreme sample. One exception (the user, 2026-12-01:
+   "The scan tab should not resize when the scan is running, calculate column width to make it so"): the main window's
+   Scan List. Each of its columns is as wide as the widest text it can hold (`UI.DealSamples`, measured: prices and
+   profits to 9999g 99s 99c, returns to +9999%, a long gear name with its count), with rows and with none, so the tab
+   has one width before, during and after a scan; a longer name ends with "..." (in full on hover), a wider number
+   still makes room. The texts of two columns next to
    each other are 16 px apart (± 2), whatever their justification. A window is as wide as its widest row of content
    needs now: the shown table's columns, or a row of its controls (filter row, footer, the main window's settings), or
    a heading, if wider; its smallest width is what its controls need, measured. No spare width: a table alone in its

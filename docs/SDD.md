@@ -3505,3 +3505,17 @@ kind from all bands (118).
      a mouse click, the key binding (down and up) and the macro each cast once, on the up click, whatever the CVar
      is. It corrects 112's "a mouse click and a key both cast once" for the macro. The stand-in's secure button
      honours the attribute and the CVar; `spec/disenchant_spec.lua`.
+175. **The Scan tab keeps its width while a scan runs** (the user, 2026-12-01: "The scan tab should not resize when
+     the scan is running, calculate column width to make it so"). 0.4.66. An exception to 120's "as wide as the widest
+     text it shows now", for the main window's Scan List only.
+    - a. Each column is as wide as the widest text it can hold, measured in the cells' font with the client's widest
+       digit (`UI.DealSamples`, `UI.SCAN_WIDEST`): purchase prices and profits to 9999g 99s 99c (with the "!" and the
+       "?"), item levels of 3 digits, the wider gear type, 100%, returns to +9999%, and for the Gear column a long
+       name with its count. With rows and with none, so the titles wrap the same way too.
+    - b. `Widgets.FitColumns` with `samples.fixed`: the samples are the texts as given, they hold with no rows, and the
+       first column is not measured from its rows: a longer name ends with "..." (in full on hover, UI.md Tables 2).
+       A number wider than its sample still widens its column: no text but a name is ever cut.
+    - c. Known cost: a row's text narrower than its column's sample ("Armor" in the room of "Weapon") stands up to
+       21 px from the next column's text (16 + 4 is the normal most); sim-check reports it, it is no gate.
+    - d. `spec/scanwidth_spec.lua`: one width and the same column places with no deal, at every tick of a scan and
+       with a name longer than the room; no shown cell wider than its sample.

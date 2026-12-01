@@ -229,6 +229,42 @@ local function dealRows()
     return out
 end
 
+-- The Scan List keeps its width while a scan runs (the user, 2026-12-01: "The scan tab should not resize when the
+-- scan is running, calculate column width to make it so"): each column is as wide as the widest text it can hold,
+-- measured, whatever rows the scan has found so far, and with none.
+UI.SCAN_WIDEST = {
+    name = "[Glimmering Mail Shoulderpads of the Monkey] x99",   -- the room of the Gear column: a long name and a count
+    goldDigits = 4,     -- purchase prices and profits up to 9999g 99s 99c
+    levelDigits = 3,    -- item levels
+    returnDigits = 4,   -- returns up to +9999%
+}
+local scanSamples, scanSamplesDigit
+--- The widest text of each Scan List column (Widgets.FitColumns, `fixed`), in the client's widest digit; nil where
+--- the client cannot measure text yet.
+local function dealSamples()
+    local digit = W.WidestDigits("0")
+    if not digit then return nil end
+    if scanSamples and scanSamplesDigit == digit then return scanSamples end
+    local S = UI.SCAN_WIDEST
+    local money = tonumber(digit:rep(S.goldDigits + 4))
+    local types = {}
+    for _, name in pairs(CLASS_NAME) do types[#types + 1] = name end
+    table.sort(types)
+    scanSamples = {
+        S.name,
+        digit:rep(S.levelDigits),
+        table.concat(types, "\n"),   -- (a text of more lines measures as its widest line)
+        ns.Money(money, "column") .. " " .. ORANGE .. "!|r",
+        ns.SignedProfit(money) .. GREY .. "?|r\n" .. ns.SignedProfit(-money) .. GREY .. "?|r",
+        digit:rep(3) .. "%",
+        "+" .. digit:rep(S.returnDigits) .. "%",
+        fixed = true,
+    }
+    scanSamplesDigit = digit
+    return scanSamples
+end
+UI.DealSamples = dealSamples   -- (the specs read them)
+
 local SOURCES = { deals = dealRows, materials = function() return ns.Materials.Rows() end,
     salvager = function() return ns.SalvagerTab.Rows() end,
     limits = function() return ns.LimitsWindow.Rows() end }   -- (the Limits tab's table, LimitsWindow.lua)
@@ -480,6 +516,7 @@ local function widths(view, data)
     end
     -- (A column of live values is as wide as its widest possible value: the Materials tab's Age.)
     local samples = view.samples
+    if view.id == "deals" then samples = dealSamples() end
     if view.help == "materials" then
         samples = {}
         for i, col in ipairs(ns.Materials.COLUMNS) do samples[i] = col.sample end
