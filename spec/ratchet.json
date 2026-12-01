@@ -480,13 +480,13 @@
       "overlap": 0,
       "width": 703
     },
-    "pop.reports.gear/-/History/default": {
+    "pop.reports.gear/-/Gear/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
       "width": 683
     },
-    "pop.reports.gear/-/History/smallest": {
+    "pop.reports.gear/-/Gear/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
@@ -496,13 +496,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 683
+      "width": 703
     },
     "pop.reports.gear/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 683
+      "width": 703
     },
     "pop.reports.gold/-/All/default": {
       "cut": 0,
@@ -552,6 +552,18 @@
       "overlap": 0,
       "width": 404
     },
+    "pop.reports.materials/-/Auctions/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 1055
+    },
+    "pop.reports.materials/-/Auctions/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 1055
+    },
     "pop.reports.materials/-/Competition/default": {
       "cut": 0,
       "gap": 17,
@@ -580,13 +592,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 521
+      "width": 655
     },
     "pop.reports.materials/-/Materials/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 521
+      "width": 655
     },
     "pop.reports.materials/-/default": {
       "cut": 0,
@@ -684,13 +696,13 @@
       "overlap": 0,
       "width": 703
     },
-    "reports/Purchases/History/default": {
+    "reports/Purchases/Gear/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
       "width": 683
     },
-    "reports/Purchases/History/smallest": {
+    "reports/Purchases/Gear/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
@@ -700,13 +712,25 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 703
+      "width": 683
     },
     "reports/Purchases/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 683
+      "width": 703
+    },
+    "reports/Sales/Auctions/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 1055
+    },
+    "reports/Sales/Auctions/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 1055
     },
     "reports/Sales/Competition/default": {
       "cut": 0,
@@ -736,19 +760,19 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 521
+      "width": 655
     },
     "reports/Sales/Materials/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 521
+      "width": 655
     },
     "reports/Sales/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 521
+      "width": 796
     },
     "reports/Sales/smallest": {
       "cut": 0,
@@ -1242,13 +1266,13 @@
       "cut": 0,
       "width": 1016
     },
-    "Reports / Purchases / History/default": {
+    "Reports / Purchases / Gear/default": {
       "cut": 0,
-      "width": 869
+      "width": 997
     },
-    "Reports / Purchases / History/smallest": {
+    "Reports / Purchases / Gear/smallest": {
       "cut": 0,
-      "width": 869
+      "width": 997
     },
     "Reports / Purchases/default": {
       "cut": 0,
@@ -1257,6 +1281,14 @@
     "Reports / Purchases/smallest": {
       "cut": 0,
       "width": 1016
+    },
+    "Reports / Sales / Auctions/default": {
+      "cut": 0,
+      "width": 1348
+    },
+    "Reports / Sales / Auctions/smallest": {
+      "cut": 0,
+      "width": 1348
     },
     "Reports / Sales / Competition/default": {
       "cut": 0,
@@ -1314,13 +1346,13 @@
       "cut": 0,
       "width": 1016
     },
-    "ReportsGearPopOut / History/default": {
+    "ReportsGearPopOut / Gear/default": {
       "cut": 0,
-      "width": 869
+      "width": 997
     },
-    "ReportsGearPopOut / History/smallest": {
+    "ReportsGearPopOut / Gear/smallest": {
       "cut": 0,
-      "width": 869
+      "width": 997
     },
     "ReportsGearPopOut/default": {
       "cut": 0,
@@ -1361,6 +1393,14 @@
     "ReportsGoldPopOut/smallest": {
       "cut": 0,
       "width": 404
+    },
+    "ReportsMaterialsPopOut / Auctions/default": {
+      "cut": 0,
+      "width": 1348
+    },
+    "ReportsMaterialsPopOut / Auctions/smallest": {
+      "cut": 0,
+      "width": 1348
     },
     "ReportsMaterialsPopOut / Competition/default": {
       "cut": 0,
@@ -1936,13 +1976,13 @@
       "overlap": 0,
       "width": 899
     },
-    "pop.reports.gear/-/History/default": {
+    "pop.reports.gear/-/Gear/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
       "width": 752
     },
-    "pop.reports.gear/-/History/smallest": {
+    "pop.reports.gear/-/Gear/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
@@ -1952,13 +1992,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 752
+      "width": 899
     },
     "pop.reports.gear/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 752
+      "width": 899
     },
     "pop.reports.gold/-/All/default": {
       "cut": 0,
@@ -2007,6 +2047,18 @@
       "gap": 16,
       "overlap": 0,
       "width": 404
+    },
+    "pop.reports.materials/-/Auctions/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 1062
+    },
+    "pop.reports.materials/-/Auctions/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 1062
     },
     "pop.reports.materials/-/Competition/default": {
       "cut": 0,
@@ -2140,13 +2192,13 @@
       "overlap": 0,
       "width": 899
     },
-    "reports/Purchases/History/default": {
+    "reports/Purchases/Gear/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
       "width": 752
     },
-    "reports/Purchases/History/smallest": {
+    "reports/Purchases/Gear/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
@@ -2156,13 +2208,25 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 899
+      "width": 752
     },
     "reports/Purchases/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 752
+      "width": 899
+    },
+    "reports/Sales/Auctions/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 1062
+    },
+    "reports/Sales/Auctions/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 1062
     },
     "reports/Sales/Competition/default": {
       "cut": 0,
@@ -2204,7 +2268,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 867
+      "width": 870
     },
     "reports/Sales/smallest": {
       "cut": 0,
@@ -2272,8 +2336,9 @@
     "reports/Gold/Statement": 0.923,
     "reports/Purchases": 12.957,
     "reports/Purchases/Bands": 13.232,
-    "reports/Purchases/History": 13.018,
+    "reports/Purchases/Gear": 12.941,
     "reports/Sales": 23.746,
+    "reports/Sales/Auctions": 0.458,
     "reports/Sales/Competition": 0.463,
     "reports/Sales/Gear": 23.265,
     "reports/Sales/Materials": 10.437,
@@ -2306,7 +2371,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 920
+      "specs": 928
     }
   }
 }
