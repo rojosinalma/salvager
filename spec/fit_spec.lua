@@ -672,11 +672,11 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         end
         assert.are.equal("", table.concat(seen, "\n"))
     end)
-    it("has the mini panel in two columns of buttons, Disenchant across both under them (SDD 114, 127)", function()
+    it("has the mini panel in two columns of four, then Disenchant, Tracker and Salvager across both (SDD 165)", function()
         ns.MiniPanel.Show()
         local b = ns.MiniPanel.buttons
         local function r(n) return rect(b[n]) end
-        local LEFT, RIGHT = { "Scan", "Materials", "Salvager", "Ledger" }, { "Charts", "Reports", "Log", "Options" }
+        local LEFT, RIGHT = { "Scan", "Ledger", "Auctions", "Materials" }, { "Reports", "Charts", "Log", "Options" }
         for _, col in ipairs({ LEFT, RIGHT }) do
             for i = 2, #col do
                 assert.is_true(math.abs(r(col[i]).l - r(col[1]).l) < EPS, col[i] .. " under " .. col[1])
@@ -688,10 +688,15 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
             assert.is_true(math.abs(r(left).t - r(right).t) < EPS, left .. " and " .. right .. " on one row")
             assert.is_true(r(right).l > r(left).r, right .. " right of " .. left)
         end
-        assert.is_true(r("Disenchant").t <= r("Ledger").b + EPS)
-        assert.is_true(math.abs(r("Disenchant").l - r("Ledger").l) < EPS)
+        local above = "Materials"
+        for _, wide in ipairs({ "Disenchant", "Tracker", "Salvager" }) do   -- (Salvager: not in his list, kept last)
+            assert.is_true(r(wide).t <= r(above).b + EPS, wide .. " below " .. above)
+            assert.is_true(math.abs(r(wide).l - r("Materials").l) < EPS, wide .. " from the left column")
+            assert.is_true(math.abs(r(wide).r - r("Options").r) < EPS, wide .. " to the right column's end")
+            above = wide
+        end
+        assert.are.equal(7, #ns.MiniPanel.bars)
         assert.is_nil(b.Limits)   -- (the user, 2026-11-29: /salv limits opens it)
-        assert.is_true(math.abs(r("Disenchant").r - r("Options").r) < EPS)
         -- The Reports button opens the Reports on the tab seen last (the Odds here).
         ns.Reports.ShowView("odds")
         ns.Reports.Toggle()

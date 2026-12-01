@@ -180,19 +180,17 @@ describe("Tracker window", function()
         assert.is_false(L.pops.IsOut("sales"))
     end)
 
-    it("has the Auctions and Tracker row above Disenchant, the other rows as they were", function()
+    it("has Auctions in the left column under Ledger and Tracker on its own row under Disenchant (SDD 165)", function()
         ns.MiniPanel.Show()
         local b = ns.MiniPanel.buttons
         local function top(n) return b[n]:GetTop() end
         local function left(n) return b[n]:GetLeft() end
-        assert.is_true(math.abs(top("Auctions") - top("Tracker")) < 0.5)
-        assert.is_true(left("Tracker") > left("Auctions"))
+        assert.is_true(math.abs(top("Auctions") - top("Log")) < 0.5)
         assert.is_true(math.abs(left("Auctions") - left("Ledger")) < 0.5)
-        assert.is_true(math.abs(left("Tracker") - left("Options")) < 0.5)
         assert.is_true(top("Auctions") < top("Ledger"))
-        assert.is_true(top("Disenchant") < top("Auctions"))
-        local bars = ns.MiniPanel.bars
-        assert.are.equal(6, #bars)
+        assert.is_true(top("Tracker") < top("Disenchant"))
+        assert.is_true(math.abs(left("Tracker") - left("Disenchant")) < 0.5)
+        assert.is_true(math.abs(b.Tracker:GetWidth() - b.Disenchant:GetWidth()) < 0.5)
     end)
 
     it("fits its content closed and open: no cut text, normal gaps, no wider than it needs", function()

@@ -32,8 +32,8 @@ By hand: copy the `Salvager` folder from the zip into `World of Warcraft/_foreve
 ## Use
 
 1. Open the auction house. The main window, Salvager Scan, opens with it (also: minimap button or `/salv`). The
-   other windows open from the mini panel, always on: Scan, Materials, Salvager (the Arcane Salvager tab in its own
-   window), Ledger, Auctions; Charts, Reports, Log, Options, Tracker; Disenchant under them (Shift + click the
+   other windows open from the mini panel, always on: Scan, Ledger, Auctions, Materials; Reports, Charts, Log, Options;
+   Disenchant, Tracker and Salvager (the Arcane Salvager tab in its own window) under them (Shift + click the
    minimap button, or its X, to hide or show it). The **_** button in the main window's title bar minimizes it; the
    gear icon next to it opens the options.
 2. Under **Scan once**, click **Both**: material prices first (about 20 seconds), then the gear.

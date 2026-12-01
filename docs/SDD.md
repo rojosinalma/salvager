@@ -3331,3 +3331,9 @@ kind from all bands (118).
        sort and choice.
     - e. Materials (tab and window): "Cheapest at" (raw: the lowest listing not yours at the last scan, `prices.lo`)
        before "Average Price Each" (the user's names and capitals).
+
+165. **The mini panel's order** (the user, 2026-12-01: "Column 1: Scan, Ledger, Auctions, Materials Column 2: Reports,
+     Charts, Log, Options One row for Disenchant and one row for Tracker"). It replaces the order of 150a. 0.4.51.
+    - a. Four rows of two, then one full-width row each: Disenchant, Tracker.
+    - b. Salvager (the Arcane Salvager pop-out) is not in his list: kept, on a full-width row of its own, last, until
+       he says where it goes or that it goes.

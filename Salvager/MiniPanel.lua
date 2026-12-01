@@ -1,6 +1,7 @@
 -- Salvager: the mini panel (UI.md Layout 5, Controls 13). A small window of buttons, one per Salvager window, in two
--- columns: Scan, Materials, Salvager, Ledger, Auctions at the left; Charts, Reports, Log, Options, Tracker at the right;
--- Disenchant across both under them (SDD 108d, 114, 127, 150; the order of the user, 2026-11-29). It is where the other windows open
+-- columns: Scan, Ledger, Auctions, Materials at the left; Reports, Charts, Log, Options at the right; then one row
+-- each, across both: Disenchant, Tracker, Salvager (SDD 108d, 114, 127, 150, 165; the order of the user, 2026-12-01;
+-- Salvager was not in his list and stays, last). It is where the other windows open
 -- from (the main window's footer has no window buttons since 0.4.0): always on, at the auction house and away from
 -- it, with the main window or without, shown or hidden as the player left it (its X, Shift + left click on the
 -- minimap button), remembered across sessions. The windows it opens stay on their own: closing the main window does
@@ -30,27 +31,27 @@ local ROWS = {
     { { "Scan", function() ns.UI.Show() end, nil, "Opens the main window, Salvager Scan: at the auction house the "
         .. "Gear and Materials tabs with the scans; elsewhere what it can show (the lists of the last scan, your "
         .. "settings)." },
-      { "Charts", function() ns.Market.Toggle() end, "SalvagerMarketFrame", "Opens or closes the charts: the price of "
-        .. "each material over time, from your scans, your profit by day, the bands and the time of day." } },
-    { { "Materials", materials, "SalvagerMaterialsFrame", "Opens or closes the materials list in a window of its own: "
-        .. "price, stock, average cost, break-even, and Post." },
       { "Reports", function() ns.Reports.Toggle() end, "SalvagerReportsFrame", "Opens or closes the reports: your "
         .. "gold, your materials, your competitors, the profit of your gear, the bands breakdown (how good the "
         .. "values were when you bought) and the disenchant odds (on the tab you saw last)." } },
-    { { "Salvager", salvager, "SalvagerSalvagerPopOut", "Opens or closes the Arcane Salvager tab in a window of its "
-        .. "own: the prices of the craft's items and what one craft costs and gives." },
-      { "Log", function() ns.LogWindow.Toggle() end, "SalvagerLogFrame", "Opens or closes the log: what the addon "
-        .. "did, and any error." } },
     { { "Ledger", function() ns.LedgerWindow.Toggle() end, "SalvagerLedgerFrame", "Opens or closes the ledger: your "
         .. "sales, purchases and competition." },
-      { "Options", function() ns.Options.Open() end, nil, "Opens the addon's options." } },
+      { "Charts", function() ns.Market.Toggle() end, "SalvagerMarketFrame", "Opens or closes the charts: the price of "
+        .. "each material over time, from your scans, your profit by day, the bands and the time of day." } },
     { { "Auctions", function() ns.LedgerWindow.ToggleOpenAndSold() end, "SalvagerLedgerFrame", "Opens or closes "
         .. "your auctions: the Ledger's Sales tab on Auctions (in its own window while that tab is popped out): "
         .. "what is listed, and what is sold with its money still to collect." },
-      { "Tracker", function() ns.Tracker.Toggle() end, "SalvagerTrackerFrame", "Opens or closes the tracker: the gold "
-        .. "on its way in the mail and the time until it is there; open its table for the materials sold." } },
+      { "Log", function() ns.LogWindow.Toggle() end, "SalvagerLogFrame", "Opens or closes the log: what the addon "
+        .. "did, and any error." } },
+    { { "Materials", materials, "SalvagerMaterialsFrame", "Opens or closes the materials list in a window of its own: "
+        .. "price, stock, average cost, break-even, and Post." },
+      { "Options", function() ns.Options.Open() end, nil, "Opens the addon's options." } },
     { { "Disenchant", function() ns.DisenchantPanel.Toggle() end, "SalvagerDisenchantFrame", "Opens or closes the "
         .. "Disenchant panel: the gear of your purchases in your bags, and a button that disenchants the next piece." } },
+    { { "Tracker", function() ns.Tracker.Toggle() end, "SalvagerTrackerFrame", "Opens or closes the tracker: the gold "
+        .. "on its way in the mail and the time until it is there; open its table for the materials sold." } },
+    { { "Salvager", salvager, "SalvagerSalvagerPopOut", "Opens or closes the Arcane Salvager tab in a window of its "
+        .. "own: the prices of the craft's items and what one craft costs and gives." } },
 }
 local PAD, GAP, BUTTON_W, ROW_GAP = 12, 4, 92, 4
 local TOP = 28   -- under the title bar

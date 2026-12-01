@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.51
+
+A /reload is enough for this update.
+
+- Mini panel: Scan, Ledger, Auctions, Materials at the left; Reports, Charts, Log, Options at the right; then one row each for Disenchant, Tracker and Salvager.
+
 ## Salvager 0.4.50
 
 A /reload is enough for this update.
