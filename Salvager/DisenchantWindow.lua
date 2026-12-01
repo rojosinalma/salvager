@@ -265,7 +265,7 @@ local function columns(names, titles)
     return out, names
 end
 local BAG_COLS, BAG_KEYS = columns({ "gear", "ilvl", "paid", "ev", "ep" })
-local RESULT_COLS, RESULT_KEYS = columns({ "gear", "paid", "got", "dv", "profit", "dvev" })
+local RESULT_COLS, RESULT_KEYS = columns({ "gear", "ilvl", "paid", "got", "dv", "profit", "dvev" })
 Panel.BAG_COLS, Panel.RESULT_COLS = BAG_COLS, RESULT_COLS
 
 local function pick(cells, keys)
@@ -372,7 +372,7 @@ function Panel.Rows(pieces, batch)
         -- bottom line totals of the results as the first line fixed"; UI.md Tables 13's exception).
         local cells = pick(LW.BatchTotals("Total: " .. d.n .. (d.n == 1 and " piece" or " pieces"),
             { paid = 0, ev = 0 }, d), RESULT_KEYS)
-        cells[2] = ns.Money(d.paid, "column")
+        cells[3] = ns.Money(d.paid, "column")
         bottom[1] = { bold = true, rule = "under", pinned = true, cells = cells, tip = { "Total", "The disenchants "
             .. "of the pending purchases (their materials not all posted yet): PP, EMV and EMP added up over all of them, "
             .. "and EDV/EMV % of the sums. The "

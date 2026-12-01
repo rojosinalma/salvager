@@ -269,7 +269,7 @@ local COLUMNS = {
                 .. "of this material",
             help = { "Median gap %", "The same in percent of your price each." } } },
     items = { { "Gear", 220, kind = "raw" },
-        { "Item level", 60, kind = "raw", help = { "Item level", "The gear's item level, as it was when you disenchanted it." } },
+        W.ItemLevelColumn("The gear's item level, as it was when you disenchanted it."),
         { "Disenchanted", 70, kind = "raw", help = { "Disenchanted", "Pieces of this gear you "
             .. "bought and disenchanted, with a known price. Grey: fewer than 20, too few to trust." } },
         { "Average purchase price each (PP)", 70, key = "Paid each", kind = "average",
@@ -287,7 +287,7 @@ local COLUMNS = {
             .. "profit as a share of the purchase price." } } },
     -- Sales > Gear: each gear, what its materials really sold for, traced from the sales (Ledger.GearSales).
     gearSales = { { "Gear", 220, kind = "raw" },
-        { "Item level", 60, kind = "raw", help = { "Item level", "The gear's item level, as it was when you disenchanted it." } },
+        W.ItemLevelColumn("The gear's item level, as it was when you disenchanted it."),
         { "Disenchanted", 70, kind = "raw", help = { "Disenchanted", "Pieces of this gear you bought and disenchanted in this "
             .. "period, with a known price. Grey: fewer than 20, too few to trust: one lucky shard moves the averages "
             .. "a lot." } },

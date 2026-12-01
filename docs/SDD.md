@@ -3399,3 +3399,17 @@ kind from all bands (118).
        two: a statement's amounts (were flush right; the column still ends at the panel's right edge) and the Log's
        Message (was left; `col.prose` is gone, `col.room` alone makes it wrap). Chosen reading of "any table": his
        words name no exception, so none is kept.
+
+169. **Tables of gear: the item level right after the gear's name** (the user, 2026-12-01: "Any table showing gear
+     should have an item level column after the gear name"; UI.md Tables 30). 0.4.59.
+    - a. Shared: `Widgets.ItemLevelColumn(note)` (the one definition, raw), `Widgets.IsGearColumn(col)` (title "Gear",
+       one that starts with it, or `col.gear`), `Widgets.GearProblem(cols)` in the self-check (`Widgets.CheckLayout`:
+       a "gear table:" Log line fails `tight_spec` and `make sim-check`), `ns.GearLevel(record)` /
+       `ns.GearLevelText` (recorded, else the link's, else the learned one; 0 and a band's bound are not a level).
+    - b. Tables changed: the Scan tab (Gear | Item level | Type, was Gear | Type | Item level), the Ledger's All
+       purchases (new column; its saved order by column number moves one right once, `sort.v = 2`), the Disenchant
+       panel's Results, the Materials Breakdown's By gear, the Gear Details' history (the gear's row; none on its
+       band's). Already there: Mail, Pending, the Reports' gear tables, the panel's bags.
+    - c. Not tables of gear: the Gear Breakdown's and the Gear Details' auctions of one gear (no name column).
+    - d. With it: the title row's line (168a) sits 1 px higher in `Widgets.List` and the main window (`lift`): the
+       strip of a heading in the first row covered it.

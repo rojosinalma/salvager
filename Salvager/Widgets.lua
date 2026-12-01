@@ -1956,6 +1956,9 @@ function Widgets.CheckLayout(f, lists, view)
                 local bad = Widgets.KindProblem(col)
                 if bad then problems[#problems + 1] = "value kind: " .. plainText(bad) end
             end
+            -- A table of gear has the item level right after the gear's name (UI.md Tables 30).
+            local gear = Widgets.GearProblem(Widgets.ColumnDefs(l))
+            if gear then problems[#problems + 1] = "gear table: " .. plainText(gear) end
         end
     end
     if drift then

@@ -187,12 +187,13 @@ describe("Salvager in a simulated client", function()
         assert.are.equal(3, #rows)                            -- the day, its status, one row per item (closed)
         assert.is_true(rows[1].group and rows[1].open)        -- the day it was bought, open, with its totals
         assert.is_truthy(rows[1].cells[1]:find("1 piece", 1, true))
-        assert.is_truthy(rows[1].cells[3]:find("5", 1, true))
+        assert.are.equal("", rows[1].cells[2])                -- (the item level: none on a day's heading)
+        assert.is_truthy(rows[1].cells[4]:find("5", 1, true))
         assert.is_truthy(rows[2].cells[1]:find("^Disenchanted"))   -- the only status of that day
         assert.is_true(rows[2].indent > 0 and rows[2].open)
         assert.are.equal(BOOTS, rows[3].itemID)
         assert.is_truthy(rows[3].cells[1]:find("x1", 1, true))
-        assert.is_truthy(rows[3].cells[3]:find("5", 1, true)) -- paid 5s
+        assert.is_truthy(rows[3].cells[4]:find("5", 1, true)) -- paid 5s
         rows[3].onClick()                                     -- a click opens it
         rows = ns.LedgerWindow.PurchaseRows()
         assert.are.equal(4, #rows)
@@ -202,7 +203,7 @@ describe("Salvager in a simulated client", function()
         rows = ns.LedgerWindow.PurchaseRows()
         assert.are.equal(1, #rows)
         assert.is_false(rows[1].open)
-        assert.is_truthy(rows[1].cells[3]:find("5", 1, true))
+        assert.is_truthy(rows[1].cells[4]:find("5", 1, true))
         rows[1].onClick()
         local x = ns.LedgerWindow.PurchaseFilter()
         x.search = "nothing like it"
@@ -222,7 +223,7 @@ describe("Salvager in a simulated client", function()
         assert.are.equal(1, #rows)
         assert.is_truthy(rows[1].cells[1]:find("Every piece of gear you bought is disenchanted", 1, true))
         x.show = "all"
-        assert.are.same({ 6, true }, { ns.LedgerWindow.PurchaseSort().col, ns.LedgerWindow.PurchaseSort().desc })
+        assert.are.same({ 7, true }, { ns.LedgerWindow.PurchaseSort().col, ns.LedgerWindow.PurchaseSort().desc })
         x.open, x.collapsed = {}, {}
         ns.Reports.range = "all"
         local accRows = ns.Reports.AccuracyRows()                  -- (the Reports' Accuracy tab, SDD 147)
@@ -459,8 +460,8 @@ describe("Salvager in a simulated client", function()
         assert.is_truthy(rows[2].cells[1]:find("^Not disenchanted"))
         assert.is_truthy(rows[4].cells[1]:find("^Disenchanted"))
         assert.are.same({ 7001, 7002, 7003 }, { rows[3].itemID, rows[5].itemID, rows[6].itemID })
-        assert.are.equal(ns.Money(1200), rows[4].cells[5])                 -- the status heading's totals
-        x.sort = { col = 2, desc = true }                                    -- by date, newest first
+        assert.are.equal(ns.Money(1200), rows[4].cells[6])                 -- the status heading's totals
+        x.sort = { col = 3, desc = true, v = 2 }                             -- by date, newest first
         rows = ns.LedgerWindow.PurchaseRows()
         assert.are.same({ 7001, 7003, 7002 }, { rows[3].itemID, rows[5].itemID, rows[6].itemID })
         x.show = nil
@@ -2606,8 +2607,8 @@ describe("Salvager column chooser", function()
         assert.are.same({ "Buy", false }, { b.checks[8].key, b.checks[8]:IsEnabled() })
         assert.is_truthy(b.checks[8].reason:find("buttons", 1, true))
         toggle(check(b, "Type"))                                    -- hidden at once, the menu stays open
-        assert.is_false(ns.UI.headers[2]:IsShown())
-        assert.is_true(ns.UI.headers[3]:IsShown())
+        assert.is_false(ns.UI.headers[3]:IsShown())
+        assert.is_true(ns.UI.headers[2]:IsShown())                  -- (Item level, right after Gear)
         assert.is_true(b.menu:IsShown())
         assert.are.equal(false, ns.db.columns.deals.Type)
         -- Escape closes the menu; so does a click outside it, and the button again.

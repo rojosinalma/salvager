@@ -59,6 +59,34 @@ function Widgets.KindProblem(col)
     return nil
 end
 
+--- The item level column of a table that shows gear (UI.md Tables 30, the user 2026-12-01: "Any table showing gear
+--- should have an item level column after the gear name"): one definition for every such table, its second column.
+--- `note`: which level it is ("as it was when you disenchanted it").
+function Widgets.ItemLevelColumn(note)
+    return { Widgets.ITEM_LEVEL, 60, kind = "raw", help = { Widgets.ITEM_LEVEL, note or "The gear's item level." } }
+end
+Widgets.ITEM_LEVEL = "Item level"
+
+--- Is this the first column of a table that shows gear: its title "Gear" (or one that starts with it, "Gear or
+--- band"), or `col.gear` for a gear's name under another title?
+function Widgets.IsGearColumn(col)
+    if type(col) ~= "table" then return false end
+    local title = tostring(col[1] or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    return rawget(col, "gear") == true or title == "Gear" or title:find("^Gear ") ~= nil
+end
+
+--- What is wrong with the columns of a table that shows gear, or nil: its second column is the item level
+--- (UI.md Tables 30). The self-check (Widgets.CheckLayout) asks it of every table, so a new one cannot skip it.
+function Widgets.GearProblem(cols)
+    if type(cols) ~= "table" or not Widgets.IsGearColumn(cols[1]) then return nil end
+    local second = type(cols[2]) == "table" and tostring(cols[2][1] or "") or ""
+    if second ~= Widgets.ITEM_LEVEL then
+        return string.format("%s: a table of gear without \"%s\" as its second column (it has \"%s\")",
+            tostring(cols[1][1]), Widgets.ITEM_LEVEL, second)
+    end
+    return nil
+end
+
 --- The column definitions of a table (a Widgets.List, a CardList, or a table that gives `defsOf`, the main window's).
 function Widgets.ColumnDefs(l)
     local defsOf = rawget(l, "defsOf")
@@ -491,14 +519,15 @@ Widgets.CHILD_BG = { rgb("24221e"), rgb("2c2a26") }     -- the odd and the even 
 Widgets.HEAD_GREY = "|cff8f8f8f"
 Widgets.TITLE_RULE = { 1, 0.82, 0, 0.45 }
 --- The line under a table's title row (UI.md Tables 21), the only row with one: on `frame`, along the bottom of
---- `band` (the title band or the strip of the column titles), `inset` px in at both ends. One look in every table
+--- `band` (the title band or the strip of the column titles), `inset` px in at both ends, `lift` px over its bottom
+--- (a band that ends 1 px inside the first row: the row's own strip would cover the line). One look in every table
 --- (Widgets.List, Widgets.CardList, the main window's table).
-function Widgets.TitleRule(frame, band, inset)
+function Widgets.TitleRule(frame, band, inset, lift)
     local c = Widgets.TITLE_RULE
     local t = frame:CreateTexture(nil, "ARTWORK")
     t:SetHeight(1)
-    t:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT", inset or 0, 0)
-    t:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -(inset or 0), 0)
+    t:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT", inset or 0, lift or 0)
+    t:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -(inset or 0), lift or 0)
     t:SetColorTexture(c[1], c[2], c[3], c[4])
     return t
 end
@@ -607,7 +636,7 @@ function Widgets.List(parent, opts)
             band:SetHeight(HEAD_H)
             band:SetColorTexture(1, 1, 1, 0.07)
             list.headBand = band
-            list.titleRule = Widgets.TitleRule(list, band)
+            list.titleRule = Widgets.TitleRule(list, band, 0, 1)
         end
     end
 

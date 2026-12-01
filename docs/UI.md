@@ -291,6 +291,17 @@ reply must say so.
     Gear Breakdown), an open auction is selected, a Charts row picks its series.
     Both breakdown windows hold three tables in one order: By gear (a material) or By material (a gear), By item
     level band, Auction house; they share the height, two bars move the borders, each keeps its titles and two rows.
+30. A table that shows gear has an "Item level" column right after the gear's name, its second column (the user,
+    2026-12-01: "Any table showing gear should have an item level column after the gear name"; SDD 169): the Scan
+    tab (Gear | Item level | Type ...), the Ledger's Purchases (All purchases, Mail, Pending), the Reports' gear
+    tables, the Disenchant panel's bags and results, a material's "By gear" breakdown, the Gear Details' history.
+    One definition, `Widgets.ItemLevelColumn(note)`; the level of a record is `ns.GearLevel` (what was recorded with
+    it, else its link's, else the one learned for the item; a grey "-" when not known, never a band's bound). A
+    heading of several pieces shows theirs when they all have the same, else nothing; a row that is no gear (a
+    band, a day, the totals) has none. A table is one of gear when its first column's title is "Gear" (or starts
+    with it) or the column says `gear = true`; `Widgets.GearProblem` checks it in the self-check, so a new table
+    of gear without the column fails the specs and the sim. A table about one gear whose rows are not gear (the
+    Gear Breakdown's auctions, the Gear Details' other auctions) has no name column and is not one.
 
 ## Statements
 

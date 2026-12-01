@@ -59,7 +59,10 @@ local EMV_FORMULA = "The sum over the materials the disenchant gave of (units ×
 local PP_SUM = "On a heading or the totals: the total of its pieces."
 
 local COLUMNS = {
-    purchases = { { "Gear", 220, kind = "raw" }, { "Bought", 82, kind = "raw", help = ns.TimeHelp("Bought", "When you "
+    purchases = { { "Gear", 220, kind = "raw" },
+        W.ItemLevelColumn("The gear's item level, as the Scan tab judged it when you bought (a heading of several "
+            .. "pieces: theirs when they all have the same)."),
+        { "Bought", 82, kind = "raw", help = ns.TimeHelp("Bought", "When you "
         .. "bought it.") }, { "Purchase price (PP)", 84, key = "Paid", kind = "raw", help = { "Purchase price (PP)",
             "What you paid for it: its buyout.", PP_SUM } },
         { "Expected disenchant value (EDV)", 84, key = "Avg value", kind = "estimate", formula = EDV_FORMULA,
@@ -76,8 +79,7 @@ local COLUMNS = {
             .. "expected materials value minus the purchase price." } } },
     -- The Purchases view's second subtab: what waits in the mail.
     waiting = { { "Gear", 220, kind = "raw" },
-        { "Item level", 60, kind = "raw", help = { "Item level", "The gear's item level, as the Scan tab judged it when "
-            .. "you bought." } },
+        W.ItemLevelColumn("The gear's item level, as the Scan tab judged it when you bought."),
         { "Bought", 82, kind = "raw", help = ns.TimeHelp("Bought", "When you bought it.") }, { "Purchase price "
             .. "(PP)", 84, key = "Paid", kind = "raw", help = { "Purchase price (PP)", "What you paid for it: its buyout.",
             PP_SUM } },
@@ -87,8 +89,8 @@ local COLUMNS = {
             .. "prices of that moment, after the auction house cut." } } },
     -- The Purchases view's third subtab: the current batch (SDD 107).
     batch = { { "Gear", 220, kind = "raw" },
-        { "Item level", 60, kind = "raw", help = { "Item level", "The gear's item level, as the Scan tab judged it when you "
-            .. "bought (or as it was disenchanted)." } },
+        W.ItemLevelColumn("The gear's item level, as the Scan tab judged it when you bought (or as it was "
+            .. "disenchanted)."),
         { "Purchase price (PP)", 84, key = "Paid", kind = "raw", help = { "Purchase price (PP)", "What you paid for it: "
             .. "its buyout.", PP_SUM } },
         { "Expected disenchant value (EDV)", 84, key = "Avg value (EV)", kind = "estimate", formula = EDV_FORMULA,
@@ -337,16 +339,20 @@ end
 
 --- Purchases: one row per item, its materials indented under it.
 
---- The Purchases view's order: { col, desc }, by Profit (the 6th column), the highest first, until a title
---- is clicked.
+--- The Purchases view's order: { col, desc }, by Profit (the 7th column), the highest first, until a title
+--- is clicked. (`v` 2: the columns since Item level is the second; an older saved column is one further right.)
 function Window.PurchaseSort()
     local x = purchaseFilter()
-    if type(x.sort) ~= "table" then x.sort = { col = 6, desc = true } end
+    if type(x.sort) ~= "table" then x.sort = { col = 7, desc = true, v = 2 } end
+    if x.sort.v ~= 2 then
+        if tonumber(x.sort.col) and x.sort.col >= 2 then x.sort.col = x.sort.col + 1 end
+        x.sort.v = 2
+    end
     -- (A click on a title saves the column's key, Widgets.SortClick: its index here.)
     if x.sort.key ~= nil then
         for i, col in ipairs(COLUMNS.purchases) do if W.ColumnKey(col) == x.sort.key or col[1] == x.sort.key then x.sort.col = i end end
     end
-    if not tonumber(x.sort.col) then x.sort.col, x.sort.desc = 6, true end
+    if not tonumber(x.sort.col) then x.sort.col, x.sort.desc = 7, true end
     return x.sort
 end
 
@@ -411,19 +417,23 @@ local function itemRows(rows, entries, x, scope, indent)
         if e.done then g.got, g.done = g.got + (e.got or 0), g.done + 1 end
         if e.result then g.result = g.result + e.result end
         if e.salvager then g.salvager = g.salvager + 1 end
+        -- (The item's level on its heading: its pieces' when they all have the same.)
+        local lvl = ns.GearLevel(e)
+        if #g.entries == 1 then g.ilvl = lvl elseif g.ilvl ~= lvl then g.ilvl = nil end
     end
     -- Items in the order of the column picked (a click on its title), the best profit first by default.
     -- The purchases under an item keep their own order (newest first).
     local sort = Window.PurchaseSort()
     local keyOf = {
         function(g) return (itemName(g.itemID, g.link):match("%[(.-)%]") or itemName(g.itemID, g.link)):lower() end,
+        function(g) return g.ilvl or -math.huge end,
         function(g) return g.last or 0 end,
         function(g) return g.known > 0 and g.paid or -math.huge end,
         function(g) return g.expected end,
         function(g) return g.done > 0 and g.got or -math.huge end,
         function(g) return g.known > 0 and g.result or -math.huge end,
     }
-    local key = keyOf[sort.col] or keyOf[6]
+    local key = keyOf[sort.col] or keyOf[7]
     for i, g in ipairs(order) do g.index = i end
     table.sort(order, function(a, b)
         local ka, kb = key(a), key(b)
@@ -438,7 +448,8 @@ local function itemRows(rows, entries, x, scope, indent)
             cells = {
                 itemName(g.itemID, g.link) .. GREY .. "  x" .. n .. "|r"
                     .. (g.salvager > 0 and ("  |cff9370db[Salvager " .. g.salvager .. "]|r") or ""),
-                when(g.last), g.known > 0 and ns.Money(g.paid, "column") or (GREY .. "not recorded|r"), money(g.expected),
+                g.ilvl and tostring(g.ilvl) or "", when(g.last),
+                g.known > 0 and ns.Money(g.paid, "column") or (GREY .. "not recorded|r"), money(g.expected),
                 g.done > 0 and money(g.got) or (GREY .. "not disenchanted|r"), g.known > 0 and signed(g.result) or "",
             },
         }
@@ -452,7 +463,7 @@ local function itemRows(rows, entries, x, scope, indent)
                     or (GREY .. (ns.NoDisenchant(e.itemID) and "cannot be disenchanted" or "not disenchanted") .. "|r")
                 rows[#rows + 1] = {
                     indent = indent + INDENT, link = e.link,
-                    cells = { what .. (e.salvager and "  |cff9370db[Salvager]|r" or ""),
+                    cells = { what .. (e.salvager and "  |cff9370db[Salvager]|r" or ""), ns.GearLevelText(e),
                         when(e.boughtAt or (not e.done and e.t) or nil),
                         e.paid and ns.Money(e.paid, "column") or (GREY .. "not recorded|r"), money(e.expected),
                         e.done and money(e.got) or "", signed(e.result) },
@@ -491,7 +502,7 @@ function Window.PurchaseRows()
     for _, d in ipairs(order) do
         local t = totalsOf(d.all)
         local head = { group = true, cells = { GOLD .. ns.Util.FormatDate(d.t) .. "|r" .. GREY .. "  " .. pieces(t.n) .. "|r",
-            "", t.known > 0 and ns.Money(t.paid, "column") or (GREY .. "not recorded|r"), money(t.expected),
+            "", "", t.known > 0 and ns.Money(t.paid, "column") or (GREY .. "not recorded|r"), money(t.expected),
             t.done > 0 and money(t.got) or "", t.resultKnown > 0 and signed(t.result) or "" },
             tip = { ns.Util.FormatDate(d.t), "The gear you bought this day: how many pieces, their purchase price (PP) and expected "
                 .. "disenchant value (EDV); the expected materials value (EMV) and profit (EMP) for the pieces disenchanted so "
@@ -504,7 +515,7 @@ function Window.PurchaseRows()
                 if #group > 0 then
                     local s = totalsOf(group)
                     local sh = { group = true, indent = INDENT, cells = { st[2] .. GREY .. "  " .. pieces(s.n) .. "|r",
-                        "", s.known > 0 and ns.Money(s.paid, "column") or (GREY .. "not recorded|r"), money(s.expected),
+                        "", "", s.known > 0 and ns.Money(s.paid, "column") or (GREY .. "not recorded|r"), money(s.expected),
                         st[1] == "done" and money(s.got) or "", (st[1] == "done" and s.resultKnown > 0) and signed(s.result)
                         or "" } }
                     rows[#rows + 1] = sh

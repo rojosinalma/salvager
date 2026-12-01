@@ -170,10 +170,12 @@ describe("The Disenchant panel", function()
         assert.is_true(bottom[1].pinned)
         assert.are.equal("under", bottom[1].rule)
         assert.truthy(bottom[1].cells[1]:find("2 pieces", 1, true))
-        assert.are.equal(ns.Money(1000), bottom[1].cells[2])       -- paid: 2 x 500
-        assert.truthy(bottom[2].cells[3]:find("5x", 1, true))
-        assert.truthy(bottom[3].cells[3]:find("3x", 1, true))
-        assert.are.equal(LW.BatchDoneRow(batch.done[1]).cells[LW.BATCH.dv], bottom[2].cells[4])
+        assert.are.equal("", bottom[1].cells[2])                   -- (the item level: none on the totals)
+        assert.are.equal(ns.Money(1000), bottom[1].cells[3])       -- paid: 2 x 500
+        assert.are.equal(LW.BatchDoneRow(batch.done[1]).cells[LW.BATCH.ilvl], bottom[2].cells[2])
+        assert.truthy(bottom[2].cells[4]:find("5x", 1, true))
+        assert.truthy(bottom[3].cells[4]:find("3x", 1, true))
+        assert.are.equal(LW.BatchDoneRow(batch.done[1]).cells[LW.BATCH.dv], bottom[2].cells[5])
         -- The Auto Loot note shows only while it is off.
         env.cvars.autoLootDefault = false
         P.Refresh()

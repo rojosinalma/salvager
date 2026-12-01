@@ -32,7 +32,8 @@ local VIEWS = {
         indent = 46,
         actionTitle = "Buy",
         -- (Loss chance before Avg return: the risk next to the profit range, the user, 2026-11-28.)
-        header = { "Gear", "Type", "Item level", "Purchase price (PP)", "Expected profit (EP)", "Estimated loss risk",
+        -- (Item level right after the gear's name, as in every table of gear: UI.md Tables 30.)
+        header = { "Gear", "Item level", "Type", "Purchase price (PP)", "Expected profit (EP)", "Estimated loss risk",
             "Expected return (ER %)" },
         -- What each value is, and how it is made (UI.md Words 2): the title's hover shows the formula last.
         kinds = { "raw", "raw", "raw", "raw", "estimate", "estimate", "estimate" },
@@ -72,7 +73,7 @@ local VIEWS = {
                 .. "on average over many pieces. When your gold is what limits you, buy the highest first.\n\n"
                 .. "Click to list the deals by the average return." },
         },
-        cols = { { 205 }, { 46 }, { 34 }, { 80 }, { 240 },
+        cols = { { 205 }, { 34 }, { 46 }, { 80 }, { 240 },
             { 54 }, { 44 } },
     },
     materials = {
@@ -175,10 +176,10 @@ local function highHelp() return string.format(UI.HIGH_HELP, tonumber(ns.db.sett
 --- The values a Gear row sorts by: the name's text, then numbers (the range by its average, UI.md Tables 1). A group
 --- of auctions sorts by its best one (as the scan's order does).
 local function dealSort(d)
-    return { nil, nil, d.ilvl, d.buyout, d.profit, d.lose, ns.Scanner.Return(d) }
+    return { nil, d.ilvl, nil, d.buyout, d.profit, d.lose, ns.Scanner.Return(d) }
 end
 local function dealCells(d, label)
-    return { label, CLASS_NAME[d.classID or ns.ClassOf(d.itemID)] or "", tostring(d.ilvl or ""),
+    return { label, tostring(d.ilvl or ""), CLASS_NAME[d.classID or ns.ClassOf(d.itemID)] or "",
         ns.Money(d.buyout, "column") .. (UI.HighReturn(d) and (" " .. ORANGE .. "!|r") or ""), rangeText(d), ns.LoseText(d.lose),
         returnText(d) }
 end
@@ -1993,7 +1994,7 @@ local function build(host)
     titleBand:SetPoint("TOPRIGHT", P.inset, "TOPRIGHT", -1, -1)
     titleBand:SetHeight(ROW_H)
     titleBand:SetColorTexture(1, 1, 1, 0.07)
-    UI.titleRule = W.TitleRule(P.inset, titleBand)   -- (the line under the title row, UI.md Tables 21)
+    UI.titleRule = W.TitleRule(P.inset, titleBand, 0, 1)   -- (the line under the title row, UI.md Tables 21)
 
     local list = CreateFrame("Frame", nil, P.inset)
     list:SetPoint("TOPLEFT", P.inset, "TOPLEFT", 2, -1)

@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.59
+
+A /reload is enough for this update.
+
+- Every table that shows gear has "Item level" right after the gear's name: the Scan tab (Gear, Item level, Type), the Ledger's All purchases, the Disenchant panel's Results, a material's By gear breakdown and the Gear Details' history have it now; the line under the title row also shows over a table that starts with a group heading.
+
 ## Salvager 0.4.58
 
 A /reload is enough for this update.

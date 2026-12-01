@@ -37,6 +37,8 @@ local SHARED = {
 }
 local function columns(first)
     local cols = { { first, 190, kind = "raw" } }
+    -- (A table of gear: the item level right after the gear's name, UI.md Tables 30.)
+    if W.IsGearColumn(cols[1]) then cols[2] = W.ItemLevelColumn("The gear's item level.") end
     for _, c in ipairs(SHARED) do cols[#cols + 1] = c end
     -- The source's profit with everything it gave, at the prices of each disenchant: EMP (UI.md Words 2; until 0.4.47
     -- "Gear profit" / "Band profit", which read as the real result).
@@ -160,7 +162,8 @@ end
 --- The rows of one table: sources sorted with the worst per-unit result first.
 --- @param sources table  Ledger.Breakdown(...).items or .bands
 --- @param label function(source) -> text, itemID or nil
-function Breakdown.Rows(sources, matID, label)
+--- @param gear boolean  the table of gear ("By gear"): the item level is its second cell (UI.md Tables 30)
+function Breakdown.Rows(sources, matID, label, gear)
     local price = ns.PriceOf(matID)
     local nowEach = price and math.floor(price * (1 - ns.Cut()) + 0.5) or nil
     local list = {}
@@ -187,6 +190,7 @@ function Breakdown.Rows(sources, matID, label)
             notes = { string.format("Its profit rests on %d %s with a recorded purchase.", s.known,
                 s.known == 1 and "disenchant" or "disenchants") },
         }
+        if gear then table.insert(rows[#rows].cells, 2, ns.GearLevelText({ itemID = itemID, link = link })) end
     end
     if #rows == 0 then rows[1] = { cells = { GREY .. "No disenchant gave this material yet.|r" }, span = true } end
     return rows
@@ -302,7 +306,7 @@ function Breakdown.Refresh()
     scan.title:SetText(ns.LastScan.Heading(matID))
     stack.lists[2]:SetGroupAll(Breakdown.bandsAll, { ns.GroupState("breakdown.bands") }, Breakdown.Refresh)
     -- The last scan (SDD 132), without the sellers (the user, 2026-12-01): your units in "Yours".
-    stack.Show({ Breakdown.Rows(b.items, matID, itemLabel), Breakdown.BandRows(matID),
+    stack.Show({ Breakdown.Rows(b.items, matID, itemLabel, true), Breakdown.BandRows(matID),
         ns.LastScan.Rows(matID, nil, { yours = true }) })
     -- Market depth from the same scan (SDD 139b), under its table.
     scan.depth:SetText(ns.Depth.Line(ns.Depth.Of(ns.LastScan.Get(matID), time()),

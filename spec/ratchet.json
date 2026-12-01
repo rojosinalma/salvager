@@ -28,7 +28,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 519
+      "width": 559
     },
     "breakdown/-/smallest": {
       "cut": 0,
@@ -1468,7 +1468,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 608
+      "width": 650
     },
     "breakdown/-/smallest": {
       "cut": 0,
@@ -1480,7 +1480,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 824
+      "width": 865
     },
     "disenchant/-/smallest": {
       "cut": 0,
@@ -1492,13 +1492,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 625
+      "width": 666
     },
     "gear/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 625
+      "width": 666
     },
     "gearbreakdown/-/default": {
       "cut": 0,
@@ -1516,13 +1516,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 848
+      "width": 889
     },
     "ledger/Purchases/All purchases/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 848
+      "width": 889
     },
     "ledger/Purchases/Mail/default": {
       "cut": 0,
@@ -1552,7 +1552,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 848
+      "width": 889
     },
     "ledger/Purchases/smallest": {
       "cut": 0,
@@ -1816,13 +1816,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 848
+      "width": 889
     },
     "pop.ledger.purchases/-/All purchases/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 848
+      "width": 889
     },
     "pop.ledger.purchases/-/Mail/default": {
       "cut": 0,
@@ -2314,7 +2314,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 892
+      "specs": 897
     }
   }
 }

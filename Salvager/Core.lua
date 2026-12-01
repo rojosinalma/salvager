@@ -389,6 +389,21 @@ function ns.ItemLevelOf(linkOrID)
     return lvl
 end
 
+--- The item level of a piece of gear in a record (a purchase, a disenchant, a listing): what was recorded with it,
+--- else its link's, else the one learned for its item. nil: not known (a band is no item level).
+function ns.GearLevel(x)
+    if type(x) ~= "table" then return nil end
+    local function known(lvl) return type(lvl) == "number" and lvl > 0 and lvl or nil end   -- (0: the game has none yet)
+    return known(x.ilvl) or known(type(x.j) == "table" and x.j.ilvl) or known(x.link and ns.ItemLevelOf(x.link))
+        or known(x.itemID and ns.db and ns.db.ilvl and ns.db.ilvl[x.itemID])
+end
+--- Its cell: the number, or a grey "-" when it is not known.
+function ns.GearLevelText(x)
+    local lvl = x
+    if type(x) == "table" then lvl = ns.GearLevel(x) end
+    return lvl and tostring(lvl) or "|cff808080-|r"
+end
+
 function ns.MaterialName(id)
     local name = (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)) or GetItemInfo(id)
     if name then return name end

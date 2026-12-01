@@ -127,6 +127,7 @@ local SECTIONS = {
             help = { "Expected profit", "Expected value minus the purchase price (PP) of this "
             .. "auction: green a gain, red a loss." } } } },
     history = { title = "Your history with this gear and its band", columns = { { "Gear or band", 200, kind = "raw" },
+        W.ItemLevelColumn("This gear's item level; none on its band's row (the band's range is in its name)."),
         { "Disenchanted", 70, kind = "raw", help = { "Disenchanted", "Pieces you bought and disenchanted, with a "
             .. "recorded price. Grey: fewer than 20, too few to trust." } },
         { "Total purchase price (PP)", 80, kind = "calculated", formula = "the sum of the prices you paid for these "
@@ -224,14 +225,15 @@ function Gear.HistoryRows(d)
         end
     end
     local function row(label, x)
-        if not x or x.n == 0 then return { cells = { label, grey("0"), grey("-"), grey("-"), grey("-"), grey("-") } } end
+        if not x or x.n == 0 then return { cells = { label, "", grey("0"), grey("-"), grey("-"), grey("-"), grey("-") } } end
         local profit = math.floor(x.sold + 0.5) - x.paid
-        return { cells = { label, count(x.n), money(x.paid), money(x.sold), real(profit), pct(profit, x.paid) } }
+        return { cells = { label, "", count(x.n), money(x.paid), money(x.sold), real(profit), pct(profit, x.paid) } }
     end
     -- (A click on the gear's row: its Gear Breakdown; on its band's: the band's odds. ns.RowClick.)
     local gearRow, bandRow = row(plainName(d), item),
         row("Its band: " .. (band and ns.BandShort(d.quality, d.classID, band) or "?"), ofBand)
     gearRow.itemID, gearRow.link = d.itemID, d.link
+    gearRow.cells[2] = ns.GearLevelText(d)
     if band then bandRow.bandRef = { quality = d.quality, classID = d.classID, band = band } end
     return { gearRow, bandRow }
 end
