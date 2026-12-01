@@ -39,7 +39,7 @@ local ROWS = {
     windows = { "Times shown in", "Tooltips show", "Open with the auction house", "Reopen windows", "Minimap button", "Mini panel" },
     macros = { "Macros" },
     integrations = { "TradeSkillMaster", "Material prices from TSM" },
-    data = { "Log lines kept", "Days kept in full", "Size", "Backup", "History" },
+    data = { "Log lines kept", "Days kept in full", "Estimated size", "Backup", "History" },
 }
 
 describe("The Options (SDD 133)", function()
@@ -186,16 +186,16 @@ describe("The Options (SDD 133)", function()
         local m = { data = 6 * MB, backups = 0, logBytes = MB, logLines = 5000, logDays = 10, fullBytes = 3 * MB,
             fullDays = 30 }
         local a, b = ns.Options.SizeLines("log", 10000, m)
-        assert.are.equal("Now 1.00 MB (5000 lines). At 10000 lines: about 2.00 MB.", a)
+        assert.are.equal("Estimated now 1.00 MB (5000 lines). At 10000 lines: estimated 2.00 MB.", a)
         assert.are.equal("", b)
         a = ns.Options.SizeLines("log", 0, m)
-        assert.are.equal("Now 1.00 MB (5000 lines). Unlimited: it grows about 102.4 KB a day.", a)
+        assert.are.equal("Estimated now 1.00 MB (5000 lines). Unlimited: it grows an estimated 102.4 KB a day.", a)
         a, b = ns.Options.SizeLines("full", 365, m)
-        assert.are.equal("Now 3.00 MB (the full records of 30 days). At 365 days: about 36.50 MB.", a)
-        assert.are.equal("Saved data about 39.50 MB: the game loads all of it at every login.", b)
+        assert.are.equal("Estimated now 3.00 MB (the full records of 30 days). At 365 days: estimated 36.50 MB.", a)
+        assert.are.equal("Estimated saved data 39.50 MB: the game loads all of it at every login.", b)
         a, b = ns.Options.SizeLines("full", 0, m)
-        assert.are.equal("Now 3.00 MB (the full records of 30 days). Unlimited: it grows about 102.4 KB a day.", a)
-        assert.are.equal("In a year about 39.50 MB: the game loads all of it at every login.", b)
+        assert.are.equal("Estimated now 3.00 MB (the full records of 30 days). Unlimited: it grows an estimated 102.4 KB a day.", a)
+        assert.are.equal("Estimated in a year 39.50 MB: the game loads all of it at every login.", b)
         -- On the tab: measured from the saved data.
         local page = tab(win, "data")
         win:Hide() ns.Options.Open()
@@ -203,7 +203,7 @@ describe("The Options (SDD 133)", function()
         -- Ledger.EXPIRE_AFTER stays 30 days whatever the setting (SDD 133e), and the row says so.
         assert.is_true(has(texts(page), "Unmatched purchases still go after 30 days."))
         local found
-        for _, t in ipairs(texts(page)) do if t:find("^Now .* lines%)%. At 5000 lines: about ") then found = t end end
+        for _, t in ipairs(texts(page)) do if t:find("^Estimated now .* lines%)%. At 5000 lines: estimated ") then found = t end end
         assert.is_string(found)
         -- No warning (the saved data is small): its line takes no room.
         for _, it in ipairs(page.items) do

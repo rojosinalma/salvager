@@ -318,6 +318,20 @@ reply must say so.
    average over many pieces while one disenchant gives one of the outcomes; a sum of averages is an average too. A
    quantity is whole units; an average of units says "Avg units". The old names (Avg value, Disenchant value, Sold
    value, Avg return, Loss chance, Gear tab) are gone; a spec scans for them.
+   Every value says what it is (the user, 2026-12-01: "No value, doesn't matter if it's a price or WHATEVER IT IS, IN
+   ANY WINDOW, MUST say whether it's an average or a calculated product in its title to not give the impression that
+   this is factual data"): every shown value of any kind (money, counts, rates, %, times, units, quantities, risks,
+   returns, ages, days to sell) that is an average, median, blend, estimate, forecast, sum, ratio or any other
+   calculation says so in its title or label, with a word of its kind: average (Average, Avg, Median, Mean, Weighted),
+   estimate (Expected, Estimated, Forecast, Pessimistic, Optimistic, Projected), calculated (Calculated, Total, Sum,
+   Net, Ratio, Rate, Share, Difference): "Average Price Each", "Calculated break-even", "Estimated time to sell", "Avg
+   units". Its hover gives the formula and its inputs. Only raw facts stand without the word: one listing's buyout,
+   one sale's amount, a count of real records, a time, a name. Every table column declares `kind` (raw | average |
+   estimate | calculated; "label" for a statement's amounts, each named by its line's label, which carries the word)
+   and, unless raw, `formula` (shown last in its title's hover, "How it is made: ...");
+   `Widgets.KindProblem` checks it in the self-check (specs and sim). Every money text declares its kind as the last
+   argument of `ns.Money` / `ns.MoneyColumn` ("column": a cell, its column declares it), and a non-raw one has its
+   word in its label (`spec/valuekinds_spec.lua`).
    A value's title is its full name with its abbreviation ("Purchase price (PP)"); a percent or ratio column is its
    full name with the abbreviations of its parts: Expected return (ER %), Actual return (AR %), Expected materials
    deviation (EDV/EMV %), and in the Reports' Bands Breakdown (SDD 147c) Average purchase price (APP), Average expected

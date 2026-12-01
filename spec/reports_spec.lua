@@ -26,13 +26,13 @@ describe("The Ledger's Sales tables (item 12)", function()
 
     it("say in every money title whether it is one unit's or the row's, each with its help", function()
         local cols = ns.LedgerWindow.COLUMNS
-        assert.are.same({ "Material", "Status", "Time left", "Price each", "Price total", "You get", "Cost total",
-            "Actual profit total", "Actual profit each" }, titles(cols.listed))
+        assert.are.same({ "Material", "Status", "Time left", "Price each", "Price total", "Net you get", "Cost total",
+            "Actual profit total", "Avg actual profit each" }, titles(cols.listed))
         -- The Sold table and the History in the user's order (2026-11-29), no You get / You got.
         assert.are.same({ "Material", "Sold", "Time left", "Cost total", "Price total", "Price each", "Actual profit total",
-            "Actual profit each" }, titles(cols.paid))
+            "Avg actual profit each" }, titles(cols.paid))
         assert.are.same({ "Material", "Sold", "Collected", "Cost total", "Price total", "Price each", "Actual profit total",
-            "Actual profit each" }, titles(cols.history))
+            "Avg actual profit each" }, titles(cols.history))
         for _, set in ipairs({ cols.listed, cols.paid, cols.history }) do
             for i = 4, #set do
                 local c = set[i]

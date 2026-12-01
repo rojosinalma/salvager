@@ -32,15 +32,15 @@ describe("Times follow the option everywhere (0.4.32)", function()
         prices()
         ns.Market.range = "all"
         local chart, _, text = ns.Market.VIEWS.hour.Chart(MAT)
-        assert.is_truthy(text:find("Lowest at|r 23:00", 1, true), text)
-        assert.is_truthy(text:find("Highest at|r 03:00", 1, true), text)
+        assert.is_truthy(text:find("Lowest avg at|r 23:00", 1, true), text)
+        assert.is_truthy(text:find("Highest avg at|r 03:00", 1, true), text)
         assert.are.equal("03:00", chart.xTicks[4][2])
         assert.are.equal("21:00", chart.xTicks[22][2])
         assert.are.equal("23:00", chart.xFormat(23))                 -- the hover and the axis ends
         env.cvars.timeMgrUseMilitaryTime = false                     -- the game clock: 12 hours
         chart, _, text = ns.Market.VIEWS.hour.Chart(MAT)
-        assert.is_truthy(text:find("Lowest at|r 11 PM", 1, true), text)
-        assert.is_truthy(text:find("Highest at|r 3 AM", 1, true), text)
+        assert.is_truthy(text:find("Lowest avg at|r 11 PM", 1, true), text)
+        assert.is_truthy(text:find("Highest avg at|r 3 AM", 1, true), text)
         assert.are.same({ "12 AM", "3 AM", "12 PM", "9 PM" },
             { chart.xTicks[1][2], chart.xTicks[4][2], chart.xTicks[13][2], chart.xTicks[22][2] })
         assert.are.equal("11 PM", chart.xFormat(23))
@@ -48,7 +48,7 @@ describe("Times follow the option everywhere (0.4.32)", function()
         ns.db.settings.timeZone = "local"
         chart, _, text = ns.Market.VIEWS.hour.Chart(MAT)
         local lowH = tonumber(os.date("%H", T - 24 * H))
-        assert.is_truthy(text:find(string.format("Lowest at|r %02d:00", lowH), 1, true), text)
+        assert.is_truthy(text:find(string.format("Lowest avg at|r %02d:00", lowH), 1, true), text)
         assert.are.equal("00:00", chart.xTicks[1][2])
     end)
 

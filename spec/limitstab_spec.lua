@@ -158,7 +158,7 @@ describe("Highest at / Lowest at on the game clock", function()
         local text, from, note = ns.Materials.BestCell(DUST, "high")
         assert.are.equal("|cffffffff6 PM-9 PM|r", text)
         assert.are.equal(18, from)                              -- (it still sorts by the hour)
-        assert.is_truthy(note:find("Highest at 6 PM-9 PM:", 1, true), note)
+        assert.is_truthy(note:find("Highest avg at 6 PM-9 PM:", 1, true), note)
         assert.are.equal("|cffffffff4 AM-7 AM|r", (ns.Materials.BestCell(DUST, "low")))
         env.cvars.timeMgrUseMilitaryTime = true
         assert.are.equal("|cffffffff18:00-21:00|r", (ns.Materials.BestCell(DUST, "high")))

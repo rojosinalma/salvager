@@ -588,8 +588,8 @@ function finishRound(why)
     local counts = ns.Queue.TakeRound()
     ns.Log("INFO", "scan", string.format("live round %d: %d looks of %d targets, %d pages, %d gear listings, %d breaks, "
         .. "%d under their limit, %d searched, %d unchanged (not searched), %d top deals searched again, %d sold rows "
-        .. "gone, %d new deals, %d looks not answered, %.1fs%s; held for purchases %.1fs; auction house free %d%% of the "
-        .. "%.0fs since the last round; requests: %s%s", r.n, r.looks, Live.targets, r.pages, r.rows, r.breaks,
+        .. "gone, %d new deals, %d looks not answered, %.1fs%s; held for purchases total %.1fs; auction house free %d%% "
+        .. "of the %.0fs since the last round (a calculated share); requests: %s%s", r.n, r.looks, Live.targets, r.pages, r.rows, r.breaks,
         #r.ctx.candidates, r.searched, r.unchanged, r.refreshed, r.sold, new, #r.skipped, secs,
         why and (" (" .. why .. ")") or "", held, free, clock.total, ns.Queue.CountText(counts) or "none",
         ((r.tsmLast or 0) + (r.tsmDeferred or 0)) > 0 and string.format("; %d put last on TSM's price, %d to come first "

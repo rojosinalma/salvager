@@ -20,19 +20,19 @@ describe("Market depth in Materials and the Breakdown (SDD 139b)", function()
     it("has no depth columns in the tab or the window, nor the depth on the row's hover", function()
         local titles = {}
         for i, c in ipairs(ns.Materials.COLUMNS) do titles[i] = c[1] end
-        assert.are.equal("Lowest at", titles[#titles])
-        assert.are.equal(13, #titles)
+        assert.are.equal("Lowest avg at", titles[#titles])
+        assert.are.equal(14, #titles)
         for _, t in ipairs(titles) do assert.is_nil(t:find("within", 1, true), t) end
         ns.LastScan.Put(DUST, { { p = 437, q = 20, mine = 0 }, { p = 445, q = 300, mine = 0 } }, env.clock - 60)
         local row = rowOf(DUST)
-        assert.are.equal(13, #row.cells)
-        assert.is_nil(row.sort[14])
+        assert.are.equal(14, #row.cells)
+        assert.is_nil(row.sort[15])
         assert.is_nil(table.concat(row.notes, " "):find("units listed by others", 1, true))
         assert.is_nil(table.concat(row.notes, " "):find("no scan of it yet", 1, true))
         ns.UI.Show()
         ns.UI.view = "materials"
         ns.UI.Refresh()
-        assert.are.equal(13, #ns.UI.Rows("materials")[1].cells)
+        assert.are.equal(14, #ns.UI.Rows("materials")[1].cells)
         -- A saved sort or column choice on a removed column: the default order, no stale chooser entry.
         ns.db.sorts = ns.db.sorts or {}
         ns.db.sorts.materials = { key = "Units within 5%", desc = true }
@@ -48,7 +48,7 @@ describe("Market depth in Materials and the Breakdown (SDD 139b)", function()
         end
         assert.is_table(list)
         assert.is_nil(rawget(list, "sortedBy"))
-        assert.are.equal(13, #list.columns)
+        assert.are.equal(14, #list.columns)
         ns.Materials.PutBack()
         ns.db.sorts.materials, ns.db.columns.materials = nil, nil
         ns.db.lastScan = {}
@@ -58,10 +58,10 @@ describe("Market depth in Materials and the Breakdown (SDD 139b)", function()
         ns.db.lastScan = {}
         ns.Breakdown.Open(DUST)
         local line = ns.Breakdown.scanParts.depth
-        assert.truthy(plain(line:GetText()):find("Units within 5% -", 1, true))
+        assert.truthy(plain(line:GetText()):find("Total units within 5% -", 1, true))
         ns.LastScan.Put(DUST, { { p = 437, q = 20, mine = 0 }, { p = 445, q = 300, mine = 0 },
             { p = 480, q = 9, mine = 0 } }, env.clock - 60)
-        assert.are.equal("Units within 5% 320   Within 10% 329   of the cheapest " .. plain(ns.Money(437)),
+        assert.are.equal("Total units within 5% 320   Total within 10% 329   of the cheapest " .. plain(ns.Money(437)),
             plain(line:GetText()))
     end)
 end)

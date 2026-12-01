@@ -107,7 +107,7 @@ function Post.Start(itemID, breakEven)
     end
     if breakEven then
         local cut = ns.Cut()
-        return math.ceil(breakEven * (1 + cut)), string.format("your break-even + %d %%", math.floor(cut * 100 + 0.5))
+        return math.ceil(breakEven * (1 + cut)), string.format("your calculated break-even + %d %%", math.floor(cut * 100 + 0.5))
     end
     return 0, nil
 end
@@ -152,14 +152,14 @@ function Post.MarketRows(market, price, breakEven)
             didEven = true
             -- (The price under Price each, its name after it, as a listing at that price carries it: UI.md Tables 5.)
             rows[#rows + 1] = { group = true, pick = breakEven,
-                cells = { WHITE .. ns.Money(breakEven) .. "|r" .. GOLD .. "  Your break-even|r", "", "" } }
+                cells = { WHITE .. ns.Money(breakEven, "calculated") .. "|r" .. GOLD .. "  Your calculated break-even|r", "", "" } }
         end
     end
     local function priceMark(nextPrice)
         if price > 0 and not didPrice and (not nextPrice or nextPrice > price) then
             didPrice = true
             rows[#rows + 1] = { group = true,
-                cells = { WHITE .. ns.Money(price) .. "|r" .. GOLD .. "  Your price|r", "", "" } }
+                cells = { WHITE .. ns.Money(price, "raw") .. "|r" .. GOLD .. "  Your price|r", "", "" } }
         end
     end
     -- The two lines go in before the first listing that is dearer, the lower of the two first.
@@ -176,7 +176,7 @@ function Post.MarketRows(market, price, breakEven)
         -- A listing at exactly your price or your break-even carries that mark itself, on its own line.
         local tag = ""
         if price > 0 and r.price == price then didPrice, tag = true, tag .. GOLD .. "  Your price|r" end
-        if breakEven and r.price == breakEven then didEven, tag = true, tag .. GOLD .. "  Your break-even|r" end
+        if breakEven and r.price == breakEven then didEven, tag = true, tag .. GOLD .. "  Your calculated break-even|r" end
         marks(r.price)
         total = total + r.qty
         local ahead = price > 0 and r.price <= price
@@ -186,7 +186,7 @@ function Post.MarketRows(market, price, breakEven)
         local color = under and RED or (ahead and WHITE or GREY)
         -- (pick = the price a click on the line sets: exactly the line's price.)
         rows[#rows + 1] = { pick = r.price, group = tag ~= "", cells = {
-            color .. ns.Money(r.price) .. "|r" .. tag,
+            color .. ns.Money(r.price, "column") .. "|r" .. tag,
             color .. r.qty .. "|r" .. (r.mine > 0 and (GREY .. " +" .. r.mine .. " yours|r") or ""),
             color .. total .. "|r" } }
     end
@@ -255,20 +255,21 @@ function Post.ConvertText(itemID, bags, market, otherMarket)
     local otherName = ns.MaterialName(c.other)
     local pct = math.floor(c.pct * 100 + 0.5)
     -- One line each: the verdict, the prices, how much is listed.
-    local listed = string.format("\nListed near the lowest price: %d there, %d here.", c.otherNear, c.near)
+    local listed = string.format("\nTotal listed near the lowest price: %d there, %d here.", c.otherNear, c.near)
     if c.verdict == "keep" then
         return "|cff808080" .. otherName .. " does not pay more now: keep this form.|r"
     elseif c.verdict == "crowded" then
-        return string.format("|cffffd100Keep this form.|r Far more is listed in the other one.\n%s pays +%d%%: %s "
-            .. "against %s here.%s", otherName, pct, ns.Money(c.same * (c.lesser and 3 or 1)),
-            ns.Money(c.mine * (c.lesser and 3 or 1)), listed)
+        return string.format("|cffffd100Keep this form.|r Far more is listed in the other one.\n%s pays a calculated +%d%%: a "
+            .. "calculated %s against %s here.%s", otherName, pct, ns.Money(c.same * (c.lesser and 3 or 1), "calculated"),
+            ns.Money(c.mine * (c.lesser and 3 or 1), "calculated"), listed)
     elseif c.lesser then
-        return string.format("|cff40ff40Better: combine 3 into 1 %s (+%d%%).|r Your %d make %d.\nOne sells for %s, "
-            .. "three of these for %s.%s", otherName, pct, bags, math.floor(bags / 3), ns.Money(c.same * 3),
-            ns.Money(c.mine * 3), listed)
+        return string.format("|cff40ff40Better: combine 3 into 1 %s (calculated gain +%d%%).|r Your %d make %d.\nOne sells for a "
+            .. "calculated %s, three of these for a total of %s.%s", otherName, pct, bags, math.floor(bags / 3),
+            ns.Money(c.same * 3, "calculated"), ns.Money(c.mine * 3, "calculated"), listed)
     end
-    return string.format("|cff40ff40Better: split each into 3 %s (+%d%%).|r\nThree sell for %s, one of these for %s.%s",
-        otherName, pct, ns.Money(c.same), ns.Money(c.mine), listed)
+    return string.format("|cff40ff40Better: split each into 3 %s (calculated gain +%d%%).|r\nThree sell for a total of %s, one of "
+        .. "these for a calculated %s.%s", otherName, pct, ns.Money(c.same, "calculated"), ns.Money(c.mine, "calculated"),
+        listed)
 end
 
 --- What a post brings: after the cut, and against your cost.
@@ -328,7 +329,7 @@ function Post.Send(itemID, quantity, unitPrice, duration, confirmed)
     -- The low-price warning: nothing was posted, the game waits for the second click.
     if not confirmed and needsConfirm then
         ns.Log("INFO", "post", string.format("the auction house asks to confirm %dx %s at %s each", quantity,
-            ns.MaterialName(itemID), ns.Money(unitPrice)), { item = itemID, qty = quantity, each = unitPrice })
+            ns.MaterialName(itemID), ns.Money(unitPrice, "raw")), { item = itemID, qty = quantity, each = unitPrice })
         return "confirm"
     end
     local deposit = Post.Outcome(itemID, quantity, unitPrice, duration).deposit
@@ -336,7 +337,7 @@ function Post.Send(itemID, quantity, unitPrice, duration, confirmed)
     ns.Gold.Expect("deposit", deposit and -deposit or nil, ns.MaterialName(itemID), 15, -1)
     if ns.Convert then ns.Convert.Busy() end
     ns.Log("INFO", "post", string.format("sent: %dx %s at %s each, duration %d%s", quantity, ns.MaterialName(itemID),
-        ns.Money(unitPrice), duration, confirmed and " (confirmed)" or ""), { item = itemID, qty = quantity,
+        ns.Money(unitPrice, "raw"), duration, confirmed and " (confirmed)" or ""), { item = itemID, qty = quantity,
         each = unitPrice, duration = duration, deposit = deposit, confirmed = confirmed and true or nil })
     return true
 end
@@ -353,9 +354,9 @@ ns.On("AUCTION_HOUSE_AUCTION_CREATED", function(auctionID)
     Post.pending = nil
     if auctionID then ns.Listings.NotePost(auctionID, p.itemID, p.quantity, p.unitPrice, p.deposit) end
     ns.Listings.Refresh(false, nil, true)   -- (one read after the post: the list has it now)
-    ns.Print("posted %dx %s at %s each", p.quantity, ns.MaterialName(p.itemID), ns.Money(p.unitPrice))
+    ns.Print("posted %dx %s at %s each", p.quantity, ns.MaterialName(p.itemID), ns.Money(p.unitPrice, "raw"))
     ns.Log("INFO", "post", string.format("posted %dx %s at %s each%s", p.quantity, ns.MaterialName(p.itemID),
-        ns.Money(p.unitPrice), p.deposit and (", deposit " .. ns.Money(p.deposit)) or ""), { item = p.itemID,
+        ns.Money(p.unitPrice, "raw"), p.deposit and (", deposit " .. ns.Money(p.deposit, "raw")) or ""), { item = p.itemID,
         qty = p.quantity, each = p.unitPrice, deposit = p.deposit, auction = auctionID })
     if Post.Showing() and d.itemID == p.itemID then win:Hide() end
     ns.Fire("SALVAGER_LEDGER")
@@ -434,20 +435,23 @@ local function recalc()
     if not lowest then
         start = s.start and (". Starting price: " .. s.start .. ".") or ". No price known: type one."
     end
-    d.lines[1]:SetText(lowLabel .. (lowest and ns.Money(lowest) or (d.stale and "none known" or "none listed"))
+    d.lines[1]:SetText(lowLabel .. (lowest and ns.Money(lowest, "raw") or (d.stale and "none known" or "none listed"))
         .. start .. (skipped > 0 and string.format("  |cff808080(%d cheaper left out: too few)|r", skipped) or ""))
-    d.lines[2]:SetText("Your break-even: " .. (s.breakEven and ns.Money(s.breakEven) or "|cff808080cost not known|r"))
-    d.lines[3]:SetText(string.format("You get after the %d%% cut: ", math.floor(ns.Cut() * 100 + 0.5)) .. ns.Money(o.net))
+    d.lines[2]:SetText("Your calculated break-even: " .. (s.breakEven and ns.Money(s.breakEven, "calculated")
+        or "|cff808080cost not known|r"))
+    d.lines[3]:SetText(string.format("Net you get after the %d%% cut: ", math.floor(ns.Cut() * 100 + 0.5))
+        .. ns.Money(o.net, "calculated"))
     if o.profit then
-        d.lines[4]:SetText("Profit: " .. (o.profit >= 0 and "|cff40ff40" or "|cffff4040") .. ns.Money(o.profit) .. "|r")
+        d.lines[4]:SetText("Calculated profit: " .. (o.profit >= 0 and "|cff40ff40" or "|cffff4040")
+            .. ns.Money(o.profit, "calculated") .. "|r")
     else
-        d.lines[4]:SetText("Profit: |cff808080cost not known|r")
+        d.lines[4]:SetText("Calculated profit: |cff808080cost not known|r")
     end
-    d.lines[5]:SetText("Deposit: " .. (o.deposit and ns.Money(o.deposit) or "-") .. " (returned when it sells)")
+    d.lines[5]:SetText("Deposit: " .. (o.deposit and ns.Money(o.deposit, "raw") or "-") .. " (returned when it sells)")
     d.convert:SetText(Post.ConvertText(id, bags, d.market, d.otherMarket))
     if s.breakEven and price < s.breakEven then
-        d.warn:SetText("|TInterface\\DialogFrame\\UI-Dialog-Icon-AlertNew:16|t Below your break-even: you lose "
-            .. ns.Money(s.breakEven - price) .. " on each one.")
+        d.warn:SetText("|TInterface\\DialogFrame\\UI-Dialog-Icon-AlertNew:16|t Below your calculated break-even: a "
+            .. "calculated loss of " .. ns.Money(s.breakEven - price, "calculated") .. " on each one.")
     else
         d.warn:SetText("")
     end
@@ -468,7 +472,7 @@ local function recalc()
     if market.partial then facts[#facts + 1] = "|cff808080The first results only.|r" end
     facts[#facts + 1] = string.format("|cffffd100Ahead of your price:|r %d units in %s", c.ahead, lines(c.aheadListings))
     if s.breakEven then
-        facts[#facts + 1] = string.format("|cffffd100Under your break-even:|r %d units in %s", c.under,
+        facts[#facts + 1] = string.format("|cffffd100Under your calculated break-even:|r %d units in %s", c.under,
             lines(c.underListings))
     end
     for i, l in ipairs(d.marketLines) do l:SetText(facts[i] or "") end
@@ -614,11 +618,13 @@ function Post.BuildPanel(w, top)
     -- price sits among them, UI.md Tables 10.)
     d.list = W.List(d, { rowHeight = 20, sort = false })
     d.list:SetColumns({
-        { "Price each", 190, help = { "Price each", "The other sellers' listings, cheapest first. The game shows the "
-            .. "auctions of one price as one line. Red = under your break-even. Grey = dearer than your price.\n\n"
-            .. "Click a line to set your price to exactly that price." } },
-        { "Units", 84 },
-        { "Units up to here", 96, help = { "Units up to here", "How many units are listed at this price or "
+        { "Price each", 190, kind = "raw", help = { "Price each", "The other sellers' listings, cheapest first. The "
+            .. "game shows the auctions of one price as one line. Red = under your calculated break-even. Grey = dearer "
+            .. "than your price.\n\nClick a line to set your price to exactly that price." } },
+        { "Units", 84, kind = "raw" },
+        { "Total units up to here", 96, key = "Units up to here", kind = "calculated",
+            formula = "the Units of this line and of every cheaper line, added up",
+            help = { "Total units up to here", "How many units are listed at this price or "
             .. "cheaper. The number on the last line above \"Your price\" is what must sell before yours does." } },
     }, "post.market")
     d.list:SetPoint("TOPLEFT", d, "TOPLEFT", 382, -86)
@@ -642,7 +648,8 @@ function Post.BuildPanel(w, top)
     d.toEven = W.Button(footer, "Break-even", 100, function()
         local s = Post.Suggest(d.itemID)
         if s.breakEven then d.price:Set(s.breakEven) d.confirm = false recalc() end
-    end, "Sets the price to your break-even: no loss, but everything cheaper sells before yours.")
+    end, "Sets the price to your calculated break-even (your avg cost each / (1 - the cut)): no loss, but "
+        .. "everything cheaper sells before yours.")
     footer:Add(d.toEven, 100, 6)
     W.ReasonTip(d.toLowest)
     W.ReasonTip(d.toEven)

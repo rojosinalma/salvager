@@ -13,28 +13,40 @@ local WIDTH, ROW_H = 780, 24   -- the width it opens with (Widgets.FitTables set
 local EDIT_W = W.MONEY_W + 14
 local EDIT = { [3] = "armor", [5] = "weapon" }   -- the columns with the gold, silver and copper boxes
 
+--- How a recommended price is made, for a gear type ("armor's", "the weapons'"): the column's formula (its hover).
+function Limits.Formula(whose)
+    local cut = math.floor(ns.Cut() * 100 + 0.5) .. "%"
+    local value = ns.db and ns.db.settings and ns.db.settings.cautious
+        and "the value of one disenchant with every material at its lowest amount (cautious pricing)"
+        or "the Expected disenchant value (EDV) of one disenchant of the band at today's prices"
+    return value .. ", after the " .. cut .. " cut, minus " .. whose .. " min profit; or that value after the cut / "
+        .. "(1 + " .. whose .. " min return), when that is lower"
+end
+
 -- (The titles are centred over their columns, the cells keep their own justification: a pair of columns per gear
 -- type, the price and its override, reads as one group. UI.md Tables 8, the user 2026-11-28.)
 local COLUMNS = {
-    { "Item level", 90 },
-    { "Armor: Recommended price", 120, help = { "Armor: Recommended price",
+    { "Item level", 90, kind = "raw" },
+    { "Armor: Calculated recommended price", 120, key = "Armor: Recommended price", kind = "calculated",
+        formula = function() return Limits.Formula("armor's") end, help = { "Armor: Calculated recommended price",
         "The most to pay for one piece of armor of this band: its value after the cut, less armor's min profit, or less "
             .. "its min return when that asks for more (the Armor subtab of the Scan settings).",
         "A % after the amount: the min return sets it. ?: a material of the band has no price yet." } },
-    { "Armor: Override", 184, least = EDIT_W, help = { "Armor: Override",
+    { "Armor: Override", 184, least = EDIT_W, kind = "raw", help = { "Armor: Override",
         "The limit you set by hand for armor of this band: the scan uses it instead of the recommended price.",
         "Empty: the recommended price. Type your own (yellow); the x next to it empties it again.",
         "Grey: the scan does not look at armor, or at this quality." } },
-    { "Weapons: Recommended price", 120, help = { "Weapons: Recommended price",
+    { "Weapons: Calculated recommended price", 120, key = "Weapons: Recommended price", kind = "calculated",
+        formula = function() return Limits.Formula("the weapons'") end, help = { "Weapons: Calculated recommended price",
         "The same for weapons, with the weapons' min profit and min return: the most to pay for one weapon of this band." } },
-    { "Weapons: Override", 184, least = EDIT_W, help = { "Weapons: Override",
+    { "Weapons: Override", 184, least = EDIT_W, kind = "raw", help = { "Weapons: Override",
         "The limit you set by hand for weapons of this band, used instead of the recommended price.",
         "Empty: the recommended price." } },
 }
 
 local function recommendedText(x, dim)
     if not x then return "-" end
-    local t = ns.Money(x.recommended)
+    local t = ns.Money(x.recommended, "column")
     if x.missing then t = t .. "?" end
     if x.rule == "return" then t = t .. " %" end   -- (set by the min return, not the min profit)
     if dim then return "|cff808080" .. t .. "|r" end
@@ -78,9 +90,10 @@ function Limits.HelpLines()
     local cut = math.floor(ns.Cut() * 100 + 0.5) .. "%"
     return {
         "Armor and Weapons: two columns each. The rows are the bands of every quality.",
-        ns.db.settings.cautious and ("Recommended: the value with every material at its lowest amount, after the "
+        ns.db.settings.cautious and ("Calculated recommended price: the value with every material at its lowest amount, after the "
             .. cut .. " cut, minus that gear type's min profit (cautious pricing is on).")
-            or ("Recommended: the disenchant value after the " .. cut .. " cut, minus that gear type's min profit, or "
+            or ("Calculated recommended price: the Expected disenchant value (EDV) after the " .. cut .. " cut, minus "
+                .. "that gear type's min profit, or "
                 .. "minus its min return when that asks for more (a % after the amount)."),
         "Limit used: the limit the scan uses. Type gold, silver and copper to set your own; it then shows in yellow. "
             .. "x: back to the recommended one.",

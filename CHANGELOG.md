@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.49
+
+A /reload is enough for this update.
+
+- Every value that is an average, an estimate or a calculation says so in its title or label ("Average Price Each", "Calculated break-even", "Median time to sell", "Net you get", "Total ..."), and its hover says how it is made; the Materials tab and window have a new "Cheapest at" column (the cheapest unit others list, at the last scan).
+
 ## Salvager 0.4.48
 
 A /reload is enough for this update.

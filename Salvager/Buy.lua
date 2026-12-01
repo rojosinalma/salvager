@@ -143,10 +143,10 @@ local function book(p)
         ns.Fire("SALVAGER_LEDGER")
     end
     local material = Data.MATERIAL_BY_ID[p.itemID] ~= nil
-    ns.Log("INFO", "buy", string.format("bought %dx %s for %s (%s each)%s", p.qty, name(p.itemID), ns.Money(total),
-        ns.Money(each), material and ", into stock as bought materials" or ""), { item = p.itemID, qty = p.qty,
-        paid = total, each = each, auction = p.auctionID, material = material or nil })
-    ns.Print("bought %dx %s for %s", p.qty, name(p.itemID), ns.Money(total))
+    ns.Log("INFO", "buy", string.format("bought %dx %s for %s (%s average each)%s", p.qty, name(p.itemID),
+        ns.Money(total, "raw"), ns.Money(each, "average"), material and ", into stock as bought materials" or ""),
+        { item = p.itemID, qty = p.qty, paid = total, each = each, auction = p.auctionID, material = material or nil })
+    ns.Print("bought %dx %s for %s", p.qty, name(p.itemID), ns.Money(total, "raw"))
 end
 
 --- A Buy click: buys `qty` units of a commodity (start now, confirm on the quote), or the cheapest auction of a
@@ -207,16 +207,17 @@ ns.On("COMMODITY_PRICE_UPDATED", function(unit, total)
         return cancel(string.format("the price came after %.1fs (at most %ds)", waited, Buy.QUOTE_WAIT))
     end
     if not total or total > p.ceiling then
-        return cancel(string.format("the price is %s, over %s (%s from the last search + %d%%)", ns.Money(total or 0),
-            ns.Money(p.ceiling), ns.Money(p.expected), Buy.CEILING * 100))
+        return cancel(string.format("the price is %s, over the calculated ceiling %s (the total %s from the last "
+            .. "search + %d%%)", ns.Money(total or 0, "raw"), ns.Money(p.ceiling, "calculated"),
+            ns.Money(p.expected, "calculated"), Buy.CEILING * 100))
     end
-    if GetMoney() < total then return cancel("not enough gold for " .. ns.Money(total)) end
+    if GetMoney() < total then return cancel("not enough gold for " .. ns.Money(total, "raw")) end
     p.state, p.paid, p.unit, p.confirmedAt = "confirm", total, unit, GetTime()
     ns.Gold.Expect("auction", -total, name(p.itemID), 30)
     ns.NoteRequest("buycommodity")
     ns.Queue.ConfirmCommoditiesPurchase(name(p.itemID), p.itemID, p.qty)
-    ns.Log("INFO", "buy", string.format("purchase of %dx %s: price %s (%s each) in %.1fs, confirmed", p.qty,
-        name(p.itemID), ns.Money(total), ns.Money(unit or 0), waited), { item = p.itemID, qty = p.qty, total = total,
+    ns.Log("INFO", "buy", string.format("purchase of %dx %s: price %s (%s average each) in %.1fs, confirmed", p.qty,
+        name(p.itemID), ns.Money(total, "raw"), ns.Money(unit or 0, "average"), waited), { item = p.itemID, qty = p.qty, total = total,
         each = unit, expected = p.expected, ceiling = p.ceiling, seconds = math.floor(waited * 10 + 0.5) / 10 })
     changed()
 end)
@@ -270,7 +271,7 @@ ns.On("AUCTION_HOUSE_SHOW_ERROR", function()
     local p = pending
     if not p then return end
     if p.kind == "item" and ns.ErrorIs("buy") then
-        ns.Log("ERROR", "buy", string.format("could not buy %s for %s", name(p.itemID), ns.Money(p.expected)),
+        ns.Log("ERROR", "buy", string.format("could not buy %s for %s", name(p.itemID), ns.Money(p.expected, "raw")),
             { item = p.itemID, auction = p.auctionID, buyout = p.expected })
         ns.Print("could not buy %s (sold or changed)", name(p.itemID))
         searched[p.itemID] = nil

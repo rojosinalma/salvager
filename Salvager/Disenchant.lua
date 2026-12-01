@@ -96,8 +96,9 @@ local function book(p, got)
     Ledger.Disenchant(ns.db.ledger, rec, purchase, ns.PriceOf, ns.Cut())
     local parts = {}
     for id, qty in pairs(got) do parts[#parts + 1] = qty .. "x " .. ns.MaterialName(id) end
-    local msg = string.format("%s gave %s, worth %s", link, table.concat(parts, ", "), ns.Money(rec.value))
-    if rec.costKnown then msg = msg .. string.format(" (paid %s)", ns.Money(rec.cost)) end
+    local msg = string.format("%s gave %s, expected materials value (EMV) %s", link, table.concat(parts, ", "),
+        ns.Money(rec.value, "estimate"))
+    if rec.costKnown then msg = msg .. string.format(" (paid %s)", ns.Money(rec.cost, "raw")) end
     ns.Print(msg)
     local kv = { item = itemID, ilvl = ilvl, quality = quality, classID = classID, band = rec.band, got = got,
         value = rec.value, paid = rec.costKnown and rec.cost or nil, planned = planned,

@@ -16,28 +16,30 @@ local function addLines(tooltip, link)
         local age = e and e.t and math.floor((time() - e.t) / 60)
         local mark = ns.PriceMark(info)
         local when = ns.PriceAgeText(info) or string.format("%s min ago", age or "?")
-        tooltip:AddDoubleLine(COLOR .. "Salvager price|r",
-            price and string.format("%s%s (%s)", (mark == "~" or mark == "*") and mark or "", ns.Money(price), when)
+        tooltip:AddDoubleLine(COLOR .. "Salvager average price|r",
+            price and string.format("%s%s (%s)", (mark == "~" or mark == "*") and mark or "", ns.Money(price, "average"),
+                when)
                 or "not scanned", 1, 1, 1, 1, 1, 1)
         local note = ns.PriceNote(info)
         if note then tooltip:AddLine(note, 0.6, 0.6, 0.6, true) end
         local r = ns.SellRatio(id)
-        tooltip:AddDoubleLine(COLOR .. "Salvager sell price ratio|r", string.format("%s, %d %s (weight %s)%s",
+        tooltip:AddDoubleLine(COLOR .. "Salvager median sell price ratio|r", string.format("%s, %d %s (weighted %s)%s",
             string.format("%.1f%%", r.ratio * 100), r.count or 0, r.count == 1 and "sale" or "sales",
             ns.WeightText(r.n), r.few and " (few sales)" or ""), 1, 1, 1, 1, 1, 1)
         local tts = ns.TimeToSell(id)
-        tooltip:AddDoubleLine(COLOR .. "Salvager time to sell|r", tts.seconds and string.format("%s, %d %s (weight %s)%s",
+        tooltip:AddDoubleLine(COLOR .. "Salvager median time to sell|r", tts.seconds and string.format("%s, %d %s (weighted %s)%s",
             ns.DurationText(tts.seconds), tts.count or 0, tts.count == 1 and "sale" or "sales", ns.WeightText(tts.n),
             tts.few and " (few sales)" or "") or "no sale yet", 1, 1, 1, 1, 1, 1)
         local perUnit = ns.DepositPerUnit(id)
-        tooltip:AddDoubleLine(COLOR .. "Salvager deposits lost per unit sold|r",
+        tooltip:AddDoubleLine(COLOR .. "Salvager calculated deposits lost per unit sold|r",
             string.format("%.2f copper", perUnit), 1, 1, 1, 1, 1, 1)
         local s = ns.db.ledger.stock[id]
         if s and s.qty > 0 then
             local avg = Ledger.AvgCost(ns.db.ledger, id)
             local be = Ledger.BreakEven(ns.db.ledger, id, ns.Cut())
             tooltip:AddDoubleLine(COLOR .. "Salvager stock|r", avg
-                and string.format("%d at %s, break-even %s", s.qty, ns.Money(avg), ns.Money(be))
+                and string.format("%d at %s avg cost, calculated break-even %s", s.qty, ns.Money(avg, "average"),
+                    ns.Money(be, "calculated"))
                 or string.format("%d, cost unknown", s.qty), 1, 1, 1, 1, 1, 1)
         end
         return
@@ -50,24 +52,30 @@ local function addLines(tooltip, link)
     end
     local v, outcomes = ns.ItemValue(link)
     if not v then return end
-    local text = ns.Money(v.net)
+    local label = COLOR .. "Salvager expected disenchant value (EDV)|r"
+    local text = ns.Money(v.net, "estimate")
     if #v.missing > 0 then text = text .. " (some prices missing)" end
-    tooltip:AddDoubleLine(COLOR .. "Salvager avg disenchant value|r", text, 1, 1, 1, 1, 1, 1)
+    tooltip:AddDoubleLine(label, text, 1, 1, 1, 1, 1, 1)
     -- The range of one disenchant: two real outcomes in whole units (SDD 116).
     local sp = outcomes and ns.Spread(outcomes)
     if sp and sp.low and sp.high then
-        tooltip:AddDoubleLine(COLOR .. "Salvager low - high|r", string.format("%s %s - %s %s%s", ns.OutcomeWhat(sp.low),
-            ns.Money(sp.low.value), ns.OutcomeWhat(sp.high), ns.Money(sp.high.value),
+        tooltip:AddDoubleLine(COLOR .. "Salvager pessimistic - optimistic|r", string.format("%s %s - %s %s%s",
+            ns.OutcomeWhat(sp.low), ns.Money(sp.low.value, "estimate"), ns.OutcomeWhat(sp.high),
+            ns.Money(sp.high.value, "estimate"),
             sp.unproven and (" (" .. ns.NOT_PROVEN .. ")") or ""), 1, 1, 1, 1, 1, 1)
     end
     local basis = ns.LimitBasis(v, outcomes)
     local limit, manual = ns.BuyLimit(ns.QualityOf(link), classID, outcomes and outcomes.band, basis)
-    tooltip:AddDoubleLine(COLOR .. "Salvager buy below|r", ns.Money(limit) .. (manual and " (set by hand)" or "")
+    tooltip:AddDoubleLine(COLOR .. (manual and "Salvager buy below|r" or "Salvager calculated buy below|r"),
+        (manual and ns.Money(limit, "raw") or ns.Money(limit, "calculated")) .. (manual and " (set by hand)" or "")
         .. (ns.SalvagerForBuy() and " (Arcane Salvager bonus)" or ""), 1, 1, 1, 1, 1, 1)
     if outcomes and IsShiftKeyDown() then
+        if sp and sp.list and #sp.list > 0 then
+            tooltip:AddLine(COLOR .. "Salvager estimated chance and expected value of each outcome|r", 1, 1, 1)
+        end
         for _, x in ipairs(sp and sp.list or {}) do
             tooltip:AddDoubleLine("   " .. math.floor(x.chance * 100 + 0.5) .. "% " .. ns.OutcomeWhat(x),
-                ns.Money(x.value), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
+                ns.Money(x.value, "estimate"), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
         end
     end
 end

@@ -72,9 +72,9 @@ local function book(info)
     if info.type == "buyer" then
         local v = ns.ItemValue(info.link or info.itemID)
         local added = Ledger.MailPurchase(ns.db.ledger, info.itemID, info.count, info.bid, v and v.net, time(), info.link)
-        ns.Log("INFO", "mail", string.format("bought %s for %s%s", ns.LogItem(info.itemID, info.link), ns.Money(info.bid),
-            added and "" or " (already recorded at the auction house)"), { item = info.itemID, count = info.count,
-            paid = info.bid, value = v and v.net, new = added and true or false })
+        ns.Log("INFO", "mail", string.format("bought %s for %s%s", ns.LogItem(info.itemID, info.link),
+            ns.Money(info.bid, "raw"), added and "" or " (already recorded at the auction house)"),
+            { item = info.itemID, count = info.count, paid = info.bid, value = v and v.net, new = added and true or false })
     else
         -- The mail's money beyond the sale after the cut is the deposit given back.
         local back = info.money - (info.bid - info.cut)
@@ -89,12 +89,13 @@ local function book(info)
                 money = info.money })
         end
         if rec then
-            ns.Log("INFO", "sale", string.format("sold %dx %s for %s, profit %s (its mail)", rec.count,
-                ns.MaterialName(info.matID), ns.Money(rec.net), ns.Money(rec.profit)), { item = info.matID,
+            ns.Log("INFO", "sale", string.format("sold %dx %s for a net %s, calculated profit %s (its mail)", rec.count,
+                ns.MaterialName(info.matID), ns.Money(rec.net, "calculated"), ns.Money(rec.profit, "calculated")), { item = info.matID,
                 count = rec.count, net = rec.net, profit = rec.profit, cut = info.cut, deposit = back > 0 and back or nil,
                 untracked = rec.untracked ~= 0 and rec.untracked or nil, away = rec.away })
-            ns.Print("sold %dx %s: %s after cut, profit %s%s", rec.count, ns.MaterialName(info.matID), ns.Money(rec.net),
-                ns.Money(rec.profit), rec.untracked > 0 and string.format(" (%d had no recorded cost)", rec.untracked) or "")
+            ns.Print("sold %dx %s: net %s after cut, calculated profit %s%s", rec.count, ns.MaterialName(info.matID),
+                ns.Money(rec.net, "calculated"), ns.Money(rec.profit, "calculated"),
+                rec.untracked > 0 and string.format(" (%d had no recorded cost)", rec.untracked) or "")
         end
     end
     ns.Fire("SALVAGER_LEDGER")

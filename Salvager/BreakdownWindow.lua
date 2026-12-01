@@ -15,29 +15,37 @@ local MIN_W = 720   -- the width it opens with, before its content is measured (
 local function help(title, text) return { title, text } end
 local SHARED = {
     -- (One value per cell, UI.md Tables 1: until 0.4.6 "20 of 21" in one cell and the source profit with its count.)
-    { "Disenchants", 70, help = help("Disenchants", "How many disenchants of this source you made, whatever "
-        .. "they gave.") },
-    { "Materials", 56, key = "Results", help = help("Materials", "How many of those disenchants gave this material. "
-        .. "Fewer than Disenchants: the others gave something else.") },
-    { "Units", 50, help = help("Units", "How many of this material came from it.") },
-    { "Cost each", 84, help = help("Cost each", "What one unit cost you from this source: the part of the "
+    { "Disenchants", 70, kind = "raw", help = help("Disenchants", "How many disenchants of this source you made, "
+        .. "whatever they gave.") },
+    { "Materials", 56, key = "Results", kind = "raw", help = help("Materials", "How many of those disenchants gave "
+        .. "this material. Fewer than Disenchants: the others gave something else.") },
+    { "Units", 50, kind = "raw", help = help("Units", "How many of this material came from it.") },
+    { "Average cost each", 84, kind = "average", formula = "the part of the purchase prices of this source that went "
+        .. "to this material / the units of it from them (only disenchants with a recorded purchase)",
+        help = help("Average cost each", "What one unit cost you from this source on average: the part of the "
         .. "purchase prices that went to this material, divided by the units. Only disenchants with a recorded purchase count.") },
-    { "Price each", 84, help = help("Price each", "What one unit brings if you sell it at the price of your last "
-        .. "material scan, after the 5% cut.") },
-    { "Expected profit each", 84, key = "Profit each", help = help("Expected profit each", "Price each minus Cost each: expected, "
+    { "Average price each", 84, kind = "average", formula = "the price of your last material scan (the average of the "
+        .. "cheapest units) x (1 - the 5% cut)",
+        help = help("Average price each", "What one unit brings if you sell it at the price of your last "
+        .. "material scan, after the 5% cut. That price is the average of the cheapest units listed.") },
+    { "Expected profit each", 84, key = "Profit each", kind = "estimate",
+        formula = "Average price each - Average cost each",
+        help = help("Expected profit each", "Average price each minus Average cost each: expected, "
         .. "not sold yet.\n\n+ green: each unit from "
         .. "this source sells for more than it cost you. - red: it costs you more than it sells for now.") },
 }
 local function columns(first)
-    local cols = { { first, 190 } }
+    local cols = { { first, 190, kind = "raw" } }
     for _, c in ipairs(SHARED) do cols[#cols + 1] = c end
     -- The source's profit with everything it gave, at the prices of each disenchant: EMP (UI.md Words 2; until 0.4.47
     -- "Gear profit" / "Band profit", which read as the real result).
     local title = "Expected materials profit (EMP)"
-    cols[#cols + 1] = { title, 90, help = help(title, "EMV - PP of this " .. first:lower()
+    cols[#cols + 1] = { title, 90, kind = "estimate", formula = "EMV - PP: the value of all the materials of this "
+        .. first:lower() .. " at their prices (after the cut) when each was disenchanted, minus the purchase prices",
+        help = help(title, "EMV - PP of this " .. first:lower()
         .. " with everything it gave, not only this material: the value of all its materials at the prices of the "
         .. "moment of each disenchant, after the cut, minus what you paid. Expected: not what they sold for.\n\n"
-        .. "It differs from Expected profit each, which values this material at the price now.\n\n+ green: it pays "
+        .. "It differs from Expected profit each, which values this material at the average price now.\n\n+ green: it pays "
         .. "at those prices. - red: it does not.\n\nOnly disenchants with a recorded purchase count: hover the row "
         .. "for how many.") }
     return cols
@@ -52,8 +60,8 @@ Breakdown.scanning = {}   -- [matID] = true: its Scan is on its way
 local function signed(c)
     if not c then return GREY .. "not known|r" end
     c = math.floor(c + 0.5)
-    if c > 0 then return GREEN .. "+" .. ns.Money(c) .. "|r" end
-    return (c < 0 and RED or WHITE) .. ns.Money(c) .. "|r"
+    if c > 0 then return GREEN .. "+" .. ns.Money(c, "column") .. "|r" end
+    return (c < 0 and RED or WHITE) .. ns.Money(c, "column") .. "|r"
 end
 local function white(t) return WHITE .. t .. "|r" end
 
@@ -85,8 +93,8 @@ function Breakdown.Rows(sources, matID, label)
         rows[#rows + 1] = {
             itemID = itemID, link = link,
             cells = { text, white(tostring(s.all)), white(tostring(s.gave)), white(tostring(s.units)),
-                x.costEach and white(ns.Money(x.costEach)) or (GREY .. "not known|r"),
-                nowEach and white(ns.Money(nowEach)) or (GREY .. "no price|r"),
+                x.costEach and white(ns.Money(x.costEach, "column")) or (GREY .. "not known|r"),
+                nowEach and white(ns.Money(nowEach, "column")) or (GREY .. "no price|r"),
                 signed(x.perUnit),
                 s.known > 0 and signed(s.got - s.paid) or (GREY .. "not known|r") },
             notes = { string.format("Its profit rests on %d %s with a recorded purchase.", s.known,
@@ -113,8 +121,8 @@ function Breakdown.Summary(matID)
     local function units(n) return n .. (n == 1 and " unit" or " units") end
     local line1 = string.format("%sFrom your disenchants|r %s", GOLD, units(b.units))
     if b.knownUnits > 0 then
-        line1 = line1 .. string.format("    %sCost|r %s each on average (over %s with a recorded purchase)", GOLD,
-            ns.Money(b.cost / b.knownUnits), units(b.knownUnits))
+        line1 = line1 .. string.format("    %sAverage cost|r %s each (over %s with a recorded purchase)", GOLD,
+            ns.Money(b.cost / b.knownUnits, "average"), units(b.knownUnits))
     end
     local price = ns.PriceOf(matID)
     local sold, net = 0, 0
@@ -123,10 +131,11 @@ function Breakdown.Summary(matID)
             if s.id == matID and not s.lost then sold, net = sold + s.count, net + s.net end
         end
     end
-    local line2 = string.format("%sPrice now|r %s", GOLD, price and (ns.Money(price) .. " each, "
-        .. ns.Money(math.floor(price * (1 - ns.Cut()) + 0.5)) .. " after the cut") or "not scanned")
+    local line2 = string.format("%sAverage price now|r %s", GOLD, price and (ns.Money(price, "average") .. " each, "
+        .. ns.Money(math.floor(price * (1 - ns.Cut()) + 0.5), "average") .. " after the cut") or "not scanned")
     if sold > 0 then
-        line2 = line2 .. string.format("    %sSold|r %d for %s each after the cut", GOLD, sold, ns.Money(net / sold))
+        line2 = line2 .. string.format("    %sSold|r %d for an average of %s each after the cut", GOLD, sold,
+            ns.Money(net / sold, "average"))
     end
     return line1, line2
 end
@@ -223,7 +232,8 @@ function Breakdown.Refresh()
     scan.list:SetSource(#lines, function(i) return lines[i] end)
     scan.list:Refresh()
     -- Market depth from the same scan (SDD 139b), under its table.
-    scan.depth:SetText(ns.Depth.Line(ns.Depth.Of(ns.LastScan.Get(matID), time()), ns.Money))
+    scan.depth:SetText(ns.Depth.Line(ns.Depth.Of(ns.LastScan.Get(matID), time()),
+        function(copper) return ns.Money(copper, "raw") end))
     Breakdown.RefreshFooter()
     -- The upper table takes a little over half of the room at first; the bar between the tables moves it (SDD 113).
     parts[2]:SetHeight(W.SplitHeight(Breakdown.Room(), f.saved.split or 0.55))

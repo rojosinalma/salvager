@@ -33,11 +33,11 @@ describe("The ratchet (scripts/ratchet.lua, SDD 121)", function()
         local ns, win = materials()
         base = numbers(ns, win)
         assert.are.same({}, (R.compare(base, base)))
-        -- The bug the ratchet is for: a column wider than its text (here the third, Age, 40 px too wide).
+        -- The bug the ratchet is for: a column wider than its text (here the fourth, Age, 40 px too wide).
         local real = ns.Widgets.FitColumns
         ns.Widgets.FitColumns = function(...)
             local need = real(...)
-            if need and need[3] then need[3] = need[3] + 40 end
+            if need and need[4] then need[4] = need[4] + 40 end
             return need
         end
         ns.Materials.Refresh()

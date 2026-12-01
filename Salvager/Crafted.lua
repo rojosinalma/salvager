@@ -107,8 +107,9 @@ if ns.On then
         local parts = {}
         for id, qty in pairs(rec.used) do parts[#parts + 1] = qty .. "x " .. ns.MaterialName(id) end
         table.sort(parts)
-        ns.Log("INFO", "ledger", string.format("crafted %dx %s: %s out of stock, cost %s, worth %s%s", rec.qty,
-            ns.MaterialName(rec.id), table.concat(parts, " and "), ns.Money(rec.cost), ns.Money(rec.value),
+        ns.Log("INFO", "ledger", string.format("crafted %dx %s: %s out of stock, total cost %s, estimated "
+            .. "value %s%s", rec.qty, ns.MaterialName(rec.id), table.concat(parts, " and "), ns.Money(rec.cost, "calculated"),
+            ns.Money(rec.value, "estimate"),
             rec.unknown > 0 and string.format(" (%d of no known cost)", rec.unknown) or ""),
             { item = rec.id, qty = rec.qty, cost = rec.cost, value = rec.value, unknown = rec.unknown, used = rec.used })
         ns.Fire("SALVAGER_LEDGER")

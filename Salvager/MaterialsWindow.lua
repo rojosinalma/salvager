@@ -11,54 +11,75 @@ ns.Materials = Materials
 
 -- Shown when the mouse is over a column title, in the tab and in the window.
 Materials.HELP = {
-    [2] = { "Price each", "The price of one, as the average of the cheapest units on the auction house (20 by default), "
-        .. "without your own listings.\n\n* = none listed now, the last price seen.\n\n"
+    [2] = { "Cheapest at", "The price of the cheapest unit on the auction house at the last scan, without your own "
+        .. "listings: one listing's price, as it was listed.\n\n\"-\" when the last scan found none of it." },
+    [3] = { "Average Price Each", "The average price of one of the cheapest units on the auction house (20 by default, "
+        .. "Options), without your own listings: an average, not one listing's price (Cheapest at is that).\n\n"
+        .. "* = none listed now, the last price seen.\n\n"
         .. "~ = worked out from the other essence form, or TSM's market value: yours was over 1.5 times it.\n\n"
         .. "Grey TSM = TSM's lowest value, as your price is missing or older than a day.\n\n"
         .. "Hover the row for what its mark means." },
-    [3] = { "Age", "How long ago this price was scanned. Orange = older than twice your rescan setting.\n\n"
+    [4] = { "Age", "How long ago this price was scanned. Orange = older than twice your rescan setting.\n\n"
         .. "Grey \"TSM, 3 h old\": the price is TSM's, downloaded that long ago (\"TSM\" alone: its age is not known)." },
-    [4] = { "Bags", "How many you carry now. AH opens the Salvager Auction window: Sell posts these." },
-    [5] = { "Listed", "How many you have on the auction house that are not sold yet, as of the last time the addon "
+    [5] = { "Bags", "How many you carry now. AH opens the Salvager Auction window: Sell posts these." },
+    [6] = { "Listed", "How many you have on the auction house that are not sold yet, as of the last time the addon "
         .. "read your auctions (the Ledger's Sales view shows when)." },
-    [6] = { "Sold", "How many are sold and waiting for their money. The game pays about an hour after the sale. "
+    [7] = { "Sold", "How many are sold and waiting for their money. The game pays about an hour after the sale. "
         .. "The sale is booked, and these leave the list, when you take that mail." },
-    [7] = { "Avg cost each", "What one cost you on average: the price of the gear you disenchanted, shared out over the "
+    [8] = { "Avg cost each", "What one cost you on average: the price of the gear you disenchanted, shared out over the "
         .. "materials they gave. It covers what you carry, what is listed and what is sold but not paid yet. "
         .. "+2? = 2 more units with no recorded purchase." },
-    [8] = { "Break-even", "The lowest price each at which a sale does not lose money: average cost with the 5% "
-        .. "auction house cut added." },
-    [9] = { "Expected profit each", "What one unit brings if you sell it at the price now: the price after the 5% "
-        .. "cut, minus its average cost. Expected: not sold yet.\n\n+ green: a sale at this price gains. - red: it loses money "
-            .. "(the price is below your "
-        .. "break-even)." },
-    [10] = { "Sell price ratio", "What one unit really sold for (before the cut) against the price when you posted it: "
-        .. "the median of your sales, recent ones weighing more (a sale counts 0.5^(its age in days / 30)). Deal values "
-        .. "and buy limits use the price times this ratio. Grey with * = few sales (weighing under 5): it leans on all "
-        .. "your sales together, and with none at all on 100%. "
+    [9] = { "Calculated break-even", "The lowest price each at which a sale does not lose money: average cost with "
+        .. "the 5% auction house cut added." },
+    [10] = { "Expected profit each", "What one unit brings if you sell it at the average price now: the price after "
+        .. "the 5% cut, minus its average cost. Expected: not sold yet.\n\n+ green: a sale at this price gains. - red: "
+        .. "it loses money (the price is below your break-even)." },
+    [11] = { "Median sell price ratio", "What one unit really sold for (before the cut) against the price when you "
+        .. "posted it: the median of your sales, recent ones weighing more (a sale counts 0.5^(its age in days / 30)). "
+        .. "Deal values and buy limits use the price times this ratio. Grey with * = few sales (weighing under 5): it "
+        .. "leans on all your sales together, and with none at all on 100%. "
         .. "The material's tooltip has the number of sales and the deposits lost per unit sold." },
-    [11] = { "Time to sell", "How long your posts of it took to sell: from the post to the sale, the median of your "
-        .. "sales, recent ones weighing more (posts made with Salvager). Grey with * = few sales (weighing under 5): it "
-        .. "leans on all your materials together. Expected return per day (ER/day %) in the Scan tab's tooltips uses it." },
+    [12] = { "Median time to sell", "How long your posts of it took to sell: from the post to the sale, the median of "
+        .. "your sales, recent ones weighing more (posts made with Salvager). Grey with * = few sales (weighing under "
+        .. "5): it leans on all your materials together. Expected return per day (ER/day %) in the Scan tab's tooltips "
+        .. "uses it." },
     -- (Which clock, read when the help shows: the Times option, UI.md Data 3.)
-    [12] = { "Highest at", function() return "The 3 hours of the day when its price is highest: the time to sell.\n\n"
-        .. "From its prices of the last 14 days, each against its own day's average, so a price that rose over the days "
-        .. "does not count.\n\nGrey \"few data\": fewer than 3 days, or fewer than 12 hours of the day, with a price. "
-        .. "Grey \"no clear time\": no 3 hours stand out by 3% or more.\n\nHover the row for how much higher than the "
-        .. "day's average, and on how many prices.\n\n" .. ns.TimesNote() end },
-    [13] = { "Lowest at", function() return "The 3 hours of the day when its price is lowest: the time to buy.\n\n"
-        .. "From its prices of the last 14 days, each against its own day's average.\n\nGrey \"few data\": fewer "
-        .. "than 3 days, or fewer than 12 hours of the day, with a price. Grey \"no clear time\": no 3 hours stand out "
-        .. "by 3% or more.\n\nHover the row for how much lower than the day's average, and on how many prices.\n\n"
-        .. ns.TimesNote() end },
+    [13] = { "Highest avg at", function() return "The 3 hours of the day when its average price is highest: the time "
+        .. "to sell.\n\nFrom its prices of the last 14 days, each against its own day's average, so a price that rose "
+        .. "over the days does not count.\n\nGrey \"few data\": fewer than 3 days, or fewer than 12 hours of the day, "
+        .. "with a price. Grey \"no clear time\": no 3 hours stand out by 3% or more.\n\nHover the row for how much "
+        .. "higher than the day's average, and on how many prices.\n\n" .. ns.TimesNote() end },
+    [14] = { "Lowest avg at", function() return "The 3 hours of the day when its average price is lowest: the time to "
+        .. "buy.\n\nFrom its prices of the last 14 days, each against its own day's average.\n\nGrey \"few data\": "
+        .. "fewer than 3 days, or fewer than 12 hours of the day, with a price. Grey \"no clear time\": no 3 hours "
+        .. "stand out by 3% or more.\n\nHover the row for how much lower than the day's average, and on how many "
+        .. "prices.\n\n" .. ns.TimesNote() end },
 }
 
 -- (Age grows while it shows: its column is as wide as "00m" with the widest digit, so it does not change width.)
+-- `kind` and `formula` (UI.md Words 2): what each value is, and how it is made (the title's hover shows it last).
 Materials.COLUMNS = {
-    { "Material", 160 }, { "Price each", 80 }, { "Age", 36, sample = "00m" }, { "Bags", 40 },
-    { "Listed", 46 }, { "Sold", 46 }, { "Avg cost each", 85 }, { "Break-even", 85 },
-    { "Expected profit each", 85 }, { "Sell price ratio", 90 }, { "Time to sell", 80 },
-    { "Highest at", 80 }, { "Lowest at", 80 },
+    { "Material", 160, kind = "raw" },
+    { "Cheapest at", 80, kind = "raw" },
+    { "Average Price Each", 80, kind = "average", formula = function() local n = ns.db.settings.priceUnits
+        return string.format("the sum of the prices of the cheapest %d units others list (Options, Buying) / %d. "
+            .. "Held at a ceiling from its prices of the last 24 hours (3 or more): their median when fewer than %d "
+            .. "units are listed, 1.25 x their median otherwise.", n, n, n) end },
+    { "Age", 36, sample = "00m", kind = "raw" },
+    { "Bags", 40, kind = "raw" }, { "Listed", 46, kind = "raw" }, { "Sold", 46, kind = "raw" },
+    { "Avg cost each", 85, kind = "average", formula = "the purchase prices' shares that went to the units you hold, "
+        .. "list or sold unpaid / those units (units with no recorded purchase not counted)." },
+    { "Calculated break-even", 85, kind = "calculated", formula = "Avg cost each / (1 - 5% cut) = Avg cost each / 0.95, "
+        .. "rounded up to the copper." },
+    { "Expected profit each", 85, kind = "estimate", formula = "Average Price Each x 0.95 (the 5% cut) - Avg cost each." },
+    { "Median sell price ratio", 90, kind = "average", formula = "the weighted median of (price each sold / price each "
+        .. "posted) over your sales of it, each sale weighing 0.5^(its age in days / 30)." },
+    { "Median time to sell", 80, kind = "average", formula = "the weighted median of (sale time - post time) over your "
+        .. "sales of it, each weighing 0.5^(its age in days / 30)." },
+    { "Highest avg at", 80, kind = "average", formula = "each price of the last 14 days / the average of its day; the "
+        .. "3 hours of the day whose average of that is highest." },
+    { "Lowest avg at", 80, kind = "average", formula = "each price of the last 14 days / the average of its day; the "
+        .. "3 hours of the day whose average of that is lowest." },
 }
 for i, help in pairs(Materials.HELP) do Materials.COLUMNS[i].help = help end
 
@@ -95,7 +116,7 @@ ns.On("SALVAGER_PRICES", function() bestCache = {} end)
 --- there is none), and its line for the row's hover.
 function Materials.BestCell(id, mode)
     local r = bestTime(id, mode)
-    local title = mode == "low" and "Lowest at" or "Highest at"
+    local title = mode == "low" and "Lowest avg at" or "Highest avg at"
     if not r or r.status == "few" then
         return GREY .. "few data|r", nil, string.format("%s: few data (prices on %d %s of the last 14 days).", title,
             r and r.days or 0, (r and r.days == 1) and "day" or "days")
@@ -120,8 +141,8 @@ end
 function Materials.PriceCell(info, none)
     if not (info and info.p) then return GREY .. (none or "-") .. "|r" end
     local mark = ns.PriceMark(info)
-    if mark == "TSM" then return GREY .. "TSM|r " .. WHITE .. ns.Money(info.p) .. "|r" end
-    return WHITE .. (mark or "") .. ns.Money(info.p) .. "|r"
+    if mark == "TSM" then return GREY .. "TSM|r " .. WHITE .. ns.Money(info.p, "column") .. "|r" end
+    return WHITE .. (mark or "") .. ns.Money(info.p, "column") .. "|r"
 end
 
 --- The age cell: grey "TSM, 3 h old" for a price TSM filled (ns.PriceAgeText), else the scan's age, orange when older
@@ -145,9 +166,9 @@ end
 
 --- A signed amount (the Profit): green with "+" when it gains, red with "-" when it loses, white 0 (UI.md Tables 7).
 function Materials.ProfitCell(c)
-    if c > 0 then return GREEN .. "+" .. ns.Money(c) .. "|r" end
-    if c < 0 then return RED .. ns.Money(c) .. "|r" end
-    return WHITE .. ns.Money(0) .. "|r"
+    if c > 0 then return GREEN .. "+" .. ns.Money(c, "column") .. "|r" end
+    if c < 0 then return RED .. ns.Money(c, "column") .. "|r" end
+    return WHITE .. ns.Money(0, "column") .. "|r"
 end
 
 --- One row per material: { cells, itemID, ah (its Sell button: the Auction window, SDD 132), canPost (some in the
@@ -178,6 +199,8 @@ function Materials.Rows()
         local info = ns.PriceInfo(m.id)
         local price = info and info.p
         local age = e and e.t and (time() - e.t)
+        -- Cheapest at: the lowest listing not yours at the last scan (Prices.ReadCommodity's `lo`), a raw price.
+        local cheapest = e and e.lo
         local s = ns.db.ledger.stock[m.id]
         local avg = Ledger.AvgCost(ns.db.ledger, m.id)
         local unknown = s and (s.unknown or 0) or 0
@@ -196,18 +219,20 @@ function Materials.Rows()
         local priceNote = ns.PriceNote(info)
         if priceNote then table.insert(notes, 1, priceNote) end
         if not only or mine then out[#out + 1] = {
-            cells = Materials.OwnColours({ ns.MaterialName(m.id), priceText, ageText, bags > 0 and tostring(bags) or "-",
+            cells = Materials.OwnColours({ ns.MaterialName(m.id), cheapest and ns.Money(cheapest, "column") or "-",
+                priceText, ageText, bags > 0 and tostring(bags) or "-",
                 listed[m.id] and tostring(listed[m.id]) or "-",
                 waiting[m.id] and (WHITE .. waiting[m.id] .. "|r") or "-",
-                avg and (ns.Money(avg) .. (unknown > 0 and " |cff808080+" .. unknown .. "?|r" or ""))
+                avg and (ns.Money(avg, "column") .. (unknown > 0 and " |cff808080+" .. unknown .. "?|r" or ""))
                     or (unknown > 0 and "|cff808080unknown|r" or "-"),
-                be and ns.Money(be) or "-",
+                be and ns.Money(be, "column") or "-",
                 (price and avg) and Materials.ProfitCell(gain) or "-",
                 ratio, ns.TimeToSellText(m.id), highText, lowText }),
             -- (The price sorts by its copper whatever its mark; a TSM age by TSM's; the two time columns by the
             -- window's start hour; "few data" and "no clear time" last.)
-            sort = { [2] = price or false, [3] = (info and info.src == "tsm") and (info.age or false) or (age or false),
-                [12] = highAt or false, [13] = lowAt or false },
+            sort = { [2] = cheapest or false, [3] = price or false,
+                [4] = (info and info.src == "tsm") and (info.age or false) or (age or false),
+                [13] = highAt or false, [14] = lowAt or false },
             itemID = m.id, ah = true, canPost = bags > 0, suggest = suggest,
             -- (What a "*" in the row means, and the best times, on its hover.)
             notes = notes,
@@ -288,16 +313,18 @@ end
 --- What the list's marks mean, one line each (for the "?" button).
 function Materials.HelpLines()
     return {
-        string.format("Price: the average of the cheapest %d units on the auction house, without your own.",
+        "Cheapest at: the price of the cheapest unit others list, at the last scan.",
+        string.format("Average Price Each: the average of the cheapest %d units on the auction house, without your own.",
             ns.db.settings.priceUnits),
         "* before a price: none is listed now, so it is the last price seen.",
         "~ before a price: worked out from the other essence form (3 lesser = 1 greater), or TSM's market value "
             .. "(yours was over 1.5 times it).",
         "Grey TSM before a price: TSM's lowest value fills a price that is missing or older than a day.",
         "Bags: how many you carry. Listed: on the auction house, not sold. Sold: sold, money on its way.",
-        "Avg cost: what one cost you. \"unknown\" or \"+2?\": units with no recorded purchase (/salv stock sets them).",
-        "Break-even: the lowest price each at which a sale does not lose money.",
-        "Highest at / Lowest at: the 3 hours of the day when its price is highest (sell then) or lowest (buy then), "
+        "Avg cost each: what one cost you on average. \"unknown\" or \"+2?\": units with no recorded purchase (/salv stock sets them).",
+        "Calculated break-even: the lowest price each at which a sale does not lose money (Avg cost each / 0.95).",
+        "Median sell price ratio, Median time to sell: the weighted medians of your sales.",
+        "Highest avg at / Lowest avg at: the 3 hours of the day when its average price is highest (sell then) or lowest (buy then), "
             .. "from the last 14 days, in " .. ns.TimesName() .. ".",
         "Auction: Sell opens the Salvager Auction window on its Sell tab (it posts what you hold; its Buy tab buys). "
             .. "The warning sign means "
@@ -309,8 +336,9 @@ end
 
 --- The text of the below-break-even warning for a row's suggestion.
 function Materials.WarnText(sug)
-    return string.format("The lowest listing is %s. Your break-even is %s. Posting now loses about %s each.",
-        sug.lowest and ns.Money(sug.lowest) or "not known", ns.Money(sug.breakEven), ns.Money(sug.breakEven - sug.price))
+    return string.format("The lowest listing is %s. Your calculated break-even (Avg cost each / 0.95) is %s. Posting "
+        .. "now loses a calculated %s each (break-even - your price).", sug.lowest and ns.Money(sug.lowest, "raw")
+        or "not known", ns.Money(sug.breakEven, "calculated"), ns.Money(sug.breakEven - sug.price, "calculated"))
 end
 
 --- A row's Sell or Buy button: `tab` "sell" (the Materials tab and window) or "buy" (the Arcane Salvager tab). On,

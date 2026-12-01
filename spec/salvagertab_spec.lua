@@ -53,7 +53,7 @@ describe("The Arcane Salvager tab", function()
         for _, r in ipairs(rows) do ids[#ids + 1] = r.itemID end
         assert.are.same({ BP, SALV, VD, LNE }, ids)                 -- (no Runed Golden Rod: the user, 2026-11-29)
         assert.is_false(ns.Data.SALVAGER_ITEM_BY_ID[ROD].auction)   -- (it stays a recipe fact: the tool)
-        assert.are.same(ns.SalvagerTab.HEADER, { "Item", "Price now", "Age of the price", "Highest at", "Lowest at" })
+        assert.are.same(ns.SalvagerTab.HEADER, { "Item", "Average price now", "Age of the price", "Highest avg at", "Lowest avg at" })
         assert.are.equal("not scanned", plain(rows[1].cells[2]))
         assert.is_nil(ns.SalvagerTab.HELP[2][2]:find("Runed Golden Rod", 1, true))
         -- Its Scan searches the four only, never the Rod.
@@ -70,8 +70,8 @@ describe("The Arcane Salvager tab", function()
         -- The statement: nothing known yet, said in grey, no total made up.
         local st = cellsOf(ns.SalvagerTab.StatementRows())
         assert.is_truthy(st:find("You know the recipe=No", 1, true), st)
-        assert.is_truthy(st:find("Craft Cost=not scanned", 1, true), st)
-        assert.is_truthy(st:find("Crafts sold to pay it back=not known", 1, true), st)
+        assert.is_truthy(st:find("Total Craft Cost=not scanned", 1, true), st)
+        assert.is_truthy(st:find("Calculated crafts to pay it back=not known", 1, true), st)
         assert.is_true(ns.SalvagerTab.statement:IsShown())
         -- Worked out from the other essence form: "~", as the Materials' price, said on the hover.
         ns.db.prices[D.ESS.gnether] = { p = 9000, t = env.clock }
@@ -96,22 +96,22 @@ describe("The Arcane Salvager tab", function()
         local s = ns.Prices.Salvager()
         assert.are.equal(5000, s.cost.total)                       -- 2 x 10s + 30s
         local st = cellsOf(ns.SalvagerTab.StatementRows())
-        assert.is_truthy(st:find("2 Vision Dust, at the price now=-" .. ns.MoneyColumn(2000), 1, true), st)
-        assert.is_truthy(st:find("Craft Cost=-" .. ns.MoneyColumn(5000), 1, true), st)
-        assert.is_truthy(st:find("Price to buy one crafted=-" .. ns.MoneyColumn(9000), 1, true), st)
-        assert.is_truthy(st:find("Cheaper: craft, it saves=+" .. ns.MoneyColumn(4000), 1, true), st)
-        assert.is_truthy(st:find("Craft Profit=+" .. ns.MoneyColumn(s.profit), 1, true), st)
-        assert.is_truthy(st:find("Profit per stack of 20=+" .. ns.MoneyColumn(s.profitStack), 1, true), st)
-        assert.is_truthy(st:find("Crafts sold to pay it back=" .. s.payback, 1, true), st)
+        assert.is_truthy(st:find("2 Vision Dust, at the average price now=-" .. ns.MoneyColumn(2000), 1, true), st)
+        assert.is_truthy(st:find("Total Craft Cost=-" .. ns.MoneyColumn(5000), 1, true), st)
+        assert.is_truthy(st:find("Average price to buy one crafted=-" .. ns.MoneyColumn(9000), 1, true), st)
+        assert.is_truthy(st:find("Calculated difference: crafting saves=+" .. ns.MoneyColumn(4000), 1, true), st)
+        assert.is_truthy(st:find("Expected Craft Profit=+" .. ns.MoneyColumn(s.profit), 1, true), st)
+        assert.is_truthy(st:find("Expected profit per stack of 20=+" .. ns.MoneyColumn(s.profitStack), 1, true), st)
+        assert.is_truthy(st:find("Calculated crafts to pay it back=" .. s.payback, 1, true), st)
         -- Signed amounts in green or red (UI.md Tables 7).
         for _, r in ipairs(ns.SalvagerTab.StatementRows()) do
-            if plain(r.cells[1]):find("^Craft Profit") then assert.is_truthy(r.cells[2]:find("|cff40ff40", 1, true)) end
+            if plain(r.cells[1]):find("^Expected Craft Profit") then assert.is_truthy(r.cells[2]:find("|cff40ff40", 1, true)) end
         end
         -- A craft that loses: red, and the Blueprint never pays back.
         ns.db.prices[SALV] = { p = 4000, t = t }
         st = cellsOf(ns.SalvagerTab.StatementRows())
-        assert.is_truthy(st:find("Cheaper: buy, crafting costs more by=-" .. ns.MoneyColumn(1000), 1, true), st)
-        assert.is_truthy(st:find("Crafts sold to pay it back=never at these prices", 1, true), st)
+        assert.is_truthy(st:find("Calculated difference: crafting costs more by=-" .. ns.MoneyColumn(1000), 1, true), st)
+        assert.is_truthy(st:find("Calculated crafts to pay it back=never at these prices", 1, true), st)
         ns.db.prices[SALV] = { p = 9000, t = t }
     end)
 
@@ -147,9 +147,9 @@ describe("The Arcane Salvager tab", function()
         assert.is_true(profit:IsVisible())
         local s = ns.Prices.Salvager()
         -- The totals are in the titles, not in a row of their own.
-        assert.are.equal("Craft Cost", plain(cost.columns[1][1]))
+        assert.are.equal("Total Craft Cost", plain(cost.columns[1][1]))
         assert.are.equal("-" .. plain(ns.MoneyColumn(5000)), plain(cost.columns[2][1]))
-        assert.are.equal("Craft Profit", plain(profit.columns[1][1]))
+        assert.are.equal("Expected Craft Profit", plain(profit.columns[1][1]))
         assert.are.equal("+" .. plain(ns.MoneyColumn(s.profit)), plain(profit.columns[2][1]))
         assert.is_truthy(profit.columns[2][1]:find("|cff40ff40", 1, true))   -- a gain, green
         local function labels(l)
@@ -160,7 +160,7 @@ describe("The Arcane Salvager tab", function()
         assert.is_falsy(labels(cost):find("Craft Cost", 1, true), labels(cost))
         assert.is_truthy(labels(cost):find("2 Vision Dust", 1, true), labels(cost))
         assert.is_falsy(labels(profit):find("Vision Dust", 1, true))
-        assert.is_truthy(labels(profit):find("Profit per stack of 20", 1, true), labels(profit))
+        assert.is_truthy(labels(profit):find("Expected profit per stack of 20", 1, true), labels(profit))
         -- Profit per craft (the title) and per stack (a row): one font size, no total in the larger font.
         for _, l in ipairs({ cost, profit }) do
             for i = 1, l.count do assert.is_falsy(l.getRow(i).bold, plain(l.getRow(i).cells[1])) end
@@ -218,6 +218,6 @@ describe("The Arcane Salvager tab", function()
         open()
         for i = 2, 5 do assert.is_table(ns.SalvagerTab.HELP[i], tostring(i)) end
         assert.is_true(#ns.SalvagerTab.HelpLines() >= 4)
-        assert.are.equal(ns.Materials.HELP[12], ns.SalvagerTab.HELP[4])
+        assert.are.equal(ns.Materials.HELP[13], ns.SalvagerTab.HELP[4])
     end)
 end)

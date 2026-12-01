@@ -27,17 +27,17 @@ describe("Highest at / Lowest at columns", function()
         fill(DUST, function(h) return (h >= 18 and h <= 20) and 1100 or ((h >= 4 and h <= 6) and 900 or 1000) end)
         ns.Fire("SALVAGER_PRICES_DONE")
         local r = rowOf(DUST)
-        assert.are.equal("|cffffffff18:00-21:00|r", r.cells[12])
-        assert.are.equal("|cffffffff04:00-07:00|r", r.cells[13])
-        assert.are.equal(18, r.sort[12])
-        assert.are.equal(4, r.sort[13])
+        assert.are.equal("|cffffffff18:00-21:00|r", r.cells[13])
+        assert.are.equal("|cffffffff04:00-07:00|r", r.cells[14])
+        assert.are.equal(18, r.sort[13])
+        assert.are.equal(4, r.sort[14])
         local tip = table.concat(r.notes, "\n")
-        assert.is_truthy(tip:find("Highest at 18:00%-21:00: %d+%% higher than the day's average"), tip)
-        assert.is_truthy(tip:find("Lowest at 04:00%-07:00: %d+%% lower than the day's average"), tip)
+        assert.is_truthy(tip:find("Highest avg at 18:00%-21:00: %d+%% higher than the day's average"), tip)
+        assert.is_truthy(tip:find("Lowest avg at 04:00%-07:00: %d+%% lower than the day's average"), tip)
         assert.is_truthy(tip:find(ns.TimesName(), 1, true))
         -- The main window's Materials tab has the same cells.
         local main = rowOf(DUST, ns.UI.Unsorted("materials"))
-        assert.are.equal("|cffffffff18:00-21:00|r", main.cells[12])
+        assert.are.equal("|cffffffff18:00-21:00|r", main.cells[13])
     end)
 
     it("say few data or no clear time in grey, and sort them last", function()
@@ -46,12 +46,12 @@ describe("Highest at / Lowest at columns", function()
         ns.db.history[ns.Data.DUST.dream] = nil                -- none: few data
         ns.Fire("SALVAGER_PRICES_DONE")
         local ess, dream = rowOf(ESS), rowOf(ns.Data.DUST.dream)
-        assert.are.equal("|cff808080no clear time|r", ess.cells[12])
-        assert.are.equal("|cff808080few data|r", dream.cells[12])
-        assert.is_false(ess.sort[12])
+        assert.are.equal("|cff808080no clear time|r", ess.cells[13])
+        assert.are.equal("|cff808080few data|r", dream.cells[13])
+        assert.is_false(ess.sort[13])
         assert.is_truthy(table.concat(dream.notes, " "):find("few data (prices on 0 days", 1, true))
         for _, desc in ipairs({ false, true }) do
-            local sorted = ns.Widgets.SortRows(ns.Materials.Rows(), 12, desc)
+            local sorted = ns.Widgets.SortRows(ns.Materials.Rows(), 13, desc)
             assert.are.equal(DUST, sorted[1].itemID)           -- the one with a time first, both ways
         end
     end)
@@ -73,13 +73,13 @@ describe("Highest at / Lowest at columns", function()
     end)
 
     it("have help on their titles that names the clock, in the tab and the window", function()
-        for _, i in ipairs({ 12, 13 }) do
+        for _, i in ipairs({ 13, 14 }) do
             local col = ns.Materials.COLUMNS[i]
-            assert.are.equal(i == 12 and "Highest at" or "Lowest at", col[1])
+            assert.are.equal(i == 13 and "Highest avg at" or "Lowest avg at", col[1])
             local lines = ns.Widgets.Explanations(col.help[2])
             assert.is_true(#lines >= 4)
             assert.is_truthy(lines[#lines]:find("Times in ", 1, true))
         end
-        assert.are.equal("Highest at", ns.Materials.HELP[12][1])
+        assert.are.equal("Highest avg at", ns.Materials.HELP[13][1])
     end)
 end)

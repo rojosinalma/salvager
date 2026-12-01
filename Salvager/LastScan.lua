@@ -150,25 +150,28 @@ local function white(t) return WHITE .. t .. "|r" end
 function LastScan.Columns(opts)
     -- (The Buy tab has no Seller (the user, 2026-11-29: a buyer does not care who sells): Price each is its first
     -- column, the one that takes the spare width, right-aligned as money, Tables 2. Elsewhere the seller is first.)
+    local upTo = { "Total units up to here", 100, kind = "calculated", formula = "the sum of the other sellers' "
+        .. "units on this price line and on every cheaper line of the last scan", help = { "Total units up to here",
+        "The other sellers' units at this price or cheaper, at the last scan, added up: what a purchase of that many "
+        .. "costs at most this price each." } }
+    local price = { "Price each", 90, kind = "raw", help = { "Price each", "One price line of the last scan: the game "
+        .. "shows the auctions of one price as one line." } }
     if opts and opts.yours then
         return {
-            { "Price each", 90, help = { "Price each", "One price line of the last scan: the game shows the "
-                .. "auctions of one price as one line." } },
-            { "Yours", 50, help = { "Yours", "Your own units at that price: you cannot buy them." } },
-            { "Units", 60, help = { "Units", "The other sellers' units at that price: the ones you can buy." } },
-            { "Units up to here", 100, help = { "Units up to here", "The other sellers' units at this price "
-                .. "or cheaper, at the last scan: what a purchase of that many costs at most this price each." } },
+            price,
+            { "Yours", 50, kind = "raw", help = { "Yours", "Your own units at that price: you cannot buy them." } },
+            { "Units", 60, kind = "raw", help = { "Units", "The other sellers' units at that price: the ones you can "
+                .. "buy." } },
+            upTo,
         }
     end
     return {
-        { "Seller", 100, help = { "Seller", "Who lists it, as the auction house names them: Unknown seller where it "
-            .. "gave no name. You = your own auctions." } },
-        { "Price each", 90, help = { "Price each", "One price line of the last scan: the game shows the "
-            .. "auctions of one price as one line." } },
-        { "Units", 60, help = { "Units", "The other sellers' units at that price: the ones you can buy.",
+        { "Seller", 100, kind = "raw", help = { "Seller", "Who lists it, as the auction house names them: Unknown "
+            .. "seller where it gave no name. You = your own auctions." } },
+        price,
+        { "Units", 60, kind = "raw", help = { "Units", "The other sellers' units at that price: the ones you can buy.",
             "\"+N yours\": your own units at that price too (you cannot buy them)." } },
-        { "Units up to here", 100, help = { "Units up to here", "The other sellers' units at this price or "
-            .. "cheaper, at the last scan: what a purchase of that many costs at most this price each." } },
+        upTo,
     }
 end
 
@@ -207,13 +210,13 @@ function LastScan.Rows(itemID, scanHint, opts)
         local plainSeller = (seller:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
         if yours then
             rows[#rows + 1] = { upTo = l.upTo,
-                cells = { white(ns.Money(l.p)), l.mine > 0 and white(tostring(l.mine)) or "",
+                cells = { white(ns.Money(l.p, "column")), l.mine > 0 and white(tostring(l.mine)) or "",
                     white(tostring(l.q)), white(tostring(l.upTo)) },
                 sort = { l.p, l.mine, l.q, l.upTo },
             }
         else
             rows[#rows + 1] = { upTo = l.upTo,
-                cells = { seller, white(ns.Money(l.p)), white(tostring(l.q)) .. (l.mine > 0 and
+                cells = { seller, white(ns.Money(l.p, "column")), white(tostring(l.q)) .. (l.mine > 0 and
                     (GREY .. " +" .. l.mine .. " yours|r") or ""), white(tostring(l.upTo)) },
                 sort = { plainSeller, l.p, l.q, l.upTo },
             }

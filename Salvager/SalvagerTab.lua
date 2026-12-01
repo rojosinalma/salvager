@@ -17,12 +17,21 @@ local function grey(t) return GREY .. t .. "|r" end
 
 ------------------------------------------------------------------ the table
 
-Tab.HEADER = { "Item", "Price now", "Age of the price", "Highest at", "Lowest at" }
+Tab.HEADER = { "Item", "Average price now", "Age of the price", "Highest avg at", "Lowest avg at" }
+-- What each value is, and how it is made (UI.md Words 2; the title's hover shows the formula last).
+Tab.KINDS = { "raw", "average", "raw", "average", "average" }
+Tab.FORMULAS = {
+    [2] = function() local n = ns.db.settings.priceUnits
+        return string.format("a commodity: the sum of the prices of the cheapest %d units others list / %d, held at "
+            .. "a ceiling from its last 24 hours as in the Materials tab; the Blueprint: its cheapest buyout.", n, n) end,
+    [4] = ns.Materials.COLUMNS[13].formula,
+    [5] = ns.Materials.COLUMNS[14].formula,
+}
 -- (As the main window's views: width, justification. Age grows while it shows: as wide as "00m", the Materials' Age.)
 Tab.COLS = { { 200 }, { 80 }, { 50 }, { 80 }, { 80 } }
 Tab.SAMPLES = { nil, nil, "00m" }
 Tab.HELP = {
-    [2] = { "Price now", "The price of one now. Arcane Salvager, Vision Dust and Lesser Nether Essence are sold as "
+    [2] = { "Average price now", "The price of one now. Arcane Salvager, Vision Dust and Lesser Nether Essence are sold as "
         .. "commodities: the average of the cheapest units (20 by default, Options), without your own listings, as in "
         .. "the Materials tab. The Blueprint is sold as single auctions: the cheapest buyout.\n\n* = none listed now: "
         .. "the last price seen.\n\n~ = worked out from the other essence form, or TSM's market value: yours was over "
@@ -30,8 +39,8 @@ Tab.HELP = {
     [3] = { "Age of the price", "How long ago this price was scanned. Orange = older than twice your rescan setting.\n\n"
         .. "Grey \"TSM, 3 h old\": the price is TSM's, downloaded that long ago.\n\n"
         .. "Scan (above the table) searches these items again." },
-    [4] = ns.Materials.HELP[12],
-    [5] = ns.Materials.HELP[13],
+    [4] = ns.Materials.HELP[13],
+    [5] = ns.Materials.HELP[14],
 }
 --- The tab's items: Data.SALVAGER_ITEMS that the auction house sells, in its order (the user, 2026-11-29: the Runed
 --- Golden Rod, a tool that binds when picked up, is not in the list).
@@ -77,7 +86,7 @@ local AMOUNT_HELP = { "Amount", "Gold, silver and copper; + comes in, - goes out
 
 local function flow(c)
     c = math.floor((c or 0) + 0.5)
-    return (c > 0 and "+" or "") .. ns.MoneyColumn(c)
+    return (c > 0 and "+" or "") .. ns.MoneyColumn(c, "column")
 end
 local function real(c)
     c = math.floor((c or 0) + 0.5)
@@ -97,7 +106,7 @@ function Tab.MarkWords(id)
     local w = info and MARK_WORDS[info.src]
     return w and (" (" .. w .. ")") or ""
 end
-local SOURCE = { stock = "at your Avg cost", price = "at the price now" }
+local SOURCE = { stock = "at your Avg cost", price = "at the average price now" }
 
 --- What the statement is, for whom and for which time (UI.md Statements 1): the first line of each title's help.
 function Tab.StatementTitle()
@@ -117,8 +126,7 @@ function Tab.Statement(s)
     local closed = Tab.Closed()
     -- (A cost from the stock's average cost is an average, and so is all that uses it: UI.md Words 2.)
     local avg = cost.source == "stock" or cost.source == "mixed"
-    local A = avg and "Avg " or ""
-    local costName = A .. "Craft Cost"
+    local costName = avg and "Avg Craft Cost" or "Total Craft Cost"
     local cut = math.floor(ns.Cut() * 100 + 0.5) .. "%"
     local who = Tab.StatementTitle() .. "."
     local costAmount = cost.total and flow(-cost.total) or NOT_SCANNED
@@ -129,19 +137,19 @@ function Tab.Statement(s)
         rows[#rows + 1] = line(string.format("%d %s, %s%s", p.qty, name, SOURCE[p.source] or "no price yet",
             p.source == "price" and Tab.MarkWords(p.id) or ""),
             p.each and flow(-p.each * p.qty) or NOT_SCANNED, { name, p.each and string.format("%d at %s each: %s.",
-                p.qty, ns.Money(math.floor(p.each + 0.5)), p.source == "stock" and "your stock's average cost (what one "
-                .. "cost you, over many)" or "the price now") or "No price yet: scan it (Scan, above)." })
+                p.qty, ns.Money(math.floor(p.each + 0.5), "average"), p.source == "stock" and "your stock's average cost "
+                .. "(what one cost you, over many)" or "the average price now") or "No price yet: scan it (Scan, above)." })
     end
-    rows[#rows + 1] = top("Price to buy one crafted" .. Tab.MarkWords(Data.SALVAGER_ITEM),
-        s.buy and flow(-s.buy) or NOT_SCANNED, { "Price to buy one crafted",
-        "The Arcane Salvager's price now on the auction house (the table above)." })
-    local cheaper = "Cheaper: craft or buy"
-    if s.cheaper == "craft" then cheaper = "Cheaper: craft, it saves"
-    elseif s.cheaper == "buy" then cheaper = "Cheaper: buy, crafting costs more by"
-    elseif s.cheaper == "same" then cheaper = "Craft or buy: the same" end
-    rows[#rows + 1] = top(cheaper, s.cheaper and real(s.buy - cost.total) or grey("not known"), { "Craft or buy",
-        "The price to buy one crafted minus the " .. costName .. ". + green: crafting costs less. - red: buying costs "
-            .. "less." })
+    rows[#rows + 1] = top("Average price to buy one crafted" .. Tab.MarkWords(Data.SALVAGER_ITEM),
+        s.buy and flow(-s.buy) or NOT_SCANNED, { "Average price to buy one crafted",
+        "The Arcane Salvager's average price now on the auction house (the table above)." })
+    local cheaper = "Calculated difference: craft or buy"
+    if s.cheaper == "craft" then cheaper = "Calculated difference: crafting saves"
+    elseif s.cheaper == "buy" then cheaper = "Calculated difference: crafting costs more by"
+    elseif s.cheaper == "same" then cheaper = "Calculated difference: craft or buy, the same" end
+    rows[#rows + 1] = top(cheaper, s.cheaper and real(s.buy - cost.total) or grey("not known"), { "Calculated "
+        .. "difference", "Average price to buy one crafted - " .. costName .. ". + green: crafting costs less. - red: "
+            .. "buying costs less." })
     rows[#rows + 1] = top("You know the recipe", s.known and "Yes" or "No", { "You know the recipe",
         string.format("Whether this character knows the Arcane Salvager recipe (Enchanting %d, a %s tool in the bags). "
             .. "The Blueprint teaches it.", recipe.skill, ns.MaterialName(recipe.tool)) })
@@ -152,25 +160,25 @@ function Tab.Statement(s)
             .. (avg and " An average: it rests on your stock's average cost." or ""),
         "A click on the title opens and closes the table." } }
 
-    local profitName = A .. "Craft Profit"
+    local profitName = avg and "Avg Craft Profit" or "Expected Craft Profit"
     rows = {}
-    rows[#rows + 1] = line("Sale price, after the " .. cut .. " cut" .. Tab.MarkWords(Data.SALVAGER_ITEM),
+    rows[#rows + 1] = line("Average sale price, after the " .. cut .. " cut" .. Tab.MarkWords(Data.SALVAGER_ITEM),
         s.sale and flow(s.sale) or NOT_SCANNED,
-        { "Sale price", "The Arcane Salvager's price now, less the " .. cut .. " auction house cut." })
+        { "Average sale price", "The Arcane Salvager's average price now x (1 - " .. cut .. " auction house cut)." })
     rows[#rows + 1] = line(costName, costAmount, { costName, "From " .. costName .. ", above." })
     -- (In the cells' font, the same size as the profit per craft in the title: the user, 2026-11-29.)
-    rows[#rows + 1] = top(string.format("%s%s per stack of %d", A, avg and "profit" or "Profit", s.stack),
-        s.profitStack and real(s.profitStack) or grey("not known"), { "Profit per stack",
+    rows[#rows + 1] = top(string.format("%s per stack of %d", avg and "Avg profit" or "Expected profit", s.stack),
+        s.profitStack and real(s.profitStack) or grey("not known"), { (avg and "Avg" or "Expected") .. " profit per stack",
             string.format("%d crafts and sales: %d times the %s.", s.stack, s.stack, profitName) })
     if not s.known then
         rows[#rows + 1] = heading("Blueprint: Arcane Salvager", { "Blueprint: Arcane Salvager", "You do not know the "
             .. "recipe: the Blueprint teaches it." })
-        rows[#rows + 1] = line("Price now" .. Tab.MarkWords(Data.SALVAGER_BLUEPRINT),
+        rows[#rows + 1] = line("Cheapest buyout now" .. Tab.MarkWords(Data.SALVAGER_BLUEPRINT),
             s.blueprint and flow(-s.blueprint) or NOT_SCANNED, { "Blueprint",
             "Its cheapest buyout on the auction house now." })
         local back = s.payback and tostring(s.payback)
             or grey((s.blueprint and s.profit) and "never at these prices" or "not known")
-        rows[#rows + 1] = line("Crafts sold to pay it back", back, { "Crafts sold to pay it back", "The Blueprint's "
+        rows[#rows + 1] = line("Calculated crafts to pay it back", back, { "Calculated crafts to pay it back", "The Blueprint's "
             .. "price divided by the " .. profitName .. ", rounded up. Never: a craft makes no profit at these "
             .. "prices." })
     end
@@ -225,11 +233,12 @@ function Tab.HelpLines()
     return {
         "The items of the Arcane Salvager recipe: the Blueprint that teaches it, the Arcane Salvager it makes, its "
             .. "materials (2 Vision Dust, 1 Lesser Nether Essence) and its tool.",
-        "Price now: the price of one on the auction house. Scan (above the table) searches these items again; a "
+        "Average price now: the average price of one on the auction house. Scan (above the table) searches these items again; a "
             .. "material scan searches them too.",
-        "Highest at / Lowest at: the 3 hours of the day when its price is highest (sell then) or lowest (buy then), "
+        "Highest avg at / Lowest avg at: the 3 hours of the day when its average price is highest (sell then) or lowest (buy then), "
             .. "from the last 14 days, in " .. ns.TimesName() .. ".",
-        "Under the table, two tables of one craft in money: Craft Cost (its materials, craft or buy) and Craft Profit "
+        "Under the table, two tables of one craft in money: Total Craft Cost (its materials, craft or buy) and Expected "
+            .. "Craft Profit "
             .. "(crafting and selling one). Each total is in its title; a click on a title closes or opens its table.",
         "Avg: a value from your stock's average cost, an average over many.",
         "Hover a line or a column title for how it is worked out.",
@@ -242,7 +251,8 @@ function Tab.BuildStatement(parent)
     local out = {}
     for n = 1, 2 do
         local l = W.List(parent, { rowHeight = 22 })
-        l:SetColumns({ { "What", 260, key = "What" }, { "Amount", 90, key = "Amount" }, statement = true })
+        l:SetColumns({ { "What", 260, key = "What", kind = "raw" }, { "Amount", 90, key = "Amount", kind = "label" },
+            statement = true })
         l.margin = 20   -- (the room around it in the window: 10 px each side)
         l:SetSource(0, function() return nil end)
         out[n] = l
@@ -261,9 +271,12 @@ function Tab.RefreshStatement(place)
         local l, part = x[1], x[2]
         -- (Money in a title as in a cell, gold and silver: Tables 2; the copper on its hover.)
         local help = AMOUNT_HELP
-        if part.value then help = { AMOUNT_HELP[1], "Exactly " .. ns.Money(part.value) .. ".", AMOUNT_HELP[2] } end
-        l:SetColumns({ { part.title, 260, key = "What", help = part.help },
-            { W.CellText(part.amount), 90, key = "Amount", help = help }, statement = true })
+        if part.value then
+            help = { AMOUNT_HELP[1], "The calculated total, exactly: " .. ns.Money(part.value, "calculated") .. ".",
+                AMOUNT_HELP[2] }
+        end
+        l:SetColumns({ { part.title, 260, key = "What", help = part.help, kind = "raw" },
+            { W.CellText(part.amount), 90, key = "Amount", help = help, kind = "label" }, statement = true })
         l.titleOpen = part.open
         l.onTitleClick = part.onClick
         local rows = part.rows

@@ -57,57 +57,57 @@ describe("Materials price marks (SDD 139a)", function()
         _G.TSM_API = tsm(NORMAL)
         ns.Tsm.loaded["AUCTIONDB_NON_COMMODITY_DATA|Normal-Horde"] = env.clock - 3 * 3600 - 100
         local lgs = rowOf(LGS)
-        assert.are.equal("~" .. plain(ns.Money(3998)), plain(lgs.cells[2]))
-        assert.are.equal(WHITE, colourOf(lgs.cells[2]))
-        assert.is_true(hasNote(lgs, "TSM's market value"))
-        assert.are.equal(3998, lgs.sort[2])
+        assert.are.equal("~" .. plain(ns.Money(3998)), plain(lgs.cells[3]))
+        assert.are.equal(WHITE, colourOf(lgs.cells[3]))
+        assert.is_true(hasNote(lgs, "TSM's average market value"))
+        assert.are.equal(3998, lgs.sort[3])
         local srs = rowOf(SRS)
-        assert.are.equal("TSM " .. plain(ns.Money(7235)), plain(srs.cells[2]))
-        assert.are.equal(GREY, colourOf(srs.cells[2]))
-        assert.truthy(srs.cells[2]:find("|r " .. "|cffffffff", 1, true))   -- the price itself white
-        assert.are.equal("TSM, 3 h old", plain(srs.cells[3]))
+        assert.are.equal("TSM " .. plain(ns.Money(7235)), plain(srs.cells[3]))
         assert.are.equal(GREY, colourOf(srs.cells[3]))
+        assert.truthy(srs.cells[3]:find("|r " .. "|cffffffff", 1, true))   -- the price itself white
+        assert.are.equal("TSM, 3 h old", plain(srs.cells[4]))
+        assert.are.equal(GREY, colourOf(srs.cells[4]))
         assert.is_true(hasNote(srs, "TSM, 3 h old: TSM's lowest value"))
-        assert.are.equal(7235, srs.sort[2])
+        assert.are.equal(7235, srs.sort[3])
         local lastral = rowOf(LASTRAL)
-        assert.are.equal("~", plain(lastral.cells[2]):sub(1, 1))
+        assert.are.equal("~", plain(lastral.cells[3]):sub(1, 1))
         assert.is_true(hasNote(lastral, "other essence form"))
         local dust = rowOf(DUST)
-        assert.are.equal("*" .. plain(ns.Money(437)), plain(dust.cells[2]))
+        assert.are.equal("*" .. plain(ns.Money(437)), plain(dust.cells[3]))
         assert.is_true(hasNote(dust, "The last price seen"))
         -- TSM's age not known: "TSM" alone.
         ns.Tsm.loaded = {}
-        assert.are.equal("TSM", plain(rowOf(SRS).cells[3]))
+        assert.are.equal("TSM", plain(rowOf(SRS).cells[4]))
     end)
 
     it("shows no TSM mark without TSM: the ceiling's price plain, no price '-'; * and the other form's ~ stay",
         function()
         local lgs = rowOf(LGS)
-        assert.are.equal(plain(ns.Money(6239)), plain(lgs.cells[2]))
-        assert.are.equal(WHITE, colourOf(lgs.cells[2]))
+        assert.are.equal(plain(ns.Money(6239)), plain(lgs.cells[3]))
+        assert.are.equal(WHITE, colourOf(lgs.cells[3]))
         assert.is_false(hasNote(lgs, "TSM"))
         local srs = rowOf(SRS)
-        assert.are.same({ "-", "-" }, { plain(srs.cells[2]), plain(srs.cells[3]) })
-        assert.are.equal(false, srs.sort[2])
-        assert.are.equal("~", plain(rowOf(LASTRAL).cells[2]):sub(1, 1))
-        assert.are.equal("*", plain(rowOf(DUST).cells[2]):sub(1, 1))
+        assert.are.same({ "-", "-" }, { plain(srs.cells[3]), plain(srs.cells[4]) })
+        assert.are.equal(false, srs.sort[3])
+        assert.are.equal("~", plain(rowOf(LASTRAL).cells[3]):sub(1, 1))
+        assert.are.equal("*", plain(rowOf(DUST).cells[3]):sub(1, 1))
         for _, r in ipairs(ns.Materials.Rows()) do
-            assert.is_nil(plain(r.cells[2]):find("TSM", 1, true), r.cells[1])
             assert.is_nil(plain(r.cells[3]):find("TSM", 1, true), r.cells[1])
+            assert.is_nil(plain(r.cells[4]):find("TSM", 1, true), r.cells[1])
         end
         -- TSM installed but turned off in the options: the same.
         _G.TSM_API = tsm(NORMAL)
         ns.db.settings.tsmData = "none"
-        assert.are.equal(plain(ns.Money(6239)), plain(rowOf(LGS).cells[2]))
-        assert.are.equal("-", plain(rowOf(SRS).cells[2]))
+        assert.are.equal(plain(ns.Money(6239)), plain(rowOf(LGS).cells[3]))
+        assert.are.equal("-", plain(rowOf(SRS).cells[3]))
     end)
 
     it("draws a price below the break-even white: the Profit says the loss (SDD 139c)", function()
         ns.db.ledger.stock[LGS] = { qty = 4, cost = 4 * 9000, unknown = 0 }
         local be = ns.Ledger.BreakEven(ns.db.ledger, LGS, ns.Cut())
         assert.is_true(be and be > 6239)
-        assert.are.equal(WHITE, colourOf(rowOf(LGS).cells[2]))
-        assert.are.equal(RED, colourOf(rowOf(LGS).cells[9]))
+        assert.are.equal(WHITE, colourOf(rowOf(LGS).cells[3]))
+        assert.are.equal(RED, colourOf(rowOf(LGS).cells[10]))
         ns.db.ledger.stock[LGS] = nil
     end)
 
@@ -123,7 +123,7 @@ describe("Materials price marks (SDD 139a)", function()
             local d = row:IsShown() and (rawget(row, "data") or rawget(row, "item"))
             if d and d.itemID then
                 seen = seen + 1
-                for _, i in ipairs({ 2, 3 }) do
+                for _, i in ipairs({ 2, 3, 4 }) do
                     local c, want = colourOf(row.cells[i]:GetText()), colourOf(d.cells[i])
                     assert.is_true(want ~= "own", where .. " row " .. r .. " cell " .. i .. ": no colour code")
                     assert.are.equal(want, c, where .. " row " .. r .. " cell " .. i)

@@ -212,8 +212,8 @@ local function readAuctions(task)
             .. "type or item level yet", ns.LogItem(ns.LogBook.ItemOf(task.keyString)), unknown),
             { key = task.keyString, auctions = unknown })
     end
-    ns.Log("DEBUG", "search", string.format("checked %s: %d auctions, %d under %s",
-        ns.LogItem(ns.LogBook.ItemOf(task.keyString)), n, #Scanner.deals - before, ns.Money(maxBuy)),
+    ns.Log("DEBUG", "search", string.format("checked %s: %d auctions, %d under the calculated buy limit %s",
+        ns.LogItem(ns.LogBook.ItemOf(task.keyString)), n, #Scanner.deals - before, ns.Money(maxBuy, "calculated")),
         { key = task.keyString, auctions = n, deals = #Scanner.deals - before, maxBuy = maxBuy })
     sortDeals()
 end
@@ -290,7 +290,7 @@ local function logHolds()
             parts[#parts + 1] = string.format("%s %.1fs", why, t)
         end
     end
-    ns.Log("INFO", "scan", "scan held for purchases: " .. (total > 0 and string.format("%.1fs (%s)", total,
+    ns.Log("INFO", "scan", "scan held for purchases: " .. (total > 0 and string.format("total %.1fs (%s)", total,
         table.concat(parts, ", ")) or "not at all"), { seconds = total, purchase = Scanner.holds.purchase,
         waiting = Scanner.holds.waiting, click = Scanner.holds.click })
     wipe(Scanner.holds)
@@ -424,15 +424,17 @@ local function queueChecks()
         .. "disenchantable, %d level not known yet, %d outside the level filter, %d under the min price, %d without a value, "
         .. "%d without a buyout (min profit %s armor, %s weapons)", sum.browsed, sum.seconds, sum.candidates, sum.overLimit,
         sum.noDisenchant, sum.learning, sum.levelOut, sum.underMin, sum.noValue, sum.noPrice,
-        ns.Money(ns.TypeFilter("armor").minProfit), ns.Money(ns.TypeFilter("weapons").minProfit)), { listings = sum.browsed,
+        ns.Money(ns.TypeFilter("armor").minProfit, "raw"), ns.Money(ns.TypeFilter("weapons").minProfit, "raw")), { listings = sum.browsed,
         seconds = math.floor(sum.seconds + 0.5), underLimit = sum.candidates, overLimit = sum.overLimit,
         noDisenchant = sum.noDisenchant, levelUnknown = sum.learning, levelOut = sum.levelOut, noValue = sum.noValue,
         noBuyout = sum.noPrice, underMin = sum.underMin })
     if sum.best then
         local b = sum.best
-        ns.Log("INFO", "scan", string.format("closest: %s of item level %s at %s, buy limit %s, value %s, margin %s",
-            ns.LogItem(b.itemID), tostring(b.ilvl), ns.Money(b.price), ns.Money(b.limit), ns.Money(b.value),
-            ns.Money(b.margin)), { item = b.itemID, ilvl = b.ilvl, price = b.price, limit = b.limit, value = b.value,
+        ns.Log("INFO", "scan", string.format("closest: %s of item level %s at %s, calculated buy limit %s, expected "
+            .. "disenchant value %s, expected profit %s",
+            ns.LogItem(b.itemID), tostring(b.ilvl), ns.Money(b.price, "raw"), ns.Money(b.limit, "calculated"),
+            ns.Money(b.value, "estimate"), ns.Money(b.margin, "estimate")),
+            { item = b.itemID, ilvl = b.ilvl, price = b.price, limit = b.limit, value = b.value,
             margin = b.margin })
     end
     local skipped = {}
@@ -612,8 +614,9 @@ function Scanner.Scan(clear)
         local t = ns.TypeFilter(kind)
         if t.on then
             rules[#rules + 1] = string.format("%s: min profit %s, min return %s, min price %s, max price %s", kind,
-                ns.Money(t.minProfit), t.minReturn > 0 and (t.minReturn .. "%") or "off",
-                t.minPrice > 0 and ns.Money(t.minPrice) or "none", t.maxPrice > 0 and ns.Money(t.maxPrice) or "none")
+                ns.Money(t.minProfit, "raw"), t.minReturn > 0 and (t.minReturn .. "%") or "off",
+                t.minPrice > 0 and ns.Money(t.minPrice, "raw") or "none",
+                t.maxPrice > 0 and ns.Money(t.maxPrice, "raw") or "none")
         end
     end
     ns.Log("INFO", "scan", string.format("gear scan started: %s; levels %d-%d; %s", table.concat(names, ", "),
@@ -1255,14 +1258,15 @@ ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auctionID)
     pendingBuys[auctionID], dropped[auctionID] = nil, nil
     removeDeal(auctionID)
     if d then
-        ns.Print("bought %s for %s (avg profit %s)", d.link or "gear", ns.Money(d.buyout), ns.Money(d.profit))
+        ns.Print("bought %s for %s (expected profit %s)", d.link or "gear", ns.Money(d.buyout, "raw"),
+            ns.Money(d.profit, "estimate"))
         local o = ns.Model.Outcomes(d.quality, d.classID, d.ilvl)
         -- (`lo`, `hi`: the pessimistic and optimistic values of one disenchant when bought, SDD 116.)
         ns.Ledger.AuctionPurchase(ns.db.ledger, d.itemID, d.buyout, d.value, time(), d.link,
             { q = d.quality, cls = d.classID, band = o and o.band, ilvl = d.ilvl, v = ns.VERSION, lo = d.low, hi = d.high })
-        ns.Log("INFO", "buy", string.format("bought %s for %s, value %s%s", ns.LogItem(d.itemID, d.link),
-            ns.Money(d.buyout), ns.Money(d.value), answerNote(d)), answerData(d, { item = d.itemID,
-            auction = d.auctionID, paid = d.buyout, value = d.value, ilvl = d.ilvl }))
+        ns.Log("INFO", "buy", string.format("bought %s for %s, expected disenchant value %s%s",
+            ns.LogItem(d.itemID, d.link), ns.Money(d.buyout, "raw"), ns.Money(d.value, "estimate"), answerNote(d)),
+            answerData(d, { item = d.itemID, auction = d.auctionID, paid = d.buyout, value = d.value, ilvl = d.ilvl }))
         ns.Fire("SALVAGER_LEDGER")
         recheckLater(d)
     end
@@ -1281,8 +1285,9 @@ ns.On("AUCTION_HOUSE_SHOW_ERROR", function()
     lastAnswerAt = GetTime()
     removeDeal(d.auctionID)
     ns.Print("could not buy %s (sold or changed)", d.link or "the gear")
-    ns.Log("ERROR", "buy", string.format("could not buy %s for %s%s", ns.LogItem(d.itemID, d.link), ns.Money(d.buyout),
-        answerNote(d)), answerData(d, { item = d.itemID, auction = d.auctionID, buyout = d.buyout }))
+    ns.Log("ERROR", "buy", string.format("could not buy %s for %s%s", ns.LogItem(d.itemID, d.link),
+        ns.Money(d.buyout, "raw"), answerNote(d)),
+        answerData(d, { item = d.itemID, auction = d.auctionID, buyout = d.buyout }))
 
     recheckLater(d)
     ns.Fire("SALVAGER_DEALS")

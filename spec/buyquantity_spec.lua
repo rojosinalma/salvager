@@ -37,7 +37,7 @@ describe("The Buy tab's quantity (SDD 132)", function()
         assert.are.equal("1", buy.qty:GetText(), where)
         assert.are.equal("Buy cheapest 1", buy.buy:GetText(), where)
         -- Buy cheapest 1 costs the cheapest unit's price.
-        assert.is_truthy(plain(buy.lines[1]:GetText()):find("Cost of the cheapest 1: " .. ns.Money(480), 1, true),
+        assert.is_truthy(plain(buy.lines[1]:GetText()):find("Total cost of the cheapest 1: " .. ns.Money(480), 1, true),
             where .. ": " .. plain(buy.lines[1]:GetText()))
         assert.is_truthy(plain(buy.lines[2]:GetText()):find("Avg price each of these 1:", 1, true), where)
     end
@@ -93,7 +93,7 @@ describe("The Buy tab's quantity (SDD 132)", function()
         second.onClick()
         assert.are.equal("11", buy.qty:GetText())
         assert.are.equal("Buy cheapest 11", buy.buy:GetText())
-        assert.is_truthy(plain(buy.lines[1]:GetText()):find("Cost of the cheapest 11: " .. ns.Money(3 * 480 + 8 * 520),
+        assert.is_truthy(plain(buy.lines[1]:GetText()):find("Total cost of the cheapest 11: " .. ns.Money(3 * 480 + 8 * 520),
             1, true), plain(buy.lines[1]:GetText()))
         typed(4)
         assert.are.equal("Buy cheapest 4", buy.buy:GetText())

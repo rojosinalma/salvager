@@ -113,7 +113,7 @@ describe("Cancel selected", function()
         click(2, "ctrl")
         local text = tip(b)
         assert.is_truthy(text:find("2 selected", 1, true), text)
-        assert.is_truthy(text:find("Deposits lost: " .. ns.Money(60 + 30), 1, true), text)
+        assert.is_truthy(text:find("Total deposits lost: " .. ns.Money(60 + 30, "calculated"), 1, true), text)
         assert.is_truthy(text:find("Not counted as lost to competitors", 1, true), text)
         -- A purchase on its way.
         local done = wow.buying(ns)

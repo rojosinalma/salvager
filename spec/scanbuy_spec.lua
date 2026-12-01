@@ -206,7 +206,7 @@ describe("The Gear tab's footer and Buy Top's tooltip (the user, 2026-11-29)", f
         assert.are.equal(0, hyper, "the game's item tooltip")
         local all = table.concat(lines, "\n")
         assert.is_truthy(all:find("Buy Top buys this one", 1, true), all)
-        assert.is_truthy(all:find("Loss risk", 1, true), all)
+        assert.is_truthy(all:find("Estimated loss risk", 1, true), all)
         item.scripts.OnLeave(item)
         tip.SetHyperlink, tip.AddLine, tip.AddDoubleLine, tip.SetText, tip.Show, tip.Hide = setH, add, addD, setT, show,
             hide

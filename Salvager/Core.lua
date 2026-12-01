@@ -83,9 +83,11 @@ function ns.Print(fmt, ...)
     DEFAULT_CHAT_FRAME:AddMessage("|cff9370dbSalvager|r: " .. msg)
 end
 
-function ns.Money(copper) return Util.FormatMoney(copper, true) end
+-- (`kind`: what the amount is, UI.md Words 2: "raw", "average", "estimate", "calculated", or "column" (a table cell,
+-- its column declares it). The text does not change with it; spec/valuekinds_spec.lua checks every call has one.)
+function ns.Money(copper, kind) return Util.FormatMoney(copper, true) end   -- luacheck: no unused args
 --- Money in a column of amounts (a statement): every unit under the largest one, two digits each.
-function ns.MoneyColumn(copper) return Util.FormatMoney(copper, true, true) end
+function ns.MoneyColumn(copper, kind) return Util.FormatMoney(copper, true, true) end   -- luacheck: no unused args
 
 ------------------------------------------------------------------ times (SDD 110)
 
@@ -502,8 +504,8 @@ function ns.PriceNote(info)
         return kind == "region" and "the region's " or ""
     end
     if info.src == "guard" then
-        return string.format("TSM's %smarket value %s, yours %s: the lower is used", whose(info.tsmKind),
-            ns.Money(info.tsm), ns.Money(info.ours))
+        return string.format("TSM's %saverage market value %s, your average %s: the lower is used",
+            whose(info.tsmKind), ns.Money(info.tsm, "average"), ns.Money(info.ours, "average"))
     elseif info.src == "tsm" then
         return string.format("%s: TSM's %slowest value (minimum buyout, recent or market value), as %s",
             ns.PriceAgeText(info), whose(info.tsmKind), tsmMode() == "all"
@@ -1126,7 +1128,7 @@ end
 function ns.SetLimitOverride(quality, classID, band, copper)
     local key = ns.BandKey(quality, classID, band)
     ns.db.settings.limitOverride[key] = copper
-    ns.Log("INFO", "options", string.format("buy limit of %s set to %s", key, copper and ns.Money(copper) or "recommended"),
+    ns.Log("INFO", "options", string.format("buy limit of %s set to %s", key, copper and ns.Money(copper, "raw") or "recommended"),
         { band = key, limit = copper })
     ns.Fire("SALVAGER_SETTINGS")
 end
@@ -1231,7 +1233,8 @@ function ns.MigrateSettings(s)
         end
         out[#out + 1] = { string.format("scan filters: the shared ones copied into Armor and Weapons (gear %s, min profit "
             .. "%s, min return %s%%, max price %s); each type is set on its own now", tostring(g or "both"),
-            ns.Money(tonumber(s.minProfit) or 0), tostring(s.minReturn or 0), ns.Money(tonumber(s.maxPrice) or 0)),
+            ns.Money(tonumber(s.minProfit) or 0, "raw"), tostring(s.minReturn or 0),
+            ns.Money(tonumber(s.maxPrice) or 0, "raw")),
             { gearClasses = g, minProfit = s.minProfit, minReturn = s.minReturn, maxPrice = s.maxPrice,
                 ilvlMin = s.ilvlMin, ilvlMax = s.ilvlMax } }
     end
@@ -1277,8 +1280,9 @@ ns.On("ADDON_LOADED", function(name)
             if list[i].ledger and Ledger.NeedsRecost(list[i].ledger) then
                 local n, moved, missed = Ledger.FixRecost(ns.db.ledger, list[i].ledger)
                 if n + missed > 0 then
-                    ns.Log("INFO", "books", string.format("the cost sharing of 0.3.120 booked %s %s on %d sales of "
-                        .. "units no record explains: repaired from the backup of %s%s", ns.Money(math.abs(moved)),
+                    ns.Log("INFO", "books", string.format("the cost sharing of 0.3.120 booked a total of %s %s on %d "
+                        .. "sales of units no record explains: repaired from the backup of %s%s",
+                        ns.Money(math.abs(moved), "calculated"),
                         moved < 0 and "too much" or "too little", n, Util.FormatDateTime(list[i].t),
                         missed > 0 and string.format(" (%d sales changed since: not repaired)", missed) or ""),
                         { sales = n, moved = moved, missed = missed, backup = list[i].t })
@@ -1300,10 +1304,11 @@ ns.On("ADDON_LOADED", function(name)
                     it.link or ("item " .. it.itemID), it.restored, it.costed, it.back)
             end
             ns.Log("INFO", "ledger", string.format("%d purchases the old bound of 50 per item dropped restored from the "
-                .. "auction house record: %s; %s of cost moved onto %d disenchants of no known cost; every booked sale's "
-                .. "cost booked again once (%d changed; units sold now of known cost %d, gone from stock %d): profit %s "
-                .. "-> %s", r.restored, table.concat(items, ", "), ns.Money(r.cost), r.costed, r.sales, r.shifted, r.gone,
-                ns.Money(r.profitBefore), ns.Money(r.profitAfter)), { restored = r.restored, cost = r.cost,
+                .. "auction house record: %s; a total of %s of cost moved onto %d disenchants of no known cost; every "
+                .. "booked sale's cost booked again once (%d changed; units sold now of known cost %d, gone from stock "
+                .. "%d): total profit %s -> %s", r.restored, table.concat(items, ", "), ns.Money(r.cost, "calculated"),
+                r.costed, r.sales, r.shifted, r.gone,
+                ns.Money(r.profitBefore, "calculated"), ns.Money(r.profitAfter, "calculated")), { restored = r.restored, cost = r.cost,
                 costed = r.costed, sales = r.sales, shifted = r.shifted, gone = r.gone, profitBefore = r.profitBefore,
                 profitAfter = r.profitAfter })
         end
@@ -1320,8 +1325,8 @@ ns.On("ADDON_LOADED", function(name)
     -- The books' check (SDD 125): opened once on an older ledger, with what it holds from before the records.
     local opened = Ledger.OpenBooks(ns.db.ledger)
     if opened and opened ~= 0 then
-        ns.Log("INFO", "books", ns.Money(opened) .. " of cost on known units from before the records (opening stock, a "
-            .. "cleared history) kept as carried in", { carriedIn = opened })
+        ns.Log("INFO", "books", "a total of " .. ns.Money(opened, "calculated") .. " of cost on known units from "
+            .. "before the records (opening stock, a cleared history) kept as carried in", { carriedIn = opened })
     end
     -- Old records that wait for a mail or a disenchant that will not come (Ledger.Expire), then the roll-up.
     local bought, purchases, sales, matched = Ledger.Expire(ns.db.ledger, time())
@@ -1334,9 +1339,11 @@ ns.On("ADDON_LOADED", function(name)
     ns.RollUp()
     local books = Ledger.Books(ns.db.ledger)
     if books.off ~= 0 then
-        ns.Log("WARN", "books", string.format("off by %s (paid %s + materials bought %s + carried in %s, sales cost %s "
-            .. "+ stock %s)", ns.Money(books.off), ns.Money(books.paid), ns.Money(books.bought), ns.Money(books.other),
-            ns.Money(books.sold), ns.Money(books.stock)), { off = books.off, paid = books.paid, bought = books.bought,
+        ns.Log("WARN", "books", string.format("off by a calculated difference of %s (total paid %s + materials "
+            .. "bought %s + carried in %s, sales cost %s + stock %s)", ns.Money(books.off, "calculated"),
+            ns.Money(books.paid, "calculated"), ns.Money(books.bought, "calculated"),
+            ns.Money(books.other, "calculated"), ns.Money(books.sold, "calculated"),
+            ns.Money(books.stock, "calculated")), { off = books.off, paid = books.paid, bought = books.bought,
             carriedIn = books.other, salesCost = books.sold, stock = books.stock })
     end
     -- Windows renamed in 0.3.4: keep their place and size.
@@ -1417,7 +1424,7 @@ SlashCmdList.SALVAGER = function(msg)
         if not c then ns.Print("usage: /salv %s [armor|weapons] 20s", cmd) return end
         for _, k in ipairs(kinds) do ns.TypeFilter(k)[key] = c end
         ns.Print("%s of %s: %s", ({ minProfit = "minimum profit", minPrice = "minimum price", maxPrice = "maximum price" })[key],
-            table.concat(kinds, " and "), (c > 0 or key == "minProfit") and ns.Money(c) or "none")
+            table.concat(kinds, " and "), (c > 0 or key == "minProfit") and ns.Money(c, "raw") or "none")
         ns.Fire("SALVAGER_SETTINGS")
     elseif cmd == "minreturn" then
         local kinds, at = typeArg(args[2])
@@ -1484,7 +1491,7 @@ SlashCmdList.SALVAGER = function(msg)
             return
         end
         Ledger.SetStock(ns.db.ledger, id, qty, each)
-        ns.Print("%s: %d at %s each", ns.MaterialName(id), qty, ns.Money(each))
+        ns.Print("%s: %d at %s each", ns.MaterialName(id), qty, ns.Money(each, "raw"))
         ns.Fire("SALVAGER_LEDGER")
     elseif cmd == "gold" then
         local h = tonumber(args[2] or "24")

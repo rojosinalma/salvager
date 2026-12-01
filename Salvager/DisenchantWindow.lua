@@ -258,8 +258,8 @@ local function columns(names, titles)
     local out = {}
     for i, key in ipairs(names) do
         local c = LW.BATCH_COLUMNS[LW.BATCH[key]]
-        out[i] = { (titles and titles[key]) or c[1], c[2], key = key, sub = c.sub, stack = c.stack,
-            help = c.help and { (titles and titles[key])
+        out[i] = { (titles and titles[key]) or c[1], c[2], key = key, sub = c.sub, stack = c.stack, kind = c.kind,
+            formula = c.formula, help = c.help and { (titles and titles[key])
             or c.help[1], c.help[2] } or nil }
     end
     return out, names
@@ -372,9 +372,10 @@ function Panel.Rows(pieces, batch)
         -- bottom line totals of the results as the first line fixed"; UI.md Tables 13's exception).
         local cells = pick(LW.BatchTotals("Total: " .. d.n .. (d.n == 1 and " piece" or " pieces"),
             { paid = 0, ev = 0 }, d), RESULT_KEYS)
-        cells[2] = ns.Money(d.paid)
-        bottom[1] = { bold = true, rule = "under", pinned = true, cells = cells, tip = { "Materials", "The disenchants "
-            .. "of the pending purchases (their materials not all posted yet): PP, EMV, EMP and EDV/EMV % of all of them. The "
+        cells[2] = ns.Money(d.paid, "column")
+        bottom[1] = { bold = true, rule = "under", pinned = true, cells = cells, tip = { "Total", "The disenchants "
+            .. "of the pending purchases (their materials not all posted yet): PP, EMV and EMP added up over all of them, "
+            .. "and EDV/EMV % of the sums. The "
                 .. "Ledger's Purchases, Pending has the rest." } }
     end
     return top, bottom, pieces

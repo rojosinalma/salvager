@@ -202,7 +202,7 @@ describe("The range in the Gear list, the inferred buy limit and the highlight (
         r.rangeArea.scripts.OnEnter(r.rangeArea)
         local t = tip()
         r.rangeArea.scripts.OnLeave(r.rangeArea)
-        assert.is_truthy(t:find("Chance   What one disenchant gives = Value   Profit", 1, true))
+        assert.is_truthy(t:find("Estimated chance   What one disenchant gives = Expected value   Expected profit", 1, true))
         assert.is_truthy(t:find(" 1 Nexus Crystal = ", 1, true))
         assert.is_truthy(t:find(" 2 Nexus Crystal = ", 1, true))
         assert.is_truthy(t:find("Optimistic (1 in 10 gets this or more) = 2 Nexus Crystal", 1, true))

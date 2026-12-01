@@ -71,7 +71,7 @@ describe("Tracker window", function()
         -- The first money arrives: "in the mail" counts as ready to take.
         env.clock = now + 601
         wow.tick(ns, 1.1)
-        assert.are.same({ "In the mail now = " .. ns.Money(1900), "Arrives in = 19:59" }, summary())
+        assert.are.same({ "Total in the mail now = " .. ns.Money(1900), "Arrives in = 19:59" }, summary())
     end)
 
     it("expanded: the totals first, a heading per material with its units, gold and last arrival, its sales", function()
@@ -117,7 +117,7 @@ describe("Tracker window", function()
         sold(DUST, 2, 500, now - 10)
         ns.Tracker.Show()
         ns.Tracker.SetOpen(true)
-        assert.are.same({ "In the mail now = " .. ns.Money(950) }, summary())
+        assert.are.same({ "Total in the mail now = " .. ns.Money(950) }, summary())
         -- The "Auction successful" mail is taken: the sale is paid, nothing waits.
         ns.Ledger.SalePaid(ns.db.ledger, DUST, 2, 1000, 50, now)
         ns.Fire("SALVAGER_LEDGER")

@@ -17,55 +17,87 @@ local GREY, GOLD, GREEN, RED = "|cff808080", "|cffffd100", "|cff40ff40", "|cffff
 local WHITE = "|cffffffff"
 local function white(t) return WHITE .. t .. "|r" end
 -- The Sales tables' money columns (item 12 of 2026-11-28): each title says whether it is one unit's or the row's.
-local PRICE_EACH = { "Price each", 64, help = { "Price each", "The price of one unit, before the auction house "
-    .. "cut." } }
-local PRICE_TOTAL = { "Price total", 76, help = { "Price total", "Price each times the units of the row, "
-    .. "before the cut: what the buyer pays." } }
-local YOU_GET = { "You get", 76, help = { "You get", "Price total after the auction house cut: the money "
-    .. "that comes by mail for every unit of the row." } }
-local COST = { "Cost total", 84, key = "Cost", help = { "Cost total", "What every unit of the row cost you: their share of what you "
+local PRICE_EACH = { "Price each", 64, kind = "raw", help = { "Price each", "The price of one unit, before the auction "
+    .. "house cut: the price it was posted at (a sale: its amount over its units, all sold at that one price)." } }
+local PRICE_TOTAL = { "Price total", 76, kind = "calculated",
+    formula = "Price each × the units of the row; on a heading or the totals the sum of its rows.",
+    help = { "Price total", "Price each times the units of the row, before the cut: what the buyer pays." } }
+local YOU_GET = { "Net you get", 76, key = "You get", kind = "calculated",
+    formula = "Price total × (1 - the auction house cut).",
+    help = { "Net you get", "Price total after the auction house cut: the money that comes by mail for every unit "
+        .. "of the row." } }
+local COST = { "Cost total", 84, key = "Cost", kind = "calculated",
+    formula = "An open auction: Avg cost each of the material (what its known-cost units cost you / those units) × the "
+        .. "units. A sale: each unit's share of the purchase price (PP) of the gear it came from, summed over the "
+        .. "row's units. A heading or the totals: the sum of its rows.",
+    help = { "Cost total", "What every unit of the row cost you: their share of what you "
     .. "paid for the gear they came from.", "\"+3?\" = 3 units with no recorded cost, left out of the cost and the "
     .. "profit." } }
-local PROFIT_TOTAL = { "Actual profit total", 76, key = "Profit total", help = { "Actual profit total", "You get minus Cost total: "
+local PROFIT_TOTAL = { "Actual profit total", 76, key = "Profit total", kind = "calculated",
+    formula = "Net you get - Cost total, of the units with a known cost (an expired or cancelled auction: minus the "
+        .. "deposit kept; a heading or the totals: the sum of its rows).",
+    help = { "Actual profit total", "Net you get minus Cost total: "
     .. "what you get after the cut minus what "
     .. "the materials cost you, for every unit of the row with a known cost.", "\"+3?\" in Cost total = 3 units with no "
     .. "recorded cost, left out.", "An auction that expired or was cancelled shows the deposit the auction house kept, "
     .. "as a loss.", "An auction not sold yet: grey, what it is expected to make." } }
-local PROFIT_EACH = { "Actual profit each", 64, key = "Profit each", help = { "Actual profit each", "Actual profit total divided "
+local PROFIT_EACH = { "Avg actual profit each", 64, key = "Profit each", kind = "average",
+    formula = "Actual profit total / the units of the row with a known cost.",
+    help = { "Avg actual profit each", "Actual profit total divided "
     .. "by the units with a "
-    .. "known cost: what one unit made.", "Empty for an auction that expired or was cancelled: no unit sold." } }
+    .. "known cost: what one unit made, on average over the row.", "Empty for an auction that expired or was "
+    .. "cancelled: no unit sold." } }
 local INDENT = 22
 -- The longest countdown (an auction runs up to 48 hours): the Time columns keep this width while they count.
 local COUNTDOWN_MAX = "00:00:00"
 
+local EDV_FORMULA = "As the Scan tab computed it when you bought: the sum over the materials the gear can give of "
+    .. "(Result rate × Avg units × price each × sell price ratio × (1 - the auction house cut) - deposits lost), at the "
+    .. "prices of that moment. A heading or the totals: the sum of its pieces."
+local EMV_FORMULA = "The sum over the materials the disenchant gave of (units × price each at the moment you "
+    .. "disenchanted × (1 - the auction house cut)). A heading or the totals: the sum of its pieces."
+local PP_SUM = "On a heading or the totals: the total of its pieces."
+
 local COLUMNS = {
-    purchases = { { "Gear", 220 }, { "Bought", 82, help = ns.TimeHelp("Bought", "When you bought it.") }, { "Purchase price "
-        .. "(PP)", 84, key = "Paid", help = { "Purchase price (PP)", "What you paid for it: its buyout." } },
-        { "Expected disenchant value (EDV)", 84, key = "Avg value", help = { "Expected disenchant value (EDV)", "The "
+    purchases = { { "Gear", 220, kind = "raw" }, { "Bought", 82, kind = "raw", help = ns.TimeHelp("Bought", "When you "
+        .. "bought it.") }, { "Purchase price (PP)", 84, key = "Paid", kind = "raw", help = { "Purchase price (PP)",
+            "What you paid for it: its buyout.", PP_SUM } },
+        { "Expected disenchant value (EDV)", 84, key = "Avg value", kind = "estimate", formula = EDV_FORMULA,
+            help = { "Expected disenchant value (EDV)", "The "
             .. "expected disenchant value the Scan tab showed when you bought: the average over many pieces at the "
             .. "prices of that moment, after the auction house cut. One disenchant gives one of its outcomes, not this." } },
-        { "Expected materials value (EMV)", 96, key = "Disenchant value", help = { "Expected materials value (EMV)", "The "
+        { "Expected materials value (EMV)", 96, key = "Disenchant value", kind = "estimate", formula = EMV_FORMULA,
+            help = { "Expected materials value (EMV)", "The "
             .. "market value of the materials you got, at the prices of the moment you disenchanted, after the auction "
             .. "house cut: expected, they are not sold yet." } },
-        { "Expected materials profit (EMP)", 84, key = "Profit", help = { "Expected materials profit (EMP)", "EMV - PP: the "
+        { "Expected materials profit (EMP)", 84, key = "Profit", kind = "estimate",
+            formula = "EMV - PP. A heading: the sum, of its disenchanted pieces.",
+            help = { "Expected materials profit (EMP)", "EMV - PP: the "
             .. "expected materials value minus the purchase price." } } },
     -- The Purchases view's second subtab: what waits in the mail.
-    waiting = { { "Gear", 220 },
-        { "Item level", 60, help = { "Item level", "The gear's item level, as the Scan tab judged it when you bought." } },
-        { "Bought", 82, help = ns.TimeHelp("Bought", "When you bought it.") }, { "Purchase price "
-            .. "(PP)", 84, key = "Paid", help = { "Purchase price (PP)", "What you paid for it: its buyout." } },
-        { "Expected disenchant value (EDV)", 84, key = "Avg value", help = { "Expected disenchant value (EDV)", "The "
+    waiting = { { "Gear", 220, kind = "raw" },
+        { "Item level", 60, kind = "raw", help = { "Item level", "The gear's item level, as the Scan tab judged it when "
+            .. "you bought." } },
+        { "Bought", 82, kind = "raw", help = ns.TimeHelp("Bought", "When you bought it.") }, { "Purchase price "
+            .. "(PP)", 84, key = "Paid", kind = "raw", help = { "Purchase price (PP)", "What you paid for it: its buyout.",
+            PP_SUM } },
+        { "Expected disenchant value (EDV)", 84, key = "Avg value", kind = "estimate", formula = EDV_FORMULA,
+            help = { "Expected disenchant value (EDV)", "The "
             .. "expected disenchant value the Scan tab showed when you bought: the average over many pieces at the "
             .. "prices of that moment, after the auction house cut." } } },
     -- The Purchases view's third subtab: the current batch (SDD 107).
-    batch = { { "Gear", 220 },
-        { "Item level", 60, help = { "Item level", "The gear's item level, as the Scan tab judged it when you "
+    batch = { { "Gear", 220, kind = "raw" },
+        { "Item level", 60, kind = "raw", help = { "Item level", "The gear's item level, as the Scan tab judged it when you "
             .. "bought (or as it was disenchanted)." } },
-        { "Purchase price (PP)", 84, key = "Paid", help = { "Purchase price (PP)", "What you paid for it: its buyout." } },
-        { "Expected disenchant value (EDV)", 84, key = "Avg value (EV)", help = { "Expected disenchant value (EDV)", "The expected "
+        { "Purchase price (PP)", 84, key = "Paid", kind = "raw", help = { "Purchase price (PP)", "What you paid for it: "
+            .. "its buyout.", PP_SUM } },
+        { "Expected disenchant value (EDV)", 84, key = "Avg value (EV)", kind = "estimate", formula = EDV_FORMULA,
+            help = { "Expected disenchant value (EDV)", "The expected "
             .. "disenchant value the Scan tab showed when you bought: the average over many pieces at the prices of that moment, after the "
             .. "auction house cut. On a heading or the totals: the sum of averages, an average too." } },
-        { "Expected profit (EP)", 84, key = "Profit", sub = "low - avg - high", stack = true,
+        { "Expected profit (EP)", 84, key = "Profit", sub = "low - avg - high", stack = true, kind = "estimate",
+            formula = "EDV - PP; low and high: the pessimistic and optimistic outcome the Scan tab showed (what 9 in 10 "
+                .. "and 1 in 10 disenchants reach) - PP. A heading or the totals: the sum of EDV - PP.",
             help = { "Expected profit (EP): pessimistic - "
             .. "average - optimistic",
             "Before the disenchant: what one disenchant is expected to make against the purchase price (PP), as the Scan tab "
@@ -73,60 +105,81 @@ local COLUMNS = {
             .. "(9 in 10 give the first or more, the middle is the average over many pieces, 1 in 10 gives the last "
             .. "or more). Gear bought before 0.3.152, a disenchanted piece, a heading and the totals: the average "
             .. "profit alone (EDV - PP; summed: an average too)." } },
-        { "Materials", 120, key = "Materials got", help = { "Materials", "What the disenchant gave: each material and its units. "
-            .. "Grey \"not disenchanted yet\": "
+        { "Materials", 120, key = "Materials got", kind = "raw", help = { "Materials", "What the disenchant gave: each "
+            .. "material and its units. Grey \"not disenchanted yet\": "
             .. "not known until you disenchant it." } },
-        { "Expected materials value (EMV)", 96, key = "Disenchant value (DV)", help = { "Expected materials value (EMV)", "The "
+        { "Expected materials value (EMV)", 96, key = "Disenchant value (DV)", kind = "estimate", formula = EMV_FORMULA,
+            help = { "Expected materials value (EMV)", "The "
             .. "market value of the materials you got, at the prices of the moment you disenchanted, after the auction "
             .. "house cut: expected, they are not sold yet." } },
-        { "Expected materials deviation (EDV/EMV %)", 46, key = "DV/EV %", help = { "Expected materials deviation (EDV/EMV "
+        { "Expected materials deviation (EDV/EMV %)", 46, key = "DV/EV %", kind = "estimate",
+            formula = "(EMV - EDV) / EDV × 100. A heading or the totals: (the sum of EMV - the sum of EDV) / the sum of "
+                .. "EDV, of the disenchanted pieces only.",
+            help = { "Expected materials deviation (EDV/EMV "
             .. "%)", "(EMV - EDV) / EDV: the "
             .. "difference between the expected materials value (EMV) and the expected disenchant value (EDV), in "
             .. "percent of the EDV: the luck of the disenchant (or material rates that are not what the addon assumes). On the "
                 .. "totals: of the disenchanted pieces only." } },
-        { "Expected materials profit (EMP)", 84, key = "Profit so far", help = { "Expected materials profit (EMP)", "EMV - PP: "
+        { "Expected materials profit (EMP)", 84, key = "Profit so far", kind = "estimate",
+            formula = "EMV - PP. A heading or the totals: the sum, of the disenchanted pieces only.",
+            help = { "Expected materials profit (EMP)", "EMV - PP: "
             .. "what the disenchant "
             .. "is expected to make, before the materials sell. On the totals: of the disenchanted pieces only." } },
-        { "Not posted yet", 120, help = { "Not posted yet", "The materials of this disenchant you have not posted "
+        { "Calculated not posted yet", 120, key = "Not posted yet", kind = "calculated",
+            formula = "The units the disenchant gave - the units your posts, sales and what you no longer hold took from "
+                .. "it, first in, first out over the disenchants of each material. A heading or the totals: the sum of "
+                .. "the units.",
+            help = { "Calculated not posted yet", "The materials of this disenchant you have not posted "
             .. "yet. Your posts, sales and what you hold take them, first in, first out. When none is left, the gear "
             .. "leaves the batch." } },
-        { "Expected value", 84, key = "Value now", help = { "Expected value", "The materials not posted yet (real units, not an "
+        { "Expected value", 84, key = "Value now", kind = "estimate",
+            formula = "The sum over the materials not posted yet of units × (price each now × sell price ratio × (1 - the "
+                .. "auction house cut) - deposits lost per unit). A heading or the totals: the sum of its pieces.",
+            help = { "Expected value", "The materials not posted yet (real units, not an "
             .. "average) at what one unit is expected to be worth now: price × sell price ratio, after the cut, less the deposits "
             .. "lost." } } },
     -- The Sales view is two tables: your auctions, and the sales already paid.
-    listed = { { "Material", 150 }, { "Status", 110 },
-        { "Time left", 62, sample = COUNTDOWN_MAX, key = "Time", help = { "Time left",
+    listed = { { "Material", 150, kind = "raw" }, { "Status", 110, kind = "raw" },
+        { "Time left", 62, sample = COUNTDOWN_MAX, key = "Time", kind = "raw", help = { "Time left",
             "A sold auction: the time until its money arrives by mail. "
             .. "An auction still for sale: the time until it ends. It counts down from the last time the addon read "
             .. "your auctions (see \"as of\" above).", "Where the game gives no seconds: its band (\"2 h - 12 h\")." } },
         PRICE_EACH, PRICE_TOTAL, YOU_GET, COST, PROFIT_TOTAL, PROFIT_EACH },
-    history = { { "Material", 150 },
-        { "Sold", 110, help = ns.TimeHelp("Sold", "When it sold (an auction that expired or was cancelled: when that was). "
-            .. "Grouped by date: the time of day.") },
-        { "Collected", 110, help = ns.TimeHelp("Collected", "When you took the money of this sale from the mail. "
-            .. "\"collected unseen\": its mail was gone when you opened the mailbox, taken without the addon seeing "
+    history = { { "Material", 150, kind = "raw" },
+        { "Sold", 110, kind = "raw", help = ns.TimeHelp("Sold", "When it sold (an auction that expired or was "
+            .. "cancelled: when that was). Grouped by date: the time of day.") },
+        { "Collected", 110, kind = "raw", help = ns.TimeHelp("Collected", "When you took the money of this sale from "
+            .. "the mail. \"collected unseen\": its mail was gone when you opened the mailbox, taken without the addon seeing "
             .. "the take. \"not seen in 30 days\": its take was never seen, and the sale was closed after 30 days.") },
         COST, PRICE_TOTAL, PRICE_EACH, PROFIT_TOTAL, PROFIT_EACH },
     -- The Sales view's third subtab: who undercuts you (SDD 109).
-    competition = { { "Name", 150, help = { "Name", "The seller whose listing was under the price of one of your "
-            .. "auctions of that material, as the auction house names them. A seller the client gave no name for is left "
+    competition = { { "Name", 150, kind = "raw", help = { "Name", "The seller whose listing was under the price of one "
+            .. "of your auctions of that material, as the auction house names them. A seller the client gave no name for is left "
             .. "out. Click a row for each time it was seen, newest first." } },
-        { "Times seen", 60, help = { "Times seen", "How many times a search found a price line of theirs "
+        { "Times seen", 60, kind = "raw", help = { "Times seen", "How many times a search found a price line of theirs "
             .. "under one of your auctions: once per line, not again while the line stays the same. All time." } },
-        { "Last seen", 82, help = ns.TimeHelp("Last seen", "The last time a search found them under you.") },
-        { "Materials", 120, help = { "Materials", "Which of your materials they undercut, the most often first." } },
-        { "Typical gap", 76, help = { "Typical gap", "How far under your price their price each was: the "
-            .. "median, in coins." } },
-        { "Typical gap %", 50, help = { "Typical gap %", "The same in percent of your price each." } },
-        { "Lowest price each", 76, key = "Lowest price seen", help = { "Lowest price each", "The lowest price each of theirs seen under "
-            .. "your price (the material is in the row's tooltip)." } },
-        { "Profit lost to them", 84, help = { "Profit lost to them", "What their undercuts cost you: the "
+        { "Last seen", 82, kind = "raw", help = ns.TimeHelp("Last seen", "The last time a search found them under you.") },
+        { "Materials", 120, kind = "raw", help = { "Materials", "Which of your materials they undercut, the most often "
+            .. "first." } },
+        { "Median gap", 76, key = "Typical gap", kind = "average",
+            formula = "The median, over the times seen, of (your price each - their price each).",
+            help = { "Median gap", "How far under your price their price each was: the median, in coins." } },
+        { "Median gap %", 50, key = "Typical gap %", kind = "average",
+            formula = "The median, over the times seen, of (your price each - their price each) / your price each × 100.",
+            help = { "Median gap %", "The same in percent of your price each." } },
+        { "Lowest price each", 76, key = "Lowest price seen", kind = "raw", help = { "Lowest price each", "The lowest "
+            .. "price each of theirs seen under your price (the material is in the row's tooltip)." } },
+        { "Calculated profit lost to them", 84, key = "Profit lost to them", kind = "calculated",
+            formula = "The sum of: the cancel fees and deposits of your undercut auctions you cancelled, the deposits of "
+                .. "the reposts, and (your first price each - the price each your reposted units sold at) × those units; "
+                .. "each split evenly over the sellers that were under you then.",
+            help = { "Calculated profit lost to them", "What their undercuts cost you: the "
             .. "cancel fees and deposits of your undercut auctions you cancelled, the deposits of the reposts, and "
             .. "the lower price your reposted units sold at against your first price. Split evenly when several "
             .. "were under you. Units not sold yet are not in it." } } },
-    paid = { { "Material", 150 },
-        { "Sold", 110, help = ns.TimeHelp("Sold", "When it sold. Grouped by date: the time of day.") },
-        { "Time left", 62, sample = COUNTDOWN_MAX, key = "Time", help = { "Time left",
+    paid = { { "Material", 150, kind = "raw" },
+        { "Sold", 110, kind = "raw", help = ns.TimeHelp("Sold", "When it sold. Grouped by date: the time of day.") },
+        { "Time left", 62, sample = COUNTDOWN_MAX, key = "Time", kind = "raw", help = { "Time left",
             "The time until the money of this sale arrives by mail.",
             "\"in the mail\": its money is due: take it from the mailbox.",
             "\"collected\": you took its money (shown here for 12 hours, then in History only).",
@@ -246,7 +299,7 @@ end
 Window.FilterRow = filterRow
 
 local function when(t) return (t and t > 0) and ns.Util.FormatDateTime(t) or "-" end
-local function money(c) return c and ns.Money(c) or "-" end
+local function money(c) return c and ns.Money(c, "column") or "-" end
 --- One unit's share of `total` over `n` units, rounded to the copper.
 local function each(total, n) return math.floor(total / n + 0.5) end
 local function itemName(itemID, link)
@@ -269,14 +322,14 @@ end
 --- An amount with its sign, green when it gains, red when it loses (Expected profit).
 local function gap(c)
     c = math.floor(c + 0.5)
-    return toned(c, (c > 0 and "+" or "") .. ns.Money(c))
+    return toned(c, (c > 0 and "+" or "") .. ns.Money(c, "column"))
 end
 --- A profit or a sum of gold: the same, "" when there is none (UI.md Tables 7: "+" and green, "-" and red, 0 plain).
 local function signed(c)
     if not c then return "" end
     -- (Built in one go, not through gap/toned: the Sales history draws thousands of them; 2x slower that way.)
     c = math.floor(c + 0.5)
-    return (c > 0 and GREEN or c < 0 and RED or WHITE) .. (c > 0 and "+" or "") .. ns.Money(c) .. "|r"
+    return (c > 0 and GREEN or c < 0 and RED or WHITE) .. (c > 0 and "+" or "") .. ns.Money(c, "column") .. "|r"
 end
 
 
@@ -385,7 +438,7 @@ local function itemRows(rows, entries, x, scope, indent)
             cells = {
                 itemName(g.itemID, g.link) .. GREY .. "  x" .. n .. "|r"
                     .. (g.salvager > 0 and ("  |cff9370db[Salvager " .. g.salvager .. "]|r") or ""),
-                when(g.last), g.known > 0 and ns.Money(g.paid) or (GREY .. "not recorded|r"), money(g.expected),
+                when(g.last), g.known > 0 and ns.Money(g.paid, "column") or (GREY .. "not recorded|r"), money(g.expected),
                 g.done > 0 and money(g.got) or (GREY .. "not disenchanted|r"), g.known > 0 and signed(g.result) or "",
             },
         }
@@ -401,7 +454,7 @@ local function itemRows(rows, entries, x, scope, indent)
                     indent = indent + INDENT, link = e.link,
                     cells = { what .. (e.salvager and "  |cff9370db[Salvager]|r" or ""),
                         when(e.boughtAt or (not e.done and e.t) or nil),
-                        e.paid and ns.Money(e.paid) or (GREY .. "not recorded|r"), money(e.expected),
+                        e.paid and ns.Money(e.paid, "column") or (GREY .. "not recorded|r"), money(e.expected),
                         e.done and money(e.got) or "", signed(e.result) },
                 }
             end
@@ -438,7 +491,7 @@ function Window.PurchaseRows()
     for _, d in ipairs(order) do
         local t = totalsOf(d.all)
         local head = { group = true, cells = { GOLD .. ns.Util.FormatDate(d.t) .. "|r" .. GREY .. "  " .. pieces(t.n) .. "|r",
-            "", t.known > 0 and ns.Money(t.paid) or (GREY .. "not recorded|r"), money(t.expected),
+            "", t.known > 0 and ns.Money(t.paid, "column") or (GREY .. "not recorded|r"), money(t.expected),
             t.done > 0 and money(t.got) or "", t.resultKnown > 0 and signed(t.result) or "" },
             tip = { ns.Util.FormatDate(d.t), "The gear you bought this day: how many pieces, their purchase price (PP) and expected "
                 .. "disenchant value (EDV); the expected materials value (EMV) and profit (EMP) for the pieces disenchanted so "
@@ -451,7 +504,7 @@ function Window.PurchaseRows()
                 if #group > 0 then
                     local s = totalsOf(group)
                     local sh = { group = true, indent = INDENT, cells = { st[2] .. GREY .. "  " .. pieces(s.n) .. "|r",
-                        "", s.known > 0 and ns.Money(s.paid) or (GREY .. "not recorded|r"), money(s.expected),
+                        "", s.known > 0 and ns.Money(s.paid, "column") or (GREY .. "not recorded|r"), money(s.expected),
                         st[1] == "done" and money(s.got) or "", (st[1] == "done" and s.resultKnown > 0) and signed(s.result)
                         or "" } }
                     rows[#rows + 1] = sh
@@ -560,16 +613,16 @@ function Window.BatchDoneRow(x)
         cells = { itemName(r.itemID, r.link) .. (r.salvager and "  |cff9370db[Salvager]|r" or ""),
             ilvlText(r.ilvl or r.band), money(paid), money(ev), gap(ev - paid), matsText(r.got or {}),
             money(r.value or 0), share(r.value or 0, ev), signed((r.value or 0) - paid), matsText(x.left),
-            ns.Money(now) } }
+            ns.Money(now, "column") } }
 end
 
 --- The cells of a batch total in COLUMNS.batch's order (Paid, EV, EP; DV, DV/EV %, Profit so far where `d.n` > 0).
 function Window.BatchTotals(label, w, d)
     local function units(n) return n .. (n == 1 and " unit" or " units") end
     local paid, ev = w.paid + d.paid, w.ev + d.ev
-    return { label, "", ns.Money(paid), ns.Money(ev), gap(ev - paid), "", d.n > 0 and ns.Money(d.got) or NONE,
+    return { label, "", ns.Money(paid, "column"), ns.Money(ev, "column"), gap(ev - paid), "", d.n > 0 and ns.Money(d.got, "column") or NONE,
         d.n > 0 and share(d.got, d.ev) or NONE, d.n > 0 and signed(d.got - d.paid) or NONE, units(d.units or 0),
-        ns.Money(d.now or 0) }
+        ns.Money(d.now or 0, "column") }
 end
 
 function Window.BatchRows()
@@ -607,7 +660,7 @@ function Window.BatchRows()
     -- In the mail first (still to pick up), then not disenchanted, then disenchanted and not posted.
     if m.n > 0 then
         local h = { group = true, cells = { "In the mail" .. GREY .. "  " .. pieces(m.n) .. "|r", "",
-            ns.Money(m.paid), ns.Money(m.ev), gap(m.ev - m.paid), "", "", "", "", "", "" },
+            ns.Money(m.paid, "column"), ns.Money(m.ev, "column"), gap(m.ev - m.paid), "", "", "", "", "", "" },
             tip = { "In the mail", "Gear you bought with Buy whose \"Auction won\" mail you have not taken yet. PP, "
                 .. "EDV and EP (sums of averages: averages too)." } }
         rows[#rows + 1] = h
@@ -617,7 +670,7 @@ function Window.BatchRows()
     end
     if w.n > 0 then
         local h = { group = true, cells = { "Not disenchanted" .. GREY .. "  " .. pieces(w.n) .. "|r", "",
-            ns.Money(w.paid), ns.Money(w.ev), gap(w.ev - w.paid), "", "", "", "", "", "" } }
+            ns.Money(w.paid, "column"), ns.Money(w.ev, "column"), gap(w.ev - w.paid), "", "", "", "", "", "" } }
         rows[#rows + 1] = h
         if ns.HeadingToggle(h, state, "waiting", refresh) then
             for _, r in ipairs(wRows) do rows[#rows + 1] = r end
@@ -625,8 +678,8 @@ function Window.BatchRows()
     end
     if d.n > 0 then
         local h = { group = true, cells = { "Disenchanted, not posted" .. GREY .. "  " .. pieces(d.n) .. "|r", "",
-            ns.Money(d.paid), ns.Money(d.ev), gap(d.ev - d.paid), "", ns.Money(d.got), share(d.got, d.ev),
-            signed(d.got - d.paid), units(d.units), ns.Money(d.now) } }
+            ns.Money(d.paid, "column"), ns.Money(d.ev, "column"), gap(d.ev - d.paid), "", ns.Money(d.got, "column"), share(d.got, d.ev),
+            signed(d.got - d.paid), units(d.units), ns.Money(d.now, "column") } }
         rows[#rows + 1] = h
         if ns.HeadingToggle(h, state, "done", refresh) then
             for _, r in ipairs(dRows) do rows[#rows + 1] = r end
@@ -674,13 +727,13 @@ function Window.NotPickedUpRows()
     end
     local what = #waiting == 1 and " piece of gear" or " pieces of gear"
     rows[1] = { group = true, cells = { GOLD .. #waiting .. what .. " in the mail|r", "", "",
-        ns.Money(paid), ns.Money(ev) .. (evMissing and (GREY .. "?|r") or "") } }
+        ns.Money(paid, "column"), ns.Money(ev, "column") .. (evMissing and (GREY .. "?|r") or "") } }
     for _, b in ipairs(waiting) do
         local ilvl = (b.j and b.j.ilvl) or (b.link and ns.ItemLevelOf(b.link)) or ns.db.ilvl[b.itemID]
         rows[#rows + 1] = {
             itemID = b.itemID, link = b.link,
             cells = { itemName(b.itemID, b.link), ilvl and tostring(ilvl) or (GREY .. "-|r"), when(b.t),
-                ns.Money(b.each or 0), money(b.ev) },
+                ns.Money(b.each or 0, "column"), money(b.ev) },
         }
     end
     return rows
@@ -709,8 +762,9 @@ end
 --- The widest bag space text (a column of live values keeps the width of its widest one, UI.md Tables 2).
 Window.BAG_SAMPLE = string.format("%s 888/888 %s %s-888/888|r %s", BAG_ICON, ARROW_ICON, RED, ALERT_ICON)
 --- The help on the bag space, wherever it shows (the Purchases view, the main window's footer).
-Window.BAG_HELP = "Free slots / all slots of your backpack and bags, now; after the arrow: the free slots once you take "
-    .. "every purchase still in the mail (one slot each). Below 0, red with the alert sign: that many slots are missing. "
+Window.BAG_HELP = "Free slots / all slots of your backpack and bags, now; after the arrow: the expected free slots once you "
+    .. "take every purchase still in the mail (free slots now - the purchases in the mail, one slot each). Below 0, "
+    .. "red with the alert sign: that many slots are missing. "
     .. "Profession bags are left out: they do not hold gear."
 
 -- The game's time-left bands of an auction (Enum.AuctionHouseTimeLeftBand) where it gives no seconds.
@@ -782,7 +836,7 @@ function Window.ListingRows(lst)
         local status
         local under, lowest = ns.Listings.Undercut(r), ns.Listings.Lowest(r)
         if under then
-            status = RED .. "undercut by " .. ns.Money(under) .. "|r"
+            status = RED .. "undercut, difference " .. ns.Money(under, "calculated") .. "|r"
         elseif lowest == false then
             status = GREEN .. "only yours|r"
         elseif lowest then
@@ -804,8 +858,8 @@ function Window.ListingRows(lst)
             cells = { r.qty .. "x " .. ((r.link and r.link:match("%[(.-)%]")) or ns.MaterialName(r.itemID)), status,
                 -- (No seconds from the game: its time-left band, else the words that say so; never a "?", SDD 146.)
                 left and countdown(left) or (GREY .. (BAND_TEXT[r.band] or "no time given") .. "|r"),
-                expected(ns.Money(r.each)), expected(ns.Money(gross)), expected(ns.Money(net)),
-                cost and expected(ns.Money(cost)) or (GREY .. "not known|r"),
+                expected(ns.Money(r.each, "column")), expected(ns.Money(gross, "column")), expected(ns.Money(net, "column")),
+                cost and expected(ns.Money(cost, "column")) or (GREY .. "not known|r"),
                 cost and expected(signed(net - cost)) or "", cost and expected(signed(each(net - cost, r.qty))) or "" },
         }
       end
@@ -952,9 +1006,9 @@ end
 --- The cells of a heading or the totals: Cost, Price total and Profit total of the group; no each (they would be
 --- averages over the group's sales, UI.md Words 2).
 local function sumCells(label, sold, t)
-    local cost = t.tracked > 0 and (ns.Money(t.cost) .. (t.untracked > 0 and (GREY .. " +" .. t.untracked .. "?|r") or ""))
+    local cost = t.tracked > 0 and (ns.Money(t.cost, "column") .. (t.untracked > 0 and (GREY .. " +" .. t.untracked .. "?|r") or ""))
         or (t.n > 0 and (GREY .. "not known|r") or "")
-    return { label, sold, "", cost, t.n > 0 and ns.Money(t.gross) or "", "", signed(t.profit), "" }
+    return { label, sold, "", cost, t.n > 0 and ns.Money(t.gross, "column") or "", "", signed(t.profit), "" }
 end
 
 --- The sales of the Sold table (`history` false) or the History (true), newest first, grouped as Window.SalesGroup
@@ -1005,7 +1059,7 @@ function Window.SoldRows(history)
             cost, profit, profitEach = GREY .. "not known|r", GREY .. "not known|r", GREY .. "not known|r"
         else
             -- "+3?" = units with no known cost: they are left out of the profit.
-            cost = ns.Money(s.cost) .. ((s.untracked or 0) > 0 and (GREY .. " +" .. s.untracked .. "?|r") or "")
+            cost = ns.Money(s.cost, "column") .. ((s.untracked or 0) > 0 and (GREY .. " +" .. s.untracked .. "?|r") or "")
             profit, profitEach = signed(s.profit), signed(each(s.profit, tracked))
         end
         local third, live, left
@@ -1028,7 +1082,7 @@ function Window.SoldRows(history)
             third = s.goneAt and (GREY .. "collected unseen|r") or "collected"
         end
         return { itemID = s.id, indent = indent, live = live, sort = { [2] = s.t or 0, [3] = left },
-            cells = { first, sold, third, cost, ns.Money(s.gross), ns.Money(math.floor(s.gross / s.count + 0.5)),
+            cells = { first, sold, third, cost, ns.Money(s.gross, "column"), ns.Money(math.floor(s.gross / s.count + 0.5), "column"),
                 profit, profitEach } }
     end
 
@@ -1134,11 +1188,11 @@ end
 
 local EVENTS_SHOWN = 30   -- events listed under an opened competitor (the Reports have them all)
 
-local function gapText(g) return g and (RED .. "-" .. ns.Money(math.floor(g + 0.5)) .. "|r") or "-" end
+local function gapText(g) return g and (RED .. "-" .. ns.Money(math.floor(g + 0.5), "column") .. "|r") or "-" end
 local function gapPct(p) return p and string.format("%s-%.1f%%|r", RED, p) or "-" end
 local function lostText(c)
     c = math.floor((c or 0) + 0.5)
-    return c > 0 and (RED .. "-" .. ns.Money(c) .. "|r") or ns.Money(0)
+    return c > 0 and (RED .. "-" .. ns.Money(c, "column") .. "|r") or ns.Money(0, "column")
 end
 Window.GapText, Window.GapPct, Window.LostText = gapText, gapPct, lostText
 
@@ -1213,7 +1267,7 @@ local function groupedCompetitionRows(rows, state, lost, byDate, groups, from, t
             depth = byDate and level > 1 and level - 1 or nil, tip = tip,
             cells = { GOLD .. label .. "|r" .. GREY .. "  " .. #names .. (#names == 1 and " seller" or " sellers") .. "|r",
                 tostring(g.n), byDate and "" or stamp(g.last), byDate and matList(g.matOrder) or "", gapText(g.gap),
-                gapPct(g.pct), ns.Money(g.lowest), lostText(lostSum) } }
+                gapPct(g.pct), ns.Money(g.lowest, "column"), lostText(lostSum) } }
         rows[#rows + 1] = head
         return head, names
     end
@@ -1227,8 +1281,8 @@ local function groupedCompetitionRows(rows, state, lost, byDate, groups, from, t
         for _, m in ipairs(names) do
             rows[#rows + 1] = { indent = indent, depth = depth, cells = { m.key, tostring(m.n),
                 byDate and ns.Clock(m.last) or stamp(m.last), byDate and matList(m.matOrder) or "", gapText(m.gap),
-                gapPct(m.pct), ns.Money(m.lowest), lostText(lostOf(g, m.key)) },
-                tip = { m.key, string.format("Lowest price seen: %s each, on %s.", ns.Money(m.lowest),
+                gapPct(m.pct), ns.Money(m.lowest, "column"), lostText(lostOf(g, m.key)) },
+                tip = { m.key, string.format("Lowest price seen: %s each, on %s.", ns.Money(m.lowest, "raw"),
                     ns.MaterialName(m.lowestId) or "?") } }
         end
     end
@@ -1295,10 +1349,10 @@ function Window.CompetitionRows()
         local by = lost.by[name] or { total = 0, cancel = 0, repost = 0, price = 0 }
         lostTotal = lostTotal + by.total
         local head = { group = true, item = true, cells = { name, tostring(seen.n), stamp(seen.last), matList(g.matOrder),
-            gapText(g.gap), gapPct(g.pct), ns.Money(g.lowest), lostText(by.total) },
-            tip = { name, string.format("Lowest price seen: %s each, on %s.", ns.Money(g.lowest),
+            gapText(g.gap), gapPct(g.pct), ns.Money(g.lowest, "column"), lostText(by.total) },
+            tip = { name, string.format("Lowest price seen: %s each, on %s.", ns.Money(g.lowest, "raw"),
                 ns.MaterialName(g.lowestId) or "?"),
-                "Profit lost to them: cancel fees and deposits " .. lostText(by.cancel) .. ", deposits of the reposts "
+                "Calculated profit lost to them: cancel fees and deposits " .. lostText(by.cancel) .. ", deposits of the reposts "
                     .. lostText(by.repost) .. ", lower sale prices " .. lostText(by.price) .. ".",
                 "Click: each time they were seen under you, newest first." } }
         named = named + 1
@@ -1313,9 +1367,10 @@ function Window.CompetitionRows()
                     rows[#rows + 1] = { indent = INDENT, itemID = e.id, cells = {
                         string.format("%d of theirs under your %d", e.q, e.u), "", stamp(e.t),
                         ns.MaterialName(e.id) or tostring(e.id), gapText(e.g), gapPct(e.my > 0 and e.g / e.my * 100 or 0),
-                        ns.Money(e.p), "" },
+                        ns.Money(e.p, "column"), "" },
                         tip = { ns.MaterialName(e.id) or "", string.format("%s: %d units at %s each, under your %d at %s each "
-                            .. "(%s less).", stamp(e.t), e.q, ns.Money(e.p), e.u, ns.Money(e.my), ns.Money(e.g)) } }
+                            .. "(difference %s).", stamp(e.t), e.q, ns.Money(e.p, "raw"), e.u, ns.Money(e.my, "raw"),
+                            ns.Money(e.g, "calculated")) } }
                 end
             end
             if shown > EVENTS_SHOWN then
@@ -1350,14 +1405,18 @@ function Window.Summary()
     end
     local t = ns.Report.Totals()
     -- The top line: four numbers. The rest is behind the chart button, one line each.
-    local short = string.format("%sBought|r %d for %s    %sDisenchanted|r %d    %sSold|r %d for %s    %sProfit|r %s",
-        GOLD, bought, ns.Money(spent), GOLD, done, GOLD, t.sold, ns.Money(t.soldNet), GOLD, signed(t.soldProfit))
+    -- (Sums say "total", after the cut "net": UI.md Words 2.)
+    local short = string.format("%sBought|r %d, total %s    %sDisenchanted|r %d    %sSold|r %d, net %s    "
+        .. "%sTotal profit|r %s", GOLD, bought, ns.Money(spent, "calculated"), GOLD, done, GOLD, t.sold,
+        ns.Money(t.soldNet, "calculated"), GOLD, signed(t.soldProfit))
     -- The Sales view: the money sold and not collected yet, after the cut (the user, 2026-11-29).
     local waitingNet, waitingN = Ledger.Waiting(ns.db.ledger)
-    if Window.view == "sales" then short = short .. string.format("    %sWaiting|r %s", GOLD, ns.Money(waitingNet)) end
+    if Window.view == "sales" then short = short .. string.format("    %sNet waiting|r %s", GOLD,
+        ns.Money(waitingNet, "calculated")) end
     local lines = {
-        string.format("%sBought|r %d pieces of gear for %s", GOLD, bought, ns.Money(spent)),
-        string.format("%sDisenchanted|r %d, materials worth %s after the cut", GOLD, done, ns.Money(got)),
+        string.format("%sBought|r %d pieces of gear for a total of %s", GOLD, bought, ns.Money(spent, "calculated")),
+        string.format("%sDisenchanted|r %d, expected materials value (EMV) %s in total after the cut", GOLD, done,
+            ns.Money(got, "estimate")),
     }
     if waiting > 0 then
         -- Where those items are: counted in the bags and the bank; the rest is taken to be in the mail.
@@ -1372,19 +1431,21 @@ function Window.Summary()
         if bags > 0 then where[#where + 1] = bags .. " in bags" end
         if bank > 0 then where[#where + 1] = bank .. " in bank" end
         if waiting - bags - bank > 0 then where[#where + 1] = (waiting - bags - bank) .. " in mail or gone" end
-        lines[#lines + 1] = string.format("%sBought, not disenchanted yet|r %d (%s): %s", GOLD, waiting,
-            ns.Money(waitingCost), table.concat(where, ", "))
+        lines[#lines + 1] = string.format("%sBought, not disenchanted yet|r %d (total paid %s): %s", GOLD, waiting,
+            ns.Money(waitingCost, "calculated"), table.concat(where, ", "))
     end
-    lines[#lines + 1] = string.format("%sSold|r %d materials for %s after the cut", GOLD, t.sold, ns.Money(t.soldNet))
-    lines[#lines + 1] = string.format("%sWaiting|r %s after the cut, of %d %s sold and not collected yet (on its way or "
-        .. "in your mail)", GOLD, ns.Money(waitingNet), waitingN, waitingN == 1 and "sale" or "sales")
-    lines[#lines + 1] = string.format("%sProfit on sales|r %s", GOLD, signed(t.soldProfit))
+    lines[#lines + 1] = string.format("%sSold|r %d materials for a net %s after the cut", GOLD, t.sold,
+        ns.Money(t.soldNet, "calculated"))
+    lines[#lines + 1] = string.format("%sNet waiting|r %s after the cut, of %d %s sold and not collected yet (on its way "
+        .. "or in your mail)", GOLD, ns.Money(waitingNet, "calculated"), waitingN, waitingN == 1 and "sale" or "sales")
+    lines[#lines + 1] = string.format("%sTotal actual profit on sales|r %s (net after the cut - cost)", GOLD,
+        signed(t.soldProfit))
     if t.untracked > 0 then
-        lines[#lines + 1] = string.format("%sNo recorded cost|r %d units, %s after the cut (not in the profit)", GOLD,
-            t.untracked, ns.Money(t.untrackedNet))
+        lines[#lines + 1] = string.format("%sNo recorded cost|r %d units, net %s after the cut (not in the profit)", GOLD,
+            t.untracked, ns.Money(t.untrackedNet, "calculated"))
     end
     if t.depositsLost > 0 then
-        lines[#lines + 1] = string.format("%sDeposits lost|r %s (in the profit)", GOLD, signed(-t.depositsLost))
+        lines[#lines + 1] = string.format("%sTotal deposits lost|r %s (in the profit)", GOLD, signed(-t.depositsLost))
     end
     return short, lines
 end
@@ -1731,9 +1792,10 @@ local function build(host)
         if #rows > 0 then
             local deposit, fee, unknown = ns.Listings.CancelCosts(rows)
             W.AddHelp(GameTooltip, nil, { #rows .. " selected: each click cancels the next one.",
-                "Deposits lost: " .. ns.Money(deposit) .. (unknown > 0 and string.format(" (%d posted without Salvager: "
+                "Total deposits lost: " .. ns.Money(deposit, "calculated")
+                    .. (unknown > 0 and string.format(" (%d posted without Salvager: "
                     .. "their deposits are not known)", unknown) or "")
-                    .. (fee > 0 and (", cancel fees " .. ns.Money(fee)) or "") .. ".",
+                    .. (fee > 0 and (", total cancel fees " .. ns.Money(fee, "calculated")) or "") .. ".",
                 "Booked in the Ledger as cancelled (the deposit lost), as Cancel undercut's cancels. Not counted as "
                     .. "lost to competitors: you chose these cancels." })
         end

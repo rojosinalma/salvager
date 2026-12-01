@@ -180,9 +180,10 @@ function Auction.BuyHelp()
         string.format("The auction house says its price first: Salvager pays at most %d%% over the total of the last "
             .. "search, within %d s; a dearer or later price is cancelled, and it says why.", pct, ns.Buy.QUOTE_WAIT),
         "A material bought goes into your stock at what it cost (the books check: Materials bought).",
-        "Click a price line: the quantity becomes its Units up to here.",
-        "Avg price each of these N: what the N would cost each at the last scan. Price now: the stored price, the "
-            .. "average of the cheapest units at its scan, with its age." }
+        "Click a price line: the quantity becomes its Total units up to here.",
+        "Total cost of the cheapest N: their price lines of the last scan added up. Avg price each of these N: that "
+            .. "total / N. Average price now: the stored price, the average of the cheapest units at its scan, with "
+            .. "its age. In your stock: your avg cost each." }
 end
 
 --- The window as tall as the tab on show needs (UI.md Tables 2: no spare room): its form down to `last` (the form's
@@ -354,29 +355,30 @@ function Auction.BuildBuy(win, top)
             or "one auction: the cheapest")
         local c = x.cost
         if not ns.LastScan.Get(id) then
-            d.lines[1]:SetText("Cost: " .. GREY .. "not scanned yet|r")
+            d.lines[1]:SetText("Total cost: " .. GREY .. "not scanned yet|r")
         elseif not c then
-            d.lines[1]:SetText("Cost: " .. GREY .. "nobody else lists it|r")
+            d.lines[1]:SetText("Total cost: " .. GREY .. "nobody else lists it|r")
         else
-            d.lines[1]:SetText(string.format("Cost of the cheapest %d: %s%s", c.qty, ns.Money(c.total),
-                c.short and (RED .. string.format("  (only %d listed)", c.qty) .. "|r") or ""))
+            d.lines[1]:SetText(string.format("Total cost of the cheapest %d: %s%s", c.qty,
+                ns.Money(c.total, "calculated"), c.short and (RED .. string.format("  (only %d listed)", c.qty) .. "|r") or ""))
         end
         -- (Two averages with their own names, UI.md Words 2: of the units these N would buy at the last scan, and
         -- the stored price, the material scan's average of the cheapest N, with its age.)
         d.lines[2]:SetText((c and string.format("Avg price each of these %d: ", c.qty) or "Avg price each of these: ")
-            .. (c and ns.Money(c.each) or "-")
-            .. (c and c.top and c.top ~= c.each and ("   " .. GREY .. "the dearest " .. ns.Money(c.top) .. "|r") or ""))
+            .. (c and ns.Money(c.each, "average") or "-")
+            .. (c and c.top and c.top ~= c.each and ("   " .. GREY .. "the dearest " .. ns.Money(c.top, "raw") .. "|r")
+                or ""))
         local price = ns.PriceOf(id)
         local age = ns.Prices.Age(id)
-        d.lines[3]:SetText("Price now: " .. (price and ns.Money(price) or (GREY .. "not scanned|r"))
+        d.lines[3]:SetText("Average price now: " .. (price and ns.Money(price, "average") or (GREY .. "not scanned|r"))
             .. (price and string.format("  %s(%s%s)|r", GREY, x.commodity and string.format("avg of the cheapest %d, ",
                 ns.db.settings.priceUnits or 20) or "", "scanned " .. ns.LastScan.AgoText(age)) or ""))
         local s = ns.db.ledger.stock[id]
         local avg = ns.Ledger.AvgCost(ns.db.ledger, id)
-        d.lines[4]:SetText("In your stock: " .. (s and s.qty > 0 and (s.qty .. (avg and (" at " .. ns.Money(avg)
-            .. " each") or "")) or (GREY .. (Data.MATERIAL_BY_ID[id] and "none" or "not a material: not in stock")
-            .. "|r")))
-        d.lines[5]:SetText("Your gold: " .. ns.Money(GetMoney()))
+        d.lines[4]:SetText("In your stock: " .. (s and s.qty > 0 and (s.qty .. (avg and (" at an avg cost of "
+            .. ns.Money(avg, "average") .. " each") or "")) or (GREY .. (Data.MATERIAL_BY_ID[id] and "none"
+            or "not a material: not in stock") .. "|r")))
+        d.lines[5]:SetText("Your gold: " .. ns.Money(GetMoney(), "raw"))
         d.warn:SetText(c and GetMoney() < c.total and "Not enough gold for all of them." or "")
         -- (A line that grows past LEFT_W wraps: as tall as its lines, so the ones under it move down, UI.md Tables 2.)
         for _, l in ipairs({ d.lines[1], d.lines[2], d.lines[3], d.lines[4], d.lines[5], d.warn }) do

@@ -99,7 +99,7 @@ describe("The gold journal in a simulated client", function()
         local out = table.concat(env.chat, "\n", before + 1)
         assert.is_truthy(out:find("at the start:", 1, true))
         assert.is_truthy(out:find("in the mail:", 1, true))
-        assert.is_truthy(out:find("Gear bought:", 1, true))
+        assert.is_truthy(out:find("Gear bought, total:", 1, true))
         assert.is_truthy(out:find("buys that lost: 1", 1, true))
         assert.is_nil(out:find("valued wrong", 1, true))               -- no pricing fault (2026-11-29)
         ns.Reports.Toggle()
@@ -111,8 +111,9 @@ describe("The gold journal in a simulated client", function()
         local text = {}
         for _, r in ipairs(statement) do text[#text + 1] = r.cells[1] end
         text = table.concat(text, "\n")
-        for _, want in ipairs({ "Sales, after the auction house cut", "Trading profit", "Change in your stock's value",
-            "Total", "Other sources", "Summary", "Check against your gold", "Money in the mail" }) do
+        for _, want in ipairs({ "Total sales, after the auction house cut", "Net trading profit",
+            "Estimated change in your stock's value", "Total", "Total other sources", "Summary total",
+            "Check against your gold", "Total money in the mail" }) do
             assert.is_truthy(text:find(want, 1, true), want)
         end
         for _, tab in ipairs({ "changes", "statement" }) do ns.Reports.goldTab = tab ns.Reports.Refresh() end

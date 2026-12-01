@@ -113,10 +113,10 @@ describe("Sales in a simulated client", function()
         ns.db.ledger.sales = { sale(DUST, 2, 500, now - 600, { unpaid = 2, due = now + 3000 }) }
         ns.LedgerWindow.ShowView("sales")
         local short, lines = ns.LedgerWindow.Summary()
-        assert.is_truthy(short:find("Waiting|r " .. ns.Money(950), 1, true))
-        assert.is_truthy(table.concat(lines, "\n"):find("Waiting|r " .. ns.Money(950), 1, true))
+        assert.is_truthy(short:find("Net waiting|r " .. ns.Money(950), 1, true))
+        assert.is_truthy(table.concat(lines, "\n"):find("Net waiting|r " .. ns.Money(950), 1, true))
         ns.LedgerWindow.ShowView("purchases")
-        assert.is_nil((ns.LedgerWindow.Summary()):find("Waiting", 1, true))
+        assert.is_nil((ns.LedgerWindow.Summary()):find("Net waiting", 1, true))
     end)
 
     it("groups by item (the default) or by date: year, month, day, the time of day; the totals first", function()

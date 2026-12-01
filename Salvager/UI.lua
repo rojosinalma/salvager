@@ -10,7 +10,7 @@ ns.UI = UI
 UI.HIGH_TINT = { { 1, 0.5, 0.15, 0.16 }, { 1, 0.72, 0.4, 0.09 } }
 
 local MAX_ROWS, ROW_H = 40, 24
-local MAX_COLS = 13
+local MAX_COLS = 15
 -- (940: the footer's row holds the window buttons, the gold, the bag space, Play, Stop and Buy Top, SDD 101a.)
 local WIDTH, HEIGHT = 940, 560
 local MIN_W, MIN_H = 940, 470
@@ -32,8 +32,18 @@ local VIEWS = {
         indent = 46,
         actionTitle = "Buy",
         -- (Loss chance before Avg return: the risk next to the profit range, the user, 2026-11-28.)
-        header = { "Gear", "Type", "Item level", "Purchase price (PP)", "Expected profit (EP)", "Loss risk",
+        header = { "Gear", "Type", "Item level", "Purchase price (PP)", "Expected profit (EP)", "Estimated loss risk",
             "Expected return (ER %)" },
+        -- What each value is, and how it is made (UI.md Words 2): the title's hover shows the formula last.
+        kinds = { "raw", "raw", "raw", "raw", "estimate", "estimate", "estimate" },
+        formulas = {
+            [5] = "EP = EDV - PP. Each outcome of one disenchant: its units x the material's average price each x its "
+                .. "median sell price ratio x 0.95 (the cut), less the deposits lost per unit sold; the average weighs "
+                .. "every outcome by its chance (your results and the game's rates); pessimistic and optimistic: the "
+                .. "values 9 in 10 and 1 in 10 disenchants reach.",
+            [6] = "the sum of the chances of the outcomes whose value (as in EP) is under PP.",
+            [7] = "EP (average) / PP x 100.",
+        },
         subs = { [5] = "low - avg - high" },   -- (a title's second line, grey: the range's parts, SDD 153)
         sortable = { [5] = "profit", [7] = "return" },
         -- Shown when the mouse is over a column's title.
@@ -50,7 +60,7 @@ local VIEWS = {
                 .. "loss. A grey \"?\" after the optimistic one: not proven on Forever.\n\n"
                 .. "Hover a value for every outcome of one disenchant. The average is over many pieces; one disenchant "
                 .. "gives one of the outcomes.\n\nClick to list the deals by the average profit." },
-            [6] = { "Loss risk", "The chance that ONE disenchant of this gear is worth less than its buyout, after the cut.\n\n"
+            [6] = { "Estimated loss risk", "The chance that ONE disenchant of this gear is worth less than its buyout, after the cut.\n\n"
                 .. "Example: you pay 10s 00c for a piece of gear. 3 times out of 4 it gives dust worth 5s 00c: you lose 5s 00c. 1 time "
                 .. "out of 4 it gives an essence worth 30s 00c: you gain 20s 00c. Loss risk is 75%. Over many pieces you still "
                 .. "gain: the average is 11s 25c per piece, so 1s 25c of profit each.\n\n"
@@ -71,11 +81,8 @@ local VIEWS = {
         titleOverIcon = true,   -- (its help is at the filter row's right end, as in the Materials window)
         actionTitle = "Auction",   -- (its Sell buttons, the Salvager Auction window, SDD 132g; as Materials.ACTION_TITLE)
         ahTab = "sell",
-        header = { "Material", "Price each", "Age", "Bags", "Listed", "Sold", "Avg cost each", "Break-even",
-            "Expected profit each", "Sell price ratio", "Time to sell", "Highest at", "Lowest at" },
-        cols = { { 160 }, { 80 }, { 36 }, { 40 }, { 46 }, { 46 },
-            { 85 }, { 85 }, { 85 }, { 90 }, { 80 }, { 80 },
-            { 80 } },   -- (as Materials.COLUMNS)
+        -- (Titles, widths, kinds and formulas: Materials.COLUMNS, one definition for the tab and the window.)
+        header = {}, cols = {}, kinds = {}, formulas = {},
         help = "materials",                        -- (the titles' help is Materials.HELP)
     },
     -- The Arcane Salvager tab (SalvagerTab.lua, SDD 131c): its items' table here, its statement under it.
@@ -88,11 +95,30 @@ local VIEWS = {
         cols = ns.SalvagerTab.COLS,
         samples = ns.SalvagerTab.SAMPLES,
         help = ns.SalvagerTab.HELP,
+        kinds = ns.SalvagerTab.KINDS,
+        formulas = ns.SalvagerTab.FORMULAS,
     },
     -- The Limits tab (SDD 158): not this window's own table but the Limits table (LimitsWindow.lua, `P.limits`), as
     -- in its pop-out. No columns here: the window's own list hides on it.
     limits = { header = {}, cols = {} },
 }
+
+for i, col in ipairs(ns.Materials.COLUMNS) do
+    local m = VIEWS.materials
+    m.header[i], m.cols[i], m.kinds[i], m.formulas[i] = col[1], { col[2] }, col.kind, col.formula
+end
+
+--- A view's columns as definitions (title, kind, formula, help): what the value-kind check (Widgets.KindProblem) and
+--- the titles' hover read.
+function UI.ViewDefs(view)
+    local out = {}
+    local help = view.help == "materials" and ns.Materials.HELP or view.help
+    for i, title in ipairs(view.header or {}) do
+        out[i] = { title, kind = view.kinds and view.kinds[i], formula = view.formulas and view.formulas[i],
+            help = type(help) == "table" and help[i] or nil }
+    end
+    return out
+end
 
 -- The tabs in their order (the row of tabs and its pop-outs): Limits a tab again after Arcane Salvager (SDD 158).
 UI.TABS = { { "deals", "Scan" }, { "materials", "Materials" }, { "salvager", "Arcane Salvager" }, { "limits", "Limits" } }
@@ -120,7 +146,7 @@ local GREY, GREEN, RED, ORANGE = "|cff808080", "|cff40ff40", "|cffff4040", "|cff
 local function driverColor(_, gain) return gain and GREEN or RED end
 local function byReturn() return ns.db.settings.dealSort == "return" end
 local function profitText(d)
-    return driverColor(not byReturn(), d.profit >= 0) .. (d.profit >= 0 and "+" or "-") .. ns.Money(math.abs(d.profit))
+    return driverColor(not byReturn(), d.profit >= 0) .. (d.profit >= 0 and "+" or "-") .. ns.Money(math.abs(d.profit), "column")
         .. "|r"
 end
 local function returnText(d)
@@ -153,7 +179,7 @@ local function dealSort(d)
 end
 local function dealCells(d, label)
     return { label, CLASS_NAME[d.classID or ns.ClassOf(d.itemID)] or "", tostring(d.ilvl or ""),
-        ns.Money(d.buyout) .. (UI.HighReturn(d) and (" " .. ORANGE .. "!|r") or ""), rangeText(d), ns.LoseText(d.lose),
+        ns.Money(d.buyout, "column") .. (UI.HighReturn(d) and (" " .. ORANGE .. "!|r") or ""), rangeText(d), ns.LoseText(d.lose),
         returnText(d) }
 end
 
@@ -300,10 +326,10 @@ local function footerText()
             if sum.best then
                 local b = sum.best
                 local room = b.room or (b.margin or 0)
-                closest = string.format("Closest: %s at %s, buy limit %s (%s).",
-                    (ns.GetItemInfo(b.itemID)) or ("gear " .. b.itemID), ns.Money(b.price),
-                    ns.Money(b.limit or b.value), room >= 0 and (ns.Money(room) .. " under it")
-                        or (ns.Money(-room) .. " over it"))
+                closest = string.format("Closest: %s at %s, calculated buy limit %s (calculated difference %s).",
+                    (ns.GetItemInfo(b.itemID)) or ("gear " .. b.itemID), ns.Money(b.price, "raw"),
+                    ns.Money(b.limit or b.value, "calculated"), room >= 0 and (ns.Money(room, "calculated") .. " under it")
+                        or (ns.Money(-room, "calculated") .. " over it"))
             end
         else
             text = text .. " No gear scan yet: click Play, or Scan once: Both."
@@ -313,11 +339,11 @@ local function footerText()
             local t = ns.TypeFilter(kind)
             if t.on and t.maxPrice > 0 then
                 text = text .. string.format(" |cffff8040Max price %s is on for %s: dearer gear is never listed.|r",
-                    ns.Money(t.maxPrice), kind)
+                    ns.Money(t.maxPrice, "raw"), kind)
             end
             if t.on and t.minPrice > 0 then
                 text = text .. string.format(" |cffff8040Min price %s is on for %s: cheaper gear is never listed.|r",
-                    ns.Money(t.minPrice), kind)
+                    ns.Money(t.minPrice, "raw"), kind)
             end
         end
         return text, closest
@@ -361,7 +387,7 @@ local function topDeal()
     end
     if not best then return nil, "Every auction in the list is being bought already." end
     if not affordable then
-        return nil, string.format("Not enough gold for %s (%s).", dealName(best), ns.Money(best.buyout))
+        return nil, string.format("Not enough gold for %s (%s).", dealName(best), ns.Money(best.buyout, "raw"))
     end
     return affordable, nil, affordable ~= best and best or nil
 end
@@ -698,34 +724,36 @@ function UI.AddDealLines(tip, d)
     local function line(label, value) tip:AddDoubleLine(label, value, 1, 0.82, 0, 1, 1, 1) end
     tip:AddLine(" ")
     line("Item level", tostring(d.ilvl or "-"))
-    line("Purchase price (PP)", ns.Money(d.buyout))
+    line("Purchase price (PP)", ns.Money(d.buyout, "raw"))
     if UI.HighReturn(d) then tip:AddLine(ORANGE .. "! |r" .. highHelp(), 1, 0.5, 0.25, true) end
     local sp = d.spread
     if sp and #sp.list > 0 then
         tip:AddLine(" ")
-        tip:AddDoubleLine("Chance   What one disenchant gives", "Value   Profit", 1, 0.82, 0, 1, 0.82, 0)
+        tip:AddDoubleLine("Estimated chance   What one disenchant gives", "Expected value   Expected profit", 1, 0.82,
+            0, 1, 0.82, 0)
         for _, x in ipairs(sp.list) do
             tip:AddDoubleLine(string.format("%3d%%   %s", math.floor(x.chance * 100 + 0.5), ns.OutcomeWhat(x)),
-                (x.missing and (GREY .. "no price|r") or ns.Money(x.value)) .. "   " .. ns.SignedProfit(x.value - d.buyout),
+                (x.missing and (GREY .. "no price|r") or ns.Money(x.value, "column")) .. "   " .. ns.SignedProfit(x.value - d.buyout),
                 1, 1, 1, 1, 1, 1)
         end
         tip:AddLine(" ")
         local function outcome(label, x, note)
             if not x then return end
-            line(label, ns.OutcomeWhat(x) .. ": " .. ns.Money(x.value) .. ", profit " .. ns.SignedProfit(x.value - d.buyout)
+            line(label, ns.OutcomeWhat(x) .. ": expected " .. ns.Money(x.value, "estimate") .. ", expected profit "
+                .. ns.SignedProfit(x.value - d.buyout)
                 .. (note and (GREY .. " (" .. note .. ")|r") or ""))
         end
         outcome("Pessimistic (9 in 10 get this or more)", sp.low)
         outcome("Optimistic (1 in 10 gets this or more)", sp.high, sp.unproven and ns.NOT_PROVEN or nil)
     end
-    line("Expected disenchant value (EDV, over many pieces)", ns.Money(d.value))
+    line("Expected disenchant value (EDV, over many pieces)", ns.Money(d.value, "estimate"))
     line("Expected profit (EP, over many pieces)", profitText(d))
-    line("Loss risk", ns.LoseText(d.lose))
+    line("Estimated loss risk", ns.LoseText(d.lose))
     line("Expected return (ER %)", returnText(d))
     -- Return per day (SDD 100): in the tooltip, not a column, while it equals Return for nearly every deal.
     local perDay = ns.Scanner.ReturnPerDay(d)
     local few = d.daysFew and " (few sales)" or ""
-    line("Time to sell (its materials)", d.days and (ns.DurationText(d.sellSeconds)
+    line("Median time to sell (its materials)", d.days and (ns.DurationText(d.sellSeconds)
         .. string.format(", counted as %.1f %s", d.days, d.days == 1 and "day" or "days") .. few) or "not known yet")
     line("Expected return per day (ER/day %)", perDay and (string.format("%s%+.1f%%|r", GREY, perDay * 100) .. few) or "not known yet")
     if sp then
@@ -756,7 +784,7 @@ local function topItemTooltip(self)
         or "average profit") .. " in the Scan tab (the sort), from any row. Each click buys the next best one.")
     if skipped then
         GameTooltip:AddLine(string.format("The best one, %s (%s), is skipped: not enough gold.", dealName(skipped),
-            ns.Money(skipped.buyout)), 1, 0.3, 0.3, true)
+            ns.Money(skipped.buyout, "raw")), 1, 0.3, 0.3, true)
     end
     UI.AddDealLines(GameTooltip, d)
     GameTooltip:AddLine("Click: Gear Details" .. (ns.Scanner.auto and " (the auto scan stops; Play continues it)" or ""),
@@ -904,7 +932,7 @@ function draw()
     if UI.shownView ~= UI.view then
         UI.offset, UI.shownView = tonumber(scrollOf()[UI.view]) or 0, UI.view
     end
-    gold:SetText(ns.Money(GetMoney() or 0))
+    gold:SetText(ns.Money(GetMoney() or 0, "raw"))
     bags:SetText(ns.LedgerWindow.BagText())
     UI.fitReadouts()
     -- The view under the tabs: Gear has the settings block, Materials its filter row; the list starts under it.
@@ -1052,8 +1080,7 @@ function draw()
         local sub = col and (view.shownSubs or view.subs or {})[i]
         if sub then subTexts[i]:SetJustifyH(W.ColumnJustify(i)) subTexts[i]:SetText(sub) end
         subTexts[i]:SetShown(sub and true or false)
-        local help = view.help == "materials" and ns.Materials.HELP or view.help
-        headerHelp[i].help = col and help and help[i] or nil
+        headerHelp[i].help = col and W.ColumnHelp(UI.ViewDefs(view)[i]) or nil
         headerHelp[i].sortKey = col and view.sortable and view.sortable[i] or nil
         headerHelp[i].sortCol = col and i or nil   -- (every column sorts)
         headerHelp[i].title = view.header[i]
@@ -1186,6 +1213,7 @@ end
 --- The main window's own table as the self-check reads it (Widgets.CheckLayout): its columns on screen, its need.
 UI.mainTable = {
     IsShown = function() return f ~= nil and f:IsShown() end,
+    defsOf = function() return VIEWS[UI.view] and UI.ViewDefs(VIEWS[UI.view]) or {} end,
     columnsOf = function()
         local view, cols, need = VIEWS[UI.view], {}, UI.textNeed or {}
         for i, h in ipairs(headers) do
@@ -1584,7 +1612,7 @@ local function buildSettings()
             return W.Money(panel, function(copper)
                 tf()[key] = copper
                 ns.Log("INFO", "options", string.format("%s %s set to %s", kind, what,
-                    copper > 0 and ns.Money(copper) or "none"), { kind = kind, [key] = copper })
+                    copper > 0 and ns.Money(copper, "raw") or "none"), { kind = kind, [key] = copper })
                 ns.Fire("SALVAGER_SETTINGS")
             end)
         end
@@ -1820,7 +1848,7 @@ local function build(host)
     gold:SetWordWrap(false)
     gold.uiKind = "readout"
     -- (As wide as the gold it shows now, UI.fitReadouts; the footer's need is measured from it, bar:Need.)
-    local goldW = math.ceil(measure(gold, ns.Money(GetMoney() or 0)) or 60) + 4
+    local goldW = math.ceil(measure(gold, ns.Money(GetMoney() or 0, "raw")) or 60) + 4
     gold:SetWidth(goldW)
     P.footerBar:AddRight(gold, goldW, 8)
     W.HelpArea(P.footerBar, gold, "Gold", "The gold you have now.")
@@ -2035,7 +2063,9 @@ local function build(host)
             local help, col = rawget(self, "help"), rawget(self, "sortCol")
             if not (help or col) then return end
             W.TipOwner(self, "ANCHOR_TOP")
-            W.AddHelp(GameTooltip, help and help[1] or tostring(rawget(self, "title") or ""), help and help[2])
+            local lines = {}
+            for n = 2, #(help or {}) do lines[#lines + 1] = help[n] end
+            W.AddHelp(GameTooltip, help and help[1] or tostring(rawget(self, "title") or ""), lines)
             if col then W.AddHelp(GameTooltip, nil, W.SORT_HINT, 0.5, 0.8, 1) end
             GameTooltip:Show()
         end)

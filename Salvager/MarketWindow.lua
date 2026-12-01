@@ -96,8 +96,8 @@ end
 --- A profit with its sign: "+" and green, "-" and red, 0 plain (UI.md Tables 7).
 local function signed(c)
     c = math.floor((c or 0) + 0.5)
-    if c == 0 then return "|cffffffff" .. ns.Money(0) .. "|r" end
-    return (c > 0 and (GREEN .. "+") or RED) .. ns.Money(c) .. "|r"
+    if c == 0 then return "|cffffffff" .. ns.Money(0, "column") .. "|r" end
+    return (c > 0 and (GREEN .. "+") or RED) .. ns.Money(c, "column") .. "|r"
 end
 
 local function hasHistory(id) return #(ns.db.history[id] or {}) > 0 end
@@ -129,16 +129,20 @@ end
 
 ------------------------------------------------------------------ Materials
 
-local Material = { title = "Materials", columns = { { "Material", 150 }, { "Now", 70 },
-    { "Price change", 54, key = "Change", help = { "Price change", "How much the price moved over the time "
-        .. "picked (Time)." } } } }
+local Material = { title = "Materials", columns = { { "Material", 150, kind = "raw" },
+    { "Average price now", 70, key = "Now", kind = "average", formula = "the stored price of the material: the "
+        .. "average price each of its cheapest units at its last scan", help = { "Average price now", "The "
+        .. "material's price now: the average of its cheapest units at its last scan." } },
+    { "Calculated price change", 54, key = "Change", kind = "calculated", formula = "(the last average price in the "
+        .. "time picked - the first one) / the first one", help = { "Calculated price change", "How much the "
+        .. "average price moved over the time picked (Time)." } } } }
 
 function Material.Rows()
     local rows, from, to = {}, since()
     for _, m in ipairs(Data.MATERIALS) do
         if hasHistory(m.id) and matches(ns.MaterialName(m.id)) then
             local price = ns.PriceOf(m.id)
-            rows[#rows + 1] = pickRow(m.id, { ns.MaterialName(m.id), price and ns.Money(price) or (GREY .. "-|r"),
+            rows[#rows + 1] = pickRow(m.id, { ns.MaterialName(m.id), price and ns.Money(price, "column") or (GREY .. "-|r"),
                 percent((History.Change(History.Points(ns.db.history, m.id, from, to)))) }, m.id)
             rows[#rows].key = m.id
             -- (The Material column sorts in the materials' order, as every material list: Data.MaterialRank.)
@@ -161,16 +165,16 @@ function Material.Chart(matID)
     local data = widen({
         from = points[1] and (from and math.max(from, points[1].t) or points[1].t), to = to or time(),
         lines = { { points = lowest, color = { 0.6, 0.6, 0.6 }, label = "Lowest listing" },
-            { points = price, color = { 1, 0.82, 0 }, label = "Price" } },
+            { points = price, color = { 1, 0.82, 0 }, label = "Avg price" } },
         levels = {}, bars = { points = units, label = "Units listed" },
         empty = "No price seen for this material in this time. Pick a longer time.",
     })
     local even = Ledger.BreakEven(ns.db.ledger, matID, ns.Cut())
-    if even then data.levels[1] = { value = even, color = { 1, 0.3, 0.3 }, label = "Your break-even" } end
+    if even then data.levels[1] = { value = even, color = { 1, 0.3, 0.3 }, label = "Calculated break-even" } end
     return data, ns.MaterialName(matID), Market.Facts(points)
 end
 
---- "Now, From (change), Lowest, Highest, Points" of a list of points with a price `p`.
+--- "Avg: now, from (net change), lowest, highest; Points" of a list of points with a price `p`.
 function Market.Facts(points)
     local change, first, last = History.Change(points)
     if not change then return GREY .. "No price in this time.|r" end
@@ -181,18 +185,24 @@ function Market.Facts(points)
             hi = (not hi or pt.p > hi) and pt.p or hi
         end
     end
-    return string.format("%sNow|r %s    %sFrom|r %s (%s)    %sLowest|r %s    %sHighest|r %s    %sPoints|r %d", GOLD,
-        ns.Money(last), GOLD, ns.Money(first), percent(change), GOLD, ns.Money(lo), GOLD, ns.Money(hi), GOLD, #points)
+    -- (One label for the four: each is an average price, UI.md Words 2; one line at the chart's least width.)
+    return string.format("%sAvg:|r %snow|r %s   %sfrom|r %s (net %s)   %slowest|r %s   %shighest|r %s   %sPoints|r %d",
+        GOLD, GOLD, ns.Money(last, "average"), GOLD, ns.Money(first, "average"), percent(change), GOLD,
+        ns.Money(lo, "average"), GOLD, ns.Money(hi, "average"), GOLD, #points)
 end
 
 ------------------------------------------------------------------ Disenchant value
 
-local Value = { title = "Bands", columns = { { "Band", 190 }, { "EDV now", 76, key = "Avg value now", help = { "EDV now",
+local Value = { title = "Bands", columns = { { "Band", 190, kind = "raw" }, { "Expected disenchant value now (EDV)", 76,
+    key = "Avg value now", kind = "estimate", formula = "every outcome of one disenchant of the band: its chance x its "
+        .. "avg units x each material's average price now, added up, after the cut (an average over many pieces)",
+    help = { "Expected disenchant value now (EDV)",
     "Expected disenchant value (EDV) now: what one disenchant of the band is worth on average over many pieces at today's prices, "
         .. "after the cut. One "
         .. "disenchant gives one of its outcomes (the Scan List's profit shows them)." } },
-    { "Value change", 54, key = "Change", help = { "Value change", "How much the value of one disenchant "
-        .. "moved over the time picked (Time)." } } } }
+    { "Calculated value change", 54, key = "Change", kind = "calculated", formula = "(the last EDV in the time "
+        .. "picked - the first one) / the first one", help = { "Calculated value change", "How much the Expected "
+        .. "disenchant value (EDV) of one disenchant moved over the time picked (Time)." } } } }
 
 local function valueOptions()
     return ns.ValueOptions()
@@ -232,7 +242,7 @@ function Value.Rows()
     end
     return ns.GroupedRows(entries, function(e)
         local key = Ledger.BandKey(e.quality, e.classID, e.band)
-        local r = pickRow(key, { "", ns.Money(e.net), percent(e.change) })
+        local r = pickRow(key, { "", ns.Money(e.net, "column"), percent(e.change) })
         r.key = key
         r.sort = { e.band, e.net, e.change or -math.huge }
         return r
@@ -252,17 +262,20 @@ function Value.Chart(key)
     local limit = ns.BuyLimit(quality, classID, up, (ns.LimitBasis(v, outcomes)))
     return widen({
         from = series[1] and series[1].t, to = to or time(),
-        lines = { { points = line, color = { 1, 0.82, 0 }, label = "Value of one disenchant (average, after the cut)" } },
-        levels = limit > 0 and { { value = limit, color = { 0.3, 1, 0.3 }, label = "Buy limit now" } } or {},
+        lines = { { points = line, color = { 1, 0.82, 0 }, label = "Expected disenchant value (EDV, an average, after the cut)" } },
+        levels = limit > 0 and { { value = limit, color = { 0.3, 1, 0.3 }, label = "Calculated buy limit now" } } or {},
         empty = "No value in this time: a material of this band has no price yet. Pick a longer time.",
     }), ns.BandShort(quality, classID, up), Market.Facts(series)
 end
 
 ------------------------------------------------------------------ Profit
 
-local Profit = { title = "Profit", columns = { { "Day", 110, help = ns.TimeHelp("Day", "The day of the sales.") },
-    { "Sales", 50 }, { "Actual profit", 90, key = "Profit", help = { "Actual profit",
-        "What the day's sales made: what you got after the cut minus what the materials cost you." } } } }
+local Profit = { title = "Profit", columns = { { "Day", 110, kind = "raw", help = ns.TimeHelp("Day", "The day of the "
+    .. "sales.") },
+    { "Sales", 50, kind = "raw" }, { "Total actual profit", 90, key = "Profit", kind = "calculated", formula = "the "
+        .. "day's sales added up: each sale's amount after the cut - its units' avg cost; deposits lost count as a loss",
+        help = { "Total actual profit", "What the day's sales made: what you got after the cut minus what the "
+        .. "materials cost you." } } } }
 
 --- The sales with a known cost, and the deposits lost, from `from` on (up to `to`), oldest first. A sale's profit
 --- counts only its units with a known cost.
@@ -313,11 +326,11 @@ function Profit.Chart()
     return widen({
         from = list_[1] and list_[1].t - 1, to = to or time(), negative = true,
         lines = { { points = line, color = total >= 0 and { 0.3, 1, 0.3 } or { 1, 0.3, 0.3 },
-            label = "Profit of your sales, added up" } },
+            label = "Total actual profit of your sales, added up over time" } },
         levels = { { value = 0, color = { 0.6, 0.6, 0.6 }, label = "Zero" } },
         empty = "No sale with a known cost in this time.",
-    }), "Profit of your sales", string.format(
-        "%sSales|r %d    %sProfit|r %s    %s(units with no recorded cost are left out; deposits lost count)|r", GOLD, #list_,
+    }), "Total actual profit of your sales", string.format(
+        "%sSales|r %d    %sTotal actual profit|r %s    %s(units with no recorded cost are left out; deposits lost count)|r", GOLD, #list_,
         GOLD, signed(total), GREY)
 end
 
@@ -337,8 +350,9 @@ function Hour.Chart(matID)
     end
     local text = #byHour < 2 and (GREY .. "Prices from one hour of the day only so far. This chart needs scans at "
         .. "different hours, best over several days.|r")
-        or string.format("%sLowest at|r %s (%s)    %sHighest at|r %s (%s)    %sHours with a price|r %d of 24",
-            GOLD, hourText(low[1]), ns.Money(low[2]), GOLD, hourText(high[1]), ns.Money(high[2]), GOLD, #byHour)
+        or string.format("%sLowest avg at|r %s (%s)    %sHighest avg at|r %s (%s)    %sHours with a price|r %d of 24",
+            GOLD, hourText(low[1]), ns.Money(low[2], "average"), GOLD, hourText(high[1]), ns.Money(high[2], "average"),
+            GOLD, #byHour)
     return {
         -- (The hours on the Times option's clock, as it shows them: "04:00", or "4 AM" on a 12-hour clock.)
         from = 0, to = 23, xFormat = hourText,
@@ -569,9 +583,11 @@ local function build(host)
     filterBar = filters
     if host then tabBar:Hide() else Market.bars, Market.tabs = { tabs = tabBar, filters = filters }, tabs end   -- (specs)
     local help = {
-        material = "The price of one material over time, its lowest listing, your break-even, and how many units were listed.",
-        value = "What one disenchant of an item level band was worth over time, against its buy limit: is gear worth buying now?",
-        profit = "The profit of your sales (units with a known cost, less deposits lost), added up over time, and per day.",
+        material = "The average price of one material over time, its lowest listing, your calculated break-even, and "
+            .. "how many units were listed.",
+        value = "The Expected disenchant value (EDV) of an item level band over time, against its calculated buy limit: "
+            .. "is gear worth buying now?",
+        profit = "The total actual profit of your sales (units with a known cost, less deposits lost), added up over time, and per day.",
         hour = "The average price of a material at each time of day, over the time picked: when to post, and when to buy.",
     }
     for _, key in ipairs(ORDER) do

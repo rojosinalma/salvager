@@ -72,13 +72,13 @@ describe("Crafting the Arcane Salvager, booked (Crafted, SDD 132)", function()
             if row.cells then labels[#labels + 1] = tostring(row.cells[1]) end
         end
         local text = table.concat(labels, "\n")
-        assert.is_truthy(text:find("Materials bought", 1, true))
-        assert.is_truthy(text:find("Less the materials of your crafts", 1, true))
-        assert.is_truthy(text:find("Books check, every record: in balance", 1, true))
+        assert.is_truthy(text:find("Total materials bought", 1, true))
+        assert.is_truthy(text:find("Less the total cost of your crafts' materials", 1, true))
+        assert.is_truthy(text:find("Books check difference, every record: in balance", 1, true))
         -- The reinvestment (SDD 157): its grey line, worth the dust at its value and the essence (no price) at cost.
         local each = ns.UnitValue(VD)
-        assert.is_truthy(text:find(string.format("Reinvested in 1 Arcane Salvager craft: materials worth %s, cost %s",
-            ns.Money(math.floor(each * 2) + 1500), ns.Money(3500)), 1, true), text)
+        assert.is_truthy(text:find(string.format("Reinvested in 1 Arcane Salvager craft: estimated worth %s, total cost %s",
+            ns.Money(math.floor(each * 2) + 1500, "estimate"), ns.Money(3500, "calculated")), 1, true), text)
         assert.are.equal(math.floor(each * 2) + 1500, L.crafts[1].value)
         -- Reports, Sales, Materials: the units used on the material's hover.
         ns.Reports.view, ns.Reports.range = "materials", "all"

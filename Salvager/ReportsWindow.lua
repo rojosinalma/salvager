@@ -56,11 +56,11 @@ local HELP = {
 local OLD_VIEW = { profit = { "gear", "bands" }, items = { "gear", "history" }, competition = { "materials", "competition" } }
 
 -- Money in a column: every coin under the largest one with two digits, so the coins line up (UI.md Tables 9).
-local function money(c) return c and ns.MoneyColumn(c) or "-" end
+local function money(c) return c and ns.MoneyColumn(c, "column") or "-" end
 local function signed(c)
     c = math.floor((c or 0) + 0.5)
-    if c == 0 then return ns.MoneyColumn(0) end
-    return (c > 0 and (GREEN .. "+") or RED) .. ns.MoneyColumn(c) .. "|r"
+    if c == 0 then return ns.MoneyColumn(0, "column") end
+    return (c > 0 and (GREEN .. "+") or RED) .. ns.MoneyColumn(c, "column") .. "|r"
 end
 local function pct(part, whole)
     if not whole or whole == 0 then return GREY .. "-|r" end
@@ -73,9 +73,9 @@ local function note(text) return { cells = { GREY .. text .. "|r" }, span = true
 local function count(n) return (n < FEW and GREY or "") .. n .. (n < FEW and "|r" or "") end
 local function lostCol(c)   -- money lost: red with its "-" (UI.md Tables 7)
     c = math.floor((c or 0) + 0.5)
-    return c > 0 and (RED .. "-" .. ns.MoneyColumn(c) .. "|r") or ns.MoneyColumn(0)
+    return c > 0 and (RED .. "-" .. ns.MoneyColumn(c, "column") .. "|r") or ns.MoneyColumn(0, "column")
 end
-local function gapCol(g) return g and (RED .. "-" .. ns.MoneyColumn(math.floor(g + 0.5)) .. "|r") or "-" end
+local function gapCol(g) return g and (RED .. "-" .. ns.MoneyColumn(math.floor(g + 0.5), "column") .. "|r") or "-" end
 local function gapPctCol(p) return p and string.format("%s-%.1f%%|r", RED, p) or "-" end
 
 local function sessions() return ns.db.sessions end
@@ -103,7 +103,7 @@ function Reports.SessionName(s)
 end
 
 --- The sessions of this character that started from `from` to `to`, oldest first, as the Period's calendar shows
---- them (SDD 154): { key ("s:<start>", the one on now too), t, text ("18:49, 1 h 10 min"), note (its Total) }.
+--- them (SDD 154): { key ("s:<start>", the one on now too), t, text ("18:49, 1 h 10 min"), note ("Total +5g": its Total) }.
 function Reports.SessionEntries(from, to)
     local out = {}
     for _, s in ipairs(ns.Statement.Sessions(sessions(), ns.Gold.Char(true))) do
@@ -112,7 +112,8 @@ function Reports.SessionEntries(from, to)
             local c = math.floor((total or 0) + 0.5)
             table.insert(out, 1, { key = "s:" .. s.start, t = s.start,
                 text = ns.Clock(s.start) .. ", " .. Reports.Length((s.stop or time()) - s.start) .. (s.stop and "" or " (now)"),
-                note = (c > 0 and (GREEN .. "+") or c < 0 and RED or "") .. ns.MoneyColumn(c) .. (c ~= 0 and "|r" or "") })
+                note = "Total " .. (c > 0 and (GREEN .. "+") or c < 0 and RED or "") .. ns.MoneyColumn(c, "calculated")
+                    .. (c ~= 0 and "|r" or "") })
         end
     end
     return out
@@ -147,127 +148,189 @@ function Reports.PeriodOptions()
 end
 
 local COLUMNS = {
-    -- A statement: the labels take the free width, the amounts end at the right edge (UI.md Tables 8).
-    statement = { { "What", 260 }, { "Amount", 90, help = { "Amount", "Gold, silver and copper; + came in, "
-            .. "- went out. Green and red only for gold you really gained or lost; grey for values at today's prices." } },
+    -- A statement: the labels take the free width, the amounts end at the right edge (UI.md Tables 8). Each line's
+    -- label says what its amount is (a total, an estimate, a difference), so the column itself is raw.
+    statement = { { "What", 260, kind = "raw" }, { "Amount", 90, kind = "label", help = { "Amount", "Gold, silver and copper; + came in, "
+            .. "- went out. Green and red only for gold you really gained or lost; grey for values at today's prices.",
+            "Each line's label says what its amount is: a total, a net, an estimate or a difference." } },
         statement = true },
-    goldLog = { { "What", 200 }, { "Time", 90, help = ns.TimeHelp("Time", "When your gold changed.") }, { "Change", 90 },
-        { "Kind", 140, help = { "Kind", "What the change was: told by what the addon did (a purchase, a "
+    goldLog = { { "What", 200, kind = "raw" }, { "Time", 90, kind = "raw", help = ns.TimeHelp("Time", "When your gold changed.") },
+        { "Change", 90, kind = "raw" },
+        { "Kind", 140, kind = "raw", help = { "Kind", "What the change was: told by what the addon did (a purchase, a "
             .. "deposit, a mail taken), else by the window open then (vendor, mailbox, trade)." } },
-        { "Gold after", 90 } },
+        { "Gold after", 90, kind = "raw" } },
     -- The Sessions subtab (SDD 152): one row per session.
-    sessions = { { "Session", 200, help = ns.TimeHelp("Session", "Its start and its length, from login to logout. "
+    sessions = { { "Session", 200, kind = "raw", help = ns.TimeHelp("Session", "Its start and its length, from login to logout. "
             .. "Click one: its statement.") },
-        { "Trading profit", 90, help = { "Trading profit", "What the session's sales brought, minus what "
-            .. "the things sold cost you, the deposits lost and the cancel fees (the statement's Trading profit)." } },
-        { "Total", 90, help = { "Total", "How much richer the session made you: its trading profit, plus what "
+        { "Net trading profit", 90, key = "Trading profit", kind = "calculated",
+            formula = "Total sales after the cut - Total cost of what you sold - Total deposits lost - Total cancel fees",
+            help = { "Net trading profit", "What the session's sales brought, minus what "
+            .. "the things sold cost you, the deposits lost and the cancel fees (the statement's Net trading profit)." } },
+        { "Total", 90, kind = "calculated", formula = "Net trading profit + Net from sales while you were away + Estimated "
+            .. "change in your stock's value",
+            help = { "Total", "How much richer the session made you: its trading profit, plus what "
             .. "sold while you were away, plus the change in your stock's value (the statement's Total)." } } },
-    profit = { { "Band", 190 }, { "Disenchanted", 70, help = { "Disenchanted", "Disenchants of gear whose "
+    profit = { { "Band", 190, kind = "raw" }, { "Disenchanted", 70, kind = "raw", help = { "Disenchanted", "Disenchants of gear whose "
             .. "price is known. Grey: fewer than 20, too few to trust." } },
-        { "With Salvager", 60, help = { "With Salvager", "How many of them had the Arcane Salvager's bonus." } },
-        { "Purchase price (PP)", 80, key = "Paid", help = { "Purchase price (PP)", "What you paid for the gear." } },
-        { "Expected materials value (EMV)", 90, key = "Disenchant value", help = { "Expected materials value (EMV)",
+        { "With Salvager", 60, kind = "raw", help = { "With Salvager", "How many of them had the Arcane Salvager's bonus." } },
+        { "Total purchase price (PP)", 80, key = "Paid", kind = "calculated",
+            formula = "the sum of the purchase prices of the row's disenchanted pieces",
+            help = { "Total purchase price (PP)", "What you paid for the gear, all its pieces together." } },
+        { "Expected materials value (EMV)", 90, key = "Disenchant value", kind = "estimate",
+            formula = "the sum over the row's disenchants of each one's materials at their prices then, after the cut",
+            help = { "Expected materials value (EMV)",
             "What the materials were worth when you disenchanted, after the cut." } },
-        { "Actual disenchant value (ADV)", 90, key = "Sold value", help = { "Actual disenchant value (ADV)", "The materials at "
+        { "Calculated actual disenchant value (ADV)", 90, key = "Sold value", kind = "calculated",
+            formula = "the sum over the row's materials of units x the average net price one unit sold for (the value "
+                .. "when disenchanted while the material has not sold)",
+            help = { "Calculated actual disenchant value (ADV)", "The materials at "
             .. "what one unit really sold for on "
             .. "average, after the cut (at their disenchant value while that material has not sold yet).",
             "Units you crafted Arcane Salvagers with count at that value too: reinvested, not lost." } },
-        { "Actual profit (AP)", 80, key = "Profit", help = { "Actual profit (AP)", "ADV - PP: the actual "
+        { "Calculated actual profit (AP)", 80, key = "Profit", kind = "calculated", formula = "ADV - PP",
+            help = { "Calculated actual profit (AP)", "ADV - PP: the actual "
             .. "disenchant value minus the purchase price." } },
-        { "Actual return (AR %)", 50, key = "Return", help = { "Actual return (AR %)", "AP / PP: the actual "
+        { "Calculated actual return (AR %)", 50, key = "Return", kind = "calculated", formula = "AP / PP x 100",
+            help = { "Calculated actual return (AR %)", "AP / PP: the actual "
             .. "profit as a share of the purchase price." } },
-        { "Actual profit each", 70, key = "Profit each", help = { "Actual profit each", "The actual profit (AP) "
+        { "Average actual profit each", 70, key = "Profit each", kind = "average", formula = "AP / Disenchanted",
+            help = { "Average actual profit each", "The actual profit (AP) "
             .. "divided by the pieces disenchanted." } } },
-    materials = { { "Material", 170 },
-        { "Got", 44, help = { "Got", "Units your disenchants gave in this time." } },
-        { "Sold", 44 },
-        { "You got", 80, key = "Sold for", help = { "You got", "What the sales brought, after the cut." } },
-        { "Cost total", 80, key = "Cost of sold", help = { "Cost total", "The part of what you paid for the gear that went to "
+    materials = { { "Material", 170, kind = "raw" },
+        { "Got", 44, kind = "raw", help = { "Got", "Units your disenchants gave in this time." } },
+        { "Sold", 44, kind = "raw" },
+        { "Net you got", 80, key = "Sold for", kind = "calculated",
+            formula = "the sum of the material's sales in this time, each after the auction house cut",
+            help = { "Net you got", "What the sales brought, after the cut." } },
+        { "Cost total", 80, key = "Cost of sold", kind = "calculated",
+            formula = "the sum over the units sold of each unit's share of the purchase price of the gear it came from",
+            help = { "Cost total", "The part of what you paid for the gear that went to "
             .. "the units sold." } },
-        { "Deposits lost", 70, help = { "Deposits lost", "Deposits of auctions that were cancelled or ran out." } },
-        { "Actual profit total", 80, key = "Profit", help = { "Actual profit total", "You got, minus the cost of the units with a "
+        { "Deposits lost total", 70, key = "Deposits lost", kind = "calculated",
+            formula = "the sum of the deposits of the material's auctions that were cancelled or ran out",
+            help = { "Deposits lost total", "Deposits of auctions that were cancelled or ran out." } },
+        { "Actual profit total", 80, key = "Profit", kind = "calculated",
+            formula = "Net you got (units with a known cost) - Cost total - Deposits lost total",
+            help = { "Actual profit total", "You got, minus the cost of the units with a "
             .. "known cost, minus "
             .. "the deposits lost." } },
-        { "Held", 44, help = { "Held", "Units in your bags and your bank now.",
+        { "Held", 44, kind = "raw", help = { "Held", "Units in your bags and your bank now.",
             "A material's hover says how many you used in Arcane Salvager crafts." } },
-        { "Listed", 44, help = { "Listed", "Units on the auction house now, not sold yet (as of the last "
+        { "Listed", 44, kind = "raw", help = { "Listed", "Units on the auction house now, not sold yet (as of the last "
             .. "time the addon read your auctions)." } },
-        { "Expected value", 80, key = "Value", help = { "Expected value", "Held and listed units at what one unit is expected to "
+        { "Expected value", 80, key = "Value", kind = "estimate",
+            formula = "(Held + Listed) x the price now x the sell price ratio x 0.95 (the cut) - the deposits lost per unit sold",
+            help = { "Expected value", "Held and listed units at what one unit is expected to "
             .. "be worth now: the price times "
             .. "its sell price ratio, after the cut, less the deposits lost per unit sold (as in the statement's stock)." } } },
     -- Competition (SDD 109): the summary is a statement; then one table per competitor, one per material.
-    compNames = { { "Name", 140, help = { "Name", "The seller whose listing was under the price of one of your "
+    compNames = { { "Name", 140, kind = "raw", help = { "Name", "The seller whose listing was under the price of one of your "
             .. "auctions, as the auction house names them (a seller with no name given is left out). Click to "
             .. "open it: per material." } },
-        { "Undercuts", 54, help = { "Undercuts", "Price lines of theirs seen under one of your auctions in "
+        { "Undercuts", 54, kind = "raw", help = { "Undercuts", "Price lines of theirs seen under one of your auctions in "
             .. "this period: once per line, not again while the line stays the same." } },
-        { "Share", 44, help = { "Share", "Their part of all undercuts in this period." } },
-        { "Materials", 120, help = { "Materials", "Which of your materials they undercut, the most often first." } },
-        { "Typical gap", 70, help = { "Typical gap", "How far under your price each: the median, in coins." } },
-        { "Typical gap %", 50, help = { "Typical gap %", "The same in percent of your price each." } },
-        { "Lowest price each", 70, key = "Lowest price", help = { "Lowest price each", "Their lowest price each seen under yours." } },
-        { "First seen", 76, help = ns.TimeHelp("First seen", "Their first undercut in this period.") },
-        { "Last seen", 76, help = ns.TimeHelp("Last seen", "Their last undercut in this period.") },
-        { "Active hours", 70, help = ns.TimeHelp("Active hours", "The hours of the day they undercut you most (from that "
+        { "Share", 44, kind = "calculated", formula = "their undercuts / all undercuts in this period x 100",
+            help = { "Share", "Their part of all undercuts in this period." } },
+        { "Materials", 120, kind = "raw", help = { "Materials", "Which of your materials they undercut, the most often first." } },
+        { "Median gap", 70, key = "Typical gap", kind = "average",
+            formula = "the median of (your price each - their price each) over their undercuts",
+            help = { "Median gap", "How far under your price each: the median, in coins." } },
+        { "Median gap %", 50, key = "Typical gap %", kind = "average",
+            formula = "the median of (your price each - their price each) / your price each x 100 over their undercuts",
+            help = { "Median gap %", "The same in percent of your price each." } },
+        { "Lowest price each", 70, key = "Lowest price", kind = "raw",
+            help = { "Lowest price each", "Their lowest price each seen under yours." } },
+        { "First seen", 76, kind = "raw", help = ns.TimeHelp("First seen", "Their first undercut in this period.") },
+        { "Last seen", 76, kind = "raw", help = ns.TimeHelp("Last seen", "Their last undercut in this period.") },
+        { "Active hours (total)", 70, key = "Active hours", kind = "calculated",
+            formula = "their undercuts counted per hour of the day; the two hours with the highest total",
+            help = ns.TimeHelp("Active hours (total)", "The hours of the day they undercut you most (from that "
             .. "hour to the next).") },
-        { "Trend", 44, help = { "Trend", "Undercuts against the period before, of the same length: green "
+        { "Trend difference", 44, key = "Trend", kind = "calculated",
+            formula = "their undercuts in this period - their undercuts in the period before, of the same length",
+            help = { "Trend difference", "Undercuts against the period before, of the same length: green "
             .. "when fewer (+ more, - fewer). \"-\" for All time." } },
-        { "Profit lost to them", 84, help = { "Profit lost to them", "Cancel fees and deposits of your "
+        { "Total profit lost to them", 84, key = "Profit lost to them", kind = "calculated",
+            formula = "cancel fees and deposits of undercut auctions you cancelled + deposits of the reposts + (your "
+                .. "first price - the price sold at) x units of reposted units; split evenly between the sellers under you",
+            help = { "Total profit lost to them", "Cancel fees and deposits of your "
             .. "undercut auctions you cancelled, the deposits of the reposts, and the lower price your reposted units "
             .. "sold at against your first price. Split evenly when several were under you. The parts are in the "
             .. "row's tooltip." } } },
-    compMats = { { "Material", 150 },
-        { "Undercuts", 54 },
-        { "Competitors", 64, help = { "Competitors", "How many sellers, by name, undercut you on it." } },
-        { "Main competitor", 110, help = { "Main competitor", "The one seen under you most often on it." } },
-        { "Typical gap", 70, help = { "Typical gap", "How far under your price each: the median, in coins." } },
-        { "Typical gap %", 50, help = { "Typical gap %", "The same in percent of your price each." } } },
-    items = { { "Gear", 220 },
-        { "Item level", 60, help = { "Item level", "The gear's item level, as it was when you disenchanted it." } },
-        { "Disenchanted", 70, help = { "Disenchanted", "Pieces of this gear you "
+    compMats = { { "Material", 150, kind = "raw" },
+        { "Undercuts", 54, kind = "raw" },
+        { "Competitors", 64, kind = "raw", help = { "Competitors", "How many sellers, by name, undercut you on it." } },
+        { "Main competitor", 110, kind = "raw", help = { "Main competitor", "The one seen under you most often on it." } },
+        { "Median gap", 70, key = "Typical gap", kind = "average",
+            formula = "the median of (your price each - their price each) over the undercuts of this material",
+            help = { "Median gap", "How far under your price each: the median, in coins." } },
+        { "Median gap %", 50, key = "Typical gap %", kind = "average",
+            formula = "the median of (your price each - their price each) / your price each x 100 over the undercuts "
+                .. "of this material",
+            help = { "Median gap %", "The same in percent of your price each." } } },
+    items = { { "Gear", 220, kind = "raw" },
+        { "Item level", 60, kind = "raw", help = { "Item level", "The gear's item level, as it was when you disenchanted it." } },
+        { "Disenchanted", 70, kind = "raw", help = { "Disenchanted", "Pieces of this gear you "
             .. "bought and disenchanted, with a known price. Grey: fewer than 20, too few to trust." } },
-        { "Purchase price each (PP)", 70, key = "Paid each", help = { "Purchase price each (PP)",
-            "What you paid for one piece, on average." } },
-        { "Actual disenchant value each (ADV)", 80, key = "Sold value each", help = {
-            "Actual disenchant value each (ADV)", "What one piece's materials really sold for on average, after the cut." } },
-        { "Actual profit (AP)", 80, key = "Profit", help = { "Actual profit (AP)", "ADV - PP, over all the "
+        { "Average purchase price each (PP)", 70, key = "Paid each", kind = "average",
+            formula = "the sum of the purchase prices / Disenchanted",
+            help = { "Average purchase price each (PP)", "What you paid for one piece, on average." } },
+        { "Average actual disenchant value each (ADV)", 80, key = "Sold value each", kind = "average",
+            formula = "the actual disenchant value of all the pieces / Disenchanted",
+            help = { "Average actual disenchant value each (ADV)",
+            "What one piece's materials really sold for on average, after the cut." } },
+        { "Calculated actual profit (AP)", 80, key = "Profit", kind = "calculated",
+            formula = "ADV - PP, over all the pieces", help = { "Calculated actual profit (AP)", "ADV - PP, over all the "
             .. "pieces." } },
-        { "Actual return (AR %)", 50, key = "Return", help = { "Actual return (AR %)", "AP / PP: the actual "
+        { "Calculated actual return (AR %)", 50, key = "Return", kind = "calculated", formula = "AP / PP x 100",
+            help = { "Calculated actual return (AR %)", "AP / PP: the actual "
             .. "profit as a share of the purchase price." } } },
     -- Sales > Gear: each gear, what its materials really sold for, traced from the sales (Ledger.GearSales).
-    gearSales = { { "Gear", 220 },
-        { "Item level", 60, help = { "Item level", "The gear's item level, as it was when you disenchanted it." } },
-        { "Disenchanted", 70, help = { "Disenchanted", "Pieces of this gear you bought and disenchanted in this "
+    gearSales = { { "Gear", 220, kind = "raw" },
+        { "Item level", 60, kind = "raw", help = { "Item level", "The gear's item level, as it was when you disenchanted it." } },
+        { "Disenchanted", 70, kind = "raw", help = { "Disenchanted", "Pieces of this gear you bought and disenchanted in this "
             .. "period, with a known price. Grey: fewer than 20, too few to trust: one lucky shard moves the averages "
             .. "a lot." } },
-        { "Sold share", 50, help = { "Sold share", "The share of the materials' units that sold (or went into "
+        { "Sold share", 50, kind = "calculated",
+            formula = "(units sold + units used in crafts) / all the units of the materials x 100, a greater essence "
+                .. "as three lesser; units matched to sales first in, first out",
+            help = { "Sold share", "The share of the materials' units that sold (or went into "
             .. "Arcane Salvager crafts), a greater essence counting as three lesser.", "Which sale took which unit: "
             .. "each material's sales take the units of your disenchants in their order, first in, first out. The "
             .. "game does not tell the units apart, so this is an estimate." } },
-        { "Units not sold", 50, help = { "Units not sold", "Materials of these pieces no sale took yet: in your "
+        { "Total units not sold", 50, key = "Units not sold", kind = "calculated",
+            formula = "the units of these pieces' materials - the units sales or crafts took (first in, first out)",
+            help = { "Total units not sold", "Materials of these pieces no sale took yet: in your "
             .. "bags, the bank, or on the auction house. They count at their value when you disenchanted." } },
-        { "Average purchase price (APP)", 70, help = { "Average purchase price (APP)",
+        { "Average purchase price (APP)", 70, kind = "average", formula = "the sum of the purchase prices / Disenchanted",
+            help = { "Average purchase price (APP)",
             "What you paid for one piece, on average: each piece at its own price, not its band's share." } },
-        { "Average actual disenchant value (ADV)", 70, help = { "Average actual disenchant value (ADV)",
+        { "Average actual disenchant value (ADV)", 70, kind = "average",
+            formula = "the sum over every unit of the net of the sale that took it (first in, first out) - its part of "
+                .. "the deposits lost, / Disenchanted",
+            help = { "Average actual disenchant value (ADV)",
             "What one piece's materials brought, on average: each unit at the net (after the cut) of the sale that "
                 .. "took it, less its part of the deposits lost (that material's lost deposits per unit sold).",
             "Which sale took which unit is an estimate: each material's sales take the units of your disenchants in "
                 .. "their order, first in, first out (the game does not tell the units apart).",
             "Units used in Arcane Salvager crafts count at that material's average sale: reinvested, not lost. Units "
                 .. "not sold yet count at their value when you disenchanted (grey with * where less than half sold)." } },
-        { "Average actual profit (AP)", 70, help = { "Average actual profit (AP)", "ADV - APP: what one piece "
+        { "Average actual profit (AP)", 70, kind = "average", formula = "ADV - APP",
+            help = { "Average actual profit (AP)", "ADV - APP: what one piece "
             .. "really made, on average. The best payers first." } },
-        { "Actual return (AR %)", 50, help = { "Actual return (AR %)", "AP / APP: the actual profit as a share "
+        { "Calculated actual return (AR %)", 50, key = "Actual return (AR %)", kind = "calculated", formula = "AP / APP x 100",
+            help = { "Calculated actual return (AR %)", "AP / APP: the actual profit as a share "
             .. "of the price paid." } } },
     -- Accuracy (SDD 147): every value is the average of one piece of gear of the row; the comparisons at their right.
-    accuracy = { { "Band", 150 },
-        { "Disenchanted", 70, help = { "Disenchanted", "Pieces of gear you bought and disenchanted in the "
+    accuracy = { { "Band", 150, kind = "raw" },
+        { "Disenchanted", 70, kind = "raw", help = { "Disenchanted", "Pieces of gear you bought and disenchanted in the "
             .. "row (with a recorded price). Grey: fewer than 20, too few to judge: one lucky shard moves the averages "
             .. "a lot.", "On a heading and the totals: the pieces of its section; every value there is the average of "
             .. "one piece of that section." } },
-        { "Average purchase price (APP)", 70,
+        { "Average purchase price (APP)", 70, kind = "average", formula = "the sum of the purchase prices / Disenchanted",
             help = { "Average purchase price (APP)", "What you paid for one piece, on average." } },
-        { "Average expected disenchant value (EDV)", 120, sub = "low - avg - high", stack = true,
+        { "Average expected disenchant value (EDV)", 120, sub = "low - avg - high", stack = true, kind = "average",
+            formula = "each part (pessimistic, average, optimistic EDV when bought) summed over the pieces / Disenchanted",
             help = { "Average expected disenchant value (EDV)",
             "What one piece's materials were worth at the material prices when you bought it, after the auction house "
                 .. "cut, the sell price ratio and the deposits lost (the Scan tab's value). The materials were not known "
@@ -276,51 +339,66 @@ local COLUMNS = {
             "Each part is averaged over the pieces of the row. A piece bought before 0.3.152, or rolled up after "
                 .. "the days kept in full, has only its average: it counts as that in all three parts.",
             "Sorted by the average." } },
-        { "Average actual disenchant value (ADV)", 70, key = "Average disenchant value (DV)",
+        { "Average actual disenchant value (ADV)", 70, key = "Average disenchant value (DV)", kind = "average",
+            formula = "the sum over the pieces of their materials x the average net price their units sold for / Disenchanted",
             help = { "Average actual disenchant value (ADV)", "What one piece's materials really sold for, "
             .. "after the auction house cut: each material at the average price its units sold for; a material "
             .. "not sold yet at its value when you disenchanted. Averaged over the pieces of the row.",
             "Units you crafted Arcane Salvagers with count at that value too: reinvested, not lost." } },
-        { "Average disenchant value deviation (EDV/ADV %)", 50, key = "EDV/DV %", help = { "Average disenchant value deviation (EDV/ADV %)",
+        { "Average disenchant value deviation (EDV/ADV %)", 50, key = "EDV/DV %", kind = "average",
+            formula = "(Average ADV - Average EDV) / Average EDV x 100",
+            help = { "Average disenchant value deviation (EDV/ADV %)",
             "(ADV - EDV) / EDV: the difference between the average actual disenchant value (ADV) and "
             .. "the average expected disenchant value (EDV), in percent of the EDV. + = the materials "
             .. "sold for more than the value shown when you bought.", "Grey with * = fewer than 20 pieces, or more than "
             .. "half of the row's materials not sold yet: too few to judge." } },
-        { "Average expected loss (EL)", 70,
+        { "Average expected loss (EL)", 70, kind = "average",
+            formula = "the sum over the pieces of (each outcome's shortfall under the price x its chance) / Disenchanted",
             help = { "Average expected loss (EL)", "What one piece was expected to lose when you "
             .. "bought it: every outcome of its disenchant that is worth less than its price, its shortfall (price "
             .. "minus value) times its chance, added up. Outcomes and chances: the band's disenchants as the forecast "
             .. "counts them now (with the Salvager where the piece had it), their values scaled to the piece's "
             .. "expected disenchant value (EDV) when bought. Averaged over the pieces of the row." } },
-        { "Average actual loss (AL)", 70,
+        { "Average actual loss (AL)", 70, kind = "average",
+            formula = "the sum over the pieces of max(0, price - ADV) / Disenchanted",
             help = { "Average actual loss (AL)", "What the pieces really lost: for each piece whose "
             .. "actual disenchant value (ADV) is under its price, the price minus the ADV; 0 for every other piece. Averaged "
             .. "over all the pieces of the row, so it compares with the average expected loss.",
             "A day rolled up after the days kept in full counts by its sums." } },
-        { "Average loss deviation (EL/AL %)", 50, key = "EL/AL %", help = { "Average loss deviation (EL/AL %)", "(AL - EL) / EL: "
+        { "Average loss deviation (EL/AL %)", 50, key = "EL/AL %", kind = "average", formula = "(AL - EL) / EL x 100",
+            help = { "Average loss deviation (EL/AL %)", "(AL - EL) / EL: "
             .. "the difference between the "
             .. "average actual loss (AL) and the average expected loss (EL), in percent of the EL. + (red) = more lost than "
             .. "expected; - (green) = less.", "Grey with * = fewer than 20 pieces: too few to judge." } },
-        { "Average expected return (ER %)", 50, help = { "Average expected return (ER %)", "EP / PP: the expected "
+        { "Average expected return (ER %)", 50, kind = "average",
+            formula = "the sum over the pieces of EP / PP x 100 / the pieces with a price",
+            help = { "Average expected return (ER %)", "EP / PP: the expected "
             .. "profit when you bought as a share of the purchase price, for each piece, averaged over the pieces of the "
             .. "row.", "A piece bought for nothing has no return and is left out. A day rolled up after the days kept in "
             .. "full counts as its average piece." } },
-        { "Actual return (AR %)", 50, help = { "Actual return (AR %)", "AP / APP: the average actual profit as a "
+        { "Calculated actual return (AR %)", 50, key = "Actual return (AR %)", kind = "calculated",
+            formula = "(Average ADV - APP) / APP x 100",
+            help = { "Calculated actual return (AR %)", "AP / APP: the average actual profit as a "
             .. "share of the average purchase price, so the actual profit of all the row's pieces over all they cost.",
             "Materials not sold yet count at their value when you disenchanted, as in the ADV." } },
-        { "Average return deviation (ER/AR %)", 50, help = { "Average return deviation (ER/AR %)", "AR - ER: the "
+        { "Average return deviation (ER/AR %)", 50, kind = "average",
+            formula = "the sum over the pieces of (AR - ER) / the pieces with a price",
+            help = { "Average return deviation (ER/AR %)", "AR - ER: the "
             .. "actual return of each piece minus its expected return, in percentage points, averaged over the pieces "
             .. "of the row. + = the gear returned more than the Scan tab said when you bought it.",
             "Materials not sold yet count at their value when you disenchanted. Grey with * = fewer than 20 pieces, or "
             .. "more than half of the row's materials not sold yet." } },
-        { "Average expected profit (EP)", 120, sub = "low - avg - high", stack = true,
+        { "Average expected profit (EP)", 120, sub = "low - avg - high", stack = true, kind = "average",
+            formula = "each part of the Average EDV - APP (pessimistic, average, optimistic)",
             help = { "Average expected profit (EP)", "The average expected "
             .. "disenchant value minus the price, part by part: pessimistic, average, optimistic, as the Scan tab "
             .. "showed it when you bought. Averaged over the pieces of the row.", "Sorted by the average." } },
-        { "Average actual profit (AP)", 70,
+        { "Average actual profit (AP)", 70, kind = "average", formula = "Average ADV - APP",
             help = { "Average actual profit (AP)", "The average actual disenchant value (ADV) minus the "
             .. "average purchase price (APP): what one piece really made." } },
-        { "Average profit deviation (EP/AP %)", 50, key = "EP/AP %", help = { "Average profit deviation (EP/AP %)", "(AP - EP) / "
+        { "Average profit deviation (EP/AP %)", 50, key = "EP/AP %", kind = "average",
+            formula = "(Average AP - Average EP) / |Average EP| x 100",
+            help = { "Average profit deviation (EP/AP %)", "(AP - EP) / "
             .. "|EP|: the difference between the "
             .. "average actual profit (AP) and the average expected profit (EP, its average), in percent of the EP's size. + = the gear "
             .. "made more than the Scan tab said when you bought it. - = no average expected profit to compare with.",
@@ -382,7 +460,7 @@ end
 -- est: values at today's prices, green or red like gold (UI.md Tables 7).
 local function flow(c)
     c = math.floor((c or 0) + 0.5)
-    return (c > 0 and "+" or "") .. ns.MoneyColumn(c)
+    return (c > 0 and "+" or "") .. ns.MoneyColumn(c, "column")
 end
 local function real(c)
     c = math.floor((c or 0) + 0.5)
@@ -446,7 +524,7 @@ function Reports.SessionRows()
         trading, total = trading + sum.trading, total + sum.total
         rows[#rows + 1] = { cells = { name .. (open and (GREY .. " (now)|r") or ""), real(sum.trading), real(sum.total) },
             sort = { s.start, sum.trading, sum.total }, showsView = true,
-            tip = { name, "Trading profit: " .. real(sum.trading), "Total: " .. real(sum.total),
+            tip = { name, "Net trading profit: " .. real(sum.trading), "Total: " .. real(sum.total),
                 "Click: show its statement." },
             onClick = function()
                 Reports.range = "s:" .. s.start
@@ -469,19 +547,19 @@ function Reports.StatementRows()
     local rows, lines = {}
     -- (No title rows, the user 2026-11-29: for whom and for which time is on the first heading's hover.)
     -- What the trading made.
-    section(rows, state, "trading", "Trading profit", real(st.trading), { "Trading profit", "What your sales "
+    section(rows, state, "trading", "Net trading profit", real(st.trading), { "Net trading profit", "What your sales "
         .. "brought, minus what the things sold cost you: the sales, minus the cost of what you sold, minus the "
         .. "deposits lost, minus the cancel fees.", Reports.SpanText(from, name, to) }, {
-        line("Sales, after the auction house cut", flow(st.sales), { "Sales, after the auction house cut",
+        line("Total sales, after the auction house cut", flow(st.sales), { "Total sales, after the auction house cut",
             string.format("What your materials sold for in this time, after the auction house cut: %d sales, each "
                 .. "counted when it showed as sold (or when its mail was taken, if the addon did not see it sold).",
                 st.salesN) }),
-        line("Cost of what you sold", flow(-st.cost), { "Cost of what you sold", "What the sold units cost "
+        line("Total cost of what you sold", flow(-st.cost), { "Total cost of what you sold", "What the sold units cost "
             .. "you: their part of what you paid for the gear they came from (shared per band by value). Units with no "
             .. "recorded cost count at no cost." }),
-        line("Deposits lost (expired or cancelled)", flow(-st.depositsLost), { "Deposits lost",
+        line("Total deposits lost (expired or cancelled)", flow(-st.depositsLost), { "Total deposits lost",
             "The deposits of your auctions that ran out or that you cancelled: the auction house keeps them." }),
-        line("Cancel fees", flow(st.cancel), { "Cancel fees", "What cancelling auctions cost on top of "
+        line("Total cancel fees", flow(st.cancel), { "Total cancel fees", "What cancelling auctions cost on top of "
             .. "the deposit, from the record of your gold." }) })
     -- What the records explain of the change of gold and mail (a part of the check below; with no gold recorded in
     -- this time, nothing to explain).
@@ -489,15 +567,15 @@ function Reports.StatementRows()
     if c.g0 then
         rows[#rows + 1] = GAP_ROW
         local parts = {
-            { "Sales, after the cut", c.sales, "Every sale in this time (also those made while you were away): its money "
+            { "Total sales, after the cut", c.sales, "Every sale in this time (also those made while you were away): its money "
                 .. "went into your gold or your mail." },
-            { "Deposits given back with sales", c.back, "The deposit the auction house gave back in the mail of a sale." },
-            { "Gear bought", c.buy, "What you paid for gear, from the record of your gold." },
-            { "Deposits paid", c.deposit, "Deposits paid when you posted, from the record of your gold." },
-            { "Cancel fees", c.cancel, "What cancelling auctions cost, from the record of your gold." },
-            { "Other auction house", c.auction, "Changes of gold at the auction house that the addon did not make (an "
+            { "Total deposits given back with sales", c.back, "The deposit the auction house gave back in the mail of a sale." },
+            { "Total gear bought", c.buy, "What you paid for gear, from the record of your gold." },
+            { "Total deposits paid", c.deposit, "Deposits paid when you posted, from the record of your gold." },
+            { "Total cancel fees", c.cancel, "What cancelling auctions cost, from the record of your gold." },
+            { "Total other auction house", c.auction, "Changes of gold at the auction house that the addon did not make (an "
                 .. "other addon's purchase, for example)." },
-            { "Other sources", c.other, "The total of the Other sources section below." },
+            { "Total other sources", c.other, "The Total other sources section below." },
         }
         lines = {}
         for i, x in ipairs(parts) do
@@ -505,7 +583,7 @@ function Reports.StatementRows()
                 lines[#lines + 1] = line(x[1], flow(x[2]), { x[1], x[3] })
             end
         end
-        section(rows, state, "explained", "Summary", flow(c.explained), { "Summary",
+        section(rows, state, "explained", "Summary total", flow(c.explained), { "Summary total",
             "Each change of gold and mail that has its record: sales, purchases, deposits, fees and other sources. The "
                 .. "sum of the lines under it." }, lines)
     end
@@ -513,34 +591,37 @@ function Reports.StatementRows()
     rows[#rows + 1] = GAP_ROW
     lines = {}
     for _, o in ipairs(st.other) do
-        lines[#lines + 1] = line(o.name, flow(o.amount), { o.name, string.format("%d changes of your gold.", o.n) })
+        lines[#lines + 1] = line(o.name .. ", total", flow(o.amount), { o.name .. ", total",
+            string.format("The sum of %d changes of your gold.", o.n) })
     end
     if #st.other == 0 then lines[1] = line(GREY .. "None in this time|r", "") end
-    section(rows, state, "other", "Other sources", real(st.otherSum), { "Other sources", "Gold that came or went for "
+    section(rows, state, "other", "Total other sources", real(st.otherSum), { "Total other sources", "Gold that came or went for "
         .. "other reasons than trading, by kind, from the record of every change of your gold: the sum of the lines "
         .. "under it. Not in the Total." }, lines)
     -- The Total: the trading profit carried down, with what is not this time's trading.
     rows[#rows + 1] = GAP_ROW
-    lines = { line("Trading profit, from above", flow(st.trading), { "Trading profit", "The total of the "
-        .. "Trading profit section above." }) }
+    lines = { line("Net trading profit, from above", flow(st.trading), { "Net trading profit", "The total of the "
+        .. "Net trading profit section above." }) }
     if st.away.n > 0 then
-        lines[#lines + 1] = line("Sold while you were away, less its cost", flow(st.away.profit), {
-            "Sold while you were away", string.format("%d sales made before this session started and found now (their "
-                .. "mail, or your auctions): %s after the cut, minus their cost %s. Not counted as this session's "
-                .. "trading.", st.away.n, ns.Money(st.away.net), ns.Money(st.away.cost)) })
+        lines[#lines + 1] = line("Net from sales while you were away, less their cost", flow(st.away.profit), {
+            "Net from sales while you were away", string.format("%d sales made before this session started and found "
+                .. "now (their mail, or your auctions): total %s after the cut, minus their total cost %s. Not counted "
+                .. "as this session's trading.", st.away.n, ns.Money(st.away.net, "calculated"),
+                ns.Money(st.away.cost, "calculated")) })
     end
     local sk = st.stock
     if sk then
-        local tip = { "Change in your stock's value", "Your unsold materials and the gear you have not disenchanted yet: "
-            .. "what they are worth minus what they cost, at the end, minus the same at the start.",
-            string.format("At the end: worth %s, cost %s. At the start: worth %s, cost %s.", ns.Money(sk.v1),
-                ns.Money(sk.c1), ns.Money(sk.v0), ns.Money(sk.c0)),
+        local tip = { "Estimated change in your stock's value", "Your unsold materials and the gear you have not "
+            .. "disenchanted yet: what they are worth minus what they cost, at the end, minus the same at the start.",
+            string.format("At the end: estimated worth %s, total cost %s. At the start: estimated worth %s, total "
+                .. "cost %s.", ns.Money(sk.v1, "estimate"), ns.Money(sk.c1, "calculated"), ns.Money(sk.v0, "estimate"),
+                ns.Money(sk.c0, "calculated")),
             "Materials at their price now times their sell price ratio, after the cut, less the deposits lost per unit "
                 .. "sold; gear at its expected disenchant value (when bought, over many pieces). Grey: it rests on prices, not on "
                     .. "gold you have." }
-        local label = "Change in your stock's value, at today's prices"
+        local label = "Estimated change in your stock's value, at today's prices"
         if not sk.known then
-            label = "Change in your stock's value since " .. when(sk.since) .. ", at today's prices"
+            label = "Estimated change in your stock's value since " .. when(sk.since) .. ", at today's prices"
             tip[#tip + 1] = "The stock's value at the start of this time is not known: it is counted from " .. when(sk.since)
                 .. ", the first record of it."
         end
@@ -550,20 +631,20 @@ function Reports.StatementRows()
         lines[#lines + 1] = line(label, est(sk.change), tip)
         local r = st.reinvest
         if r then
-            local text = string.format("Reinvested in %d Arcane Salvager craft%s: materials worth %s, cost %s", r.n,
-                r.n == 1 and "" or "s", ns.Money(r.value), ns.Money(r.cost))
+            local text = string.format("Reinvested in %d Arcane Salvager craft%s: estimated worth %s, total cost %s",
+                r.n, r.n == 1 and "" or "s", ns.Money(r.value, "estimate"), ns.Money(r.cost, "calculated"))
             lines[#lines + 1] = line(GREY .. text .. "|r", "", { "Reinvested in Arcane Salvager crafts",
                 "The materials your crafts used in this time: what they were worth at each craft (as the stock counts "
                     .. "them) and what they cost. They left your stock at their cost, so the change above does not drop "
                     .. "for them. Not added to the Total." })
         end
     else
-        lines[#lines + 1] = line("Change in your stock's value: not known yet", GREY .. "-|r", {
-            "Change in your stock's value", "Not known yet: the addon records what your stock is worth at each login "
+        lines[#lines + 1] = line("Estimated change in your stock's value: not known yet", GREY .. "-|r", {
+            "Estimated change in your stock's value", "Not known yet: the addon records what your stock is worth at each login "
                 .. "and logout." })
     end
     section(rows, state, "richer", "Total", real(st.total), { "Total", "How much richer your trading made you: "
-        .. "Trading profit" .. (st.away.n > 0 and ", plus Sold while you were away" or "")
+        .. "Net trading profit" .. (st.away.n > 0 and ", plus Net from sales while you were away" or "")
         .. ", plus the change in your stock's value. Other sources are not in it." }, lines)
     -- The check against the gold: what the gold and the mail did, against what the records explain, and the gap.
     rows[#rows + 1] = GAP_ROW
@@ -577,58 +658,60 @@ function Reports.StatementRows()
         lines = {}
         for _, x in ipairs({
             { live and "Gold now" or "Gold at the end", c.g1, "Your gold at the end of this time." },
-            { live and "Money in the mail now" or "Money in the mail at the end", c.m1, MAIL },
+            { live and "Total money in the mail now" or "Total money in the mail at the end", c.m1, MAIL },
             { "Less gold at the start", -c.g0, "Your gold when this time started, taken off." },
-            { "Less money in the mail at the start", -c.m0, MAIL .. " At the start of this time, taken off." },
+            { "Less total money in the mail at the start", -c.m0, MAIL .. " At the start of this time, taken off." },
         }) do
             lines[#lines + 1] = line(x[1], flow(x[2]), { x[1], x[3] })
         end
-        section(rows, state, "check", "Check against your gold: change in gold and mail", real(c.change), {
+        section(rows, state, "check", "Check against your gold: net change in gold and mail", real(c.change), {
             "Check against your gold", "Your gold and the money in your mail must change by what the records explain. "
                 .. "This total: gold and mail at the end, minus gold and mail at the start." }, lines)
         rows[#rows + 1] = GAP_ROW
         lines = {
-            line("Change in gold and mail, from above", flow(c.change), { "Change in gold and mail",
+            line("Net change in gold and mail, from above", flow(c.change), { "Net change in gold and mail",
                 "The total of the check against your gold." }),
-            line("Less the Summary", flow(-c.explained), { "Summary",
-                "The total of the Summary, near the top, taken off." }) }
+            line("Less the Summary total", flow(-c.explained), { "Summary total",
+                "The Summary total, near the top, taken off." }) }
         if c.ok then
-            section(rows, state, "missing", "Not explained: none", GREY .. flow(c.missing) .. "|r", { "Not explained",
-                "Change in gold and mail, minus the Summary. Near 0 (1s 00c or less): every change of your "
-                    .. "gold has its record." }, lines)
+            section(rows, state, "missing", "Not explained (difference): none", GREY .. flow(c.missing) .. "|r", {
+                "Not explained (difference)", "Net change in gold and mail, minus the Summary total. Near 0 (1s 00c "
+                    .. "or less): every change of your gold has its record." }, lines)
         else
-            section(rows, state, "missing", WARN .. "Not explained: a record is missing|r", WARN .. flow(c.missing)
-                .. " !|r", { "Not explained", string.format("Change in gold and mail, minus the Summary, "
-                    .. "is %s: a record is probably missing. A sale or a purchase the addon did not see (another addon, "
-                    .. "another character), or money taken from the mail that was not booked.", flow(c.missing)) }, lines)
+            section(rows, state, "missing", WARN .. "Not explained (difference): a record is missing|r",
+                WARN .. flow(c.missing) .. " !|r", { "Not explained (difference)", string.format("Net change in gold and "
+                    .. "mail, minus the Summary total, is %s: a record is probably missing. A sale or a purchase the "
+                    .. "addon did not see (another addon, another character), or money taken from the mail that was "
+                    .. "not booked.", flow(c.missing)) }, lines)
         end
     end
     -- The books' check (SDD 125): over every record, whatever the time picked.
     local b = ns.Ledger.Books(ns.db.ledger)
     rows[#rows + 1] = GAP_ROW
     lines = {
-        line("Paid for the gear disenchanted", flow(b.paid), { "Paid for the gear disenchanted",
+        line("Total paid for the gear disenchanted", flow(b.paid), { "Total paid for the gear disenchanted",
             "What every disenchant with a known cost was paid, the rolled-up ones too." }),
-        line("Materials bought", flow(b.bought), { "Materials bought",
+        line("Total materials bought", flow(b.bought), { "Total materials bought",
             "What the materials you bought at the auction house cost: they went into your stock at that cost." }),
-        line("Carried in from outside the records", flow(b.other), { "Carried in from outside the records",
+        line("Net carried in from outside the records", flow(b.other), { "Net carried in from outside the records",
             "The cost of units with a known cost that no disenchant record explains: opening stock (/salv stock), stock "
                 .. "kept when the history was cleared, from before the records; less the cost of units gone with no "
                 .. "record." }),
-        line("Less the cost of your sales", flow(-b.sold), { "Cost of your sales",
+        line("Less the total cost of your sales", flow(-b.sold), { "Total cost of your sales",
             "The cost booked on every sale, the rolled-up ones too." }),
-        line("Less the materials of your crafts", flow(-(b.crafted or 0)), { "Materials of your crafts",
+        line("Less the total cost of your crafts' materials", flow(-(b.crafted or 0)), { "Total cost of your crafts' materials",
             "What the Vision Dust and Lesser Nether Essence your Arcane Salvager crafts used up cost: they left your "
                 .. "stock at that cost." }),
-        line("Less the cost of your stock", flow(-b.stock), { "Cost of your stock", "What your unsold materials cost." }) }
+        line("Less the total cost of your stock", flow(-b.stock), { "Total cost of your stock", "What your unsold materials cost." }) }
     local BOOKS = "What you paid for the gear you disenchanted, plus the cost carried in from outside the records, is "
         .. "what your sales cost plus what your stock costs, to the copper. Over every record, whatever the time picked."
     if b.off == 0 then
-        section(rows, state, "books", "Books check, every record: in balance", GREY .. flow(0) .. "|r", { "Books check",
+        section(rows, state, "books", "Books check difference, every record: in balance", GREY .. flow(0) .. "|r", {
+            "Books check difference",
             BOOKS, "In balance: every copper paid is in a sale or in the stock." }, lines)
     else
-        section(rows, state, "books", WARN .. "Books check, every record: off|r", WARN .. flow(b.off) .. " !|r", {
-            "Books check", BOOKS, "Off: a cost no record explains: the Log says when it was seen first (\"books: off "
+        section(rows, state, "books", WARN .. "Books check difference, every record: off|r", WARN .. flow(b.off) .. " !|r", {
+            "Books check difference", BOOKS, "Off: a cost no record explains: the Log says when it was seen first (\"books: off "
                 .. "by\")." }, lines)
     end
     -- (The sessions of the period are the Sessions subtab's, SDD 152.)
@@ -664,7 +747,7 @@ function Reports.ChangeRows()
         local h = { group = true, bold = true, indent = (level - 1) * INDENT, depth = level > 1 and level - 1 or nil,
             cells = { GOLD .. ns.Util.DateHeading(g.key, level) .. "|r", "",
             real(g.sum), GREY .. g.n .. (g.n == 1 and " change" or " changes") .. "|r", "" },
-            tip = { g.key, string.format("%d changes of your gold, %s in all.", g.n, ns.Money(g.sum)) } }
+            tip = { g.key, string.format("%d changes of your gold, net total %s.", g.n, ns.Money(g.sum, "calculated")) } }
         log[#log + 1] = h
         return ns.HeadingToggle(h, state, g.key, changed)
     end
@@ -676,7 +759,7 @@ function Reports.ChangeRows()
                         if head(day, 3) then
                             for _, e in ipairs(day.kids) do
                                 log[#log + 1] = { indent = 3 * INDENT, depth = 3, cells = { e.r or GREY .. "-|r", ns.Clock(e.t),
-                                    real(e.d), ns.Journal.KIND_NAME[e.k] or e.k, ns.MoneyColumn(e.b) },
+                                    real(e.d), ns.Journal.KIND_NAME[e.k] or e.k, ns.MoneyColumn(e.b, "column") },
                                     link = e.r and e.r:match("|Hitem:[^|]+|h") and e.r }
                             end
                         end
@@ -807,7 +890,7 @@ local function gearSalesRow(x, name, ilvl)
     local ap = adv - app
     local share = x.units > 0 and (x.sold + x.used) / x.units or 0
     local advText = money(math.floor(adv + 0.5))
-    if share < 0.5 then advText = GREY .. ns.MoneyColumn(math.floor(adv + 0.5)) .. "*|r" end
+    if share < 0.5 then advText = GREY .. ns.MoneyColumn(math.floor(adv + 0.5), "column") .. "*|r" end
     local left = math.floor((x.leftQty or 0) + 0.5)
     return { cells = { name, ilvl and tostring(ilvl) or "", count(n), math.floor(share * 100 + 0.5) .. "%",
         tostring(left), money(math.floor(app + 0.5)), advText, signed(ap), pct(ap * n, x.paid) },
@@ -886,7 +969,7 @@ Reports.DiffPct = diffPct   -- (the specs read it)
 
 -- A range of values (no sign: a value, not a gain), "low - avg - high", in full as the Gear list's range.
 local function valueRange(lo, avg, hi)
-    local function v(c) return "|cffffffff" .. ns.Money(c) .. "|r" end
+    local function v(c) return "|cffffffff" .. ns.Money(c, "column") .. "|r" end
     return ns.StackText(v(lo), v(avg), v(hi))
 end
 
@@ -1050,25 +1133,25 @@ function Reports.CompetitionSummaryRows()
         line("Material most undercut", top and string.format("%s (%d)", ns.MaterialName(top.key) or "?", top.n) or "-",
             { "Material most undercut", "The material with the most undercuts, and how many." }) })
     rows[#rows + 1] = GAP_ROW
-    section(rows, heads, "lost", "Profit lost to competitors", real(-lost.total), { "Profit lost to competitors",
+    section(rows, heads, "lost", "Total profit lost to competitors", real(-lost.total), { "Total profit lost to competitors",
         "What their undercuts cost you in this period: the sum of the three lines under it. Units not sold yet are "
             .. "not in it: they are at stake (below)." }, {
-        line("Cancel fees and deposits of undercut auctions you cancelled", flow(-lost.cancel), {
-            "Cancel fees and deposits", "Each cancel of an auction of yours while it was undercut: the fee and the "
+        line("Total cancel fees and deposits of undercut auctions you cancelled", flow(-lost.cancel), {
+            "Total cancel fees and deposits", "Each cancel of an auction of yours while it was undercut: the fee and the "
                 .. "deposit the auction house kept." }),
-        line("Deposits of the reposts", flow(-lost.repost), { "Deposits of the reposts", "The deposit of each post "
+        line("Total deposits of the reposts", flow(-lost.repost), { "Total deposits of the reposts", "The deposit of each post "
             .. "that replaced an undercut auction you cancelled (within an hour)." }),
-        line("Lower sale prices of reposted units", flow(-lost.price), { "Lower sale prices",
+        line("Total lost to lower sale prices of reposted units", flow(-lost.price), { "Total lost to lower sale prices",
             "Units that sold after you lowered your price because of an undercut: your first price minus the price "
                 .. "they sold at, times the units (first in, first out, along cancel and repost)." }) })
     rows[#rows + 1] = GAP_ROW
-    section(rows, heads, "stake", "Gold at stake now (not sold yet)", real(-stake), { "Gold at stake now", "Not lost "
+    section(rows, heads, "stake", "Estimated gold at stake now (not sold yet)", real(-stake), { "Estimated gold at stake now", "Not lost "
         .. "yet: what your auctions on the auction house now stand to lose to the listings under them: the sum of the "
         .. "two lines under it." }, {
-        line("Undercut auctions: your units × the gap", flow(-undercut), { "Undercut auctions",
+        line("Undercut auctions, estimated: your units × the gap", flow(-undercut), { "Undercut auctions, estimated",
             "Your auctions with a cheaper listing of others in the last search of their material (30 minutes at "
                 .. "most): units times the gap to the cheapest." }),
-        line("Reposted units under their first price", flow(-lowered), { "Reposted units",
+        line("Reposted units under their first price, estimated", flow(-lowered), { "Reposted units, estimated",
             "Units you reposted lower after an undercut: units times your first price minus the price now." }) })
     rows[#rows + 1] = GAP_ROW
     section(rows, heads, "answered", "How you answered", nil, { "How you answered", "What you did about the "
@@ -1077,8 +1160,8 @@ function Reports.CompetitionSummaryRows()
             "Cancels of your auctions while they were undercut." }),
         line("Reposted after an undercut", string.format("%d of %d", answers.reposts, answers.cancels), {
             "Reposted", "Posts that replaced an undercut auction you cancelled, of all such cancels." }),
-        line("Typical time from the undercut to the repost", answers.delay and Reports.Length(answers.delay) or "-",
-            { "Time to repost", "The median time from the first undercut seen of the auction to the post that "
+        line("Median time from the undercut to the repost", answers.delay and Reports.Length(answers.delay) or "-",
+            { "Median time to repost", "The median time from the first undercut seen of the auction to the post that "
                 .. "replaced it." }) })
     return rows
 end
@@ -1110,9 +1193,9 @@ function Reports.CompetitorRows()
         local head = { group = true, item = true, cells = { g.key, tostring(g.n), share(g.n, total), matNames(g.matOrder),
             gapCol(g.gap), gapPctCol(g.pct), money(g.lowest), when(g.first), when(g.last), hoursText(g.hourOrder), trend,
             lostCol(by.total) },
-            tip = { g.key, "Profit lost to them: cancel fees and deposits " .. lostCol(by.cancel) .. ", deposits of the "
+            tip = { g.key, "Total profit lost to them: cancel fees and deposits " .. lostCol(by.cancel) .. ", deposits of the "
                 .. "reposts " .. lostCol(by.repost) .. ", lower sale prices " .. lostCol(by.price) .. ".",
-                string.format("Lowest price: %s each, on %s.", ns.Money(g.lowest), ns.MaterialName(g.lowestId) or "?"),
+                string.format("Lowest price: %s each, on %s.", ns.Money(g.lowest, "raw"), ns.MaterialName(g.lowestId) or "?"),
                 "Click: open or close, per material." } }
         rows[#rows + 1] = head
         if ns.HeadingToggle(head, groups, g.key, function() Reports.Refresh() end, true) then

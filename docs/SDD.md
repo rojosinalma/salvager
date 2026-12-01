@@ -3313,3 +3313,20 @@ kind from all bands (118).
        is on. Box 140 px high (was 108), window about the old width.
     - f. Specs: `spec/typefilters_spec.lua` (migration, plan and Live targets per type, limits and Min price per type,
        slash commands, the subtabs); the per-type cases in `addon_spec` and the settings journey of `scenario_spec`.
+
+164. **Every value says what it is** (the user, 2026-12-01: "No value, doesn't matter if it's a price or WHATEVER IT IS,
+     IN ANY WINDOW, MUST say whether it's an average or a calculated product in its title to not give the impression
+     that this is factual data"; UI.md Words 2). 0.4.49.
+    - a. Kinds: raw, average, estimate, calculated, and "label" for a statement's amounts (each named by its line's
+       label). Words per kind in `Widgets.VALUE_WORDS`; a title or label carries one, whole word, any case.
+    - b. Columns: `kind` and, unless raw or label, `formula`; `Widgets.ColumnHelp` shows it last in the title's hover
+       ("How it is made: ..."). `Widgets.KindProblem` runs in the self-check (`Widgets.CheckLayout`): a miss is a
+       "layout:" Log line, so `tight_spec`'s window walks and `make sim-check` fail on it.
+    - c. Money texts: `ns.Money(c, kind)` / `ns.MoneyColumn(c, kind)`, kind a literal ("column" for a cell); the static
+       scan in `spec/valuekinds_spec.lua` fails on a call without one, and on a non-raw one without its word in a text
+       on its line or the 3 before. Counts, % and times outside tables have no static gate: the pass of 0.4.49 named
+       them.
+    - d. The column chooser shows each column's title (`label`); a renamed column keeps its old `key` for its saved
+       sort and choice.
+    - e. Materials (tab and window): "Cheapest at" (raw: the lowest listing not yours at the last scan, `prices.lo`)
+       before "Average Price Each" (the user's names and capitals).

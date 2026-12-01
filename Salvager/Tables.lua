@@ -17,6 +17,70 @@ Widgets.LEFT_OUT_REASON = "Left out: the window is too narrow for this column. M
 --- The column's name in the chooser and in the saved choice: its title without a sort arrow (`col.key`).
 function Widgets.ColumnKey(col) return col.key or col[1] end
 
+-- What a value is (UI.md Words 2, the user 2026-12-01: "No value ... IN ANY WINDOW, MUST say whether it's an average or
+-- a calculated product in its title"): every column declares `kind`. "raw": a fact as recorded (one listing's buyout,
+-- one sale's amount, a count of real records, a time, a name); the others say so in the title with one of their words
+-- and give `formula` (the formula and its inputs), which the title's hover shows last. "label": a statement's amount
+-- column, each amount named by its own line's label (which carries the word).
+Widgets.VALUE_WORDS = {
+    raw = {},
+    label = {},
+    average = { "average", "avg", "median", "mean", "weighted" },
+    estimate = { "expected", "estimated", "estimate", "forecast", "pessimistic", "optimistic", "projected" },
+    calculated = { "calculated", "total", "sum", "net", "ratio", "rate", "share", "difference" },
+}
+
+--- Does `text` carry one of the words of `kind`? (Whole words, any case; colour codes and abbreviations ignored.)
+function Widgets.HasKindWord(text, kind)
+    local words = Widgets.VALUE_WORDS[kind]
+    if not words then return false end
+    if #words == 0 then return true end
+    local plain = " " .. tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):lower():gsub("[^%a]", " ") .. " "
+    for _, w in ipairs(words) do
+        if plain:find(" " .. w .. " ", 1, true) then return true end
+    end
+    return false
+end
+
+--- What is wrong with a column's kind, or nil: none declared, an unknown one, a non-raw one without its word in the
+--- title, or without its formula.
+function Widgets.KindProblem(col)
+    local kind, title = col.kind, tostring(col[1] or "")
+    if kind == nil then return title .. ": no kind" end
+    if not Widgets.VALUE_WORDS[kind] then return title .. ": unknown kind " .. tostring(kind) end
+    if kind == "raw" or kind == "label" then return nil end
+    if not Widgets.HasKindWord(title, kind) then
+        return string.format("%s: %s, its title lacks %s", title, kind, table.concat(Widgets.VALUE_WORDS[kind], "/"))
+    end
+    local f = col.formula
+    if not (type(f) == "function" or (type(f) == "string" and f:find("%S"))) then return title .. ": " .. kind .. ", no formula" end
+    return nil
+end
+
+--- The column definitions of a table (a Widgets.List, a CardList, or a table that gives `defsOf`, the main window's).
+function Widgets.ColumnDefs(l)
+    local defsOf = rawget(l, "defsOf")
+    if defsOf then return defsOf() or {} end
+    local cols = rawget(l, "columns")
+    if cols == nil then
+        local ok, v = pcall(function() return l.columns end)
+        cols = ok and v or nil
+    end
+    return type(cols) == "table" and cols or {}
+end
+
+--- A column's help as its title shows it: its own, then "How it is made:" and the formula (non-raw columns).
+function Widgets.ColumnHelp(col)
+    if not col then return nil end
+    local f = col.kind and col.kind ~= "raw" and col.kind ~= "label" and col.formula
+    if not f then return col.help end
+    local help = col.help or { tostring(col[1]) }
+    local out = { help[1] }
+    for n = 2, #help do out[#out + 1] = help[n] end
+    out[#out + 1] = function() return "How it is made: " .. (type(f) == "function" and f() or f) end
+    return out
+end
+
 --- Which columns a table shows, saved per column set: SalvagerDB.columns[setId][title] = false (hidden).
 --- Titles that are not in the table are ignored.
 function Widgets.ColumnShown(setId, title)
@@ -181,7 +245,8 @@ end
 --- ellipsis). A click opens a menu under it: one check row per column (ticked = shown), and "Show all".
 --- A click on a row shows or hides that column at once; the menu stays open. It closes on a click outside,
 --- on Escape, or on the button again.
----   getColumns() -> setId, { { key = title, locked = reason or nil }, ... }; changed() runs after each change.
+---   getColumns() -> setId, { { key = title, label = shown name (default key), locked = reason or nil }, ... };
+---   changed() runs after each change.
 function Widgets.ColumnChooser(parent, getColumns, changed)
     local b = Widgets.IconButton(parent, 16)
     b.icon:Hide()
@@ -243,7 +308,7 @@ function Widgets.ColumnChooser(parent, getColumns, changed)
             local why = rawget(self, "reason")
             if not why then return end
             Widgets.TipOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(rawget(self, "key"), 1, 1, 1)
+            GameTooltip:SetText(rawget(self, "shownName") or rawget(self, "key"), 1, 1, 1)
             Widgets.AddHelp(GameTooltip, nil, why)
             GameTooltip:Show()
         end)
@@ -273,7 +338,9 @@ function Widgets.ColumnChooser(parent, getColumns, changed)
         for i, col in ipairs(cols) do
             local c = checks[i] or newCheck(i)
             c.key, c.reason = col.key, col.locked or col.leftOut
-            c.label:SetText(col.key)
+            -- (The shown name is the title now; the key may be an older one, kept for the saved choice.)
+            c.shownName = col.label or col.key
+            c.label:SetText(c.shownName)
             -- (A column left out for want of room shows unticked, the reason on hover: the only sign of it.)
             local on = col.locked ~= nil or (Widgets.ColumnShown(id, col.key) and not col.leftOut)
             if not on and not col.leftOut then any = true end
@@ -281,7 +348,7 @@ function Widgets.ColumnChooser(parent, getColumns, changed)
             c:SetEnabled(col.locked == nil)
             if col.locked then c.label:SetTextColor(0.5, 0.5, 0.5) else c.label:SetTextColor(1, 1, 1) end
             c:Show()
-            widest = math.max(widest, Widgets.TextWidth(col.key) or 120)
+            widest = math.max(widest, Widgets.TextWidth(c.shownName) or 120)
         end
         for i = #cols + 1, #checks do checks[i]:Hide() end
         local w = math.max(140, math.ceil(widest) + 46)
@@ -611,7 +678,7 @@ function Widgets.List(parent, opts)
             for _, k in ipairs(rawget(list, "leftOut") or {}) do out[k] = true end
             for i, col in ipairs(list.columns) do
                 local key = Widgets.ColumnKey(col)
-                entries[i] = { key = key, locked = i == 1 and FIRST_REASON or nil,
+                entries[i] = { key = key, label = col[1], locked = i == 1 and FIRST_REASON or nil,
                     leftOut = out[tostring(key)] and Widgets.LEFT_OUT_REASON or nil }
             end
             if rawget(list, "actionTitle") then entries[#entries + 1] = { key = opts.actionTitle, locked = ACTION_REASON } end
@@ -1094,7 +1161,7 @@ function Widgets.List(parent, opts)
                 subs[i]:SetText(sub)
             end
             subs[i]:SetShown(sub and true or false)
-            helpText[i] = on and col.help or nil
+            helpText[i] = on and Widgets.ColumnHelp(col) or nil
             helps[i]:SetShown(on and (helpText[i] ~= nil or self:Sortable(i)) or false)
         end
         -- A pinned first row (row.pinned) stays in the first line; the rows under it scroll (its count is the same:
@@ -1389,7 +1456,7 @@ function Widgets.CardList(parent)
     local chooser = Widgets.ColumnChooser(stack, function()
         local entries = {}
         for i, col in ipairs(stack.columns) do
-            entries[i] = { key = Widgets.ColumnKey(col), locked = i == 1 and FIRST_REASON or nil }
+            entries[i] = { key = Widgets.ColumnKey(col), label = col[1], locked = i == 1 and FIRST_REASON or nil }
         end
         return rawget(stack, "columnSet"), entries
     end, function()
@@ -1524,10 +1591,11 @@ function Widgets.CardList(parent)
             area:EnableMouse(true)
             area:SetScript("OnEnter", function(self)
                 local col = stack.columns[i]
-                local help = col and col.help
+                local help = Widgets.ColumnHelp(col)
                 if col and stack:Sortable(i) then
-                    help = { help and help[1] or tostring(Widgets.ColumnKey(col)) }
-                    for n = 2, #(col.help or {}) do help[#help + 1] = col.help[n] end
+                    local own = help or {}
+                    help = { own[1] or tostring(Widgets.ColumnKey(col)) }
+                    for n = 2, #own do help[#help + 1] = own[n] end
                     help[#help + 1] = Widgets.SORT_HINT
                 end
                 tip(self, help)

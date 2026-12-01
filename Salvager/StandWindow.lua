@@ -12,11 +12,13 @@ ns.Stand = Stand
 local GREY, GOLD, GREEN, RED = "|cff808080", "|cffffd100", "|cff40ff40", "|cffff4040"
 
 local COLUMNS = {
-    { "Price each", 100, help = { "Price each", "One price line of the other sellers. Red: under your "
-        .. "break-even. Grey: dearer than yours, so it sells after yours." } },
-    { "Units", 70, help = { "Units", "The other sellers' units at that price (+ yours, when you list at it "
-        .. "too)." } },
-    { "Units up to here", 100, help = { "Units up to here", "Every unit of the other sellers at this price "
+    { "Price each", 100, kind = "raw", help = { "Price each", "One price line of the other sellers. Red: under your "
+        .. "calculated break-even. Grey: dearer than yours, so it sells after yours." } },
+    { "Units", 70, kind = "raw", help = { "Units", "The other sellers' units at that price (+ yours, when you list "
+        .. "at it too)." } },
+    { "Total units up to here", 100, key = "Units up to here", kind = "calculated",
+        formula = "the other sellers' Units of this line and of every cheaper line, added up",
+        help = { "Total units up to here", "Every unit of the other sellers at this price "
         .. "or cheaper: what a buyer takes before reaching the next line." } },
 }
 
@@ -30,8 +32,8 @@ function Stand.Facts(row, market)
     local breakEven = Ledger.BreakEven(ns.db.ledger, row.itemID, ns.Cut())
     local _, c = ns.Post.MarketRows(market, row.each, breakEven)
     local out = {}
-    out[#out + 1] = string.format("%sYour listing|r %d at %s each%s", GOLD, row.qty, ns.Money(row.each),
-        breakEven and string.format("    %sBreak-even|r %s", GOLD, ns.Money(breakEven)) or "")
+    out[#out + 1] = string.format("%sYour listing|r %d at %s each%s", GOLD, row.qty, ns.Money(row.each, "raw"),
+        breakEven and string.format("    %sCalculated break-even|r %s", GOLD, ns.Money(breakEven, "calculated")) or "")
     local cheaper = 0
     for _, r in ipairs(market.rows) do if r.price < row.each then cheaper = cheaper + r.qty end end
     out[#out + 1] = string.format("%sAhead of you|r %s units in %d price lines (cheaper than yours: %d)", GOLD,
@@ -41,10 +43,11 @@ function Stand.Facts(row, market)
         local gap = row.each - low
         local cost = ns.Listings.RepostCost(row)
         local gain = gap * row.qty
-        out[#out + 1] = string.format("%sTo be first again|r post at %s: %s less in all, and %s in deposits (the one you "
-            .. "lose and the new one)", GOLD, ns.Money(low - 1), ns.Money(gain), ns.Money(cost))
+        out[#out + 1] = string.format("%sTo be first again|r post at a calculated %s: a total of %s less, and a total "
+            .. "of %s in deposits (the one you lose and the new one)", GOLD, ns.Money(low - 1, "calculated"),
+            ns.Money(gain, "calculated"), ns.Money(cost, "calculated"))
         if breakEven and low - 1 < breakEven then
-            out[#out + 1] = RED .. "That price is under your break-even: waiting loses nothing, a repost loses on each "
+            out[#out + 1] = RED .. "That price is under your calculated break-even: waiting loses nothing, a repost loses on each "
                 .. "unit.|r"
         elseif cheaper <= row.qty then
             out[#out + 1] = GREEN .. "Few units ahead of yours: waiting is likely to sell soon.|r"

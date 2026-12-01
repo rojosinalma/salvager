@@ -14,13 +14,13 @@
     },
     "auction/Sell/default": {
       "cut": 0,
-      "gap": 17,
+      "gap": 16,
       "overlap": 0,
       "width": 623
     },
     "auction/Sell/smallest": {
       "cut": 0,
-      "gap": 17,
+      "gap": 16,
       "overlap": 0,
       "width": 623
     },
@@ -28,7 +28,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 485
+      "width": 519
     },
     "breakdown/-/smallest": {
       "cut": 0,
@@ -76,13 +76,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 766
+      "width": 786
     },
     "ledger/Purchases/Pending/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 766
+      "width": 786
     },
     "ledger/Purchases/default": {
       "cut": 0,
@@ -94,19 +94,19 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 766
+      "width": 786
     },
     "ledger/Sales/Auctions/default": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 477
+      "width": 528
     },
     "ledger/Sales/Auctions/smallest": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 477
+      "width": 528
     },
     "ledger/Sales/Competition/default": {
       "cut": 0,
@@ -136,7 +136,7 @@
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 477
+      "width": 528
     },
     "ledger/Sales/smallest": {
       "cut": 0,
@@ -148,13 +148,13 @@
       "cut": 0,
       "gap": 15,
       "overlap": 0,
-      "width": 696
+      "width": 736
     },
     "limits/-/smallest": {
       "cut": 0,
       "gap": 15,
       "overlap": 0,
-      "width": 696
+      "width": 736
     },
     "main/Arcane Salvager/default": {
       "cut": 0,
@@ -172,25 +172,25 @@
       "cut": 0,
       "gap": 15,
       "overlap": 0,
-      "width": 696
+      "width": 736
     },
     "main/Limits/smallest": {
       "cut": 0,
       "gap": 15,
       "overlap": 0,
-      "width": 696
+      "width": 736
     },
     "main/Materials/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 914
+      "width": 1005
     },
     "main/Materials/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 914
+      "width": 1005
     },
     "main/Scan/Armor/default": {
       "cut": 0,
@@ -280,47 +280,47 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 916
+      "width": 1007
     },
     "materials/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 916
+      "width": 1007
     },
     "odds/-/default": {
       "cut": 0,
       "gap": 29,
       "overlap": 0,
-      "width": 910
+      "width": 1012
     },
     "odds/-/smallest": {
       "cut": 0,
       "gap": 29,
       "overlap": 0,
-      "width": 910
+      "width": 1012
     },
     "pop.charts.hour/-/default": {
       "cut": 0,
-      "gap": 17,
+      "gap": 16,
       "overlap": 0,
       "width": 900
     },
     "pop.charts.hour/-/smallest": {
       "cut": 0,
-      "gap": 17,
+      "gap": 16,
       "overlap": 0,
       "width": 781
     },
     "pop.charts.material/-/default": {
       "cut": 0,
-      "gap": 17,
+      "gap": 16,
       "overlap": 0,
       "width": 900
     },
     "pop.charts.material/-/smallest": {
       "cut": 0,
-      "gap": 17,
+      "gap": 16,
       "overlap": 0,
       "width": 781
     },
@@ -338,13 +338,13 @@
     },
     "pop.charts.value/-/default": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
       "width": 900
     },
     "pop.charts.value/-/smallest": {
       "cut": 0,
-      "gap": 16,
+      "gap": 17,
       "overlap": 0,
       "width": 781
     },
@@ -376,37 +376,37 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 766
+      "width": 786
     },
     "pop.ledger.purchases/-/Pending/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 766
+      "width": 786
     },
     "pop.ledger.purchases/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 766
+      "width": 786
     },
     "pop.ledger.purchases/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 766
+      "width": 786
     },
     "pop.ledger.sales/-/Auctions/default": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 477
+      "width": 528
     },
     "pop.ledger.sales/-/Auctions/smallest": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 477
+      "width": 528
     },
     "pop.ledger.sales/-/Competition/default": {
       "cut": 0,
@@ -460,13 +460,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1146
+      "width": 1167
     },
     "pop.reports.accuracy/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1146
+      "width": 1167
     },
     "pop.reports.gear/-/Bands/default": {
       "cut": 0,
@@ -484,25 +484,25 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 508
+      "width": 511
     },
     "pop.reports.gear/-/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 508
+      "width": 511
     },
     "pop.reports.gear/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 508
+      "width": 511
     },
     "pop.reports.gear/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 508
+      "width": 511
     },
     "pop.reports.gold/-/All/default": {
       "cut": 0,
@@ -532,13 +532,13 @@
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 380
+      "width": 436
     },
     "pop.reports.gold/-/Statement/smallest": {
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 380
+      "width": 436
     },
     "pop.reports.gold/-/default": {
       "cut": 0,
@@ -556,13 +556,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 684
+      "width": 697
     },
     "pop.reports.materials/-/Competition/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 684
+      "width": 697
     },
     "pop.reports.materials/-/Gear/default": {
       "cut": 0,
@@ -592,37 +592,37 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 684
+      "width": 697
     },
     "pop.reports.materials/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 684
+      "width": 697
     },
     "reports/Bands Breakdown/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1146
+      "width": 1167
     },
     "reports/Bands Breakdown/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1146
+      "width": 1167
     },
     "reports/Disenchant Odds/default": {
       "cut": 0,
       "gap": 29,
       "overlap": 0,
-      "width": 910
+      "width": 1012
     },
     "reports/Disenchant Odds/smallest": {
       "cut": 0,
       "gap": 29,
       "overlap": 0,
-      "width": 910
+      "width": 1012
     },
     "reports/Gold/All/default": {
       "cut": 0,
@@ -688,13 +688,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 508
+      "width": 511
     },
     "reports/Purchases/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 508
+      "width": 511
     },
     "reports/Purchases/default": {
       "cut": 0,
@@ -706,19 +706,19 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 508
+      "width": 511
     },
     "reports/Sales/Competition/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 684
+      "width": 697
     },
     "reports/Sales/Competition/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 684
+      "width": 697
     },
     "reports/Sales/Gear/default": {
       "cut": 0,
@@ -754,7 +754,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 684
+      "width": 697
     },
     "tracker/-/default": {
       "cut": 0,
@@ -1424,25 +1424,25 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 614
+      "width": 626
     },
     "auction/Buy/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 614
+      "width": 626
     },
     "auction/Sell/default": {
       "cut": 0,
-      "gap": 17,
+      "gap": 16,
       "overlap": 0,
-      "width": 616
+      "width": 628
     },
     "auction/Sell/smallest": {
       "cut": 0,
-      "gap": 17,
+      "gap": 16,
       "overlap": 0,
-      "width": 616
+      "width": 628
     },
     "breakdown/-/default": {
       "cut": 0,
@@ -1454,7 +1454,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 540
+      "width": 586
     },
     "disenchant/-/default": {
       "cut": 0,
@@ -1472,13 +1472,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 597
+      "width": 622
     },
     "gear/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 597
+      "width": 622
     },
     "ledger/Purchases/All purchases/default": {
       "cut": 0,
@@ -1496,13 +1496,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 582
+      "width": 630
     },
     "ledger/Purchases/Mail/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 582
+      "width": 630
     },
     "ledger/Purchases/Pending/default": {
       "cut": 0,
@@ -1544,25 +1544,25 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 727
+      "width": 775
     },
     "ledger/Sales/Competition/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 727
+      "width": 775
     },
     "ledger/Sales/History/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 703
+      "width": 775
     },
     "ledger/Sales/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 703
+      "width": 775
     },
     "ledger/Sales/default": {
       "cut": 0,
@@ -1574,19 +1574,19 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 727
+      "width": 775
     },
     "limits/-/default": {
       "cut": 0,
       "gap": 15,
       "overlap": 0,
-      "width": 700
+      "width": 736
     },
     "limits/-/smallest": {
       "cut": 0,
       "gap": 15,
       "overlap": 0,
-      "width": 700
+      "width": 736
     },
     "main/Arcane Salvager/default": {
       "cut": 0,
@@ -1604,25 +1604,25 @@
       "cut": 0,
       "gap": 15,
       "overlap": 0,
-      "width": 700
+      "width": 736
     },
     "main/Limits/smallest": {
       "cut": 0,
       "gap": 15,
       "overlap": 0,
-      "width": 700
+      "width": 736
     },
     "main/Materials/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1086
+      "width": 1182
     },
     "main/Materials/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1086
+      "width": 1182
     },
     "main/Scan/Armor/default": {
       "cut": 0,
@@ -1682,7 +1682,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 853
+      "width": 870
     },
     "market/Profit/default": {
       "cut": 0,
@@ -1706,31 +1706,31 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 853
+      "width": 870
     },
     "materials/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1088
+      "width": 1184
     },
     "materials/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1088
+      "width": 1184
     },
     "odds/-/default": {
       "cut": 0,
       "gap": 30,
       "overlap": 0,
-      "width": 956
+      "width": 1058
     },
     "odds/-/smallest": {
       "cut": 0,
       "gap": 30,
       "overlap": 0,
-      "width": 956
+      "width": 1058
     },
     "pop.charts.hour/-/default": {
       "cut": 0,
@@ -1742,7 +1742,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 853
+      "width": 870
     },
     "pop.charts.material/-/default": {
       "cut": 0,
@@ -1754,7 +1754,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 853
+      "width": 870
     },
     "pop.charts.profit/-/default": {
       "cut": 0,
@@ -1796,13 +1796,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 582
+      "width": 630
     },
     "pop.ledger.purchases/-/Mail/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 582
+      "width": 630
     },
     "pop.ledger.purchases/-/Pending/default": {
       "cut": 0,
@@ -1844,37 +1844,37 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 727
+      "width": 775
     },
     "pop.ledger.sales/-/Competition/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 727
+      "width": 775
     },
     "pop.ledger.sales/-/History/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 703
+      "width": 775
     },
     "pop.ledger.sales/-/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 703
+      "width": 775
     },
     "pop.ledger.sales/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 727
+      "width": 775
     },
     "pop.ledger.sales/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 727
+      "width": 775
     },
     "pop.main.salvager/-/default": {
       "cut": 0,
@@ -1892,49 +1892,49 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1380
+      "width": 1401
     },
     "pop.reports.accuracy/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1380
+      "width": 1401
     },
     "pop.reports.gear/-/Bands/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 897
+      "width": 918
     },
     "pop.reports.gear/-/Bands/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 897
+      "width": 918
     },
     "pop.reports.gear/-/History/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 737
+      "width": 771
     },
     "pop.reports.gear/-/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 737
+      "width": 771
     },
     "pop.reports.gear/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 737
+      "width": 771
     },
     "pop.reports.gear/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 737
+      "width": 771
     },
     "pop.reports.gold/-/All/default": {
       "cut": 0,
@@ -1964,13 +1964,13 @@
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 567
+      "width": 620
     },
     "pop.reports.gold/-/Statement/smallest": {
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 567
+      "width": 620
     },
     "pop.reports.gold/-/default": {
       "cut": 0,
@@ -1988,25 +1988,25 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1004
+      "width": 1041
     },
     "pop.reports.materials/-/Competition/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1004
+      "width": 1041
     },
     "pop.reports.materials/-/Gear/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 857
+      "width": 889
     },
     "pop.reports.materials/-/Gear/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 857
+      "width": 889
     },
     "pop.reports.materials/-/Materials/default": {
       "cut": 0,
@@ -2024,37 +2024,37 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1004
+      "width": 1041
     },
     "pop.reports.materials/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1004
+      "width": 1041
     },
     "reports/Bands Breakdown/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1380
+      "width": 1401
     },
     "reports/Bands Breakdown/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1380
+      "width": 1401
     },
     "reports/Disenchant Odds/default": {
       "cut": 0,
       "gap": 30,
       "overlap": 0,
-      "width": 956
+      "width": 1058
     },
     "reports/Disenchant Odds/smallest": {
       "cut": 0,
       "gap": 30,
       "overlap": 0,
-      "width": 956
+      "width": 1058
     },
     "reports/Gold/All/default": {
       "cut": 0,
@@ -2084,19 +2084,19 @@
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 567
+      "width": 620
     },
     "reports/Gold/Statement/smallest": {
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 567
+      "width": 620
     },
     "reports/Gold/default": {
       "cut": 0,
       "gap": 0,
       "overlap": 0,
-      "width": 567
+      "width": 620
     },
     "reports/Gold/smallest": {
       "cut": 0,
@@ -2108,61 +2108,61 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 897
+      "width": 918
     },
     "reports/Purchases/Bands/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 897
+      "width": 918
     },
     "reports/Purchases/History/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 737
+      "width": 771
     },
     "reports/Purchases/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 737
+      "width": 771
     },
     "reports/Purchases/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 897
+      "width": 918
     },
     "reports/Purchases/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 737
+      "width": 771
     },
     "reports/Sales/Competition/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1004
+      "width": 1041
     },
     "reports/Sales/Competition/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1004
+      "width": 1041
     },
     "reports/Sales/Gear/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 857
+      "width": 889
     },
     "reports/Sales/Gear/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 857
+      "width": 889
     },
     "reports/Sales/Materials/default": {
       "cut": 0,
@@ -2186,19 +2186,19 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1004
+      "width": 1041
     },
     "stand/-/default": {
       "cut": 0,
-      "gap": 17,
+      "gap": 16,
       "overlap": 0,
-      "width": 336
+      "width": 362
     },
     "stand/-/smallest": {
       "cut": 0,
-      "gap": 17,
+      "gap": 16,
       "overlap": 0,
-      "width": 336
+      "width": 362
     },
     "tracker/-/default": {
       "cut": 0,
@@ -2281,7 +2281,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 886
+      "specs": 892
     }
   }
 }

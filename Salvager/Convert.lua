@@ -43,12 +43,12 @@ function Convert.Check()
             end
             if from then
                 local cost, unknown = Ledger.Convert(ns.db.ledger, from, fromQty, to, toQty)
-                ns.Log("INFO", "ledger", string.format("converted %dx %s into %dx %s, cost moved %s%s", fromQty,
-                    ns.MaterialName(from), toQty, ns.MaterialName(to), ns.Money(cost),
+                ns.Log("INFO", "ledger", string.format("converted %dx %s into %dx %s, total cost moved %s%s",
+                    fromQty, ns.MaterialName(from), toQty, ns.MaterialName(to), ns.Money(cost, "calculated"),
                     unknown > 0 and string.format(" (%d had no recorded cost)", unknown) or ""),
                     { from = from, fromQty = fromQty, to = to, toQty = toQty, cost = cost, unknown = unknown })
-                ns.Print("%dx %s became %dx %s: their cost (%s) moved with them", fromQty, ns.MaterialName(from), toQty,
-                    ns.MaterialName(to), ns.Money(cost))
+                ns.Print("%dx %s became %dx %s: their total cost (%s) moved with them", fromQty,
+                    ns.MaterialName(from), toQty, ns.MaterialName(to), ns.Money(cost, "calculated"))
                 ns.Fire("SALVAGER_LEDGER")
             end
         end

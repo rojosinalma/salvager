@@ -113,7 +113,7 @@ describe("The Auction window after the picture review (SDD 132i)", function()
         assert.is_truthy(plain(buy.lines[3]:GetText()):find("scanned 2 h ago", 1, true), plain(buy.lines[3]:GetText()))
         local titles = {}
         for i, c in ipairs(buy.list.columns) do titles[i] = c[1] end
-        assert.are.same({ "Price each", "Yours", "Units", "Units up to here" }, titles)   -- (no Seller, 0.4.14)
+        assert.are.same({ "Price each", "Yours", "Units", "Total units up to here" }, titles)   -- (no Seller, 0.4.14)
         local row = buy.list.getRow(1)
         assert.are.same({ plain(ns.Money(1500)), "5", "24" }, { plain(row.cells[1]), plain(row.cells[2]), plain(row.cells[3]) })
         assert.are.equal("LEFT", ns.Widgets.ColumnJustify(1, buy.list.columns))   -- (the first column, SDD 153)

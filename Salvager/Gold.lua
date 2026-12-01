@@ -92,8 +92,8 @@ local function seen(kindIfChanged, at)
     end
     local e = Journal.Seen(db(), c, balance, at or time(), kind, ref)
     if e then
-        ns.Log("INFO", "gold", string.format("%s%s %s%s, now %s", e.d > 0 and "+" or "", ns.Money(e.d),
-            Journal.KIND_NAME[e.k] or e.k, e.r and (" (" .. e.r .. ")") or "", ns.Money(e.b)),
+        ns.Log("INFO", "gold", string.format("%s%s %s%s, now %s", e.d > 0 and "+" or "", ns.Money(e.d, "raw"),
+            Journal.KIND_NAME[e.k] or e.k, e.r and (" (" .. e.r .. ")") or "", ns.Money(e.b, "raw")),
             { change = e.d, kind = e.k, ref = e.r, balance = e.b, char = c })
         ns.Fire("SALVAGER_GOLD")
     end
@@ -115,11 +115,11 @@ local function start(anyway)
     sessionStart = GetMoney()
     local s, new = Statement.Login(sessions(), Gold.Char(), time(), reloading, Gold.Stock())
     if new then
-        ns.Log("INFO", "session", string.format("%s logged in with %s (Salvager %s)", Gold.Char(), ns.Money(sessionStart),
+        ns.Log("INFO", "session", string.format("%s logged in with %s (Salvager %s)", Gold.Char(), ns.Money(sessionStart, "raw"),
             ns.VERSION), { char = Gold.Char(), gold = sessionStart, version = ns.VERSION })
     else
         ns.Log("INFO", "session", string.format("%s reloaded with %s, the session from %s goes on (Salvager %s)",
-            Gold.Char(), ns.Money(sessionStart), ns.Clock(s.start), ns.VERSION), { char = Gold.Char(),
+            Gold.Char(), ns.Money(sessionStart, "raw"), ns.Clock(s.start), ns.VERSION), { char = Gold.Char(),
             gold = sessionStart, since = s.start, version = ns.VERSION })
     end
     ns.Fire("SALVAGER_GOLD")
@@ -183,8 +183,8 @@ ns.On("PLAYER_LOGOUT", function()
     if sessionStart and ns.db then Statement.Leave(sessions(), time(), Gold.Stock()) end
     local last = Gold.Char() and ns.db and db().chars[Gold.Char()]
     if sessionStart and last then
-        ns.Log("INFO", "session", string.format("logged out with %s (%s%s this session)", ns.Money(last.b),
-            last.b >= sessionStart and "+" or "", ns.Money(last.b - sessionStart)), { gold = last.b,
+        ns.Log("INFO", "session", string.format("logged out with %s (net change %s%s this session)", ns.Money(last.b, "raw"),
+            last.b >= sessionStart and "+" or "", ns.Money(last.b - sessionStart, "calculated")), { gold = last.b,
             change = last.b - sessionStart })
     end
 end)
@@ -253,7 +253,7 @@ function Gold.Losses(from)
     return list
 end
 
-local function signed(c) return (c > 0 and "+" or "") .. ns.Money(c) end
+local function sign(c) return c > 0 and "+" or "" end
 
 --- What happened to this character's gold in the last `hours` hours: Journal.Summary plus the money in
 --- the mail (mail, mailSales, mailLast) and the buys that lost (losses, lost). nil before any record.
@@ -277,20 +277,25 @@ function Gold.Report(hours)
     local s = Gold.Period(hours)
     if not s then ns.Print("no gold recorded yet for %s", tostring(Gold.Char())) return end
     ns.Print("gold of %s, last %d h:", s.char, hours)
-    ns.Print("  at the start: %s; now: %s (%s)", ns.Money(s.start), ns.Money(s.finish), signed(s.change))
+    ns.Print("  at the start: %s; now: %s (net change %s%s)", ns.Money(s.start, "raw"), ns.Money(s.finish, "raw"),
+        sign(s.change), ns.Money(s.change, "calculated"))
     if s.mailSales > 0 then
-        ns.Print("  in the mail: %s from %d sales (the last one at %s); after you take it: %s (%s)", ns.Money(s.mail),
-            s.mailSales, ns.Clock(s.mailLast), ns.Money(s.finish + s.mail), signed(s.change + s.mail))
+        ns.Print("  in the mail: total %s from %d sales (the last one at %s); after you take it: total %s (net change "
+            .. "%s%s)", ns.Money(s.mail, "calculated"), s.mailSales, ns.Clock(s.mailLast),
+            ns.Money(s.finish + s.mail, "calculated"), sign(s.change + s.mail), ns.Money(s.change + s.mail, "calculated"))
     end
     for _, k in ipairs(Journal.KINDS) do
         local x = s.kinds[k[1]]
-        if x then ns.Print("  %s: %s (%d)", k[2], signed(x.gain + x.loss), x.n) end
+        if x then
+            ns.Print("  %s, total: %s%s (%d changes)", k[2], sign(x.gain + x.loss), ns.Money(x.gain + x.loss, "calculated"), x.n)
+        end
     end
     if #s.losses > 0 then
-        ns.Print("  buys that lost: %d, %s in all", #s.losses, ns.Money(s.lost))
+        ns.Print("  buys that lost: %d, total %s", #s.losses, ns.Money(s.lost, "calculated"))
         for i = 1, math.min(3, #s.losses) do
             local l = s.losses[i]
-            ns.Print("    %s: paid %s, gave %s", l.link or "?", ns.Money(l.cost), ns.Money(l.value))
+            ns.Print("    %s: paid %s, expected materials value (EMV) %s", l.link or "?", ns.Money(l.cost, "raw"),
+                ns.Money(l.value, "estimate"))
         end
     end
 end

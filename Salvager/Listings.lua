@@ -67,8 +67,8 @@ local function depositLost(auctionID, itemID, qty, why, fallback)
     if p then p.lost = why end
     if not amount or amount <= 0 or not Data.MATERIAL_BY_ID[itemID] then return end
     ns.Ledger.DepositLost(ns.db.ledger, itemID, qty, amount, why, time())
-    ns.Log("INFO", "post", string.format("%dx %s %s, deposit lost %s", qty, ns.MaterialName(itemID), why,
-        ns.Money(amount)), { item = itemID, qty = qty, why = why, deposit = amount })
+    ns.Log("INFO", "post", string.format("%dx %s %s, calculated deposit lost %s", qty, ns.MaterialName(itemID), why,
+        ns.Money(amount, "calculated")), { item = itemID, qty = qty, why = why, deposit = amount })
     ns.Fire("SALVAGER_LEDGER")
     return amount
 end
@@ -144,12 +144,13 @@ function Listings.Read()
         local start = ns.Gold.SessionStart()
         if start and (not prevT or prevT < start) and r.due - ns.Gold.MAIL_DELAY < start then rec.away = true end
         booked = true
-        ns.Log("INFO", "sale", string.format("sold %dx %s at %s each: %s after cut, profit %s (money in %d min)", r.qty,
-            ns.MaterialName(r.itemID), ns.Money(r.each), ns.Money(rec.net), ns.Money(rec.profit),
+        ns.Log("INFO", "sale", string.format("sold %dx %s at %s each: net %s after cut, calculated profit %s (money in "
+            .. "%d min)", r.qty, ns.MaterialName(r.itemID), ns.Money(r.each, "raw"), ns.Money(rec.net, "calculated"),
+            ns.Money(rec.profit, "calculated"),
             math.floor((r.left or 0) / 60 + 0.5)), { item = r.itemID, qty = r.qty, each = r.each, net = rec.net,
             profit = rec.profit, auction = r.auctionID, mailIn = r.left and math.floor(r.left) or nil })
-        ns.Print("sold %dx %s: %s after cut, profit %s%s. The money comes by mail in about %d min.", r.qty,
-            ns.MaterialName(r.itemID), ns.Money(rec.net), ns.Money(rec.profit),
+        ns.Print("sold %dx %s: net %s after cut, calculated profit %s%s. The money comes by mail in about %d min.",
+            r.qty, ns.MaterialName(r.itemID), ns.Money(rec.net, "calculated"), ns.Money(rec.profit, "calculated"),
             rec.untracked > 0 and string.format(" (%d had no recorded cost)", rec.untracked) or "",
             math.floor((r.left or 0) / 60 + 0.5))
     end
@@ -365,7 +366,7 @@ local function sendCancel(row, chosen)
     chosenCancel[row.auctionID] = chosen or nil
     if cost and cost > 0 then ns.Gold.Expect("cancel", -cost, ns.MaterialName(row.itemID), 15) end
     ns.Log("INFO", "post", string.format("cancelling %dx %s at %s each%s%s", row.qty,
-        ns.MaterialName(row.itemID), ns.Money(row.each), cost and (", cost " .. ns.Money(cost)) or "",
+        ns.MaterialName(row.itemID), ns.Money(row.each, "raw"), cost and (", cost " .. ns.Money(cost, "raw")) or "",
         chosen and " (selected)" or ""),
         { item = row.itemID, auction = row.auctionID, qty = row.qty, each = row.each, cost = cost,
             selected = chosen or nil })
@@ -542,7 +543,7 @@ local function cancelDone(auctionID, rows)
     if mine then
         Listings.pending = nil
         ns.Print("cancelled %dx %s (it comes back by mail)%s", p.row.qty, ns.MaterialName(p.row.itemID),
-            (p.cost and p.cost > 0) and (", cost " .. ns.Money(p.cost)) or "")
+            (p.cost and p.cost > 0) and (", cost " .. ns.Money(p.cost, "raw")) or "")
         ns.Log("INFO", "post", string.format("cancelled %dx %s", p.row.qty, ns.MaterialName(p.row.itemID)),
             { item = p.row.itemID, auction = p.row.auctionID, qty = p.row.qty, cost = p.cost })
     end

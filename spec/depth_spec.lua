@@ -88,10 +88,10 @@ describe("Market depth (Depth.lua)", function()
 
     it("draws the Breakdown's line: both counts and the cheapest price", function()
         local line = plain(Depth.Line(Depth.Of(dust(), NOW), money))
-        assert.are.equal("Units within 5% 920   Within 10% 1288   of the cheapest 437c", line)
+        assert.are.equal("Total units within 5% 920   Total within 10% 1288   of the cheapest 437c", line)
         local s = dust()
         s.t = NOW - 25 * 3600
-        assert.are.equal("Units within 5% 920*   Within 10% 1288*   of the cheapest 437c   * over a day old",
+        assert.are.equal("Total units within 5% 920*   Total within 10% 1288*   of the cheapest 437c   * over a day old",
             plain(Depth.Line(Depth.Of(s, NOW), money)))
     end)
 end)

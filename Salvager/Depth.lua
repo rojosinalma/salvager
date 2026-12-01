@@ -59,23 +59,23 @@ end
 --- The line of a row's hover: what the counts are and which scan they rest on (`ago`: the scan's age in words,
 --- "3 min ago"; `money`: a price in words).
 function Depth.Note(d, ago, money)
-    if not d then return "Units within 5% / 10%: no scan of it yet (Scan materials, or its Breakdown's Scan)." end
+    if not d then return "Total units within 5% / 10%: no scan of it yet (Scan materials, or its Breakdown's Scan)." end
     if not d.cheapest then
-        return string.format("Units within 5%% / 10%%: nobody else listed it at the last scan, %s.", ago)
+        return string.format("Total units within 5%% / 10%%: nobody else listed it at the last scan, %s.", ago)
     end
     local function n(step) return tostring(d.units[step]) .. (d.more[step] and " or more" or "") end
     local why = {}
     if d.old then why[#why + 1] = "the scan is older than a day" end
     if d.few then why[#why + 1] = string.format("only %d price %s", d.lines, d.lines == 1 and "line" or "lines") end
-    return string.format("Units within 5%% / 10%%: %s / %s units listed by others at most 5%% / 10%% over the cheapest "
-        .. "(%s), at the last scan, %s (%d price %s).%s", n(5), n(10), money(d.cheapest), ago, d.lines,
-        d.lines == 1 and "line" or "lines", #why > 0 and (" * " .. table.concat(why, ", ") .. ".") or "")
+    return string.format("Total units within 5%% / 10%%: %s / %s units, the sum of the listings of others at most "
+        .. "5%% / 10%% over the cheapest (%s), at the last scan, %s (%d price %s).%s", n(5), n(10), money(d.cheapest),
+        ago, d.lines, d.lines == 1 and "line" or "lines", #why > 0 and (" * " .. table.concat(why, ", ") .. ".") or "")
 end
 
 --- The line under the Breakdown window's last-scan table (its heading says the scan's age; `money`: a price in words):
---- "Units within 5% 920   Within 10% 1288   of the cheapest 4s 37c", grey with "* over a day old" or "* 2 price lines".
+--- "Total units within 5% 920   Total within 10% 1288   of the cheapest 4s 37c", grey with "* over a day old" or "* 2 price lines".
 function Depth.Line(d, money)
-    local head = GOLD .. "Units within 5%|r "
+    local head = GOLD .. "Total units within 5%|r "
     if not d then return head .. GREY .. "-   no scan yet|r" end
     if not d.cheapest then return head .. GREY .. "0   nobody else listed it|r" end
     local grey = d.old or d.few
@@ -85,6 +85,6 @@ function Depth.Line(d, money)
     end
     local why = d.old and "over a day old" or (d.few and string.format("%d price %s", d.lines,
         d.lines == 1 and "line" or "lines"))
-    return string.format("%s%s   %sWithin 10%%|r %s   %sof the cheapest %s%s|r", head, n(5), GOLD, n(10), GREY,
+    return string.format("%s%s   %sTotal within 10%%|r %s   %sof the cheapest %s%s|r", head, n(5), GOLD, n(10), GREY,
         money(d.cheapest), why and ("   * " .. why) or "")
 end

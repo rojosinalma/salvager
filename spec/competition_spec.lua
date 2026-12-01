@@ -183,7 +183,7 @@ describe("Competition in a simulated client", function()
         for _, r in ipairs(ns.Reports.CompetitionSummaryRows()) do text[#text + 1] = table.concat(r.cells, " | ") end
         text = table.concat(text, "\n")
         assert.is_truthy(text:find("Reposted after an undercut | 1 of 1", 1, true))
-        assert.is_truthy(text:find("Profit lost to competitors", 1, true))
+        assert.is_truthy(text:find("Total profit lost to competitors", 1, true))
         local comp = ns.Reports.CompetitorRows()
         -- The totals first: Bob's part (the unknown seller's half is left out with the seller, 2026-11-29).
         assert.are.same({ "Total", true }, { comp[1].cells[1], comp[1].pinned })

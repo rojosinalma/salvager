@@ -519,14 +519,14 @@ function Options.SizeLines(which, value, m)
     local F = ns.Util.FormatBytes
     local now, each, perDay, what
     if which == "log" then
-        now = string.format("Now %s (%s lines).", F(m.logBytes), count(m.logLines))
+        now = string.format("Estimated now %s (%s lines).", F(m.logBytes), count(m.logLines))
         if m.logLines == 0 then return now, "" end
         each = m.logBytes / m.logLines
         perDay = m.logDays and each * m.logLines / m.logDays or nil
         what = value > 0 and each * value or nil
     else
         local days = m.fullDays and math.floor(m.fullDays + 0.5) or 0
-        now = string.format("Now %s (the full records of %d day%s).", F(m.fullBytes), days, days == 1 and "" or "s")
+        now = string.format("Estimated now %s (the full records of %d day%s).", F(m.fullBytes), days, days == 1 and "" or "s")
         if not m.fullDays or m.fullBytes <= 0 then return now, "" end
         perDay = m.fullBytes / m.fullDays
         what = value > 0 and perDay * value or nil
@@ -534,15 +534,15 @@ function Options.SizeLines(which, value, m)
     local part = which == "log" and m.logBytes or m.fullBytes
     if what then
         local total = m.data - part + what
-        local line = string.format("%s At %s: about %s.", now,
+        local line = string.format("%s At %s: estimated %s.", now,
             which == "log" and (count(value) .. " lines") or (value .. " days"), F(what))
-        return line, total > BIG and string.format("Saved data about %s: the game loads all of it at every login.",
+        return line, total > BIG and string.format("Estimated saved data %s: the game loads all of it at every login.",
             F(total)) or ""
     end
     if not perDay then return now, "" end
     local year = m.data - part + perDay * 365
-    return string.format("%s Unlimited: it grows about %s a day.", now, F(perDay)),
-        year > BIG and string.format("In a year about %s: the game loads all of it at every login.", F(year)) or ""
+    return string.format("%s Unlimited: it grows an estimated %s a day.", now, F(perDay)),
+        year > BIG and string.format("Estimated in a year %s: the game loads all of it at every login.", F(year)) or ""
 end
 
 local function dataTab(page, s, refit)
@@ -592,7 +592,7 @@ local function dataTab(page, s, refit)
     page:Heading("Saved data")
     local size = W.Label(page, "", LABEL_FONT)
     local sizeHint = W.Label(page, "", HINT_FONT)
-    page:Row("Size", size, function() return tw(size:GetText() or "", LABEL_FONT) end, { { sizeHint } },
+    page:Row("Estimated size", size, function() return tw(size:GetText() or "", LABEL_FONT) end, { { sizeHint } },
         "About what the game writes to its saved variables file for Salvager (SalvagerDB), and the backups beside it "
             .. "(SalvagerBackup).")
     -- The frequent action first; the destructive one apart, on a row of its own, last (UI.md Controls 7).
@@ -614,7 +614,7 @@ local function dataTab(page, s, refit)
     -- (The size walks the whole saved data: on show only, not on every settings change.)
     page.controls[#page.controls + 1] = { onShow = true, refresh = function()
         local m = Options.Measure()
-        size:SetText(string.format("about %s, backups %s", ns.Util.FormatBytes(m.data), ns.Util.FormatBytes(m.backups)))
+        size:SetText(string.format("%s, backups %s", ns.Util.FormatBytes(m.data), ns.Util.FormatBytes(m.backups)))
         sizeHint:SetText(string.format("Log %s lines, gold journal %s changes.", count(#ns.db.log),
             count(#(ns.db.money.entries or {}))))
         local b = ns.Backup.Last()

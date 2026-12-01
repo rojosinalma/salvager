@@ -164,7 +164,7 @@ function Widgets.Chart(parent)
         mark:SetPoint("BOTTOMLEFT", plot, "BOTTOMLEFT", mx, 0)
         mark:Show()
         local data = chart.data
-        local format = data.format or ns.Money
+        local format = data.format or function(c) return ns.Money(c, "column") end
         local xFormat = data.xFormat or function(at) return ns.Util.FormatDateTime(at) end
         Widgets.TipOwner(plot, "ANCHOR_CURSOR")
         GameTooltip:SetText(xFormat(n.t), 1, 1, 1)
@@ -234,7 +234,7 @@ function Widgets.Chart(parent)
         for _, m in ipairs(tickMarks) do m:Hide() end
         for _, l in ipairs(tickLabels) do l:Hide() end
         if not any then return end
-        local format = data.format or ns.Money
+        local format = data.format or function(c) return ns.Money(c, "column") end
         local bars = data.bars and #data.bars.points > 0 and data.bars or nil
         local base = bars and h * BARS or 0          -- the lines sit above the bars
         local span = math.max(1, w - PAD)   -- (the width the moments take: from at 0, to at w - PAD)
@@ -348,7 +348,7 @@ function Widgets.Chart(parent)
             table.insert(names, 1, string.format("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255,
                 line.label or ""))
         end
-        legend:SetText(table.concat(names, "     "))
+        legend:SetText(table.concat(names, "   "))
         local top = math.max(TOP, math.ceil(tonumber((legend:GetStringHeight())) or 0) + 8)
         if top ~= plotTop then
             plotTop = top

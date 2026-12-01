@@ -298,7 +298,7 @@ describe("Salvager in a simulated client", function()
         assert.is_truthy(card.facts[3][1]:find("Weighted|r |cffffffff", 1, true))
         assert.is_nil(card.facts[3][1]:find("|cffff4040", 1, true))
         assert.is_truthy(card.facts[3][1]:find("(few)", 1, true))
-        assert.is_truthy(card.facts[4][1]:find("Loss risk", 1, true))
+        assert.is_truthy(card.facts[4][1]:find("Estimated loss risk", 1, true))
         for n = 1, 4 do assert.is_table(card.facts[n].help) end
         assert.is_truthy(table.concat(card.facts[3].help, " "):find("30", 1, true))
         -- The headings sum up the bands under them: Results, Disenchants without / with; their help on hover.
@@ -307,7 +307,7 @@ describe("Salvager in a simulated client", function()
         assert.is_truthy(cards[1].summary:find("Materials", 1, true))
         assert.is_truthy(cards[1].help[1]:find("All the bands", 1, true))
         local more = table.concat(card.more(), "\n")
-        for _, word in ipairs({ "EDV now", "Range now", "Rule: ", "Buy below", "Your average", "Rates used from", "Price now",
+        for _, word in ipairs({ "EDV now", "Range now", "Rule: ", "Buy below", "Your average", "Rates used from", "Average price now",
             "Learning: ", "Recent results weigh more", "Salvager shape, " }) do
             assert.is_truthy(more:find(word, 1, true), word)
         end
@@ -434,12 +434,12 @@ describe("Salvager in a simulated client", function()
         assert.is_true(layout.entries <= 2000 and layout.size <= 600 * 1024)
         ns.db.windows.ledger = nil
         local short, lines = ns.LedgerWindow.Summary()
-        for _, word in ipairs({ "Bought", "Disenchanted", "Sold", "Profit" }) do
+        for _, word in ipairs({ "Bought", "Disenchanted", "Sold", "Total profit" }) do
             assert.is_truthy(short:find(word, 1, true), word)
         end
         assert.is_falsy(short:find("after the cut", 1, true))       -- the details are behind the chart button
         assert.is_true(#lines >= 4)
-        assert.is_truthy(table.concat(lines, "\n"):find("materials worth", 1, true))
+        assert.is_truthy(table.concat(lines, "\n"):find("expected materials value (EMV)", 1, true))
     end)
 
     it("lists purchases by profit by default, any column on a click, and hides what is not disenchanted", function()
@@ -805,8 +805,8 @@ describe("Salvager window and options", function()
         local width
         frame.SetWidth = function(_, w) width = w end
         ns.db.columns = ns.db.columns or {}
-        ns.db.columns.materials = { ["Sell price ratio"] = false, ["Time to sell"] = false, ["Highest at"] = false,
-            ["Lowest at"] = false }
+        ns.db.columns.materials = { ["Median sell price ratio"] = false, ["Median time to sell"] = false,
+            ["Highest avg at"] = false, ["Lowest avg at"] = false }
         ns.Materials.Refresh()
         assert.is_number(width)
         assert.is_true(width < 800)                               -- narrower than before, as wide as it needs
@@ -912,11 +912,11 @@ describe("Salvager window and options", function()
         ns.UI.view = "materials"
         ns.db.prices[11083] = { p = 433, t = time() - 10 }
         ns.UI.Refresh()
-        local now = widths[3]
+        local now = widths[4]
         ns.db.prices[11083] = { p = 433, t = time() - 58 * 60 }
         ns.UI.Refresh()
-        assert.are.equal(now, widths[3])
-        assert.are.equal(3 * 6 + 2 * 4 + ns.Widgets.CELL_PAD, widths[3])
+        assert.are.equal(now, widths[4])
+        assert.are.equal(3 * 6 + 2 * 4 + ns.Widgets.CELL_PAD, widths[4])
         for i = 1, 8 do ns.UI.headers[i].SetWidth = nil end
         ns.Widgets.TextWidth = real
         ns.UI.view = "deals"
@@ -1721,7 +1721,7 @@ describe("Salvager posting", function()
         assert.are.equal(4, #rows)                                 -- three listings and your break-even
         assert.is_truthy(rows[2].cells[1]:find("Your price", 1, true))   -- on the line of the listing at that price
         assert.is_true(rows[2].group)
-        assert.is_truthy(rows[3].cells[1]:find("Your break-even", 1, true))
+        assert.is_truthy(rows[3].cells[1]:find("Your calculated break-even", 1, true))
         local between = ns.Post.MarketRows(market, 500, nil)       -- no listing at 500: a line of its own, in its place
         assert.is_truthy(between[3].cells[1]:find("Your price", 1, true))
         assert.is_truthy(rows[2].cells[2]:find("+5 yours", 1, true))
@@ -2180,7 +2180,7 @@ describe("Salvager listings", function()
         assert.is_nil(ns.Listings.Undercut(rows[3]))               -- sold: nothing to cancel
         local sale = ns.LedgerWindow.ListingRows()
         local found
-        for _, r in ipairs(sale) do if r.cells[2] and r.cells[2]:find("undercut by", 1, true) then found = true end end
+        for _, r in ipairs(sale) do if r.cells[2] and r.cells[2]:find("undercut, difference", 1, true) then found = true end end
         assert.is_true(found)
     end)
 
@@ -2654,7 +2654,7 @@ describe("Salvager column chooser", function()
         -- (Each wrapped to its values, its abbreviation on the grey line under it, SDD 159.)
         assert.are.same({ "Band", "Disenchanted", "Average purchase price", "Average expected disenchant value",
             "Average actual disenchant value", "Average disenchant value deviation", "Average expected loss",
-            "Average actual loss", "Average loss deviation", "Average expected return", "Actual return",
+            "Average actual loss", "Average loss deviation", "Average expected return", "Calculated actual return",
             "Average return deviation", "Average expected profit", "Average actual profit",
             "Average profit deviation" }, shownTitles(byBand))
         local wide = byBand.neededWidth
@@ -2849,7 +2849,7 @@ describe("The cost of disenchanted gear in a simulated client", function()
         local found
         for _, r in ipairs(ns.Materials.Rows()) do if r.itemID == DUST then found = r end end
         assert.is_table(found)
-        assert.are.equal(ns.Money(even), (found.cells[8]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))   -- (own colour, SDD 139c)
+        assert.are.equal(ns.Money(even), (found.cells[9]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))   -- (own colour, SDD 139c)
         for _, m in ipairs(env.chat) do assert.is_nil(m:find("error", 1, true), m) end
     end)
 end)
@@ -2913,11 +2913,11 @@ describe("The forecast learns from your own sales in a simulated client", functi
         -- The Materials list and the tooltip show it.
         local row
         for _, m in ipairs(ns.Materials.Rows()) do if m.itemID == DUST then row = m end end
-        assert.are.equal("80.0%", (row.cells[10]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+        assert.are.equal("80.0%", (row.cells[11]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
         -- Time to sell: each sale knows its post (postedAt); sold as soon as posted here.
         assert.is_number(ns.db.ledger.sales[1].postedAt)
         assert.are.same({ 5, false }, { ns.TimeToSell(DUST).n, ns.TimeToSell(DUST).few })
-        assert.are.equal("< 1 min", (row.cells[11]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+        assert.are.equal("< 1 min", (row.cells[12]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
         assert.are.equal("3 h 05 min", ns.DurationText(3 * 3600 + 5 * 60))
         assert.are.equal("2 d 4 h", ns.DurationText(52 * 3600))
         -- Return per day: minutes to sell count as a day, so it is the Return.
@@ -2989,16 +2989,16 @@ describe("Sessions and the statement in a simulated client", function()
         ns.Reports.view, ns.Reports.range, ns.Reports.goldTab = "gold", "session", "statement"
         ns.Reports.Refresh()
         local rows = ns.Reports.StatementRows()
-        assert.is_truthy(labels(rows):find("Trading profit", 1, true))
-        assert.is_nil(labels(rows):find("Sold while you were away", 1, true))
+        assert.is_truthy(labels(rows):find("Net trading profit", 1, true))
+        assert.is_nil(labels(rows):find("Net from sales while you were away", 1, true))
         assert.is_nil(labels(rows):find("Sessions:", 1, true))              -- one session: no list of sessions
         local seen = {}
         for _, r in ipairs(rows) do
             local plain = r.cells[1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
             -- A section: its heading holds its total (the user, 2026-11-29), bold, opening and closing.
-            if (r.indent or 0) == 0 and (plain == "Trading profit" or plain == "Other sources"
-                or plain == "Total" or plain == "Check against your gold: change in gold and mail"
-                or plain == "Summary" or plain == "Not explained: none") then
+            if (r.indent or 0) == 0 and (plain == "Net trading profit" or plain == "Total other sources"
+                or plain == "Total" or plain == "Check against your gold: net change in gold and mail"
+                or plain == "Summary total" or plain == "Not explained (difference): none") then
                 assert.is_true(r.group, plain)
                 assert.is_true(r.bold, plain)                            -- totals are bold
                 assert.is_nil(r.rule, plain)                             -- no total row of its own
@@ -3007,7 +3007,7 @@ describe("Sessions and the statement in a simulated client", function()
                 assert.are.equal(0, r.indent or 0)
                 seen[plain] = true
             end
-            if plain:find("^Sales, after the auction house cut") or plain:find("^Less gold at the start") then
+            if plain:find("^Total sales, after the auction house cut") or plain:find("^Less gold at the start") then
                 assert.is_true((r.indent or 0) > 0, plain)               -- lines indented under their heading
             end
             assert.are_not.equal("total", r.rule, plain)                 -- no total rows left
@@ -3017,7 +3017,7 @@ describe("Sessions and the statement in a simulated client", function()
             if amount ~= "" and amount ~= "-" and not amount:find("^0") then
                 assert.is_truthy(amount:find("^[+-]"), plain .. ": " .. amount)
             end
-            if plain == "Trading profit" then
+            if plain == "Net trading profit" then
                 -- the sign with the amount, the coins of a column (8s 07c: every unit under the largest, two digits)
                 assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(807) .. "|r", r.cells[2])
                 assert.is_truthy(ns.Util.FormatMoney(807, false, true) == "8s 07c")
@@ -3027,8 +3027,8 @@ describe("Sessions and the statement in a simulated client", function()
             end
             if r.cells[1] ~= "" and not r.cells[1]:find("^|cff808080") then assert.is_table(r.tip, r.cells[1]) end
         end
-        for _, want in ipairs({ "Trading profit", "Other sources", "Total",
-            "Check against your gold: change in gold and mail", "Summary", "Not explained: none" }) do
+        for _, want in ipairs({ "Net trading profit", "Total other sources", "Total",
+            "Check against your gold: net change in gold and mail", "Summary total", "Not explained (difference): none" }) do
             assert.is_true(seen[want], want)
         end
         -- The order (SDD 152, the user 2026-11-29): Trading profit, Summary, Other sources, Total,
@@ -3037,18 +3037,18 @@ describe("Sessions and the statement in a simulated client", function()
         for _, r in ipairs(rows) do
             if r.group then order[#order + 1] = (r.cells[1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
         end
-        assert.are.same({ "Trading profit", "Summary", "Other sources", "Total",
-            "Check against your gold: change in gold and mail", "Not explained: none" }, { unpack(order, 1, 6) })
+        assert.are.same({ "Net trading profit", "Summary total", "Total other sources", "Total",
+            "Check against your gold: net change in gold and mail", "Not explained (difference): none" }, { unpack(order, 1, 6) })
         -- A heading closes: its lines go, its total stays.
         local n, head = #rows, nil
-        for _, r in ipairs(rows) do if r.group and r.cells[1]:find("Trading profit", 1, true) then head = r end end
+        for _, r in ipairs(rows) do if r.group and r.cells[1]:find("Net trading profit", 1, true) then head = r end end
         head.onClick()
         local closed = ns.Reports.StatementRows()
         assert.are.equal(n - 4, #closed)
-        assert.is_nil(labels(closed):find("Cost of what you sold", 1, true))
+        assert.is_nil(labels(closed):find("Total cost of what you sold", 1, true))
         head.onClick()
         -- No title rows (the user, 2026-11-29): for whom and which time is on the first heading's hover.
-        assert.are.equal("|cffffd100Trading profit|r", rows[1].cells[1])
+        assert.are.equal("|cffffd100Net trading profit|r", rows[1].cells[1])
         local span = rows[1].tip[#rows[1].tip]
         assert.is_truthy(span:find("^Tester%-Realm, This session: %d%d%d%d%-%d%d%-%d%d %d%d:%d%d to now %([%d h]+min%)"), span)
         assert.is_nil(labels(rows):find("Gold statement", 1, true))
@@ -3134,7 +3134,7 @@ describe("Sessions and the statement in a simulated client", function()
         ns.Reports.Show()
         ns.Reports.view, ns.Reports.range, ns.Reports.goldTab = "gold", "session", "statement"
         ns.Reports.Refresh()
-        assert.is_truthy(labels(ns.Reports.StatementRows()):find("Sold while you were away", 1, true))
+        assert.is_truthy(labels(ns.Reports.StatementRows()):find("Net from sales while you were away", 1, true))
         -- The Gold view's subtabs (SDD 152): Statement, Sessions, All; a session is a choice of the period too.
         local texts = {}
         for _, b in ipairs(ns.Reports.bars.gold.items) do texts[#texts + 1] = b:GetText() end
@@ -3171,7 +3171,7 @@ describe("Sessions and the statement in a simulated client", function()
         assert.are.equal(name, rows[3].cells[1])
         assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(807) .. "|r", rows[3].cells[2])
         assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(ns.db.sessions.list[1].sum.total) .. "|r", rows[3].cells[3])
-        assert.is_truthy(table.concat(rows[3].tip, " "):find("Trading profit: |cff40ff40+" .. ns.MoneyColumn(807), 1,
+        assert.is_truthy(table.concat(rows[3].tip, " "):find("Net trading profit: |cff40ff40+" .. ns.MoneyColumn(807), 1,
             true))
         rows[3].onClick()
         assert.are.equal("s:1700000000", ns.Reports.range)
@@ -3501,8 +3501,8 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         head.scripts.OnLeave(head)
         for _, want in ipairs({ "Item level = 28", "Purchase price (PP) = ", "Pessimistic (9 in 10 get this or more) = ",
             "Optimistic (1 in 10 gets this or more) = ", "Expected disenchant value (EDV, over many pieces) = ",
-            "Expected profit (EP, over many pieces) = ", "Loss risk = ", "Expected return (ER %) = ",
-            "Time to sell (its materials) = ", "Expected return per day (ER/day %) = ", "Rule: documented" }) do
+            "Expected profit (EP, over many pieces) = ", "Estimated loss risk = ", "Expected return (ER %) = ",
+            "Median time to sell (its materials) = ", "Expected return per day (ER/day %) = ", "Rule: documented" }) do
             assert.is_truthy(fromTop:find(want, 1, true), want)
         end
         -- The row's deal lines are the same (the gear above Buy Top says first why it is the one, SDD 145f); each

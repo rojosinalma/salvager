@@ -1950,6 +1950,11 @@ function Widgets.CheckLayout(f, lists, view)
             end
             local d = columns and Widgets.MeasureDrift(columns)
             if d and (not drift or math.abs(d.measured - d.drawn) > math.abs(drift.measured - drift.drawn)) then drift = d end
+            -- Every column says what its values are (UI.md Words 2, Widgets.KindProblem).
+            for _, col in ipairs(Widgets.ColumnDefs(l)) do
+                local bad = Widgets.KindProblem(col)
+                if bad then problems[#problems + 1] = "value kind: " .. plainText(bad) end
+            end
         end
     end
     if drift then

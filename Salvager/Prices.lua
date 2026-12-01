@@ -104,7 +104,8 @@ local function store(itemID)
     end
     local results = commodity and (AH.GetNumCommoditySearchResults(itemID) or 0) or (e and e.listings or 0)
     ns.Log("DEBUG", "scan", string.format("price %s: %s, %d results", ns.MaterialName(itemID),
-        e and (ns.Money(e.p) .. (commodity and (" over " .. e.units .. " units") or " the cheapest buyout each"))
+        e and (commodity and ((e.thin and "median " or "average ") .. ns.Money(e.p, "average") .. " over " .. e.units
+            .. " units") or (ns.Money(e.p, "raw") .. " the cheapest buyout each"))
             or "none listed", results),
         { item = itemID, price = e and e.p, units = e and e.units, lowest = e and e.lo, results = results,
             commodity = commodity })
@@ -112,12 +113,14 @@ local function store(itemID)
     local cap = e and ns.History.Ceiling(ns.db.history, itemID, time(), e.units, ns.db.settings.priceUnits)
     if e and e.thin then
         ns.Log("INFO", "scan", string.format("price %s: the cheapest %d units span %s to more than %.1f×: the median %s, "
-            .. "not their average %s", ns.MaterialName(itemID), e.units, ns.Money(e.lo), Prices.THIN_SPAN, ns.Money(e.p),
-            ns.Money(e.avg)), { item = itemID, price = e.p, average = e.avg, lowest = e.lo, units = e.units })
+            .. "not their average %s", ns.MaterialName(itemID), e.units, ns.Money(e.lo, "raw"), Prices.THIN_SPAN,
+            ns.Money(e.p, "average"), ns.Money(e.avg, "average")),
+            { item = itemID, price = e.p, average = e.avg, lowest = e.lo, units = e.units })
     end
     if e and cap and e.p > cap then
-        ns.Log("WARN", "scan", string.format("price %s: %s over %d units is far over its recent prices: valued at %s at "
-            .. "most", ns.MaterialName(itemID), ns.Money(e.p), e.units, ns.Money(cap)), { item = itemID, price = e.p,
+        ns.Log("WARN", "scan", string.format("price %s: the average %s over %d units is far over its recent prices: "
+            .. "valued at the calculated ceiling %s at most", ns.MaterialName(itemID), ns.Money(e.p, "average"),
+            e.units, ns.Money(cap, "calculated")), { item = itemID, price = e.p,
             units = e.units, cap = cap })
     end
     -- For the charts: this scan's price, lowest listing and units listed by others.
@@ -144,9 +147,10 @@ local function store(itemID)
         ns.db.prices[itemID] = e
         local info = ns.PriceInfo(itemID)
         if info and info.src == "guard" then
-            ns.Log("WARN", "scan", string.format("price %s: %s is over %.1f× TSM's market value %s (%s data): %s used",
-                ns.MaterialName(itemID), ns.Money(info.ours), ns.Tsm.GUARD, ns.Money(info.tsm),
-                ns.TSM_KIND_NAME[info.tsmKind] or info.tsmKind, ns.Money(info.p)),
+            ns.Log("WARN", "scan", string.format("price %s: the average %s is over %.1f× TSM's average market value "
+                .. "%s (%s data): %s used", ns.MaterialName(itemID), ns.Money(info.ours, "average"), ns.Tsm.GUARD,
+                ns.Money(info.tsm, "average"), ns.TSM_KIND_NAME[info.tsmKind] or info.tsmKind,
+                ns.Money(info.p, "average")),
                 { item = itemID, price = info.ours, tsm = info.tsm, kind = info.tsmKind })
         end
     else

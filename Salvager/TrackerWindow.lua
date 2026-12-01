@@ -77,8 +77,9 @@ local function timeCell(row, col, left, built)
     return countdown(left)
 end
 
-local AMOUNT_HELP = { "Gold to collect", "What you get for the materials you sold and have not taken from the mail "
-    .. "yet, after the auction house's cut. The same sum as Waiting in the Ledger's Sales.",
+local AMOUNT_HELP = { "Total gold to collect", "What you get for the materials you sold and have not taken from the "
+    .. "mail yet, after the auction house's cut: each sale's amount x (1 - the cut), added up. The same sum as Waiting "
+    .. "in the Ledger's Sales.",
     "The money comes by mail about an hour after a sale; take it from any mailbox." }
 
 --- The summary's rows (the inset at the top): in the mail now, the next and the last arrival.
@@ -91,8 +92,9 @@ function Tracker.SummaryRows(d, built)
     end
     local rows = {}
     if d.ready > 0 then
-        rows[#rows + 1] = { cells = { "In the mail now", ns.Money(d.ready) }, tip = { "In the mail now",
-            "The money of these sales is due: it waits in your mailbox." } }
+        rows[#rows + 1] = { cells = { "Total in the mail now", ns.Money(d.ready, "calculated") }, tip = {
+            "Total in the mail now", "The money of these sales is due: it waits in your mailbox. Each sale's amount "
+            .. "after the cut, added up." } }
     end
     if d.next then
         local one = d.next == d.last
@@ -106,7 +108,7 @@ function Tracker.SummaryRows(d, built)
             rows[#rows + 1] = last
         end
     end
-    return rows, ns.Money(d.total)
+    return rows, ns.Money(d.total, "column")
 end
 
 --- The sold materials' rows (open: the totals first, a heading per material, its sales under it).
@@ -114,23 +116,23 @@ function Tracker.Rows(d, built)
     local rows = {}
     local total = { bold = true, pinned = true, rule = "under",
         tip = { "Total", "Every sale whose money is on its way or in your mail, after the cut." } }
-    total.cells = { "Total" .. GREY .. "  " .. salesN(d.n) .. "|r", tostring(d.units), ns.Money(d.total),
+    total.cells = { "Total" .. GREY .. "  " .. salesN(d.n) .. "|r", tostring(d.units), ns.Money(d.total, "column"),
         timeCell(total, 4, d.last or 0, built) }
     rows[1] = total
     local state = ns.GroupState("tracker")
     for _, g in ipairs(d.groups) do
         local head = { group = true, item = true, itemID = g.id }
         head.cells = { GOLD .. (ns.MaterialName(g.id) or tostring(g.id)) .. "|r" .. GREY .. "  " .. salesN(#g.sales)
-            .. "|r", tostring(g.units), ns.Money(g.gold), timeCell(head, 4, g.last, built) }
+            .. "|r", tostring(g.units), ns.Money(g.gold, "column"), timeCell(head, 4, g.last, built) }
         rows[#rows + 1] = head
         if ns.HeadingToggle(head, state, "i" .. tostring(g.id), Tracker.Refresh) then
             for _, x in ipairs(g.sales) do
                 local s = x.s
                 local row = { itemID = s.id, indent = INDENT, tip = { ns.MaterialName(s.id) or tostring(s.id),
                     string.format("Sold %s: %s at %s each.", ns.Util.FormatDateTime(s.t or 0), units(s.count or x.units),
-                        ns.Money(s.each or 0)),
+                        ns.Money(s.each or 0, "raw")),
                     x.units < (s.count or x.units) and (units(x.units) .. " of them still to collect.") or nil } }
-                row.cells = { ns.Util.FormatDateTime(s.t or 0), tostring(x.units), ns.Money(x.gold),
+                row.cells = { ns.Util.FormatDateTime(s.t or 0), tostring(x.units), ns.Money(x.gold, "column"),
                     timeCell(row, 4, x.left, built) }
                 rows[#rows + 1] = row
             end
@@ -140,14 +142,15 @@ function Tracker.Rows(d, built)
 end
 
 local COLUMNS = {
-    { "Sold materials", 120, key = "Sold materials", sort = false, help = { "Sold materials",
+    { "Sold materials", 120, key = "Sold materials", sort = false, kind = "raw", help = { "Sold materials",
         "A heading per material, with its sales under it: when each sold.",
         "A click on this title band opens or closes the table." } },
-    { "Units", 40, key = "Units", sort = false, help = { "Units", "The units sold whose money is not "
+    { "Units", 40, key = "Units", sort = false, kind = "raw", help = { "Units", "The units sold whose money is not "
         .. "collected yet." } },
-    { "You get", 80, key = "Gold", sort = false, help = { "You get", "What you get for them, after the auction "
-        .. "house's cut." } },
-    { "Time left", 62, key = "Time left", sort = false, sample = "00:00:00", help = { "Time left",
+    { "Net you get", 80, key = "Gold", sort = false, kind = "calculated", formula = "the sale's amount x (1 - the "
+        .. "auction house's cut), for its units not collected yet; a heading's and the Total's: their sales added up",
+        help = { "Net you get", "What you get for them, after the auction house's cut." } },
+    { "Time left", 62, key = "Time left", sort = false, kind = "raw", sample = "00:00:00", help = { "Time left",
         "The time until the money is in your mailbox; a heading's, until its last sale's is.",
         "\"in the mail\": the money is due: take it from the mailbox." } },
 }
@@ -174,8 +177,9 @@ function Tracker.Draw()
     local d = Tracker.Data(now)
     Tracker.shown = d   -- (the specs read it)
     local srows, amount = Tracker.SummaryRows(d, now)
-    summary:SetColumns({ { "Gold to collect", 120, key = "What", help = AMOUNT_HELP },
-        { W.CellText(amount), 90, key = "Amount", sample = "00:00:00", help = AMOUNT_HELP }, statement = true })
+    summary:SetColumns({ { "Total gold to collect", 120, key = "What", kind = "raw", help = AMOUNT_HELP },
+        { W.CellText(amount), 90, key = "Amount", kind = "label", sample = "00:00:00", help = AMOUNT_HELP },
+        statement = true })
     summary:SetSource(#srows, function(i) return srows[i] end)
     local summaryH = (#srows + 1) * ROW_H + 4
     summary:SetHeight(summaryH)

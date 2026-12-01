@@ -236,7 +236,7 @@ describe("Material price sanity", function()
             _G.TSM_API = tsmWith(NORMAL)
             local info = ns.PriceInfo(LGS)
             assert.are.same({ 3998, "guard", 6239, 3998, "realm" }, { info.p, info.src, info.ours, info.tsm, info.tsmKind })
-            assert.are.equal(string.format("TSM's market value %s, yours %s: the lower is used", ns.Money(3998),
+            assert.are.equal(string.format("TSM's average market value %s, your average %s: the lower is used", ns.Money(3998),
                 ns.Money(6239)), ns.PriceNote(info))
             ns.db.settings.tsmData = "none"
             assert.are.equal(6239, ns.PriceOf(LGS))
@@ -301,7 +301,7 @@ describe("Material price sanity", function()
             ns.Prices.Store(LGS)
             assert.are.equal(9220, ns.db.prices[LGS].p)
             assert.are.equal(3998, ns.PriceOf(LGS))
-            assert.truthy(logged("is over 1.5× TSM's market value"))
+            assert.truthy(logged("is over 1.5× TSM's average market value"))
             env.ah.commodities[LGS] = nil
         end)
     end)
