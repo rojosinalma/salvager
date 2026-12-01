@@ -3341,8 +3341,8 @@ kind from all bands (118).
 165. **The mini panel's order** (the user, 2026-12-01: "Column 1: Scan, Ledger, Auctions, Materials Column 2: Reports,
      Charts, Log, Options One row for Disenchant and one row for Tracker"). It replaces the order of 150a. 0.4.51.
     - a. Four rows of two, then one full-width row each: Disenchant, Tracker.
-    - b. Salvager (the Arcane Salvager pop-out) is not in his list: kept, on a full-width row of its own, last, until
-       he says where it goes or that it goes.
+    - b. Salvager (the Arcane Salvager pop-out) was not in his list: removed (the user, 2026-12-01: "Remove it",
+       0.4.57). The tab still pops out by the pop-out icon in the main window's title bar (138).
 
 166. **No TradeSkillMaster: Salvager's own scans are the only price source** (the user, 2026-12-01: "Remove all TSM
      integration and traces of it, we won't rely on it."). 0.4.52. Replaces 134c-h, 140 and 143c-d.

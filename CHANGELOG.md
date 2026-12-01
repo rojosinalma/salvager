@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.57
+
+A /reload is enough for this update.
+
+- Mini panel: the Salvager button is gone; the Arcane Salvager tab still opens in its own window by the pop-out icon in the main window's title bar.
+
 ## Salvager 0.4.56
 
 A /reload is enough for this update.

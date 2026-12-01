@@ -279,7 +279,7 @@ local function pieces(w) return #w.ns.DisenchantPanel.Pieces() end
 
 -- The mini panel's buttons and the window each one opens.
 local PANEL = { { "Ledger", "SalvagerLedgerFrame" }, { "Materials", "SalvagerMaterialsFrame" },
-    { "Salvager", "SalvagerSalvagerPopOut" }, { "Reports", "SalvagerReportsFrame" }, { "Charts", "SalvagerMarketFrame" },
+    { "Reports", "SalvagerReportsFrame" }, { "Charts", "SalvagerMarketFrame" },
     { "Log", "SalvagerLogFrame" }, { "Options", "SalvagerOptionsFrame" }, { "Disenchant", "SalvagerDisenchantFrame" } }
 
 local function isShown(name) local f = rawget(_G, name) return f ~= nil and f:IsShown() end

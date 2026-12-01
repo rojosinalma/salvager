@@ -687,7 +687,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         end
         assert.are.equal("", table.concat(seen, "\n"))
     end)
-    it("has the mini panel in two columns of four, then Disenchant, Tracker and Salvager across both (SDD 165)", function()
+    it("has the mini panel in two columns of four, then Disenchant and Tracker across both (SDD 165)", function()
         ns.MiniPanel.Show()
         local b = ns.MiniPanel.buttons
         local function r(n) return rect(b[n]) end
@@ -704,13 +704,14 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
             assert.is_true(r(right).l > r(left).r, right .. " right of " .. left)
         end
         local above = "Materials"
-        for _, wide in ipairs({ "Disenchant", "Tracker", "Salvager" }) do   -- (Salvager: not in his list, kept last)
+        for _, wide in ipairs({ "Disenchant", "Tracker" }) do
             assert.is_true(r(wide).t <= r(above).b + EPS, wide .. " below " .. above)
             assert.is_true(math.abs(r(wide).l - r("Materials").l) < EPS, wide .. " from the left column")
             assert.is_true(math.abs(r(wide).r - r("Options").r) < EPS, wide .. " to the right column's end")
             above = wide
         end
-        assert.are.equal(7, #ns.MiniPanel.bars)
+        assert.are.equal(6, #ns.MiniPanel.bars)
+        assert.is_nil(b.Salvager)   -- (the user, 2026-12-01: "Remove it"; the tab's pop-out icon opens it)
         assert.is_nil(b.Limits)   -- (the user, 2026-11-29: /salv limits opens it)
         -- The Reports button opens the Reports on the tab seen last (the Odds here).
         ns.Reports.ShowView("odds")

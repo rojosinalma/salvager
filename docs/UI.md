@@ -67,8 +67,9 @@ reply must say so.
     2026-11-28): they are on the mini panel, always on (shown or hidden as the player left it: its X, Shift + left
     click on the minimap button), only such buttons, two columns of four (Scan, Ledger, Auctions, Materials;
     Reports, Charts, Log, Options), then one row each across both: Disenchant, Tracker (the user, 2026-12-01, SDD
-    165), and Salvager last (not in his list, kept). Scan opens the
-    main window, Salvager the Arcane Salvager tab in its own window (its pop-out), Auctions the Ledger's Sales on Open
+    165). No Salvager button (the user, 2026-12-01: "Remove it"): the Arcane Salvager tab pops out by the pop-out
+    icon in the main window's title bar (Layout 13). Scan opens the
+    main window, Auctions the Ledger's Sales on Open
     and sold (its pop-out while Sales is out), Tracker the Tracker window (SDD 150); Limits has no button (the main
     window's Limits tab, /salv limits, SDD 158). The main
     window's Options is a gear icon in its title bar, left of Minimize.
