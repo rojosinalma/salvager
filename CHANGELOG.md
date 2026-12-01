@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.62
+
+A /reload is enough for this update.
+
+- Scan tab: no empty row between the Scan settings and the Scan List; Collapse all / Expand all is at the right end of the settings' last line.
+
 ## Salvager 0.4.61
 
 A /reload is enough for this update.

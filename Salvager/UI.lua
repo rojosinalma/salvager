@@ -868,7 +868,7 @@ local popTab
 local UI_KEYS = { "list", "bar", "offset", "view", "listBottom", "textNeed", "tableNeed", "leastHeight", "leastWidth",
     "fitReadouts", "scanButtons", "footerBar", "tabBar", "materialsBar", "salvagerBar", "listArea", "playButton", "gold",
     "bags", "buyTop", "topItem", "footerLines", "columnsButton", "headers", "subs", "actionHeader", "rows",
-    "optionsButton", "minimizeButton", "shownView", "status", "materialsFooter", "salvagerAll", "gearBar", "gearAll" }
+    "optionsButton", "minimizeButton", "shownView", "status", "materialsFooter", "salvagerAll", "gearAll" }
 local inst = W.Instances(function(t)
     t.f, t.rows, t.headers, t.status, t.footer, t.playButton, t.tabs = f, rows, headers, status, footer, playButton, tabs
     t.cautious, t.materialsOnly, t.scanOwned = cautious, materialsOnly, scanOwned
@@ -962,11 +962,9 @@ function draw()
     P.salvagerBar:SetShown(salvager)
     P.statement:SetShown(salvager)
     P.profit:SetShown(salvager)
-    -- The Gear tab: under the settings, the row of its table's Collapse all / Expand all (SDD 149), then the table.
+    -- The Scan tab: the table right under the settings (its Collapse all / Expand all is on their last line).
     local gear = UI.view == "deals"
-    P.gearBar:SetShown(gear)
-    local insetTop = (filtered and (FILTERS_TOP + W.BAR_H.filters + 4)
-        or (SETTINGS_TOP + SETTINGS_H + 4 + W.BAR_H.filters + 4)) - shift()
+    local insetTop = (filtered and (FILTERS_TOP + W.BAR_H.filters + 4) or (SETTINGS_TOP + SETTINGS_H + 4)) - shift()
     P.inset:ClearAllPoints()
     P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -insetTop)
     if salvager then
@@ -1713,6 +1711,14 @@ local function buildSettings()
         end
     end
 
+    -- The Scan List's Collapse all / Expand all (SDD 149): at the right end of the settings' last line, the filter
+    -- row right over the table (UI.md Tables 15). No row of its own between the settings and the table (the user,
+    -- 2026-12-01: "The scan tab has a weird gap between the filter section and the content"). The settings keep its
+    -- room while it is hidden (no heading to open), so nothing moves when it shows.
+    P.gearAll = W.GroupAllButton(box)
+    P.gearAll:SetPoint("RIGHT", box, "TOPRIGHT", -8, LINE2)
+    UI.gearAll = P.gearAll
+
     local settingsRows = {
         { left = function()
             local r = cautious:GetRight()
@@ -1722,6 +1728,8 @@ local function buildSettings()
         { left = function() return P.typeRows[2].Right() end, right = box, edge = true },
         { left = function() return P.typeRows[1].BuyRight() end, right = box, edge = true },
         { left = function() return P.typeRows[2].BuyRight() end, right = box, edge = true },
+        { left = function() return P.typeRows[1].BuyRight() end, right = P.gearAll },
+        { left = function() return P.typeRows[2].BuyRight() end, right = P.gearAll },
     }
     function P.settingsNeed()
         local l, r = box:GetLeft(), box:GetRight()
@@ -1979,19 +1987,13 @@ local function build(host)
     -- One Collapse all / Expand all for Craft Cost and Craft Profit, on the line over Craft Cost (SDD 149).
     P.salvAll = W.GroupAllButton(f):Over(P.statement, 4)
     UI.salvagerAll = P.salvAll
-    -- The Gear tab's row under its settings: its table's Collapse all / Expand all at the right end.
-    P.gearBar = W.Bar(f, "filters"):Place(SETTINGS_TOP + SETTINGS_H + 4 - shift())
-    P.gearAll = W.GroupAllButton(P.gearBar)
-    P.gearBar:AddRight(P.gearAll, P.gearAll:GetWidth())
-    UI.gearBar, UI.gearAll = P.gearBar, P.gearAll
-    P.gearBar:Hide()
 
     ---------------------------------------------------------------- the list, in its own sunken panel
     -- (Its top follows the view: under the settings block or the filter row. Its bottom leaves room for the
     -- footer's two lines and its row of buttons.)
     P.inset = W.Panel(f, 0, 0, 0, 0.5)
     UI.listArea = P.inset   -- (the specs put the mouse on it)
-    P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -(SETTINGS_TOP + SETTINGS_H + 4 + W.BAR_H.filters + 4 - shift()))
+    P.inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -(SETTINGS_TOP + SETTINGS_H + 4 - shift()))
     P.inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, UI.listBottom or LIST_BOTTOM)
     titleBand = P.inset:CreateTexture(nil, "BACKGROUND", nil, 1)
     titleBand:SetPoint("TOPLEFT", P.inset, "TOPLEFT", 1, -1)

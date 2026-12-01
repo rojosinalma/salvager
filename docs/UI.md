@@ -198,7 +198,8 @@ reply must say so.
     over the table, else on the table's title line, else on a row of its own; "Collapse all" while any heading is
     open, else "Expand all", its tooltip says what the click does; shown only while the table has a heading that
     opens and closes. It closes or opens every heading, the ones that start closed and the ones under a closed one
-    too; a click on one heading afterwards still flips it alone. The Arcane Salvager tab has one for both insets.
+    too; a click on one heading afterwards still flips it alone. The Arcane Salvager tab has one for both insets. The Scan tab's is at the right end of
+    its settings' last line (its filter row; no row of its own between the settings and the table, the user 2026-12-01).
 16. Every list of materials is in one order, the Materials window's (dust, essences, shards, each from the lowest
     level up): `Data.SortMaterials`. A click on a column title may re-sort it; with none, that order.
 17. A stack of small tables of the same kind (the Disenchant Odds' bands) sets two next to each other where both fit, each half
