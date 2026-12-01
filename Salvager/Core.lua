@@ -300,8 +300,17 @@ function ns.Defer(label, ready, fn, what, until_)
 end
 
 ns.OnTick(function()
+    -- (An action may defer another one: none runs while the table is walked.)
+    local due
     for label, d in pairs(deferred) do
         if d.ready() then
+            due = due or {}
+            due[#due + 1] = label
+        end
+    end
+    for _, label in ipairs(due or {}) do
+        local d = deferred[label]
+        if d then
             deferred[label] = nil
             d.fn()
         end

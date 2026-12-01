@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.53
+
+A /reload is enough for this update.
+
+- Fix: a waiting click that makes another click wait no longer stops the other waiting clicks with a Lua error ("invalid key to 'next'").
+
 ## Salvager 0.4.52
 
 A /reload is enough for this update.
