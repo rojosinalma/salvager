@@ -114,7 +114,7 @@ describe("The Disenchant panel's piece rows and its button (the user, 2026-11-29
         end
     end)
 
-    -- (Off for any reason but the missing boost of "Arcane Salvager Check" too: the footer says why, SDD 144.)
+    -- (Off for any reason but the missing boost of "Arcane Salvager Buff Protection" too: the footer says why, SDD 144.)
     it("has no tooltip on its Disenchant button, on or off", function()
         local b = P.button
         P.Update()

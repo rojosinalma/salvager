@@ -15,7 +15,7 @@ local BUTTON = "SalvagerDisenchantButton"
 local W0, H0, MIN_W, MIN_H = 640, 470, 520, 320   -- the size it opens with (Widgets.FitTables sets the width)
 local TOP, TITLE_H, FOOT = 28, 20, 44              -- under the title bar; a table's title; over the footer
 local BUTTON_W, CLOSE_W = 120, 64
-local CHECK_LABEL = "Arcane Salvager Check"
+local CHECK_LABEL = "Arcane Salvager Buff Protection"
 -- The button's only tooltip (the user, 2026-11-29): Disenchant is off because the check found no boost.
 local BOOST_REASON = "The Arcane Salvager's boost (Boosted Disenchanting) is not active. Untick \"" .. CHECK_LABEL
     .. "\" to disenchant without it."
@@ -135,7 +135,7 @@ function Panel.Reason(pieces)
     return nil
 end
 
---- "Arcane Salvager Check" is on and the Arcane Salvager's boost (Boosted Disenchanting, Data.SALVAGER_AURA) is not
+--- "Arcane Salvager Buff Protection" is on and the Arcane Salvager's boost (Boosted Disenchanting, Data.SALVAGER_AURA) is not
 --- on the player: Disenchant does not cast (SDD 144). Notes the boost's state for UNIT_AURA.
 function Panel.BoostMissing()
     if not ns.db.settings.disenchantSalvagerCheck then
@@ -235,7 +235,7 @@ local function buildButton(parent)
                 { item = aim.itemID, bag = aim.bag, slot = aim.slot })
         end
     end)
-    -- No tooltip (the user, 2026-11-29: "not needed"), but while "Arcane Salvager Check" finds no boost: that reason
+    -- No tooltip (the user, 2026-11-29: "not needed"), but while "Arcane Salvager Buff Protection" finds no boost: that reason
     -- only (UI.md Actions 3; the other reasons are in the footer).
     button:SetScript("OnEnter", function(self)
         local reason = rawget(self, "reason")
@@ -530,13 +530,13 @@ local function build()
     leftLabel:SetWidth(leftW)
     leftLabel.uiKind = "readout"
     footer:AddRight(leftLabel, leftW, 10)
-    -- The footer's left end: "Arcane Salvager Check" (SDD 144), then the next piece.
+    -- The footer's left end: "Arcane Salvager Buff Protection" (SDD 144), then the next piece.
     boostCheck = W.Check(footer, CHECK_LABEL, "On: before each disenchant, Salvager checks that the Arcane Salvager's "
         .. "boost (Boosted Disenchanting) is on you; without it, Disenchant is off. Off: Disenchant casts with or without "
         .. "the boost.", function(on)
             ns.db.settings.disenchantSalvagerCheck = on
-            ns.Log("INFO", "disenchant", on and "Arcane Salvager Check on: Disenchant casts only with the Salvager's boost."
-                or "Arcane Salvager Check off: Disenchant casts with or without the Salvager's boost.", { check = on })
+            ns.Log("INFO", "disenchant", CHECK_LABEL .. (on and " on: Disenchant casts only with the Salvager's boost."
+                or " off: Disenchant casts with or without the Salvager's boost."), { check = on })
             Panel.Update()
         end)
     boostCheck:SetChecked(ns.db.settings.disenchantSalvagerCheck and true or false)

@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.50
+
+A /reload is enough for this update.
+
+- The Disenchant panel's "Arcane Salvager Check" box is now "Arcane Salvager Buff Protection" (the same setting, kept as it was).
+
 ## Salvager 0.4.49
 
 A /reload is enough for this update.

@@ -1,10 +1,10 @@
--- "Arcane Salvager Check" in the Disenchant panel (the user, 2026-11-29; SDD 144): "When checked it checks for the boost
+-- "Arcane Salvager Buff Protection" in the Disenchant panel (the user, 2026-11-29; SDD 144): "When checked it checks for the boost
 -- before disenchanting; if the boost is not there it doesn't allow to disenchant, and only in this case the
 -- disenchant button shows a tooltip saying the boost is not active and you should disable the check before
 -- continuing."
 local wow = require("spec.wow")
 
-describe("The Disenchant panel's Arcane Salvager Check", function()
+describe("The Disenchant panel's Arcane Salvager Buff Protection", function()
     local env, ns, P, tip, b
     local BRACERS, DUST = 6001, 10940
     local BOOST = { name = "Boosted Disenchanting", spellId = 1283701, applications = 1 }
@@ -53,7 +53,7 @@ describe("The Disenchant panel's Arcane Salvager Check", function()
     it("is a check box in the panel's footer, off by default, saved in the settings", function()
         local c = P.boostCheck
         assert.are.equal("check", c.uiKind)
-        assert.are.equal("Arcane Salvager Check", c.label:GetText())
+        assert.are.equal("Arcane Salvager Buff Protection", c.label:GetText())
         assert.is_false(ns.db.settings.disenchantSalvagerCheck)
         assert.is_false(c:GetChecked())
         local inFooter = false
@@ -81,8 +81,8 @@ describe("The Disenchant panel's Arcane Salvager Check", function()
         assert.are.equal(casts, #env.casts)
         local t = hover()
         assert.is_true(t.shown)
-        assert.are.same({ "The Arcane Salvager's boost (Boosted Disenchanting) is not active. Untick \"Arcane Salvager "
-            .. "Check\" to disenchant without it." }, t.lines)
+        assert.are.same({ "The Arcane Salvager's boost (Boosted Disenchanting) is not active. Untick \"Arcane Salvager Buff "
+            .. "Protection\" to disenchant without it." }, t.lines)
         assert.truthy(P.nextLabel:GetText():find("No Salvager boost", 1, true))
         -- The boost comes (UNIT_AURA for the player): it casts, no tooltip.
         aura(true)

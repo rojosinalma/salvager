@@ -20,7 +20,7 @@ reply must say so.
    above Buy Top) stops the auto scan and searches it; Play continues.
 3. A control that cannot do anything is disabled, with the reason in its tooltip. It does not
    print an error when clicked. A table row's button too (`action.reason`, SDD 142a). One exception (the user,
-   2026-11-29): the Disenchant panel's Disenchant has no tooltip but while "Arcane Salvager Check" finds no boost
+   2026-11-29): the Disenchant panel's Disenchant has no tooltip but while "Arcane Salvager Buff Protection" finds no boost
    (SDD 144); its other reasons show in the footer.
 4. Background work (scans, refreshes) never removes, moves or empties what the player is looking
    at. A list is emptied only by a click that asks for new content.

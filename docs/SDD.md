@@ -2785,7 +2785,8 @@ kind from all bands (118).
        (`spec/wow.lua`) sets the clock CVars to local, 24 hours. Not changed: the "Highest at" hour windows
        ("18:00-21:00", History.lua) stay 24 hours.
 
-144. **"Arcane Salvager Check" in the Disenchant panel** (stream F, the user, 2026-11-29: "add a checkbox to check
+144. **"Arcane Salvager Buff Protection" in the Disenchant panel** (stream F; named "Arcane Salvager Check"
+    until 0.4.50: the user, 2026-12-01, "Rename the Arcane Salvager Check to \"Arcane Salvager Buff Protection\""; the user, 2026-11-29: "add a checkbox to check
     for salvager bonus ... When checked it checks for the boost before disenchanting; if the boost is not there it
     doesn't allow to disenchant, and only in this case the disenchant button shows a tooltip").
     - a. A check box at the left end of the panel's footer, before "Next: ...": `settings.disenchantSalvagerCheck`,
@@ -2801,7 +2802,7 @@ kind from all bands (118).
        (only on a change: the event fires often); the PreClick reads the boost again and lets go of the aim, so a
        click right after the boost ended does not cast. After a fight, `PLAYER_REGEN_ENABLED` sets it as usual.
     - d. The button's only tooltip is that reason: "The Arcane Salvager's boost (Boosted Disenchanting) is not
-       active. Untick "Arcane Salvager Check" to disenchant without it." Every other reason stays with the button
+       active. Untick "Arcane Salvager Buff Protection" to disenchant without it." Every other reason stays with the button
        (`b.reason`) with `b.quiet` and shows in the footer only (142j's "off, its reason" went: the user's "only in
        this case"). `spec/salvagercheck_spec.lua`.
     - e. With no piece left the count is hidden and "Next" ends at Disenchant: the footer's need no longer counts

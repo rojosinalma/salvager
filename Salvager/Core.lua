@@ -52,7 +52,7 @@ local DEFAULTS = {
         disenchantFilter = { qualities = { [2] = true, [3] = true, [4] = true },
             classes = { [2] = true, [4] = true }, minIlvl = 0, maxIlvl = 0 },
         disenchantAutoOpen = true, -- the Disenchant panel opens by itself when a batch arrives in the bags (SDD 130)
-        disenchantSalvagerCheck = false, -- the panel's "Arcane Salvager Check": no Disenchant without the boost (SDD 144)
+        disenchantSalvagerCheck = false, -- the panel's "Arcane Salvager Buff Protection": no Disenchant without the boost (SDD 144)
         logLines = 5000,           -- log records kept (Log.lua; 0 = unlimited), Options, Data (SDD 133)
         fullDays = 30,             -- days the records are kept in full before the roll-up (Ledger.Archive; 0 = never
                                    -- rolled up), Options, Data (SDD 133)
