@@ -1991,6 +1991,7 @@ local function build(host)
     titleBand:SetPoint("TOPRIGHT", P.inset, "TOPRIGHT", -1, -1)
     titleBand:SetHeight(ROW_H)
     titleBand:SetColorTexture(1, 1, 1, 0.07)
+    UI.titleRule = W.TitleRule(P.inset, titleBand)   -- (the line under the title row, UI.md Tables 21)
 
     local list = CreateFrame("Frame", nil, P.inset)
     list:SetPoint("TOPLEFT", P.inset, "TOPLEFT", 2, -1)

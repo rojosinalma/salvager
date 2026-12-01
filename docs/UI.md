@@ -117,7 +117,7 @@ reply must say so.
    where it is"; SDD 127e, it replaced SDD 123's rule): two or more tables in a view are each as wide as the window's
    content, the same margins as its other rows; the narrower one's first column (its row label) takes its spare room,
    the only gap allowed over the normal one.
-   A statement keeps the window's width (its amounts flush right, Statements 2). A text is measured in the font it is
+   A statement keeps the window's width (its amounts end at the right edge, Statements 2). A text is measured in the font it is
    drawn in (titles, cells, a total's larger font), by a font string of that very font object, so the widths the
    tables get are the ones the client draws. In numbers: no window wider than its
    content needs + 8 px, no gap over 16 + 2 px (the self-check logs over 16 + 4; rows not on show count as measured,
@@ -153,11 +153,13 @@ reply must say so.
    a percent change) is green when it is good (a gain, more than planned) and red when it is bad, with its + or -
    (the user, 2026-11-26: grey forecasts read as "nothing there"). Grey is only for what is not known, rests on
    too few samples, or is a note. Color is never the only signal: the sign or a word says it too.
-8. One justification rule for every table (the user, 2026-11-29, SDD 153): the first column (the row's name) is
-   left-aligned, its title too; every other column is centred, its title and its cells, whatever they hold (numbers,
-   money, percentages, times, dates, names). One place decides it, `Widgets.ColumnJustify`; no column sets its own.
-   Two kinds keep theirs: a statement's amounts are flush right (Statements 2), and a column of running text that
-   wraps in the room left (the Log's Message, `col.prose`, Tables 18) is left-aligned.
+8. One justification rule for any table (the user, 2026-11-29, SDD 153, and 2026-12-01, SDD 168: "Make the first
+   column in any table be left aligned including its title, every other column and title is centered"): the first
+   column (the row's name) is left-aligned, its title too; every other column is centred, its title and its cells,
+   whatever they hold (numbers, money, percentages, times, dates, names, running text). One place decides it,
+   `Widgets.ColumnJustify(i)`; no column and no kind of table sets its own: a statement's amounts and the Log's
+   Message are centred too (until 0.4.49 they were flush right and left). A new table gets the rule by being a
+   `Widgets.List`, a `Widgets.CardList` or the main window's table.
 9. The numbers of a column have the same decimals and unit. Money is always complete, every coin from the largest one
    down (`2g 07s 29c`, `5s 00c`, `7c`; never rounded to the silver: SDD 162). Silver and copper show two digits after a larger coin,
    so the amounts of a column read alike. A percentage keeps its "%".
@@ -200,7 +202,10 @@ reply must say so.
     the width, else one per row; a heading row stays across the whole width. Their columns line up in every card.
     Groups of columns (the Disenchant Odds: Game rates, Your rates, Salvager rates) have a line before them and a heading row
     over their titles, each heading centred over its group, the group as wide as its heading needs. A line under the
-    column titles of every card sets them apart from the rows (the user, 2026-11-29, SDD 153).
+    column titles of every card sets them apart from the rows (the user, 2026-11-29, SDD 153). A heading card of
+    the stack (Armor, Uncommon) is its dark strip alone: no line around it and none under it (the user, 2026-12-01:
+    "Remove the border surrounding the group headers in disenchant odds"; `Widgets.SetEdges`); a band's card keeps
+    its border.
 18. The Log window (SDD 129f): Time | Level | Category | Message, oldest first, a heading row per day. The level's
     word in its color (ERROR red, WARN orange, INFO white, DEBUG grey; the message in that color but for INFO).
     Filters: Search (the message), Level (the least level shown, a one-choice list, Info and up at first),
@@ -210,7 +215,7 @@ reply must say so.
     the window's width while the player resizes it. Time, Level and Category stay one line, level with the
     message's first line. The last row is whole at the bottom; the list follows the last line unless the player
     scrolled up, and a resize keeps the row he looked at. The hover shows the level, category and time, the whole
-    message and its data, one field per line. The Message is left-aligned (running text, Tables 8). Its smallest
+    message and its data, one field per line. The Message is centred as every column but the first (Tables 8). Its smallest
     width is its filter row's, measured. A message is one short sentence in the player's words: names, never IDs
     (the IDs are in its data).
 19. The main window's Arcane Salvager tab (SDD 131c): the items' table (Item | Price now | Age of the price | Highest
@@ -226,8 +231,11 @@ reply must say so.
     Times option's clock, sorted by the start hour, grey "few data" or "no clear time" (sorted last); the row's hover
     says how much higher or lower than the day's average, on how many prices; the titles' help names the clock.
 21. A group heading row is a dark strip (the user, 2026-11-30, "Dim headings"), every level and every table, darker
-    than any row under it and lighter than the totals: level 1 (Armor, a year) with a gold rule under it, level 2
-    (Uncommon, a month) a dimmer rule, level 3 (a day) a dimmer strip and no rule. Its first cell keeps its colour
+    than any row under it and lighter than the totals, each level a little lighter (Armor or a year, Uncommon or a
+    month, a day). No heading has a line under it or around it (the user, 2026-12-01, SDD 168: "Remove the bottom
+    border from group headers, only the title row should have it"): the title row has the line, a thin gold one
+    under the column titles of every table (`Widgets.TitleRule`: Widgets.List, Widgets.CardList, the main window's
+    table); the totals row keeps its own (Tables 13). Its first cell keeps its colour
     and its arrow; its numbers are grey, so only the rows under it are bright. The rows of a table with headings lie
     on opaque light stripes; the totals row and the title bands (a statement inset's, an Odds band card's) keep their
     look. One place: `Widgets.List` (`Widgets.IsHeading`, `HeadingLevel`), the cards and the main window alike.
@@ -288,8 +296,8 @@ reply must say so.
 1. The heading says what it is, for which character and for which time. One exception (the user, 2026-11-29, SDD
    152): the Reports' Gold statement and Competition summary have no heading rows: their tab and subtab say what
    they are, the first section heading's hover for which character and which time.
-2. Labels at the left; amounts in one column flush with the right edge of the panel. The label column takes the
-   spare width. Faint stripes or a highlight carry the eye across.
+2. Labels at the left; amounts in one column that ends at the right edge of the panel, centred in it as every
+   column but the first (Tables 8, the user 2026-12-01). The label column takes the spare width. Faint stripes or a highlight carry the eye across.
 3. A section is a heading row with its total in it (bold; no amount where it has no total); its lines are indented
    one step under it; the heading opens and closes, a closed one keeps its total (the user, 2026-11-29, SDD 147f).
    Or a section is an inset of its own (the Arcane Salvager tab, SDD 131f): its title band holds its name and its

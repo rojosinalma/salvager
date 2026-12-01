@@ -71,7 +71,7 @@ describe("Plain headings in the Scan tab only", function()
         local head = rowOf(CHEAP)
         assert.is_truthy(head and head.item.group, "no Cheap Boots heading")
         assert.is_false(head.headStrip:IsShown())
-        assert.is_false(head.headRule:IsShown())
+        assert.is_nil(rawget(head, "headRule"))
         assert.is_true(head.childBg:IsShown())
         local coloured = 0
         for i = 2, #head.cells do
@@ -95,7 +95,7 @@ describe("Plain headings in the Scan tab only", function()
         ns.UI.Refresh()
         local head = rowOf(CHEAP)
         assert.is_true(head.headStrip:IsShown())
-        assert.is_true(head.headRule:IsShown())
+        assert.is_nil(rawget(head, "headRule"))   -- (no line under a heading: the user, 2026-12-01)
         assert.is_false(head.childBg:IsShown())
         assert.are.equal(W.HEAD_GREY, head.cells[5]:GetText():sub(1, 10))
         assert.is_true(head.tint:IsShown())
@@ -113,7 +113,7 @@ describe("Plain headings in the Scan tab only", function()
             if fr:IsVisible() and type(d) == "table" and d.head and rawget(fr, "headStrip") then
                 found = found + 1
                 assert.is_true(fr.headStrip:IsShown())
-                assert.is_true(fr.headRule:IsShown())
+                assert.is_nil(rawget(fr, "headRule"))
             end
         end
         assert.is_true(found > 0, "no Limits heading on show")
@@ -129,7 +129,8 @@ describe("Plain headings in the Scan tab only", function()
         list.GetWidth = function() return 400 end
         list:Refresh()
         assert.is_true(list.rows[1].headStrip:IsShown())
-        assert.is_true(list.rows[1].headRule:IsShown())
+        assert.is_nil(rawget(list.rows[1], "headRule"))
+        assert.is_true(list.titleRule:IsShown())   -- (the one line: under the title row)
         assert.are.equal(W.HEAD_GREY .. "+3g|r", list.rows[1].cells[2]:GetText())
     end)
 end)

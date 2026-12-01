@@ -131,18 +131,25 @@ function Widgets.Skin(p, r, g, b, a)
     local bg = p:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetColorTexture(r or 0, g or 0, b or 0, a or 0.4)
+    p.skinBg, p.skinEdges = bg, {}
     local function edge(point1, point2, horizontal)
         local t = p:CreateTexture(nil, "BORDER")
         t:SetColorTexture(0.45, 0.42, 0.35, 0.9)
         t:SetPoint(point1, p, point1, 0, 0)
         t:SetPoint(point2, p, point2, 0, 0)
         if horizontal then t:SetHeight(1) else t:SetWidth(1) end
+        p.skinEdges[#p.skinEdges + 1] = t
     end
     edge("TOPLEFT", "TOPRIGHT", true)
     edge("BOTTOMLEFT", "BOTTOMRIGHT", true)
     edge("TOPLEFT", "BOTTOMLEFT", false)
     edge("TOPRIGHT", "BOTTOMRIGHT", false)
     return p
+end
+
+--- Shows or hides the thin border of a skinned frame (a heading card of a stack has none, UI.md Tables 21).
+function Widgets.SetEdges(p, on)
+    for _, t in ipairs(rawget(p, "skinEdges") or {}) do t:SetShown(on and true or false) end
 end
 
 function Widgets.Panel(parent, r, g, b, a)
@@ -1601,18 +1608,12 @@ local function padRight(j) return (j == "RIGHT") and 0 or (j == "CENTER" and Wid
 local function padLeft(j) return (j == "RIGHT") and Widgets.CELL_PAD or (j == "CENTER" and Widgets.CELL_PAD / 2 or 0) end
 function Widgets.ColumnGap(a, b) return Widgets.NORMAL_GAP - padRight(a or "LEFT") - padLeft(b or "LEFT") end
 
---- The one rule of a table's justification (the user, 2026-11-29, SDD 153, UI.md Tables 8): the first column (the
---- row's name) left, every other column centred, its title and its cells alike. Two kinds keep their own: a
---- statement (`cols.statement`) its amounts flush right (UI.md Statements 2), a column of running text cut to the room
---- left (`col.prose`: the Log's Message, UI.md Tables 18) left. No column sets its own justification.
-function Widgets.ColumnJustify(i, cols)
-    if i == 1 then return "LEFT" end
-    if type(cols) == "table" then
-        if rawget(cols, "statement") then return "RIGHT" end
-        local col = cols[i]
-        if type(col) == "table" and rawget(col, "prose") then return "LEFT" end
-    end
-    return "CENTER"
+--- The one rule of a table's justification (the user, 2026-11-29, SDD 153, and 2026-12-01: "Make the first column in
+--- any table be left aligned including its title, every other column and title is centered"; UI.md Tables 8): the
+--- first column (the row's name) left, every other column centred, its title and its cells alike, in any table: a
+--- statement's amounts and the Log's Message too (until 0.4.49 flush right and left). No column sets its own.
+function Widgets.ColumnJustify(i)
+    return i == 1 and "LEFT" or "CENTER"
 end
 Widgets.SLACK, Widgets.GAP_TOL = 8, 4
 

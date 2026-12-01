@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.55
+
+A /reload is enough for this update.
+
+- Tables: group headings have no line under them, only the title row has one (in every table); the Disenchant Odds' group headings (Armor, Uncommon) have no border; in any table the first column and its title are left-aligned and every other column and title is centred, a statement's amounts and the Log's Message too.
+
 ## Salvager 0.4.54
 
 A /reload is enough for this update.

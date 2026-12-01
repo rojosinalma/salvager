@@ -2754,7 +2754,7 @@ describe("Salvager layout dump", function()
         assert.is_truthy(tonumber(width))
         assert.is_truthy(text:find(long, 1, true))            -- in full
         assert.is_truthy(last:find("\tf=10", 1, true))
-        assert.is_truthy(last:find("\tj=L", 1, true))
+        assert.is_truthy(last:find("\tj=C", 1, true))
         assert.is_falsy(last:find("\tc=", 1, true))           -- white: no color written
         -- Scrolled to the top: the first lines, and a text color that is not white.
         local list
@@ -3071,7 +3071,7 @@ describe("Sessions and the statement in a simulated client", function()
         assert.are.equal(right, x2 + widths[2])                          -- the amounts end at the right edge
         assert.are.equal(right, list.amountsRight)
         -- (the labels fill the free width; the first title starts where the top-level rows' text does, SDD 159)
-        assert.are.equal(x2 - ns.Widgets.ColumnGap("LEFT", "RIGHT") - 4 - list.titleLead, widths[1])
+        assert.are.equal(x2 - ns.Widgets.ColumnGap("LEFT", "CENTER") - 4 - list.titleLead, widths[1])
         assert.is_true(widths[1] > 600)
         -- A table that is not a statement does the same: its label column takes the free width, so its last
         -- column ends at the right edge (UI.md Tables 2), here the Gear Bands table of a wide window.
@@ -3086,11 +3086,11 @@ describe("Sessions and the statement in a simulated client", function()
         assert.are.equal(1200 - 18 - 4, bands.headers[last].points[1][4] + bw[last])
         ns.Reports.view = "gold"
         ns.Reports.Refresh()
-        -- Every amount cell is right-justified, and a total line draws its rules over the amounts.
+        -- Every amount cell is centred (any table, UI.md Tables 8), and a total line draws its rules over the amounts.
         for _, row in ipairs(list.rows) do
             local data = rawget(row, "data")
             if data then
-                assert.are.equal("RIGHT", row.cells[2].justifyH)
+                assert.are.equal("CENTER", row.cells[2].justifyH)
                 assert.are.equal(data.rule ~= nil, row.rules[1].shown)
                 assert.are.equal(data.rule == "final", row.rules[2].shown and row.rules[3].shown)
             end

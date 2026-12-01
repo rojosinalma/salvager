@@ -3377,3 +3377,19 @@ kind from all bands (118).
     - e. "Calculated actual return" is "Actual Return (AR %)" everywhere; "return" joined the calculated words
        (`Widgets.VALUE_WORDS`), so the kind gate of SDD 164 holds.
     - f. `/salv gearbreakdown <gear>`, `/salv bandodds <quality> <band> [armor|weapons]` (the sim draws them).
+
+168. **Table lines and justification: the title row alone has a line, any table justifies by one rule** (the user,
+     2026-12-01: "Remove the bottom border from group headers, only the title row should have it."; "Remove the
+     border surrounding the group headers in disenchant odds."; "Make the first column in any table be left aligned
+     including its title, every other column and title is centered").
+    - a. Lines: a group heading has no line under it (`Widgets.HEAD_RULE` and the rows' `headRule` are gone; the levels
+       differ by their strip). The title row has it: `Widgets.TitleRule(frame, band, inset)`, one thin gold line under
+       the column titles in `Widgets.List` (`list.titleRule`), `Widgets.CardList` (`card.headRule`) and the main
+       window's table (`UI.titleRule`); before, only the cards had one. The totals row keeps its line (Tables 13: it
+       is no group heading).
+    - b. The Odds' heading cards (Armor, Uncommon): no border (`Widgets.SetEdges(card, false)`; `Widgets.Skin` keeps
+       its edges in `skinEdges`) and no line under the strip. A band's card keeps its border.
+    - c. Justification: `Widgets.ColumnJustify(i)` is "LEFT" for 1, else "CENTER", with no exception. Replaces 153a's
+       two: a statement's amounts (were flush right; the column still ends at the panel's right edge) and the Log's
+       Message (was left; `col.prose` is gone, `col.room` alone makes it wrap). Chosen reading of "any table": his
+       words name no exception, so none is kept.

@@ -439,7 +439,8 @@ end
 ---   col.stack = true                                      a column of values on lines (a range: low, avg, high,
 ---                                                         ns.StackText): as wide as its widest value, each row as
 ---                                                         tall as its lines, every cell centred in its row
----   col.room = function(list) -> px                       a column of running text (with `col.prose`) that wraps:
+---   col.room = function(list) -> px                       a column of running text that wraps (centred as every
+---                                                         column but the first, UI.md Tables 8):
 ---                                                         at most this wide, its cells on as many lines as they
 ---                                                         need, each row as tall as its text (SDD 156: the Log's
 ---                                                         Message). The other cells keep one line, at the top. The
@@ -479,15 +480,28 @@ end
 Widgets.OwnColour = ownColour
 
 -- Group headings (UI.md Tables 21, the user 2026-11-30, style "Dim headings"): a heading row is one dark strip,
--- darker than any row under it and lighter than the totals; level 1 (Armor) with a gold rule under it, level 2
--- (Uncommon) a dimmer rule, level 3 (a day under a month) no rule. Its first cell keeps its colour and its arrow, its
--- numbers are grey, so only the rows under it read bright. Those rows: opaque light stripes. The totals as they were.
+-- darker than any row under it and lighter than the totals, each level a little lighter. No line under it (the user,
+-- 2026-12-01: "Remove the bottom border from group headers, only the title row should have it"): the one line of a
+-- table is under its title row (Widgets.TitleRule). Its first cell keeps its colour and its arrow, its numbers are
+-- grey, so only the rows under it read bright. Those rows: opaque light stripes. The totals as they were.
 local function rgb(hex) return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255,
     tonumber(hex:sub(5, 6), 16) / 255 } end
 Widgets.HEAD_BG = { rgb("121014"), rgb("161418"), rgb("1b191c") }
-Widgets.HEAD_RULE = { rgb("8a7420"), rgb("5a4c18") }   -- (no rule at level 3)
 Widgets.CHILD_BG = { rgb("24221e"), rgb("2c2a26") }     -- the odd and the even rows under headings
 Widgets.HEAD_GREY = "|cff8f8f8f"
+Widgets.TITLE_RULE = { 1, 0.82, 0, 0.45 }
+--- The line under a table's title row (UI.md Tables 21), the only row with one: on `frame`, along the bottom of
+--- `band` (the title band or the strip of the column titles), `inset` px in at both ends. One look in every table
+--- (Widgets.List, Widgets.CardList, the main window's table).
+function Widgets.TitleRule(frame, band, inset)
+    local c = Widgets.TITLE_RULE
+    local t = frame:CreateTexture(nil, "ARTWORK")
+    t:SetHeight(1)
+    t:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT", inset or 0, 0)
+    t:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -(inset or 0), 0)
+    t:SetColorTexture(c[1], c[2], c[3], c[4])
+    return t
+end
 --- Is `data` a group heading (not the totals, not a picked row)?
 function Widgets.IsHeading(data)
     return data ~= nil and (data.group == true or data.head == true or data.dayHead == true) and not data.picked
@@ -498,17 +512,12 @@ function Widgets.HeadingLevel(data)
     if (data.indent or 0) <= 0 and (data.depth or 0) <= 0 then return 1 end
     return math.min(3, 1 + math.max(1, data.depth or 1))
 end
---- The textures of the look on `row` (hidden until ShowHeading / ChildStripe): the strip, its rule, the light stripe.
+--- The textures of the look on `row` (hidden until ShowHeading / ChildStripe): the strip and the light stripe.
 --- `row.stripe` (the faint white one of every second row), if any, gives way to the light stripe.
 function Widgets.HeadingStrip(row)
     row.headStrip = row:CreateTexture(nil, "BACKGROUND", nil, 2)
     row.headStrip:SetAllPoints()
     row.headStrip:Hide()
-    row.headRule = row:CreateTexture(nil, "ARTWORK", nil, 1)
-    row.headRule:SetHeight(1)
-    row.headRule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 1, 0)
-    row.headRule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -1, 0)
-    row.headRule:Hide()
     row.childBg = row:CreateTexture(nil, "BACKGROUND", nil, -1)
     row.childBg:SetAllPoints()
     row.childBg:Hide()
@@ -516,11 +525,9 @@ end
 --- Shows the strip of `level` (1-3) on `row`, or hides it (nil).
 function Widgets.ShowHeading(row, level)
     if not rawget(row, "headStrip") then return end
-    local bg, rule = Widgets.HEAD_BG[level or 1], Widgets.HEAD_RULE[level or 1]
+    local bg = Widgets.HEAD_BG[level or 1]
     if level then row.headStrip:SetColorTexture(bg[1], bg[2], bg[3], 1) end
-    if level and rule then row.headRule:SetColorTexture(rule[1], rule[2], rule[3], 1) end
     row.headStrip:SetShown(level ~= nil)
-    row.headRule:SetShown(level ~= nil and rule ~= nil)
 end
 --- A row under headings (`light`): the light stripe of its place `r` (odd, even) instead of the faint white one.
 function Widgets.ChildStripe(row, light, r)
@@ -600,6 +607,7 @@ function Widgets.List(parent, opts)
             band:SetHeight(HEAD_H)
             band:SetColorTexture(1, 1, 1, 0.07)
             list.headBand = band
+            list.titleRule = Widgets.TitleRule(list, band)
         end
     end
 
@@ -1578,11 +1586,7 @@ function Widgets.CardList(parent)
         card.heads:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, -TITLE_H - 1)
         card.heads:SetHeight(HEAD_H)
         -- A line under the column titles (the user, 2026-11-29, SDD 153): the titles stand apart from the rows.
-        card.headRule = card.heads:CreateTexture(nil, "ARTWORK")
-        card.headRule:SetHeight(1)
-        card.headRule:SetPoint("BOTTOMLEFT", card.heads, "BOTTOMLEFT", 1, 0)
-        card.headRule:SetPoint("BOTTOMRIGHT", card.heads, "BOTTOMRIGHT", -1, 0)
-        card.headRule:SetColorTexture(1, 0.82, 0, 0.45)
+        card.headRule = Widgets.TitleRule(card.heads, card.heads, 1)
         card.headTexts, card.headHelps, card.seps, card.groupTexts = {}, {}, {}, {}
         for i = 1, MAX_COLS do
             local h = card.heads:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -1777,20 +1781,13 @@ function Widgets.CardList(parent)
         -- A heading card's band is a heading's strip (its level by its indent); a band card keeps its gold band.
         if data.heading then
             local lvl = (data.indent or 0) > 0 and 2 or 1
-            local bg, rule = Widgets.HEAD_BG[lvl], Widgets.HEAD_RULE[lvl]
+            local bg = Widgets.HEAD_BG[lvl]
             card.band:SetColorTexture(bg[1], bg[2], bg[3], 1)
-            if not rawget(card, "bandRule") then
-                card.bandRule = card:CreateTexture(nil, "ARTWORK", nil, 1)
-                card.bandRule:SetHeight(1)
-                card.bandRule:SetPoint("TOPLEFT", card.band, "BOTTOMLEFT", 0, 1)
-                card.bandRule:SetPoint("TOPRIGHT", card.band, "BOTTOMRIGHT", 0, 1)
-            end
-            card.bandRule:SetColorTexture(rule[1], rule[2], rule[3], 1)
-            card.bandRule:Show()
         else
             card.band:SetColorTexture(1, 0.82, 0, 0.09)
-            if rawget(card, "bandRule") then card.bandRule:Hide() end
         end
+        -- (A heading card has no line around it and none under it: the user, 2026-12-01.)
+        Widgets.SetEdges(card, not data.heading)
         card.click:SetHeight(titleH)
         -- A heading card has no facts: the whole title band is the click target.
         card.click:ClearAllPoints()

@@ -18,7 +18,7 @@ View.COLUMNS = {
         .. "detail of each search and page." } },
     { "Category", 80, kind = "raw", help = { "Category", "The part of the trade a line is about: session, scan, search, buy, "
         .. "mail, disenchant, post, sale, ledger, books, gold, competition, layout, ui, options." } },
-    { "Message", 300, prose = true, kind = "raw", help = { "Message", "What happened. A long line wraps onto more lines at the "
+    { "Message", 300, kind = "raw", help = { "Message", "What happened. A long line wraps onto more lines at the "
         .. "column's width. Hover a line for its time, level and category and its data." } },
 }
 

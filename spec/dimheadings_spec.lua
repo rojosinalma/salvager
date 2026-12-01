@@ -84,13 +84,14 @@ describe("Dim headings (UI.md Tables 21)", function()
         assert.are.equal(GREEN .. "+5g|r", row.cells[2]:GetText())
     end)
 
-    it("three levels differ: level 1 a gold rule, 2 a dimmer one, 3 a dimmer strip and none", function()
+    it("three levels differ by their strip; no heading has a line under it, only the title row", function()
         assert.are.same({ 1, 2, 3 }, { W.HeadingLevel(rows[2]), W.HeadingLevel(rows[3]), W.HeadingLevel(rows[4]) })
         local s1, s2, s3 = list.rows[2].headStrip.color, list.rows[3].headStrip.color, list.rows[4].headStrip.color
         assert.is_true(sum(s1) < sum(s2) and sum(s2) < sum(s3))
-        assert.is_true(list.rows[2].headRule:IsShown() and list.rows[3].headRule:IsShown())
-        assert.is_false(list.rows[4].headRule:IsShown())
-        assert.is_true(sum(list.rows[2].headRule.color) > sum(list.rows[3].headRule.color))
+        -- (The user, 2026-12-01: "Remove the bottom border from group headers, only the title row should have it".)
+        for r = 2, 4 do assert.is_nil(rawget(list.rows[r], "headRule")) end
+        assert.is_nil(W.HEAD_RULE)
+        assert.is_true(list.titleRule:IsShown())
         -- (A heading under a heading without depth: level 2; a date's month (depth 1) 2, its day (depth 2) 3.)
         assert.are.equal(2, W.HeadingLevel({ group = true, indent = 22, depth = 1 }))
         assert.are.equal(1, W.HeadingLevel({ group = true }))

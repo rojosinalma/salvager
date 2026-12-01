@@ -36,10 +36,11 @@ describe("The tables' columns (SDD 153)", function()
         local cells = l.rows[1].cells
         assert.are.same({ "LEFT", "CENTER", "CENTER", "CENTER" }, { cells[1]:GetJustifyH(), cells[2]:GetJustifyH(),
             cells[3]:GetJustifyH(), cells[4]:GetJustifyH() })
-        -- A statement keeps its amounts flush right; running text cut to the room (the Log's Message) stays left.
-        assert.are.equal("RIGHT", W.ColumnJustify(2, { { "What" }, { "Amount" }, statement = true }))
-        assert.are.equal("LEFT", W.ColumnJustify(4, ns.LogView.COLUMNS))
-        assert.are.equal("CENTER", W.ColumnJustify(2, ns.LogView.COLUMNS))
+        -- Any table (the user, 2026-12-01): a statement's amounts and the Log's Message are centred too.
+        assert.are.equal("CENTER", W.ColumnJustify(2, { { "What" }, { "Amount" }, statement = true }))
+        assert.are.equal("LEFT", W.ColumnJustify(1, { { "What" }, { "Amount" }, statement = true }))
+        for i = 2, #ns.LogView.COLUMNS do assert.are.equal("CENTER", W.ColumnJustify(i, ns.LogView.COLUMNS)) end
+        assert.are.equal("LEFT", W.ColumnJustify(1, ns.LogView.COLUMNS))
     end)
 
     it("draws a title's second line under it, grey, in a taller title band, the column as wide as the wider line", function()

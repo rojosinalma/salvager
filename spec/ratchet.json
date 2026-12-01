@@ -460,13 +460,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1167
+      "width": 1148
     },
     "pop.reports.accuracy/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1167
+      "width": 1148
     },
     "pop.reports.gear/-/Bands/default": {
       "cut": 0,
@@ -484,25 +484,25 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 511
+      "width": 508
     },
     "pop.reports.gear/-/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 511
+      "width": 508
     },
     "pop.reports.gear/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 511
+      "width": 508
     },
     "pop.reports.gear/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 511
+      "width": 508
     },
     "pop.reports.gold/-/All/default": {
       "cut": 0,
@@ -604,13 +604,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1167
+      "width": 1148
     },
     "reports/Bands Breakdown/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1167
+      "width": 1148
     },
     "reports/Disenchant Odds/default": {
       "cut": 0,
@@ -688,13 +688,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 511
+      "width": 508
     },
     "reports/Purchases/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 511
+      "width": 508
     },
     "reports/Purchases/default": {
       "cut": 0,
@@ -706,7 +706,7 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 511
+      "width": 508
     },
     "reports/Sales/Competition/default": {
       "cut": 0,
@@ -850,6 +850,14 @@
       "cut": 0,
       "width": 706
     },
+    "BandOdds/default": {
+      "cut": 0,
+      "width": 574
+    },
+    "BandOdds/smallest": {
+      "cut": 0,
+      "width": 574
+    },
     "Breakdown/default": {
       "cut": 0,
       "width": 806
@@ -905,6 +913,14 @@
     "Gear/smallest": {
       "cut": 0,
       "width": 746
+    },
+    "GearBreakdown/default": {
+      "cut": 0,
+      "width": 1090
+    },
+    "GearBreakdown/smallest": {
+      "cut": 0,
+      "width": 1090
     },
     "Ledger / Purchases / All purchases/default": {
       "cut": 0,
@@ -1143,14 +1159,6 @@
       "width": 568
     },
     "Options / Disenchant/smallest": {
-      "cut": 0,
-      "width": 568
-    },
-    "Options / Integrations/default": {
-      "cut": 0,
-      "width": 568
-    },
-    "Options / Integrations/smallest": {
       "cut": 0,
       "width": 568
     },
@@ -1444,6 +1452,18 @@
       "overlap": 0,
       "width": 628
     },
+    "bandodds/-/default": {
+      "cut": 0,
+      "gap": 30,
+      "overlap": 0,
+      "width": 553
+    },
+    "bandodds/-/smallest": {
+      "cut": 0,
+      "gap": 30,
+      "overlap": 0,
+      "width": 553
+    },
     "breakdown/-/default": {
       "cut": 0,
       "gap": 17,
@@ -1472,13 +1492,25 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 622
+      "width": 625
     },
     "gear/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 622
+      "width": 625
+    },
+    "gearbreakdown/-/default": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 908
+    },
+    "gearbreakdown/-/smallest": {
+      "cut": 0,
+      "gap": 17,
+      "overlap": 0,
+      "width": 908
     },
     "ledger/Purchases/All purchases/default": {
       "cut": 0,
@@ -1892,49 +1924,49 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1401
+      "width": 1382
     },
     "pop.reports.accuracy/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1401
+      "width": 1382
     },
     "pop.reports.gear/-/Bands/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 918
+      "width": 899
     },
     "pop.reports.gear/-/Bands/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 918
+      "width": 899
     },
     "pop.reports.gear/-/History/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 771
+      "width": 752
     },
     "pop.reports.gear/-/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 771
+      "width": 752
     },
     "pop.reports.gear/-/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 771
+      "width": 752
     },
     "pop.reports.gear/-/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 771
+      "width": 752
     },
     "pop.reports.gold/-/All/default": {
       "cut": 0,
@@ -2000,13 +2032,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 889
+      "width": 870
     },
     "pop.reports.materials/-/Gear/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 889
+      "width": 870
     },
     "pop.reports.materials/-/Materials/default": {
       "cut": 0,
@@ -2036,13 +2068,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1401
+      "width": 1382
     },
     "reports/Bands Breakdown/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 1401
+      "width": 1382
     },
     "reports/Disenchant Odds/default": {
       "cut": 0,
@@ -2108,37 +2140,37 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 918
+      "width": 899
     },
     "reports/Purchases/Bands/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 918
+      "width": 899
     },
     "reports/Purchases/History/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 771
+      "width": 752
     },
     "reports/Purchases/History/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 771
+      "width": 752
     },
     "reports/Purchases/default": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 918
+      "width": 899
     },
     "reports/Purchases/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 771
+      "width": 752
     },
     "reports/Sales/Competition/default": {
       "cut": 0,
@@ -2156,13 +2188,13 @@
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 889
+      "width": 870
     },
     "reports/Sales/Gear/smallest": {
       "cut": 0,
       "gap": 17,
       "overlap": 0,
-      "width": 889
+      "width": 870
     },
     "reports/Sales/Materials/default": {
       "cut": 0,
@@ -2214,45 +2246,45 @@
     }
   },
   "perf": {
-    "disenchant": 26.319,
+    "disenchant": 70.692,
     "judge per listing (us)": 0.166,
-    "ledger/Purchases": 45.693,
-    "ledger/Purchases/All purchases": 51.089,
-    "ledger/Purchases/Mail": 19.609,
-    "ledger/Purchases/Pending": 32.160,
-    "ledger/Sales": 3.204,
-    "ledger/Sales/Auctions": 3.031,
-    "ledger/Sales/Competition": 2.598,
-    "ledger/Sales/History": 7.854,
+    "ledger/Purchases": 131.533,
+    "ledger/Purchases/All purchases": 135.422,
+    "ledger/Purchases/Mail": 54.384,
+    "ledger/Purchases/Pending": 93.616,
+    "ledger/Sales": 25.205,
+    "ledger/Sales/Auctions": 26.913,
+    "ledger/Sales/Competition": 14.341,
+    "ledger/Sales/History": 30.108,
     "limits": 0.526,
     "log": 0.053,
-    "log/5000 lines": 104.001,
-    "log/5000 lines resize": 103.684,
-    "log/5000 lines wheel": 203.786,
-    "main/Arcane Salvager": 5.076,
-    "main/Limits": 7.025,
-    "main/Materials": 4.886,
+    "log/5000 lines": 171.464,
+    "log/5000 lines resize": 208.677,
+    "log/5000 lines wheel": 416.728,
+    "main/Arcane Salvager": 17.380,
+    "main/Limits": 21.848,
+    "main/Materials": 18.133,
     "main/Scan": 5.265,
     "main/Scan/Armor": 0.034,
     "main/Scan/Weapons": 0.034,
     "market/Bands": 1.474,
     "market/Materials": 0.422,
-    "market/Profit": 10.416,
+    "market/Profit": 24.764,
     "market/Time of day": 0.793,
     "materials": 0.325,
-    "reports/Bands Breakdown": 14.943,
-    "reports/Disenchant Odds": 19.544,
+    "reports/Bands Breakdown": 39.081,
+    "reports/Disenchant Odds": 39.867,
     "reports/Gold": 0.922,
     "reports/Gold/All": 0.190,
     "reports/Gold/Sessions": 0.180,
     "reports/Gold/Statement": 0.923,
-    "reports/Purchases": 13.303,
-    "reports/Purchases/Bands": 12.102,
-    "reports/Purchases/History": 14.480,
-    "reports/Sales": 11.079,
+    "reports/Purchases": 31.796,
+    "reports/Purchases/Bands": 38.811,
+    "reports/Purchases/History": 39.096,
+    "reports/Sales": 34.409,
     "reports/Sales/Competition": 0.463,
-    "reports/Sales/Gear": 23.505,
-    "reports/Sales/Materials": 9.280,
+    "reports/Sales/Gear": 61.755,
+    "reports/Sales/Materials": 35.543,
     "tick: Ledger Sales countdown": 0.002,
     "tracker": 0.661
   },
@@ -2276,12 +2308,13 @@
     "2026-11-29 looser (layout-typical:ledger/Sales/History/default:width, layout-typical:ledger/Sales/History/smallest:width, layout-typical:pop.ledger.sales/-/History/default:width, layout-typical:pop.ledger.sales/-/History/smallest:width): History: group headings, totals first, full dates, search and filters (SDD 146)",
     "2026-11-29 looser (layout-empty:pop.reports.gold/-/Statement/default:width, layout-empty:pop.reports.gold/-/Statement/smallest:width, layout-empty:reports/Gold/All gold changes/default:width, layout-empty:reports/Gold/All gold changes/smallest:width, layout-empty:reports/Gold/Statement/default:width, layout-empty:reports/Gold/Statement/smallest:width, layout-empty:reports/Gold/default:width, layout-empty:reports/Gold/smallest:width, layout-typical:pop.reports.gold/-/Statement/default:width, layout-typical:pop.reports.gold/-/Statement/smallest:width, layout-typical:reports/Gold/All gold changes/default:width, layout-typical:reports/Gold/All gold changes/smallest:width, layout-typical:reports/Gold/Statement/default:width, layout-typical:reports/Gold/Statement/smallest:width, layout-typical:reports/Gold/default:width, layout-typical:reports/Gold/smallest:width): Gold statement: totals in bold heading rows with an open/close arrow; All gold changes grouped by year, month, day (SDD 147f)",
     "2026-11-29 removed (ledger/Accuracy, pop.ledger.accuracy, reports/Camp, pop.reports.camp): the Accuracy moved to the Reports and the Camp tab is gone (SDD 147)",
-    "2026-11-29 looser (layout-typical:market/Bands/default:width, layout-typical:market/Bands/smallest:width, layout-typical:pop.charts.value/-/default:width, layout-typical:pop.charts.value/-/smallest:width, layout-typical:pop.reports.gear/-/Bands/default:width, layout-typical:pop.reports.gear/-/Bands/smallest:width, layout-typical:reports/Gear/Bands/default:width, layout-typical:reports/Gear/Bands/smallest:width, layout-typical:reports/Gear/default:width): Collapse all / Expand all at the filter row's right end over the Reports' Gear bands and the Charts' Bands (SDD 149): the row needs the button's width"
+    "2026-11-29 looser (layout-typical:market/Bands/default:width, layout-typical:market/Bands/smallest:width, layout-typical:pop.charts.value/-/default:width, layout-typical:pop.charts.value/-/smallest:width, layout-typical:pop.reports.gear/-/Bands/default:width, layout-typical:pop.reports.gear/-/Bands/smallest:width, layout-typical:reports/Gear/Bands/default:width, layout-typical:reports/Gear/Bands/smallest:width, layout-typical:reports/Gear/default:width): Collapse all / Expand all at the filter row's right end over the Reports' Gear bands and the Charts' Bands (SDD 149): the row needs the button's width",
+    "2026-12-01 looser (suite:all:specs): 6 specs left with TradeSkillMaster (0.4.52): the TSM specs were removed with the code"
   ],
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 892
+      "specs": 886
     }
   }
 }
