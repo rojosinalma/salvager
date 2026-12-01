@@ -946,7 +946,8 @@ function draw()
     P.inset:SetShown(not limits)
     -- The footer per tab: Play only on Gear (the user, 2026-11-29); the Materials tab has the Materials window's
     -- footer (its scans), no gold, bags or Buy Top.
-    for _, x in ipairs({ gold, bags, buyTop }) do x:SetShown(not materials) end
+    -- (Their hover areas with them: left on show, they lay over Scan owned and Scan materials and took their clicks.)
+    for _, x in ipairs({ gold, bags, buyTop, gold.helpArea, bags.helpArea }) do x:SetShown(not materials) end
     playButton:SetShown(UI.view == "deals")
     P.materialsFooter:SetShown(materials)
     helpButton:SetShown(not materials)
@@ -1843,7 +1844,7 @@ local function build(host)
     local bagW = math.ceil(measure(bags, ns.LedgerWindow.BagText()) or 60) + 4
     bags:SetWidth(bagW)
     P.footerBar:AddRight(bags, bagW, 12)
-    W.HelpArea(P.footerBar, bags, "Bag space", ns.LedgerWindow.BAG_HELP)
+    bags.helpArea = W.HelpArea(P.footerBar, bags, "Bag space", ns.LedgerWindow.BAG_HELP)
     gold = W.Label(P.footerBar, "", "GameFontHighlightSmall")
     gold:SetJustifyH("RIGHT")
     gold:SetWordWrap(false)
@@ -1852,7 +1853,7 @@ local function build(host)
     local goldW = math.ceil(measure(gold, ns.Money(GetMoney() or 0, "raw")) or 60) + 4
     gold:SetWidth(goldW)
     P.footerBar:AddRight(gold, goldW, 8)
-    W.HelpArea(P.footerBar, gold, "Gold", "The gold you have now.")
+    gold.helpArea = W.HelpArea(P.footerBar, gold, "Gold", "The gold you have now.")
     function UI.fitReadouts()
         for _, r in ipairs({ bags, gold }) do
             local text = r:GetText() or ""

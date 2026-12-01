@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.58
+
+A /reload is enough for this update.
+
+- Fix: Scan owned and Scan materials (the Materials tab of the main window) take a click anywhere on them; the hidden hover areas of the gold and the bag space lay over their middle and took the click.
+
 ## Salvager 0.4.57
 
 A /reload is enough for this update.

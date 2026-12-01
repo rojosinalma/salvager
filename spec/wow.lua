@@ -118,6 +118,9 @@ local function newMethods()
         SetRotation = function(self, rad) rawset(self, "rotation", rad) end,
         GetRotation = function(self) return rawget(self, "rotation") or 0 end,
         GetScale = function() return 1 end,
+        -- Whether the frame takes the mouse (a hover area over a button takes its clicks: spec/footerclicks_spec.lua).
+        EnableMouse = function(self, on) rawset(self, "mouse", on and true or false) end,
+        IsMouseEnabled = function(self) return rawget(self, "mouse") or self.kind == "Button" end,
         -- A slider, as the client's: the value stays in its range, and a change fires OnValueChanged.
         SetMinMaxValues = function(self, lo, hi) self.range = { lo, hi } end,
         GetMinMaxValues = function(self) local r = rawget(self, "range") or { 0, 0 } return r[1], r[2] end,
