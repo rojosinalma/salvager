@@ -665,13 +665,19 @@ function Options.Refresh(shown)
     refresh(ownWindow, shown)
 end
 
---- Opens the addon's own options window (on the tab seen last). Nothing else closes.
-function Options.Open()
+--- Opens the addon's own options window (on the tab seen last), or closes it when it is open. Nothing else closes.
+--- `tab` (a tab's key, "disenchant"): it opens, or stays open, on that tab.
+function Options.Open(tab)
     if not ownWindow then
         ownWindow = W.Window("SalvagerOptionsFrame", "Salvager Options", "options", 560, 400, 560, 400, true)
         populate(ownWindow, true)
     end
-    ownWindow:SetShown(not ownWindow:IsShown())
+    if tab then
+        ownWindow:Show()
+        if ownWindow.pages[tab] then ownWindow.Select(tab) end
+    else
+        ownWindow:SetShown(not ownWindow:IsShown())
+    end
     if ownWindow:IsShown() and ownWindow.Raise then ownWindow:Raise() end
 end
 

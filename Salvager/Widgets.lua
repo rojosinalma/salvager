@@ -1280,6 +1280,12 @@ function Widgets.Window(globalName, title, key, w, h, minW, minH, fixed)
         if rawget(f, "fitGrows") then
             lo, hi = width, math.max(width, maxW)
             if changed and not rawget(f, "userW") then want = width else want = math.max(now, width) end
+        elseif rawget(f, "fitFree") then
+            -- Freely sized (the Disenchant panel, SDD 172): the width the player set stays, wider or narrower than
+            -- the content, whatever the content does; with none, the content's width.
+            lo = least or minW
+            hi = math.max(lo, maxW)
+            want = math.max(lo, math.min(hi, rawget(f, "userW") or width))
         else
             -- (The smallest width is the content's measured one, `least`: no constant holds it wider.)
             lo = least or minW
@@ -1288,7 +1294,7 @@ function Widgets.Window(globalName, title, key, w, h, minW, minH, fixed)
             want = math.max(lo, math.min(hi, rawget(f, "userW") or hi))
         end
         bounds(lo, hi)
-        f.minWidth, f.fitNeed = lo, (not rawget(f, "fitGrows")) and hi or nil
+        f.minWidth, f.fitNeed = lo, (not rawget(f, "fitGrows") and not rawget(f, "fitFree")) and hi or nil
         Widgets.FitVersion(f, want)
         -- (While the player drags the corner, only the bounds change: the drag sets the width.)
         if not rawget(f, "sizing") and math.abs(now - want) >= 1 then f:SetWidth(want) end
@@ -1312,6 +1318,7 @@ function Widgets.Window(globalName, title, key, w, h, minW, minH, fixed)
         saved.w, saved.h = math.floor(f:GetWidth()), math.floor(f:GetHeight())
         -- The width the player chose (SDD 113): kept until the next view change (with `fitGrows`, kept).
         if not vertical and startW and math.abs(startW - (tonumber((f:GetWidth())) or 0)) >= 1 then f.userW = saved.w end
+        if rawget(f, "fitFree") then saved.userW = rawget(f, "userW") end   -- (kept over a /reload)
         pin()
         if f.onResize then f.onResize() end
     end)
@@ -1939,6 +1946,8 @@ function Widgets.CheckLayout(f, lists, view)
             -- (A table too narrow for its columns leaves some out, and its first column takes what is left of them.)
             local out = rawget(l, "leftOut")
             if type(out) == "table" and #out > 0 then spare = math.max(spare, field("spare") or 0) end
+            -- (A freely sized window the player made wider than its content, SDD 172: its first column takes the rest.)
+            if rawget(f, "fitFree") and rawget(f, "userW") then spare = math.max(spare, w - (need or 0) + spare) end
             -- A column left out at the window's own width (not one the player chose, not the screen's): the width
             -- did not count it (UI.md Tables 2: only a screen or a window made narrower leaves one out).
             if type(out) == "table" and #out > 0 and not rawget(f, "userW")
@@ -2289,15 +2298,23 @@ function Widgets.FitColumns(titles, count, cellsOf, pad, samples, subs)
     -- (A live column keeps its sample's width while it has rows; an empty table is as wide as its titles.)
     local any = false
     for r = 1, count do if cellsOf(r) then any = true break end end
-    if not any then samples = nil end
+    -- (A width in px, not a text: a floor the window computed, kept with no rows too. The Disenchant panel, SDD 172.)
+    if not any and samples then
+        local floors = {}
+        for i, x in pairs(samples) do if type(x) == "number" then floors[i] = x end end
+        samples = next(floors) and floors or nil
+    end
     for i, title in ipairs(titles) do
         local w = Widgets.TextWidth(title, Widgets.TITLE_FONT)
         if not w then return nil end
         -- (A title's second line, `subs[i]` ("low - avg - high"): the column fits the wider of the two.)
         local sub = subs and subs[i]
         if sub then w = math.max(w, Widgets.TextWidth(sub, Widgets.SUB_FONT) or 0) end
-        local sample = samples and samples[i] and Widgets.WidestDigits(samples[i])
-        local s = sample and Widgets.TextWidth(sample, Widgets.CELL_FONT) or 0
+        local s = samples and samples[i] or 0
+        if type(s) ~= "number" then
+            local sample = Widgets.WidestDigits(s)
+            s = sample and Widgets.TextWidth(sample, Widgets.CELL_FONT) or 0
+        end
         if not s then return nil end
         need[i] = math.max(w, s)
     end

@@ -224,9 +224,6 @@ describe("Collapse all / Expand all above every table with headings (SDD 149)", 
             { "Breakdown, bands", function() ns.Breakdown.Open(mat) end, function() return ns.Breakdown.bandsAll end,
                 function() return ns.Breakdown.BandRows(mat) end, function() return ns.Breakdown.bandsAll:GetPoint(1) and
                     select(2, ns.Breakdown.bandsAll:GetPoint(1)) end, true },
-            { "Disenchant, In your bags", function() ns.DisenchantPanel.Show() ns.DisenchantPanel.Refresh() end,
-                function() return ns.DisenchantPanel.bagsAll end, function() return (ns.DisenchantPanel.Rows()) end,
-                function() return ns.DisenchantPanel.bags end },
         }
         return CASES
     end

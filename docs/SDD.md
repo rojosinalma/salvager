@@ -3459,3 +3459,40 @@ kind from all bands (118).
     - h. Code: `MinDe.lua` (pure: Parse, Keep, State, Empty, TotalNote, Mark), `MinDeBox.lua` (the value, the control,
        `ns.DisenchantCounts()` = `Ledger.Counts` over all time, kept until the ledger changes). Specs:
        `spec/minde_spec.lua`.
+
+172. **The Disenchant panel keeps its size** (the user, 2026-12-01: "The disenchant window should also not resize
+     after every disenchant, calculate column width to make it so, since this window is freely sizeable by the user,
+     if the window was resized by the user dont resize it, add a button next to the close button to reset to default
+     size, which is sized to fit all columns. Add also an options icon that opens directly in the disenchant tab of
+     options."). 0.4.64. An exception to 120 (a column as wide as its texts now).
+    - a. Calculated widths (`Panel.keep`, built in `Panel.Rows`): per column the widest value it holds or can still
+       hold in this batch, in px, given to the tables as each column's `sample` (a number: a floor in px, kept with
+       no rows too, `Widgets.FitColumns`). In your bags: every piece, under a closed heading too, and every heading.
+       Results, before the disenchants happen: each piece's name and price, the widest "Nx material" its band can
+       give (`Model.Outcomes`, one more with the Salvager's boost on), its value and profit as wide as the expected
+       ones, the totals of the whole batch in their larger font. Values are measured with the font's widest digit, so
+       another price of as many digits is never wider. The footer keeps room for the longest "Next: ..." of the
+       batch and its reasons.
+    - b. Widths only grow while the panel is open (`keep.window`, the widest content since it opened, is the fit's
+       `extra`); each opening, Reset size and a change of the columns on show start again. A value wider than
+       calculated (a result worth far more than expected) still widens it once: no text is cut.
+    - c. Freely sized (`f.fitFree`, `Widgets.Window`): a width set with the corner stays (`f.userW`, saved as
+       `windows.disenchant.userW`, over a /reload), from the controls' smallest width to the screen's, whatever the
+       content does; the height was never changed by the addon.
+    - d. Title bar, from the close button leftwards: Reset size (the width back to the content's, the height to its
+       first 470 px; off at the default size, "The panel has its default size.") and a gear icon,
+       `Options.Open("disenchant")` (it opens, or stays open, on that tab; without a tab `Options.Open` still toggles).
+    - e. `spec/disenchantsize_spec.lua`.
+
+173. **The Disenchant panel: no groups, Expected profit on one line** (the user, 2026-12-01: "Dont group items in the
+     disenchant window and make the column for expected profit be just one line with all three ranges"). 0.4.64. It
+     replaces the grouping of 0.4.14 (112) and, for this panel, the three lines of a range (UI.md Tables 1).
+    - a. In your bags: one row per piece in bag order, the item itself; no headings, no Collapse all, nothing opens
+       or closes (`Panel.Order` and the "disenchant.bags" group state are no longer read). The next piece is the
+       first row, with the band.
+    - b. Expected profit (EP): the three values are the pessimistic (what 9 in 10 disenchants reach), the average and
+       the optimistic (1 in 10) profit, each EDV's outcome - PP, as the Scan tab showed them at the purchase. One
+       cell, one line: "low / avg / high", each green or red by its sign, a grey " / " between them (not " - ": the
+       values carry signs); the three equal: the value alone. The title's grey line says "EP: low / avg / high"; the
+       column stays an estimate with its formula on hover. The Ledger's and the other tables' ranges keep three lines.
+    - c. The kept widths (172) measure the one-line cell; a result's profit is seeded with its widest part.

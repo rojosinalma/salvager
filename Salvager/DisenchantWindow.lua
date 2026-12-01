@@ -86,41 +86,13 @@ function Panel.Pieces()
             end
         end
     end
-    return Panel.Order(out), batch
+    return out, batch
 end
 
---- A piece's name: its group in In your bags (the user, 2026-11-29: "group items in that window by name").
+--- A piece's name.
 function Panel.NameOf(piece)
     local link = piece.link or (piece.p and piece.p.link)
     return (link and link:match("%[(.-)%]")) or ns.GetItemInfo(piece.itemID) or ("item " .. tostring(piece.itemID))
-end
-
---- The pieces in the panel's order: grouped by name, the groups in bag order (the first piece of each), each group's
---- pieces in bag order; the open groups first, so the next piece (the first) is always one whose row shows. With
---- every group closed, the first group's first piece (the footer names it, its heading has the band).
-function Panel.Order(pieces)
-    local closed = ns.GroupState("disenchant.bags")
-    local groups, byName = {}, {}
-    for _, piece in ipairs(pieces) do
-        local name = Panel.NameOf(piece)
-        local g = byName[name]
-        if not g then
-            g = { name = name, pieces = {} }
-            byName[name] = g
-            groups[#groups + 1] = g
-        end
-        g.pieces[#g.pieces + 1] = piece
-    end
-    local out = {}
-    for pass = 1, 2 do
-        for _, g in ipairs(groups) do
-            -- (A name of one piece has no heading to close: always open.)
-            if (pass == 1) == (#g.pieces < 2 or ns.GroupOpen(closed, g.name)) then
-                for _, piece in ipairs(g.pieces) do out[#out + 1] = piece end
-            end
-        end
-    end
-    return out
 end
 
 --- Why the Disenchant button is off now, or nil when it casts on the next piece; and the same in a few words, for
@@ -204,6 +176,7 @@ function Panel.Update(pieces)
         end
         -- (As wide as its text: the name left of it ends there, and the footer's need is measured from the texts.)
         leftLabel:SetWidth(math.ceil(tonumber((leftLabel:GetStringWidth())) or 40) + 2)
+        if Panel.sizeReset then Panel.UpdateTitleButtons() end
     end
     return pieces
 end
@@ -265,6 +238,12 @@ local function columns(names, titles)
     return out, names
 end
 local BAG_COLS, BAG_KEYS = columns({ "gear", "ilvl", "paid", "ev", "ep" })
+-- Expected profit on one line here (the user, 2026-12-01: "make the column for expected profit be just one line with
+-- all three ranges"; SDD 173): pessimistic / average / optimistic, where the other tables set them on three lines.
+local RANGE_SEP = GREY .. " / |r"
+BAG_COLS[5].stack, BAG_COLS[5].sub = nil, "low / avg / high"
+local function oneLine(range) return (range:gsub("\n", RANGE_SEP)) end
+Panel.RANGE_SEP = RANGE_SEP
 local RESULT_COLS, RESULT_KEYS = columns({ "gear", "ilvl", "paid", "got", "dv", "profit", "dvev" })
 Panel.BAG_COLS, Panel.RESULT_COLS = BAG_COLS, RESULT_COLS
 
@@ -279,79 +258,125 @@ local function note(text, n)
     return { cells = cells, span = true }
 end
 
-local INDENT = 22   -- a piece under its name's heading
+
+------------------------------------------------------------------ the kept widths (SDD 172)
+-- The panel does not change its width after a disenchant (the user, 2026-12-01: "should also not resize after every
+-- disenchant, calculate column width to make it so"). Each column is as wide as the widest value it holds or can
+-- still hold in this batch, calculated from every piece in the bags and every result:
+-- a piece that leaves the bags keeps its width, and Results has room for its disenchant before it happens (its name
+-- and price, its widest material, its value and profit about as wide as the expected ones, the totals of the whole
+-- batch). The footer keeps room for the longest "Next: ..." of the batch. Widths only grow while the panel is open;
+-- each opening and the reset button start again.
+local keep = { bags = {}, results = {}, next = 0, footer = 0, window = 0 }
+Panel.keep = keep
+local ICON_W = 22   -- Widgets.List: a row's icon, before its text
+local NEXT_FONT = "GameFontHighlightSmall"
+local SHORT_REASONS = { "In combat", "Disenchanting...", "Take the loot first", "Nothing left to disenchant",
+    "No Salvager boost" }
+
+function Panel.ResetWidths()
+    keep.bags, keep.results, keep.next, keep.footer, keep.window = {}, {}, 0, 0, 0
+end
+
+--- `text` with every digit it shows made the font's widest digit (not those of its color and texture codes): a
+--- value of other digits, the next piece's price or a growing total, is never wider.
+local widest = {}   -- per font, its widest digit
+local function widestDigits(text, font)
+    local digit = widest[font]
+    if not digit then
+        local most = -1
+        for d = 0, 9 do
+            local w = W.TextWidth(tostring(d), font)
+            if not w then return text end
+            if w > most then digit, most = tostring(d), w end
+        end
+        widest[font] = digit
+    end
+    local out, at = {}, 1
+    while at <= #text do
+        local a, b = text:find("|T.-|t", at)
+        local c, d = text:find("|c%x%x%x%x%x%x%x%x", at)
+        if c and (not a or c < a) then a, b = c, d end
+        if not a then break end
+        out[#out + 1] = (text:sub(at, a - 1):gsub("%d", digit))
+        out[#out + 1] = text:sub(a, b)
+        at = b + 1
+    end
+    out[#out + 1] = (text:sub(at):gsub("%d", digit))
+    return table.concat(out)
+end
+
+local function widen(set, key, text, font, lead, digits)
+    font = font or W.CELL_FONT
+    text = W.CellText(text)
+    if digits then text = widestDigits(text, font) end
+    local w = W.TextWidth(text, font)
+    if not w then return end
+    w = w + (lead or 0)
+    if w > (set[key] or 0) then set[key] = w end
+end
+-- (The first cell is a name, measured as it is; the values with the widest digits.)
+local function widenCells(set, keys, cells, font, lead)
+    for i, key in ipairs(keys) do widen(set, key, cells[i], font, i == 1 and lead or 0, i > 1) end
+end
+
+--- The widest "Nx material" a disenchant of this piece can give (with the Salvager's extra unit while its boost is on).
+local function widenGot(piece, salvager)
+    local p = piece.p or {}
+    local j = p.j or {}
+    local link = piece.link or p.link
+    local q, cls = ns.QualityOf(link or piece.itemID) or j.q, ns.ClassOf(link or piece.itemID) or j.cls
+    local ilvl = j.ilvl or (link and ns.ItemLevelOf(link)) or ns.db.ilvl[piece.itemID]
+    local o = q and cls and ilvl and ns.Model.Outcomes(q, cls, ilvl)
+    for _, r in ipairs(o and o.results or {}) do
+        widen(keep.results, "got", ((r.max or 1) + ((salvager and r.bonus) and 1 or 0)) .. "x " .. ns.MaterialName(r.id))
+    end
+end
+
+local function applyKept()
+    for i, col in ipairs(BAG_COLS) do col.sample = keep.bags[BAG_KEYS[i]] end
+    for i, col in ipairs(RESULT_COLS) do col.sample = keep.results[RESULT_KEYS[i]] end
+end
 local function bagText(piece)
     if not (piece.bag and piece.slot) then return "in your bags" end
     return (piece.bag == 0 and "Backpack" or ("Bag " .. piece.bag)) .. ", slot " .. piece.slot
 end
 Panel.BagText = bagText
 
---- The rows of the two tables: In your bags, a heading per name of two or more pieces (the user, 2026-11-29: its
---- count and totals, it opens and closes, UI.md Tables 15) with its pieces under it, a name of one piece a plain row
---- (the user, 2026-11-29: "if there's just one of a particular item it just doesn't expand"); each piece's row the item
---- itself (its icon and link; where it is in the bags on its hover), the next piece's row with the band; and Results
---- (the disenchants of the batch, the newest first, their totals the first row, pinned under the titles: the user,
---- 2026-11-29). Built with the Ledger's batch row builders, so both always agree.
+--- The rows of the two tables: In your bags, one row per piece in bag order, never grouped (the user, 2026-12-01:
+--- "Dont group items in the disenchant window"; SDD 173): the item itself (its icon and link; where it is in the bags
+--- on its hover), the next piece's row with the band; and Results (the disenchants of the batch, the newest first,
+--- their totals the first row, pinned under the titles: the user, 2026-11-29). Built with the Ledger's batch row
+--- builders, so both always agree.
 function Panel.Rows(pieces, batch)
     local LW = ns.LedgerWindow
     if not pieces then pieces, batch = Panel.Pieces() end
     local top = {}
-    local closed = ns.GroupState("disenchant.bags")
-    local groups, byName = {}, {}
+    -- The kept widths (SDD 172). In your bags: every piece, its text after its icon. Results: what each piece's
+    -- disenchant will show, as far as it is known now.
+    local salvager = ns.Disenchant.SalvagerActive() and true or false
+    local all = { n = #batch.done, paid = 0, ev = 0 }
     for i, piece in ipairs(pieces) do
         local name = Panel.NameOf(piece)
-        local g = byName[name]
-        if not g then
-            g = { name = name, pieces = {}, rows = {}, paid = 0, ev = 0, first = piece }
-            byName[name] = g
-            groups[#groups + 1] = g
-        end
         local row = LW.BatchWaitingRow(piece.p)
-        -- (The item itself, as before the groups: the user, 2026-11-29, read "Backpack, slot 2" for each piece.)
-        row.indent, row.link, row.itemID = INDENT, piece.link, piece.itemID
+        row.indent, row.link, row.itemID = nil, piece.link, piece.itemID
         row.cells = pick(row.cells, BAG_KEYS)
         if piece.link then row.cells[1] = piece.link end
+        row.cells[5] = oneLine(row.cells[5])
         row.hover = "In your bags: " .. bagText(piece)
         row.sort = { name:lower() }
         if i == 1 then row.picked = true end   -- (the next piece: the highlight band, not a heading)
-        g.paid, g.ev = g.paid + row.paid, g.ev + row.ev
-        g.pieces[#g.pieces + 1] = piece
-        g.rows[#g.rows + 1] = row
-    end
-    -- (The groups shown in bag order, by the first piece of each: a heading never moves when it opens or closes.)
-    table.sort(groups, function(a, b)
-        local ab, bb = a.first.bag or 0, b.first.bag or 0
-        if ab ~= bb then return ab < bb end
-        return (a.first.slot or 0) < (b.first.slot or 0)
-    end)
-    local function refresh() Panel.Refresh() end
-    for _, g in ipairs(groups) do
-        local n = #g.pieces
-        if n == 1 then
-            -- One piece of its name: a plain row, among the headings (it sorts with them), nothing to open.
-            local row = g.rows[1]
-            row.indent = nil
-            top[#top + 1] = row
-        else
-            local cells = pick(LW.BatchTotals(g.name .. GREY .. "  " .. n .. " pieces|r",
-                { paid = g.paid, ev = g.ev }, { n = 0, paid = 0, ev = 0, got = 0 }), BAG_KEYS)
-            -- (A value the same for every piece goes in the heading, UI.md Tables 3: the item level, when it is.)
-            local ilvl = g.rows[1].cells[2]
-            for _, r in ipairs(g.rows) do if r.cells[2] ~= ilvl then ilvl = nil break end end
-            cells[2] = ilvl or ""
-            -- (`item`: a heading that sorts with the others by its totals, its pieces inside it, Widgets.SortRows.)
-            local head = { group = true, item = true, itemID = g.first.itemID, link = g.first.link, cells = cells,
-                sort = { g.name:lower() } }
-            top[#top + 1] = head
-            local open = ns.HeadingToggle(head, closed, g.name, refresh)
-            head.picked = g.pieces[1] == pieces[1] and not open or nil
-            if open then
-                for _, r in ipairs(g.rows) do
-                    if ilvl then r.cells[2] = "" end
-                    top[#top + 1] = r
-                end
-            end
-        end
+        widen(keep, "next", "Next: " .. (piece.link or name), NEXT_FONT)
+        widenCells(keep.bags, BAG_KEYS, row.cells, nil, ICON_W)
+        widen(keep.results, "gear", row.cells[1] .. (salvager and "  [Salvager]" or ""), nil, ICON_W)
+        widen(keep.results, "ilvl", row.cells[2], nil, 0, true)
+        widen(keep.results, "paid", row.cells[3], nil, 0, true)
+        widen(keep.results, "dv", row.cells[4], nil, 0, true)
+        -- (A result's profit is one amount: as wide as the widest of the three expected ones.)
+        widen(keep.results, "profit", (row.cells[5]:gsub(RANGE_SEP:gsub("%p", "%%%0"), "\n")), nil, 0, true)
+        widenGot(piece, salvager)
+        all.n, all.paid, all.ev = all.n + 1, all.paid + row.paid, all.ev + row.ev
+        top[#top + 1] = row
     end
     if #top == 0 then
         top[1] = note("No gear you bought is in your bags. Take its \"Auction won\" mail: it shows here.", #BAG_COLS)
@@ -363,7 +388,17 @@ function Panel.Rows(pieces, batch)
         d.n, d.paid, d.ev, d.got = d.n + 1, d.paid + row.paid, d.ev + row.ev, d.got + row.got
         row.indent = nil
         row.cells = pick(row.cells, RESULT_KEYS)
+        widenCells(keep.results, RESULT_KEYS, row.cells, nil, ICON_W)
+        all.paid, all.ev = all.paid + row.paid, all.ev + row.got
         bottom[#bottom + 1] = row
+    end
+    if all.n > 0 then
+        -- (The totals when the whole batch is done: the pieces left counted at their expected value.)
+        widen(keep.results, "dvev", "+000%", W.BOLD_FONT, 0, true)
+        local cells = pick(LW.BatchTotals("Total: " .. all.n .. " pieces", { paid = 0, ev = 0 },
+            { n = all.n, paid = all.paid, ev = all.ev, got = all.ev }), RESULT_KEYS)
+        cells[3] = ns.Money(all.paid, "column")
+        widenCells(keep.results, RESULT_KEYS, cells, W.BOLD_FONT, 0)
     end
     if #bottom == 1 then
         bottom[1] = note("No disenchant in this batch yet: each one shows here, the last one first.", #RESULT_COLS)
@@ -373,6 +408,7 @@ function Panel.Rows(pieces, batch)
         local cells = pick(LW.BatchTotals("Total: " .. d.n .. (d.n == 1 and " piece" or " pieces"),
             { paid = 0, ev = 0 }, d), RESULT_KEYS)
         cells[3] = ns.Money(d.paid, "column")
+        widenCells(keep.results, RESULT_KEYS, cells, W.BOLD_FONT, 0)
         bottom[1] = { bold = true, rule = "under", pinned = true, cells = cells, tip = { "Total", "The disenchants "
             .. "of the pending purchases (their materials not all posted yet): PP, EMV and EMP added up over all of them, "
             .. "and EDV/EMV % of the sums. The "
@@ -398,6 +434,7 @@ function Panel.Refresh()
     local top, bottom
     top, bottom, pieces = Panel.Rows(pieces, batch)
     shown.top, shown.bottom, shown.pieces = top, bottom, pieces
+    applyKept()
     for _, x in ipairs({ { bags, BAG_COLS, top, "disenchant.bags" }, { results, RESULT_COLS, bottom, "disenchant.results" } }) do
         x[1]:SetColumns(x[2], x[4])
         x[1]:SetSource(#x[3], function(i) return x[3][i] end)
@@ -445,7 +482,6 @@ function Panel.Layout()
         bagsTitle:ClearAllPoints()
         bagsTitle:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -y)
         bagsTitle:SetPoint("RIGHT", f, "RIGHT", -40, 0)   -- (cut before the "?", which is level with the title)
-        Panel.anchoredAll = nil
         bags:ClearAllPoints()
         bags:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -(y + TITLE_H))
         bags:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -(y + TITLE_H))
@@ -456,17 +492,14 @@ function Panel.Layout()
         results:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, FOOT)
     end
         bags:SetHeight(hTop)
-    bags:SetGroupAll(Panel.bagsAll, { ns.GroupState("disenchant.bags") }, Panel.Refresh)
     bags:Refresh()
-    -- (The title ends before the "?" and the Collapse all left of it, while that shows: anchored again only then.)
-    local allShown = Panel.bagsAll:IsShown()
-    if Panel.anchoredAll ~= allShown then
-        Panel.anchoredAll = allShown
-        bagsTitle:SetPoint("RIGHT", f, "RIGHT", -(40 + (allShown and (Panel.bagsAll:GetWidth() + 8) or 0)), 0)
-    end
     results:Refresh()
     -- (A new width wraps the Auto Loot note again: laid out once more in it, 0.4.0.)
-        if W.FitTables(f, { bags, results }, "disenchant") and not Panel.relaying then
+    local changed = W.FitTables(f, { bags, results }, "disenchant", keep.window)
+    keep.window = math.max(keep.window, tonumber(rawget(f, "contentNeed")) or 0)
+    -- (The widest the content was since the panel opened is its width: it never gets narrower by itself.)
+    Panel.UpdateTitleButtons()
+    if changed and not Panel.relaying then
         Panel.relaying = true
         Panel.Layout()
         Panel.relaying = false
@@ -481,6 +514,28 @@ end
 local function build()
     f = W.Window("SalvagerDisenchantFrame", "Salvager Disenchant", "disenchant", W0, H0, MIN_W, MIN_H)
         f.layoutName = "disenchant"
+    -- Freely sized (SDD 172): a width the player set with the corner stays, over a /reload too, until Reset size.
+    f.fitFree = true
+    if tonumber(f.saved.userW) then f.userW = f.saved.userW end
+    -- The title bar, left of the close button: Reset size, then Options (the user, 2026-12-01).
+    local reset = W.IconButton(f, 20, function() Panel.ResetSize() end)
+    reset:SetIcon("Interface\\Buttons\\UI-RefreshButton", 14, 14)
+    reset.uiKind = "titlebutton"
+    if type(f.CloseButton) == "table" then
+        reset:SetPoint("RIGHT", f.CloseButton, "LEFT", -2, 0)
+    else
+        reset:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -2)
+    end
+    W.Tooltip(reset, "Reset size", "Gives the panel its default size again: as wide as all its columns need, and its "
+        .. "first height. A size you set with the corner stays until you click this.")
+    W.ReasonTip(reset)
+    local options = W.IconButton(f, 20, function() ns.Options.Open("disenchant") end)
+    options:SetIcon("Interface\\Buttons\\UI-OptionsButton", 14, 14)
+    options:SetPoint("RIGHT", reset, "LEFT", -2, 0)
+    options.uiKind = "titlebutton"
+    W.Tooltip(options, "Disenchant options", "Opens the addon's options on their Disenchant tab.")
+    if rawget(f, "titleNeed") then f.titleNeed = f.titleNeed + 2 * 2 * 22 end   -- (the title stays clear of both)
+    Panel.sizeReset, Panel.optionsButton = reset, options
     f.checkLater = true   -- (Panel.Layout runs the self-check after its last layout)
     lootNote = W.Label(f, GREY .. "Auto Loot is off: after each disenchant, the loot window needs a click (Options, "
         .. "Controls, Auto Loot).|r", "GameFontHighlightSmall")
@@ -511,9 +566,13 @@ local function build()
     -- (A title band of another height, its titles wrapped (SDD 159): the tables laid out again.)
     bags.onHeadChanged = function() Panel.Refresh() end
     results.onHeadChanged = bags.onHeadChanged
-    -- The bags table's Collapse all / Expand all on its title's line, left of the "?" (SDD 149).
-    Panel.bagsAll = W.GroupAllButton(f):Over(bags, 0, -28)
-    for _, l in ipairs({ bags, results }) do l.onColumnsChanged = function() Panel.Refresh() end end
+    -- (A column hidden or shown with the chooser: the panel takes the width of the columns on show.)
+    for _, l in ipairs({ bags, results }) do
+        l.onColumnsChanged = function()
+            keep.window = 0
+            Panel.Refresh()
+        end
+    end
     Panel.splitBar = W.SplitBar(f, bags, function() return Panel.room or 0 end, function(part)
         f.saved.split = part
         Panel.Layout()
@@ -550,13 +609,22 @@ local function build()
     -- The tables' titles are content too (SDD 120): the bags' one ends before the "?" (40 px). The Auto Loot note wraps.
     f.extraNeed = function()
         local function sw(fs) return tonumber((fs:GetStringWidth())) or 0 end
-        local all = Panel.bagsAll:IsShown() and (8 + (tonumber((Panel.bagsAll:GetWidth())) or 0)) or 0
-        return math.ceil(math.max(14 + sw(resultsTitle) + 14, 14 + sw(bagsTitle) + 40 + all))
+        -- The footer with the longest "Next: ..." of the batch (and each of its reasons), not the one on show now:
+        -- the panel's width does not follow each piece (SDD 172).
+        if footer:GetLeft() and nextLabel:IsShown() then
+            for _, short in ipairs(SHORT_REASONS) do widen(keep, "next", short, NEXT_FONT) end
+            local now = tonumber(((nextLabel.GetUnboundedStringWidth or nextLabel.GetStringWidth)(nextLabel))) or 0
+            keep.footer = math.max(keep.footer, footer:Need() - now + keep.next + (rawget(footer, "inset") or 0))
+        end
+        return math.ceil(math.max(14 + sw(resultsTitle) + 14, 14 + sw(bagsTitle) + 40, keep.footer))
     end
     Panel.bags, Panel.results, Panel.lootNote, Panel.nextLabel, Panel.leftLabel = bags, results, lootNote, nextLabel,
         leftLabel
     f.onResize = Panel.Layout
-    f:HookScript("OnShow", Panel.Refresh)
+    f:HookScript("OnShow", function()
+        Panel.ResetWidths()   -- (each opening calculates its widths again)
+        Panel.Refresh()
+    end)
     -- Closed by the player (its X, Close, Escape, the mini panel) while a batch is in the bags: it stays closed until
     -- the batch is done (SDD 130). Not the fight's own hide.
     -- Closed with the main window (it opened there, UI.md Layout 5) is not the player closing the panel: the next
@@ -568,6 +636,30 @@ local function build()
         local withMain = state.owner == "main" and main and not main:IsShown()
         if not state.fightHide and not withMain and auto.had then auto.dismissed = true end
     end)
+end
+
+--- Is the panel at a size the player set (its width with the corner, or another height than the first)?
+function Panel.UserSized()
+    if not f then return false end
+    return rawget(f, "userW") ~= nil or math.abs((tonumber((f:GetHeight())) or H0) - H0) >= 1
+end
+
+--- Reset size (the title bar): the default size again, as wide as all the columns need, H0 high.
+function Panel.ResetSize()
+    if not f then return end
+    f.userW, f.saved.userW, f.saved.w, f.saved.h = nil, nil, nil, nil
+    Panel.ResetWidths()
+    f:SetHeight(H0)
+    Panel.Refresh()
+    ns.Log("INFO", "disenchant", "Disenchant panel: back to its default size.")
+end
+
+function Panel.UpdateTitleButtons()
+    local b = Panel.sizeReset
+    if not b then return end
+    local on = Panel.UserSized()
+    b:SetEnabled(on)
+    b.reason = not on and "The panel has its default size." or nil
 end
 
 --- Builds the panel (hidden) so its button and key binding work from the start. Out of combat only.

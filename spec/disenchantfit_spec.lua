@@ -122,8 +122,7 @@ describe("The Disenchant panel at its default and smallest size, grouped, with r
         for _, r in ipairs(top) do
             if r.group then heads = heads + 1 if r.open == false then closed = closed + 1 end end
         end
-        assert.are.equal(2, heads)
-        assert.are.equal(1, closed)
+        assert.are.same({ 0, 0, 4 }, { heads, closed, #top })   -- (never grouped: SDD 173)
         assert.is_true(bottom[1].pinned)                      -- (the totals, first)
         assert.is_true(#bottom >= 3)
         assert.are.equal("", table.concat(look("grouped"), "\n"))

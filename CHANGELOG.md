@@ -1,5 +1,12 @@
 # Changelog
 
+## Salvager 0.4.64
+
+A /reload is enough for this update.
+
+- The Disenchant panel keeps its width over every disenchant: its columns are calculated for the whole batch when it opens. A size you set with the corner stays; the new Reset size button next to the close button gives the default size again (as wide as all columns need), and the gear icon next to it opens the Options on their Disenchant tab.
+- The Disenchant panel lists each piece as its own row, no groups; its Expected profit is one line: pessimistic / average / optimistic.
+
 ## Salvager 0.4.63
 
 A /reload is enough for this update.

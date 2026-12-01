@@ -1,3 +1,6 @@
+-- Since 0.4.64 (the user, 2026-12-01: "Dont group items in the disenchant window and make the column for expected
+-- profit be just one line with all three ranges"; SDD 173) In your bags has one row per piece, no headings, and its
+-- Expected profit is one line. The pinned totals of Results stay. Before:
 -- The Disenchant panel after the user's two asks of 2026-11-29 (SDD 112, 0.4.14): "group items in that window by name
 -- and make them collapsible" (In your bags: a heading per name with its count and totals, its pieces under it, open
 -- and closed with ns.HeadingToggle, remembered) and "keep the bottom line totals of the results as the first line
@@ -5,7 +8,7 @@
 -- Then (0.4.16): each piece's row the item itself, not its bag place; a name of one piece a plain row, no heading.
 local wow = require("spec.wow")
 
-describe("The Disenchant panel's groups and pinned totals", function()
+describe("The Disenchant panel's rows and pinned totals", function()
     local env, ns, P
     local BRACERS, CLOAK, DUST = 6001, 6003, 10940
     local function link(id) return "|cff1eff00|Hitem:" .. id .. "::::::::30:::::|h[" .. env.items[id].name .. "]|h|r" end
@@ -47,65 +50,50 @@ describe("The Disenchant panel's groups and pinned totals", function()
         return out
     end
 
-    it("groups the pieces by name: a heading each with its count and totals, the pieces under it", function()
+    it("lists each piece as its own row in bag order, never grouped (the user, 2026-12-01)", function()
         local top, _, pieces = P.Rows()
         assert.are.equal(4, #pieces)
-        local h = heads(top)
-        assert.are.equal(1, #h)                                         -- (one piece of a name: no heading, 0.4.16)
-        assert.are.equal("Test Bracers  3 pieces", plain(h[1].cells[1]))
-        assert.are.equal(ns.Money(1500), h[1].cells[3])                 -- paid: 3 x 500
-        assert.are.equal(ns.Money(2700), h[1].cells[4])                 -- avg value: 3 x 900
-        assert.are.equal(ns.Money(700), top[5].cells[3])
-        -- Rows: Bracers heading, its three pieces (the item each), the Cloak's row.
-        assert.are.same({ "Test Bracers  3 pieces", "[Test Bracers]", "[Test Bracers]", "[Test Bracers]",
-            "[Test Cloak]" }, (function()
-                local t = {}
-                for i, r in ipairs(top) do t[i] = plain(r.cells[1]):gsub("|H.-|h", ""):gsub("|h", "") end
-                return t
-            end)())
-        for i = 2, 4 do assert.are.equal(22, top[i].indent) end
-        assert.is_nil(top[5].indent)
-        -- The next piece: the first Bracers, its row with the band; the button aims at it.
-        assert.is_true(top[2].picked)
+        assert.are.equal(0, #heads(top))
+        assert.are.same({ "[Test Bracers]", "[Test Cloak]", "[Test Bracers]", "[Test Bracers]" }, (function()
+            local t = {}
+            for i, r in ipairs(top) do t[i] = plain(r.cells[1]):gsub("|H.-|h", ""):gsub("|h", "") end
+            return t
+        end)())
+        for _, r in ipairs(top) do
+            assert.is_nil(r.indent)
+            assert.is_nil(r.open)
+            assert.is_nil(r.onClick)
+        end
+        assert.are.equal(ns.Money(500), top[1].cells[3])
+        assert.are.equal(ns.Money(700), top[2].cells[3])
+        -- The next piece: the first in the bags, its row with the band; the button aims at it.
+        assert.is_true(top[1].picked)
         assert.are.equal(0, P.button:GetAttribute("target-bag"))
         assert.are.equal(2, P.button:GetAttribute("target-slot"))
+        -- A heading closed before 0.4.64 hides nothing.
+        ns.GroupState("disenchant.bags")["Test Bracers"] = true
+        assert.are.equal(4, #(P.Rows()))
+        assert.is_nil(P.bagsAll)                                         -- (no Collapse all: nothing opens or closes)
     end)
 
-    it("closes a heading at a click: its pieces hidden, its totals kept; the button takes an open group's piece", function()
-        P.Show()
-        local top = P.Rows()
-        heads(top)[1].onClick()                                         -- (the whole row: Widgets.List's OnClick)
-        top = P.Rows()
-        local h = heads(top)
-        assert.is_false(h[1].open)
-        assert.are.equal(2, #top)                                       -- Bracers (closed), the Cloak's row
-        assert.are.equal("Test Bracers  3 pieces", plain(top[1].cells[1]))
-        assert.are.equal(ns.Money(1500), top[1].cells[3])               -- (a closed heading keeps its totals)
-        -- The next piece is the Cloak, a row on show: with the band.
-        assert.are.equal(3, P.button:GetAttribute("target-slot"))
-        assert.is_true(top[2].picked)
-        assert.truthy(plain(P.nextLabel:GetText()):find("Test Cloak", 1, true))
-    end)
-
-    it("remembers the closed heading over a /reload", function()
-        local db = _G.SalvagerDB
-        assert.is_true(db.groups["disenchant.bags"]["Test Bracers"])
-        boot(db)
-        wow.fire(ns, "BAG_UPDATE_DELAYED")
-        wow.tick(ns, 0.5)
-        local top = P.Rows()
-        assert.is_false(heads(top)[1].open)
-        heads(top)[1].onClick()
-        assert.is_true(heads(P.Rows())[1].open)
-    end)
-
-    it("sorts inside each group, the headings in the sort's order", function()
-        local top = P.Rows()
-        local sorted = ns.Widgets.SortRows(top, 3, false)                -- Paid, lowest first
-        assert.are.equal(CLOAK, sorted[1].itemID)                       -- (the Cloak's row, among the headings)
-        assert.is_nil(sorted[1].group)
-        assert.are.equal("Test Bracers  3 pieces", plain(sorted[2].cells[1]))
-        for i = 3, 5 do assert.is_nil(sorted[i].group) assert.are.equal(BRACERS, sorted[i].itemID) end
+    it("shows Expected profit on one line: pessimistic / average / optimistic", function()
+        local p = { itemID = BRACERS, link = link(BRACERS), each = 500, ev = 900, t = env.clock, j = { lo = 300, hi = 1400 } }
+        local top = P.Rows({ { p = p, link = p.link, itemID = BRACERS } }, { done = {}, mail = {} })
+        local cell = top[1].cells[5]
+        assert.is_nil(cell:find("\n", 1, true))
+        assert.are.equal(ns.SignedProfit(-200) .. P.RANGE_SEP .. ns.SignedProfit(400) .. P.RANGE_SEP .. ns.SignedProfit(900), cell)
+        assert.are.equal(" / ", plain(P.RANGE_SEP))
+        -- Its column: one line high, the three named under its title, still an estimate with its formula.
+        local col = P.BAG_COLS[5]
+        assert.is_nil(col.stack)
+        assert.are.equal("low / avg / high", col.sub)
+        assert.are.equal("estimate", col.kind)
+        assert.is_truthy(col.formula:find("EDV - PP", 1, true))
+        assert.are.equal(22, ns.Widgets.RowHeightOf(top[1], 22))
+        -- The three equal (one outcome): the value alone.
+        p.j = { lo = 900, hi = 900 }
+        top = P.Rows({ { p = p, link = p.link, itemID = BRACERS } }, { done = {}, mail = {} })
+        assert.are.equal(ns.SignedProfit(400), top[1].cells[5])
     end)
 
     it("keeps the Results totals the first row, under the titles, while the rows scroll and when a column sorts", function()

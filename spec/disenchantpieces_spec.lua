@@ -86,23 +86,20 @@ describe("The Disenchant panel's piece rows and its button (the user, 2026-11-29
         assert.are.equal(3, seen)
     end)
 
-    it("makes a name of one piece a plain row with no heading; two pieces a heading with their two rows", function()
+    it("makes every piece a plain row with no heading, two of one name too (the user, 2026-12-01)", function()
         local top = P.Rows()
-        local headings, cloak, under = 0, nil, 0
-        for i, r in ipairs(top) do
-            if r.group then
-                headings = headings + 1
-                assert.are.equal("Test Bracers  2 pieces", plain(r.cells[1]))
-                assert.is_truthy(r.onClick)                             -- (it opens and closes)
-                for k = i + 1, #top do
-                    if top[k].indent and top[k].itemID == BRACERS then under = under + 1 end
-                end
-            elseif r.itemID == CLOAK then
-                cloak = r
+        local headings, cloak, bracers = 0, nil, 0
+        for _, r in ipairs(top) do
+            if r.group then headings = headings + 1 end
+            if r.itemID == CLOAK then cloak = r end
+            if r.itemID == BRACERS then
+                bracers = bracers + 1
+                assert.is_nil(r.indent)
+                assert.is_nil(r.onClick)
             end
         end
-        assert.are.equal(1, headings)
-        assert.are.equal(2, under)
+        assert.are.equal(0, headings)
+        assert.are.equal(2, bracers)
         assert.is_table(cloak, "the Cloak's row")
         assert.is_nil(cloak.indent)
         assert.is_nil(cloak.group)

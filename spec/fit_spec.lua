@@ -746,7 +746,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
             for _, r in ipairs((P.Rows())) do
                 if r.group then heads, shut = heads + 1, shut + (r.open == false and 1 or 0) end
             end
-            assert.is_true(heads >= 2 and shut == 1)
+            assert.are.same({ 0, 0 }, { heads, shut })   -- (never grouped: SDD 173)
             local where = "SalvagerDisenchantFrame grouped " .. size
             problems(win, where, out, size == "default")
             for _, t in ipairs(W.CutTexts(win)) do out[#out + 1] = where .. " cut: " .. t end

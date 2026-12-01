@@ -74,7 +74,9 @@ reply must say so.
     main window, Auctions the Ledger's Sales on Open
     and sold (its pop-out while Sales is out), Tracker the Tracker window (SDD 150); Limits has no button (the main
     window's Limits tab, /salv limits, SDD 158). The main
-    window's Options is a gear icon in its title bar, left of Minimize.
+    window's Options is a gear icon in its title bar, left of Minimize. The Disenchant panel's title bar has, from
+    the close button leftwards, Reset size (off at the default size, with the reason) and a gear icon that opens the
+    Options on their Disenchant tab (the user, 2026-12-01; SDD 172).
 14. Checked by the specs (rows of tabs hold tabs only; filters under the subtabs; every row fits the smallest width;
     `spec/fit_spec.lua`: no cut text, no overlap in a row, nothing outside its window, at the smallest and the
     default size, SDD 106; the self-check: every text of a window, cut or outside it, logged, SDD 127l; `spec/tight_spec.lua`: no window or column wider than its content, Tables 2, SDD 120)
@@ -105,7 +107,10 @@ reply must say so.
 
 1. One value per cell. A number and its percentage, or a rate and a quantity, are two columns. One exception (the
    user, 2026-11-27): the Scan List's profit is one range cell, pessimistic, average and optimistic on three lines, one
-   value per line, no " - " (the user, 2026-11-30; every range alike: Bands Breakdown, Ledger Purchases, Disenchant panel).
+   value per line, no " - " (the user, 2026-11-30; every range alike: Bands Breakdown, Ledger Purchases). The Disenchant panel's
+   Expected profit is the three on one line, "low / avg / high", a grey " / " between them (the user, 2026-12-01:
+   "make the column for expected profit be just one line with all three ranges"; SDD 173), and its In your bags has
+   one row per piece, never grouped ("Dont group items in the disenchant window").
    Where the three are equal (one possible outcome: one material, one quantity, as Rare gear's one shard) the cell is
    that value alone, on one line, its row one line high (the user, 2026-11-30: "Items that can only give one material
    as a result of a disenchant don't need a range"; `ns.StackText`); one material in a varying count (1-2 dust) keeps
@@ -132,7 +137,11 @@ reply must say so.
    content needs + 8 px, no gap over 16 + 2 px (the self-check logs over 16 + 4; rows not on show count as measured,
    so a gap is a hole only where no row of the data fills it). No text is cut (the user, 2026-11-28): only a table's
    first cell may end with "...", and it shows in full on hover; a text that can grow wraps or its row makes room. A tab change gives the window the new view's width (narrower too); a window
-   shrinks when its table empties. A column is never left out silently: where the screen (or a window the player made
+   shrinks when its table empties. One exception, the Disenchant panel (the user, 2026-12-01: "should also not resize
+   after every disenchant, calculate column width to make it so"; SDD 172): its columns are as wide as the widest value
+   they hold or can still hold in the batch, calculated when it opens, so its width stays over every disenchant, the
+   last one too; a width the player set with the corner (wider or narrower than its content) stays until Reset size.
+   A column is never left out silently: where the screen (or a window the player made
    narrower) is too narrow, the column chooser (⋮) shows it unticked with the reason on hover, and its own tooltip
    names the ones left out (no note at the titles: it took room, the user 2026-11-28). Money shows in full everywhere: gold, silver and copper (SDD 162); a value that
    rests on few results or sales is grey with "*", the column's help and the row's hover say what it means.

@@ -814,7 +814,7 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
         for _, r in ipairs((ns.DisenchantPanel.Rows())) do
             if r.group then heads, shut = heads + 1, shut + (r.open == false and 1 or 0) end
         end
-        assert.are.same({ 2, 1 }, { heads, shut })
+        assert.are.same({ 0, 0 }, { heads, shut })   -- (never grouped: SDD 173)
         lookAt("panel grouped")
         ns.GroupState("disenchant.bags")[NAMES[2]] = nil
         env.bags[bags["4:9"]], env.bags[bags["4:10"]] = held1, held2
