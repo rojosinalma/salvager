@@ -265,6 +265,13 @@ local function dealSamples()
 end
 UI.DealSamples = dealSamples   -- (the specs read them)
 
+UI.MAX_LOSS_HELP = "Hides gear whose Estimated loss risk is above this percent, armor and weapons alike. "
+    .. "Empty, 0 or 100 = off: all gear shows.\n\n"
+    .. "Estimated loss risk is the chance that ONE disenchant of the gear is worth less than its buyout, after the cut: "
+    .. "the sum of the chances of the outcomes worth less than the purchase price.\n\n"
+    .. "Hidden gear is not in the Scan List, and Buy Top never buys it: Buy Top takes the best of the gear that "
+    .. "shows. The footer says how many deals it hides now. A higher number, or an empty box, shows them again."
+
 local SOURCES = { deals = dealRows, materials = function() return ns.Materials.Rows() end,
     salvager = function() return ns.SalvagerTab.Rows() end,
     limits = function() return ns.LimitsWindow.Rows() end }   -- (the Limits tab's table, LimitsWindow.lua)
@@ -370,6 +377,13 @@ local function footerText()
             end
         else
             text = text .. " No gear scan yet: click Play, or Scan once: Both."
+        end
+        -- A filter that hides rows shows it (UI.md Controls 5): Max loss risk, with how many it hides now.
+        local maxLoss = ns.MaxLossRisk()
+        if maxLoss then
+            local n = ns.Scanner.HiddenByRisk()
+            text = text .. string.format(" |cffff8040Max loss risk %d%% is on: %d %s hidden, Buy Top skips %s.|r", maxLoss, n,
+                n == 1 and "deal is" or "deals are", n == 1 and "it" or "them")
         end
         -- A limit that hides gear says so, most of all when the list is empty (per gear type, SDD 163).
         for _, kind in ipairs({ "armor", "weapons" }) do
@@ -1219,6 +1233,10 @@ function draw()
     UI.UpdatePlay()
 
     cautious:SetChecked(ns.db.settings.cautious)
+    if not P.maxLoss:HasFocus() then
+        local n = ns.MaxLossRisk()
+        P.maxLoss:SetText(n and tostring(n) or "")
+    end
     P.salvager:SetChecked(ns.SalvagerForBuy())
     P.UpdateTypeRows()
     local st = ns.db.settings
@@ -1518,6 +1536,30 @@ local function buildSettings()
     end)
     local salvW = math.ceil(tonumber((P.salvager.label:GetStringWidth())) or 0)
     cautious:SetPoint("LEFT", P.salvager, "RIGHT", 2 + salvW + 16, 0)
+    -- Max loss risk (the user, 2026-12-02: "We need a filter in the scan tab for max loss"): a number box in percent
+    -- after Cautious; empty, 0 or 100 = off. For both gear types, as Cautious.
+    local cautiousW = math.ceil(tonumber((cautious.label:GetStringWidth())) or 0)
+    local lossLabel = W.Label(box, "Max loss risk", "GameFontHighlightSmall")
+    lossLabel:SetPoint("LEFT", cautious, "RIGHT", 2 + cautiousW + 16, 0)
+    W.HelpArea(box, lossLabel, "Max loss risk", UI.MAX_LOSS_HELP)
+    P.maxLoss = W.Edit(box, 30, true)
+    P.maxLoss:SetMaxLetters(3)
+    P.maxLoss:SetJustifyH("RIGHT")
+    P.maxLoss:SetTextInsets(2, 4, 0, 0)
+    P.maxLoss:SetPoint("LEFT", lossLabel, "RIGHT", 6, 0)
+    P.maxLoss:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    P.maxLoss:SetScript("OnEditFocusLost", function(self)
+        local n = math.max(0, math.min(100, math.floor(tonumber(self:GetText()) or 0)))
+        if (tonumber(ns.db.settings.maxLossRisk) or 0) ~= n then
+            ns.db.settings.maxLossRisk = n
+            ns.Log("INFO", "options", ns.MaxLossRisk() and string.format("max loss risk set to %d%%", n) or "max loss risk off",
+                { maxLossRisk = n })
+        end
+        ns.Fire("SALVAGER_SETTINGS")
+    end)
+    P.maxLossPct = W.Label(box, "%", "GameFontHighlightSmall")
+    P.maxLossPct:SetPoint("LEFT", P.maxLoss, "RIGHT", 3, 0)
+    if not popTab then UI.maxLoss = P.maxLoss end   -- (the specs type into it)
 
     -- Left to right: Gear, Materials, Both (the user's order, 0.3.129).
     local scanBoth = W.Button(box, "Both", 58, function() ns.ScanBoth(true) end,
@@ -1758,10 +1800,7 @@ local function buildSettings()
     UI.gearAll = P.gearAll
 
     local settingsRows = {
-        { left = function()
-            local r = cautious:GetRight()
-            return r and (r + 2 + (tonumber((cautious.label:GetStringWidth())) or 0))
-        end, right = onceLabel },
+        { left = function() return P.maxLossPct:GetRight() end, right = onceLabel },
         { left = function() return P.typeRows[1].Right() end, right = box, edge = true },
         { left = function() return P.typeRows[2].Right() end, right = box, edge = true },
         { left = function() return P.typeRows[1].BuyRight() end, right = box, edge = true },

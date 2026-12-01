@@ -20,14 +20,14 @@ local function step(w, text, fn)
     end
 end
 
--- The settings block's text boxes on show (the Armor subtab, SDD 163), in their order: Show top, item level from, to,
--- min price (g, s, c), max price (g, s, c), min profit (g, s, c), min return.
+-- The settings block's text boxes on show (the Armor subtab, SDD 163), in their order: Show top, Max loss risk, item
+-- level from, to, min price (g, s, c), max price (g, s, c), min profit (g, s, c), min return.
 local function settingsBoxes(w)
     local box = w:find("SalvagerFrame", "settings")
     local out = w:walk(box, function(x) return x.kind == "EditBox" and x:IsVisible() end)
-    assert.are.equal(13, #out, "the settings block's text boxes")
-    return { top = out[1], from = out[2], to = out[3], minG = out[4], minS = out[5], minC = out[6], capG = out[7],
-        capS = out[8], capC = out[9], profitG = out[10], profitS = out[11], profitC = out[12], ret = out[13] }
+    assert.are.equal(14, #out, "the settings block's text boxes")
+    return { top = out[1], maxLoss = out[2], from = out[3], to = out[4], minG = out[5], minS = out[6], minC = out[7],
+        capG = out[8], capS = out[9], capC = out[10], profitG = out[11], profitS = out[12], profitC = out[13], ret = out[14] }
 end
 
 local function money(w, g, s, c, copper)

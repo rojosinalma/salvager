@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.68
+
+A /reload is enough for this update.
+
+- Scan tab: a new "Max loss risk" box in the Scan settings (percent; empty, 0 or 100 = off): gear whose Estimated loss risk is above it is hidden from the Scan List and Buy Top never buys it; the footer says how many deals it hides.
+
 ## Salvager 0.4.67
 
 A /reload is enough for this update.

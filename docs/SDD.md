@@ -3543,3 +3543,17 @@ kind from all bands (118).
        sales at the sale's; Held, Listed and Expected value are of now, so only the totals have them.
     - e. Purchases: Gear (History before; its key stays "history": the saved subtab, the search "gear.history", the
        set "reports.items") first, so the one a new install opens on, then Bands.
+177. **Max loss risk: a filter of the Scan tab** (the user, 2026-12-02: "We need a filter in the scan tab for max loss";
+     his picks: it limits "Loss risk %", and "Hide, and Buy Top skips them"). 0.4.68.
+    - a. `settings.maxLossRisk` (percent, default 0): a number box "Max loss risk" on the Scan settings' first line,
+       after Cautious, for armor and weapons alike. Empty, 0 or 100 = off (`ns.MaxLossRisk()` is nil).
+    - b. A deal whose Estimated loss risk (`d.lose`, in the whole percent the list shows, `ns.LosePercent`) is over it
+       is not listed (`Scanner.TooRisky`, in `Scanner.Shows`): it waits in `Scanner.hidden` as every deal the filter
+       hides (137), at each search answer and at each change of the box, and comes back when the box allows it. A
+       deal at the limit shows; a deal whose risk is not known shows.
+    - c. Buy Top takes the best of `Scanner.deals`, so it never picks a hidden deal, and `Scanner.Buy` sends nothing
+       for one (137). Rows in hand (being bought) stay, as with every filter.
+    - d. The footer says it while it is on, with the number hidden now (UI.md Controls 5); the label's hover says what
+       loss risk is and that Buy Top skips hidden gear.
+    - e. `spec/maxloss_spec.lua`: off shows all (empty, 0, 100), the filter hides and keeps, a fresh scan too, Buy Top
+       skips, the setting is saved.

@@ -82,12 +82,29 @@ end
 Scanner.CurrentBand = currentBand   -- (for the Live scan)
 
 --- The filter now, for `Scanner.Shows` (one for many deals): the buy limits, the gear types.
-function Scanner.FilterNow() return { limits = ns.Limits(), classes = ns.GearClasses() } end
+function Scanner.FilterNow() return { limits = ns.Limits(), classes = ns.GearClasses(), maxLoss = ns.MaxLossRisk() } end
+
+--- Is the deal's Estimated loss risk over the Scan settings' "Max loss risk" (`maxLoss` percent, nil = off)? By the
+--- whole percent the list shows; a deal whose risk is not known is never over it.
+function Scanner.TooRisky(d, maxLoss)
+    local pct = maxLoss and ns.LosePercent(d.lose)
+    return (pct and pct > maxLoss) and true or false
+end
+
+--- How many deals Max loss risk hides now (the Scan tab's footer says it).
+function Scanner.HiddenByRisk()
+    local maxLoss, n = ns.MaxLossRisk(), 0
+    if not maxLoss then return 0 end
+    for _, d in ipairs(Scanner.hidden) do if Scanner.TooRisky(d, maxLoss) then n = n + 1 end end
+    return n
+end
 
 --- Does the filter show this deal now (SDD 137)? Its gear type and item level are scanned, and its band has a value
---- and a buy limit that it is at or under, and its buyout is not under its type's Min price. `f` = Scanner.FilterNow().
+--- and a buy limit that it is at or under, and its buyout is not under its type's Min price, and its Estimated loss
+--- risk is not over Max loss risk (the user, 2026-12-02). `f` = Scanner.FilterNow().
 function Scanner.Shows(d, f)
     if not f.classes[d.classID] or not (d.ilvl and ns.LevelAllowed(d.ilvl, d.classID)) then return false end
+    if Scanner.TooRisky(d, f.maxLoss) then return false end
     local band = currentBand(d.quality, d.classID, d.ilvl, f.limits)
     return band ~= nil and d.buyout <= band.limit and d.buyout >= band.min
 end
@@ -181,12 +198,18 @@ local function readAuctions(task)
             }
         end
     end
-    -- The settings changed while this search was out: what the filter hides now waits in `hidden` (SDD 137).
-    if task.settingsSeq ~= Scanner.settingsSeq and #Scanner.deals > before then
-        local f = Scanner.FilterNow()
+    -- The settings changed while this search was out: what the filter hides now waits in `hidden` (SDD 137). So does,
+    -- at every search, the gear over Max loss risk: its risk is known only now, from its buyout.
+    local maxLoss = ns.MaxLossRisk()
+    if (task.settingsSeq ~= Scanner.settingsSeq or maxLoss) and #Scanner.deals > before then
+        local f = task.settingsSeq ~= Scanner.settingsSeq and Scanner.FilterNow() or nil
+        local function shows(d)
+            if f then return Scanner.Shows(d, f) end
+            return not Scanner.TooRisky(d, maxLoss)
+        end
         for i = #Scanner.deals, before + 1, -1 do
             local d = Scanner.deals[i]
-            if not Scanner.Shows(d, f) then
+            if not shows(d) then
                 table.remove(Scanner.deals, i)
                 d.hidden = true
                 Scanner.hidden[#Scanner.hidden + 1] = d
@@ -1310,6 +1333,7 @@ local function filterSignature(f)
     for _, classID in ipairs({ Data.CLASS_ARMOR, Data.CLASS_WEAPON }) do
         for _, b in ipairs(ns.LevelBands()) do parts[#parts + 1] = ns.LevelAllowed(b.up, classID) and "1" or "0" end
     end
+    parts[#parts + 1] = "loss:" .. tostring(f.maxLoss or "off")
     return table.concat(parts, ",")
 end
 

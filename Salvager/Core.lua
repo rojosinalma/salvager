@@ -27,6 +27,8 @@ local DEFAULTS = {
         typeFilters = { armor = TYPE_DEFAULTS, weapons = TYPE_DEFAULTS },
         materialsDataOnly = false, -- the materials list shows only the materials you hold, list, sold or got
         minDisenchants = 0,        -- the Min disenchants filter: tables show only rows with at least this many (0 = all, SDD 171)
+        maxLossRisk = 0,           -- percent: gear with a higher Estimated loss risk is hidden from the Scan List and
+                                   -- never bought by Buy Top (0 or 100 = off; the Scan settings' "Max loss risk")
         cautious = false,          -- buy limits count every material at its lowest amount (1 dust, not 1.5), with the
                                    -- Salvager's average extra units while its box is checked
         -- salvagerBuy: the main window's "Arcane Salvager" box (true: buys are valued with the bonus); nil until the
@@ -668,6 +670,19 @@ function ns.ValueOptions(salvager)
     return { salvager = salvager, salvagerChance = s.salvagerChance, cut = s.cut, ratio = ratioOf, deposit = depositOf }
 end
 
+--- The Scan settings' "Max loss risk" in percent, or nil when it is off (empty, 0 or 100: every gear shows).
+function ns.MaxLossRisk()
+    local n = math.floor(tonumber(ns.db.settings.maxLossRisk) or 0)
+    if n <= 0 or n >= 100 then return nil end
+    return n
+end
+
+--- A loss risk (0 to 1) in whole percent, as every table shows it (ns.LoseText); nil when not known.
+function ns.LosePercent(lose)
+    if not lose then return nil end
+    return math.floor(lose * 100 + 0.5)
+end
+
 --- Can the player use the Arcane Salvager now (recipe known or one in the bags)?
 function ns.HasSalvager()
     if IsPlayerSpell then
@@ -1083,7 +1098,7 @@ ns.NOT_PROVEN = "not proven on Forever"
 --- A lose chance (0 to 1) as text: green under 30%, yellow 30% or more, red 60% or more.
 function ns.LoseText(lose)
     if not lose then return "-" end
-    local pct = math.floor(lose * 100 + 0.5)
+    local pct = ns.LosePercent(lose)
     local color = pct >= 60 and "|cffff4040" or pct >= 30 and "|cffffd100" or "|cff40ff40"
     return color .. pct .. "%|r"
 end
