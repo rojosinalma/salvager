@@ -366,7 +366,10 @@ reply must say so.
    materials not sold); "Actual" = realized (sold); prices paid, costs and counts have no prefix. Purchase price (PP:
    the buyout or what you paid), Expected disenchant value (EDV: what one disenchant is worth on average when you
    buy), Expected materials value (EMV: the materials you got, at their prices then), Actual disenchant value (ADV:
-   what they really sold for), Expected profit (EP = EDV - PP), Expected materials profit (EMP = EMV - PP), Actual
+   what they really sold for: each unit at the net of the sale that took it, first in, first out, less its part of
+   the deposits lost; only a piece whose every unit sold or went into a craft has one, a unit not sold has no actual
+   value and no stand-in: the other pieces are left out, the row's hover says "N of M pieces", a row with none a grey
+   "-", SDD NEXT), Expected profit (EP = EDV - PP), Expected materials profit (EMP = EMV - PP), Actual
    profit (AP = ADV - PP), Expected return (ER % = EP / PP), Actual return (AR % = AP / PP), Expected return per day
    (ER/day %), Expected loss and Actual loss (EL, AL), Loss risk (the chance one disenchant is worth less than its
    price), Break-even, Result rate, Avg units (the average units when a material came), Pessimistic and Optimistic (the outcomes 9 in 10 and 1 in 10 disenchants reach), Sell

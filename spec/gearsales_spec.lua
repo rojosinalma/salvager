@@ -30,24 +30,28 @@ describe("Ledger.GearSales", function()
         Ledger = ns.Ledger
     end)
 
-    it("traces each sale to the oldest units first, charges the deposits lost per unit sold, counts the rest at "
-        .. "its value", function()
+    it("traces each sale to the oldest units first, charges the deposits lost per unit sold, leaves out a piece "
+        .. "not sold in full", function()
         local state = Ledger.Init({
             disenchants = { rec(100, 1, 1000, { [DUST] = 2 }, { [DUST] = 600 }),
                 rec(200, 2, 500, { [DUST] = 2 }, { [DUST] = 600 }) },
             sales = { sale(150, DUST, 1, 400), sale(250, DUST, 2, 1000),
                 sale(260, DUST, 0, -30, { lost = "expired" }) } })
-        local g = byItem(Ledger.GearSales(state))
+        local tr = Ledger.Trace(state)
+        local one, two = tr[state.disenchants[1]], tr[state.disenchants[2]]
         -- The first sale took one of piece 1's; the second its other one and one of piece 2's.
-        assert.are.same({ 1, 1000, 2, 2, 0, 900 }, { g[1].n, g[1].paid, g[1].units, g[1].sold, g[1].left, g[1].net })
-        assert.are.equal(20, g[1].deposits)                    -- 30 lost over 3 units sold: 10 each
-        assert.are.equal(880, g[1].adv)
-        assert.are.same({ 1, 1, 500, 10 }, { g[2].sold, g[2].left, g[2].net, g[2].deposits })
-        assert.are.equal(300, g[2].unsold)                     -- the unit not sold: half its value at the disenchant
-        assert.are.equal(1, g[2].leftQty)
-        assert.are.equal(790, g[2].adv)
-        -- The sums: what the sales brought, less the deposits lost, plus what is not sold at its value.
-        assert.are.equal(1400 - 30 + 300, g[1].adv + g[2].adv)
+        assert.are.same({ 1, 1000, 2, 2, 0, 900 }, { one.n, one.paid, one.units, one.sold, one.left, one.net })
+        assert.are.equal(20, one.deposits)                     -- 30 lost over 3 units sold: 10 each
+        assert.are.same({ true, 880 }, { one.full, one.adv })
+        assert.are.same({ 1, 1, 500, 10 }, { two.sold, two.left, two.net, two.deposits })
+        assert.are.equal(300, two.unsold)                      -- the unit not sold: half its value at the disenchant
+        assert.are.equal(1, two.leftQty)
+        assert.is_false(two.full)
+        -- Sales > Gear: only piece 1 has an actual value; piece 2 waits for its last unit (SDD NEXT), no stand-in.
+        local g = byItem(Ledger.GearSales(state))
+        assert.are.same({ 1, 1, 1000, 880 }, { g[1].n, g[1].an, g[1].apaid, g[1].adv })
+        assert.are.same({ 1, 0, 0, 0, 1, 1, 1 }, { g[2].n, g[2].an, g[2].apaid, g[2].adv, g[2].sold, g[2].left,
+            g[2].leftQty })
     end)
 
     it("takes only units made before the sale, an essence and its other form as one queue, crafts at the "
@@ -57,12 +61,24 @@ describe("Ledger.GearSales", function()
                 rec(300, 2, 100, { [DUST] = 1 }, { [DUST] = 300 }) },
             sales = { sale(50, DUST, 1, 999), sale(200, LMAGIC, 3, 600) },
             crafts = { { t = 400, used = { [DUST] = 1 } } } })
-        local g = byItem(Ledger.GearSales(state))
-        assert.are.same({ 3, 3, 0, 600 }, { g[1].units, g[1].sold, g[1].left, g[1].net })   -- 3 lesser = 1 greater
+        local tr = Ledger.Trace(state)
+        local one, two = tr[state.disenchants[1]], tr[state.disenchants[2]]
+        assert.are.same({ 3, 3, 0, 600 }, { one.units, one.sold, one.left, one.net })   -- 3 lesser = 1 greater
         -- The dust sale came before piece 2: it took nothing; the craft took its unit at the average sale (999).
-        assert.are.same({ 0, 1, 0, 0 }, { g[2].sold, g[2].used, g[2].left, g[2].net })
-        assert.are.equal(999, g[2].reinvested)
-        assert.are.equal(999, g[2].adv)
+        assert.are.same({ 0, 1, 0, 0 }, { two.sold, two.used, two.left, two.net })
+        assert.are.equal(999, two.reinvested)
+        local g = byItem(Ledger.GearSales(state))
+        assert.are.same({ 1, 999 }, { g[2].an, g[2].adv })
+        assert.are.same({ 1, 600 }, { g[1].an, g[1].adv })
+    end)
+
+    it("gives a piece whose units a craft took of a material never sold no actual value", function()
+        local state = Ledger.Init({
+            disenchants = { rec(100, 1, 300, { [DUST] = 1 }, { [DUST] = 300 }) },
+            sales = {}, crafts = { { t = 400, used = { [DUST] = 1 } } } })
+        local one = Ledger.Trace(state)[state.disenchants[1]]
+        assert.are.same({ 1, 0, false }, { one.used, one.left, one.full })
+        assert.are.equal(0, byItem(Ledger.GearSales(state))[1].an)
     end)
 
     it("counts the period by the disenchant's time, `keep`, the known cost only, and rolled-up days", function()
@@ -77,8 +93,8 @@ describe("Ledger.GearSales", function()
         state.archive.s = { { id = DUST, n = 1, ts = 60, count = 4, net = 2000, untracked = 0, cost = 0, profit = 0 } }
         local all = byItem(Ledger.GearSales(state))
         assert.is_nil(all[3])                                  -- no known cost: left out
-        assert.are.same({ 2, 800, 4, 2000 }, { all[5].n, all[5].paid, all[5].sold, all[5].net })
-        assert.are.same({ 500 }, { all[1].net })               -- the sale at 300 took piece 1's unit first
+        assert.are.same({ 2, 800, 4, 2, 2000 }, { all[5].n, all[5].paid, all[5].sold, all[5].an, all[5].adv })
+        assert.are.same({ 500 }, { all[1].adv })               -- the sale at 300 took piece 1's unit first
         local period = byItem(Ledger.GearSales(state, 150, 250))
         assert.is_nil(period[1])
         assert.is_nil(period[5])
@@ -162,6 +178,23 @@ describe("The Reports' Sales > Gear subtab", function()
             names(rows))
         assert.are.equal("2", (rows[3].cells[3]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
         assert.is_true(ns.db.groups["reports.gearSales"]["4:2"])
+    end)
+
+    it("shows a grey - for a gear no unit of which sold, and says on the hover how many pieces sold in full", function()
+        local _, ns = load()
+        local R = ns.Reports
+        R.range = "all"
+        local L = ns.db.ledger
+        L.disenchants[#L.disenchants + 1] = rec(time() - 30, 5, 100, { [DUST] = 1 }, { [DUST] = 300 })   -- after the sale
+        local rows = R.GearSalesRows()
+        local five
+        for _, r in ipairs(rows) do if r.itemID == 5 then five = r end end
+        assert.are.same({ "|cff808080-|r", "|cff808080-|r", "|cff808080-|r" }, { five.cells[7], five.cells[8], five.cells[9] })
+        assert.is_truthy(five.hover:find("0 of 1 piece had every unit", 1, true))
+        assert.is_truthy(rows[1].hover:find("4 of 5 pieces had every unit", 1, true))
+        -- The totals are of the 4 sold in full: 1000 net over 4 pieces, against their own price (600).
+        assert.are.equal(250, rows[1].sort[7])
+        assert.are.equal(100, rows[1].sort[8])
     end)
 
     it("follows the Purchases filters and the period", function()

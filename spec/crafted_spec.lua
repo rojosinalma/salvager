@@ -117,8 +117,13 @@ describe("Crafting the Arcane Salvager, booked (Crafted, SDD 132)", function()
             assert.are.equal(before.stock.change, after.stock.change)
             assert.are.same({ n = 1, value = 4750, cost = 1000 }, after.reinvest)
             assert.is_nil(before.reinvest)
-            assert.are.same(acc.total, ns.Ledger.Accuracy(L).total)
-            assert.are.same(prof.total, ns.Ledger.Profits(L).total)
+            -- (The craft took the units, SDD NEXT: they count as used; no sale of them, so no actual value yet.)
+            local accAfter, profAfter = ns.Ledger.Accuracy(L).total, ns.Ledger.Profits(L).total
+            assert.are.same({ 0, 3, 0 }, { acc.total.soldUnits, accAfter.soldUnits, accAfter.an })
+            assert.are.same({ 0, 3, 0 }, { prof.total.soldUnits, profAfter.soldUnits, profAfter.an })
+            accAfter.soldUnits, profAfter.soldUnits = 0, 0
+            assert.are.same(acc.total, accAfter)
+            assert.are.same(prof.total, profAfter)
             -- Gone as a post, first in, first out: no unit of the disenchant is left in the batch.
             assert.are.equal(0, #ns.Ledger.Batch(L, {}).done)
             -- The rolled-up batch head counts it gone too.

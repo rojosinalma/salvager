@@ -80,6 +80,11 @@ end
 
 ------------------------------------------------------------------ the sections
 
+-- The help line of every actual value (SDD NEXT): which pieces have one (as the Reports').
+local ACTUAL_ONLY = "Only the pieces sold in full count: every unit of their materials sold or went into a craft. A "
+    .. "unit not sold yet has no actual value, so its piece is left out until it sells (the row's hover says how many; "
+    .. "\"-\": none). Grey with * = fewer than 20 pieces sold in full, or less than half of the row's units sold."
+
 local SECTIONS = {
     -- The deal, as a statement (UI.md Statements): + comes in, - goes out; the total is the sum of the lines. (Each
     -- line's name says what its amount is: expected or paid.)
@@ -132,17 +137,19 @@ local SECTIONS = {
             .. "recorded price. Grey: fewer than 20, too few to trust." } },
         { "Total purchase price (PP)", 80, kind = "calculated", formula = "the sum of the prices you paid for these "
             .. "pieces", help = { "Total purchase price (PP)", "What you paid for them, added up." } },
-        { "Calculated actual disenchant value (ADV)", 80, kind = "calculated", formula = "the sum over their materials "
-            .. "of the units x what one unit really sold for on average, after the cut (at the expected value while a "
-            .. "material has not sold yet)", help = { "Calculated actual disenchant value (ADV)", "Their materials at "
-            .. "what one unit really sold for on average, after the cut (at their disenchant value while a material "
-            .. "has not sold yet), added up." } },
-        { "Calculated actual profit (AP)", 80, kind = "calculated", formula = "ADV - PP: Calculated actual disenchant "
-            .. "value (ADV) - Total purchase price (PP)", help = { "Calculated actual profit (AP)", "ADV - PP: the "
-            .. "actual disenchant value minus the purchase price." } },
-        { "Actual Return (AR %)", 50, kind = "calculated", formula = "AP / PP: Calculated actual profit (AP) "
-            .. "/ Total purchase price (PP)", help = { "Actual Return (AR %)", "AP / PP: the actual profit "
-            .. "as a share of the purchase price." } } } },
+        { "Calculated actual disenchant value (ADV)", 80, kind = "calculated", formula = "the sum over the units of the "
+            .. "pieces sold in full of the net of the sale that took each (first in, first out) - its part of the "
+            .. "deposits lost", help = { "Calculated actual disenchant value (ADV)", "What the materials of the "
+            .. "pieces sold in full really brought, after the cut: each unit at the net of the sale that took it (first "
+            .. "in, first out: an estimate), less its part of the deposits lost; units used in Arcane Salvager crafts at "
+            .. "that material's average sale. Added up.", ACTUAL_ONLY } },
+        { "Calculated actual profit (AP)", 80, kind = "calculated", formula = "ADV - the purchase prices of the pieces "
+            .. "sold in full", help = { "Calculated actual profit (AP)", "ADV - PP: the "
+            .. "actual disenchant value minus what the pieces sold in full cost (not the Total purchase price of all).",
+            ACTUAL_ONLY } },
+        { "Actual Return (AR %)", 50, kind = "calculated", formula = "AP / the purchase prices of the pieces sold in "
+            .. "full", help = { "Actual Return (AR %)", "AP / PP: the actual profit "
+            .. "as a share of what the pieces sold in full cost.", ACTUAL_ONLY } } } },
     -- (The state first: a text column takes the spare width, so no money column stands alone at the left, 0.4.8.)
     others = { title = "Other auctions of this gear in the list", columns = {
         { "State", 90, kind = "raw", help = { "State", "For sale: in the list as of the last scan. Being bought: your "
@@ -230,12 +237,19 @@ function Gear.HistoryRows(d)
     end
     local function row(label, x)
         if not x or x.n == 0 then return { cells = { label, "", grey("0"), grey("-"), grey("-"), grey("-"), grey("-") } } end
-        local profit = math.floor(x.sold + 0.5) - x.paid
+        -- The actual values (SDD NEXT): of the pieces sold in full, against what those cost; "-" where none, grey with
+        -- "*" where too few (ns.Reports.ActualFew).
+        local few, has = ns.Reports.ActualFew(x), x.an > 0
+        local profit = has and (math.floor(x.sold + 0.5) - x.apaid) or nil
+        local function mark(text) return few and grey(text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. "*") or text end
         -- (Min disenchants, SDD 171: no row is hidden here; a count under the minimum has the grey mark.)
         local min = ns.MinDisenchants()
         local why = ns.MinDe.MarkNote(x.n, min, "with a recorded price")
-        return { cells = { label, "", count(x.n) .. ns.MinDe.Mark(x.n, min), money(x.paid), money(x.sold), real(profit),
-            pct(profit, x.paid) }, notes = why and { why } or nil }
+        local notes = { ns.Reports.SoldNote(x) }
+        if why then table.insert(notes, 1, why) end
+        return { cells = { label, "", count(x.n) .. ns.MinDe.Mark(x.n, min), money(x.paid),
+            has and mark(money(x.sold)) or grey("-"), has and mark(real(profit)) or grey("-"),
+            has and mark(pct(profit, x.apaid)) or grey("-") }, notes = notes }
     end
     -- (A click on the gear's row: its Gear Breakdown; on its band's: the band's odds. ns.RowClick.)
     local gearRow, bandRow = row(plainName(d), item),

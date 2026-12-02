@@ -819,7 +819,8 @@ function Widgets.List(parent, opts)
             -- A cut first cell shows in full on hover (UI.md Tables 2).
             local first = self.cells[1]
             local cut = data and first:IsShown() and first:IsTruncated()
-            local hover = link and data.hover
+            -- (A row's own lines: on any row, a band's too (its actual values, SDD NEXT).)
+            local hover = data and data.hover
             -- (A band's row has no item: its click, the band's odds, is said on the whole row.)
             local hint = (link or (data and data.bandRef)) and ns.RowHint and ns.RowHint(data)
             if cut or hover or (hint and not link) or Widgets.HasExactLines(list.columns, data) then

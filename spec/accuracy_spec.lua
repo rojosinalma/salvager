@@ -25,6 +25,14 @@ local function rec(t, cost, ev, value, extra)
     return r
 end
 
+-- The sales of every piece's 2 Soul Dust, each right after its disenchant at its value then (first in, first out,
+-- Ledger.Trace: each sale takes its piece's units), so every piece is sold in full (SDD NEXT).
+local function salesOf(list)
+    local out = {}
+    for _, r in ipairs(list) do out[#out + 1] = { t = r.t + 1, id = DUST, count = 2, net = r.value, untracked = 0 } end
+    return out
+end
+
 local function titles(cols)
     local out = {}
     for i, c in ipairs(cols) do out[i] = c[1] end
@@ -43,6 +51,7 @@ describe("Ledger.Accuracy's averages, range and loss (pure)", function()
             rec(100, 1000, 1500, 1800, { judged = { q = 2, cls = 4, band = 30, lo = 900, hi = 2400 } }),
             rec(200, 1000, 1500, 700),                                   -- no range kept: it is in no range sum
         }
+        state.sales = salesOf(state.disenchants)
         local seen = {}
         local acc = Ledger.Accuracy(state, nil, { lossOf = function(r, paid, ev)
             seen[#seen + 1] = { r.t, paid, ev }
@@ -54,7 +63,7 @@ describe("Ledger.Accuracy's averages, range and loss (pure)", function()
         assert.are.same({ 1, 0, 1000, 1500 }, { b.rangeN, b.rangeOne, b.rangePaid, b.rangeEv })
         assert.are.same({ 1, 0, 1000, 900, 2400 }, { acc.total.rangeN, acc.total.rangeOne, acc.total.rangePaid,
             acc.total.lo, acc.total.hi })
-        assert.are.equal(2500, b.sold)                                    -- none sold yet: the disenchant values
+        assert.are.same({ 2, 2000, 3000, 2500 }, { b.an, b.apaid, b.aev, b.adv })   -- both sold in full
         assert.are.same({ 300, 1 }, { b.loss, b.losers })                -- 1000 - 700: one piece lost
         assert.are.equal(100, b.el)                                       -- 50 a piece
         assert.are.same({ { 100, 1000, 1500 }, { 200, 1000, 1500 } }, seen)
@@ -62,6 +71,20 @@ describe("Ledger.Accuracy's averages, range and loss (pure)", function()
         -- The returns per piece: (1500 - 1000) / 1000 twice; (1800 - 1500) / 1000 + (700 - 1500) / 1000.
         assert.are.same({ 2, 1, -0.5 }, { b.rn, b.er, b.rd })
         assert.are.same({ b.rn, b.er, b.rd }, { acc.total.rn, acc.total.er, acc.total.rd })
+        assert.are.same({ 2, 1 }, { b.arn, b.aer })
+    end)
+
+    it("leaves a piece not sold in full out of every actual value, with no stand-in (SDD NEXT)", function()
+        local state = Ledger.Init({})
+        state.disenchants = { rec(100, 1000, 1500, 1800), rec(200, 1000, 1500, 700) }
+        -- 3 dust sold: the first piece's 2 and 1 of the second's (first in, first out).
+        state.sales = { { t = 300, id = DUST, count = 3, net = 3000, untracked = 0 } }
+        local b = Ledger.Accuracy(state, nil, { lossOf = function() return 50 end }).bands[1]
+        assert.are.same({ 2, 3000, 100 }, { b.n, b.promised, b.el })     -- the expected values: of both
+        assert.are.same({ 1, 1000, 1500, 2000, 50 }, { b.an, b.apaid, b.aev, b.adv, b.ael })
+        assert.are.same({ 0, 0 }, { b.loss, b.losers })
+        assert.are.same({ 4, 3 }, { b.units, b.soldUnits })
+        assert.are.same({ 2, 1, 0.5, 0.5 }, { b.rn, b.arn, b.aer, b.rd })   -- (2000 - 1500) / 1000
     end)
 
     it("keeps one entry per gear in each band, the rolled-up pieces without a name last, and the loss risk", function()
@@ -72,6 +95,8 @@ describe("Ledger.Accuracy's averages, range and loss (pure)", function()
             rec(300, 2000, 2500, 2600, { itemID = 10034, link = "|cff1eff00|Hitem:10034::::::::29:::::|h[Belt]|h|r",
                 ilvl = 29 }),
         }
+        state.sales = salesOf(state.disenchants)
+        table.insert(state.sales, 1, { t = 51, id = DUST, count = 4, net = 2600, untracked = 0 })   -- the rolled-up 2
         -- A period rolled up past the days kept per item: its band, no item (Ledger.lua newD's merge).
         state.archive = { d = { { k = "p1", quality = 2, classID = 4, band = 30, salvager = false, n = 2, ts = 100,
             known = 2, paid = 2000, promised = 3000, kvalue = 2600, value = 2600, planned = 3000,
@@ -84,7 +109,7 @@ describe("Ledger.Accuracy's averages, range and loss (pure)", function()
         assert.are.same({ 10033, 10034, 0 }, ids)                         -- the most pieces first, the unnamed last
         assert.are.same({ 2, 1, 2 }, ns)
         local boots = b.items[1]
-        assert.are.same({ 2000, 2500, 300, 1, 28 }, { boots.paid, boots.sold, boots.loss, boots.losers, boots.ilvl })
+        assert.are.same({ 2000, 2500, 300, 1, 28 }, { boots.paid, boots.adv, boots.loss, boots.losers, boots.ilvl })
         assert.is_truthy(boots.link:find("[Boots]", 1, true))
         assert.are.equal(29, b.items[2].ilvl)
         -- The risk: the second value of lossOf, per piece: 0.25 twice, 0.5 once, 0.5 for the 2 rolled up (1000 each).
@@ -158,6 +183,7 @@ describe("The Reports' Accuracy tab", function()
             ns.db.ledger.disenchants[i] = rec(t - i * 60, 1000, 1500, i <= 5 and 600 or 1700,
                 { judged = { q = 2, cls = 4, band = 30, lo = 900, hi = 2400 } })
         end
+        ns.db.ledger.sales = salesOf(ns.db.ledger.disenchants)
         local rows = ns.Reports.AccuracyRows()
         -- The totals first, pinned under the titles; then Armor, Uncommon, the band.
         assert.are.same({ "All bands", "under", true, true }, { rows[1].cells[1], rows[1].rule, rows[1].pinned,
@@ -174,20 +200,21 @@ describe("The Reports' Accuracy tab", function()
             assert.are.same({ ns.Money(900), ns.Money(1500), ns.Money(2400) }, { lo, avg, hi })
             local dv = (5 * 600 + 20 * 1700) / 25                          -- 1480
             assert.are.equal(ns.MoneyColumn(dv), c[6])
-            -- (1480 - 1500) / 1500; grey with "*": no Soul Dust sold yet, so the DV is the value at the disenchant.
-            assert.are.equal("|cff808080-1%*|r", c[7])
+            -- (1480 - 1500) / 1500: red, worse than expected (25 pieces, every unit sold: not grey).
+            assert.are.equal("|cffff4040-1%|r", c[7])
             -- Avg AL: 5 lost 400, over all 25; under it the share of the pieces that lost, 5 of 25, green.
             assert.are.equal("|cffffffff" .. ns.MoneyColumn(5 * 400 / 25) .. "|r\n|cff40ff40(20%)|r", c[9])
             assert.are.equal("|cff40ff40+50%|r", c[11])                   -- Avg ER: (1500 - 1000) / 1000
             assert.are.equal("|cff40ff40+48%|r", c[12])                   -- AR: (1480 - 1000) / 1000
-            -- Avg RD: (5 x (600 - 1500) + 20 x (1700 - 1500)) / 1000 / 25 = -2 points, grey: nothing sold yet.
-            assert.are.equal("|cff808080-2%*|r", c[13])
+            -- Avg RD: (5 x (600 - 1500) + 20 x (1700 - 1500)) / 1000 / 25 = -2 points.
+            assert.are.equal("|cffff4040-2%|r", c[13])
             assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(dv - 1000) .. "|r", c[15])   -- Avg AP
-            assert.are.equal("|cff808080-4%*|r", c[16])                   -- (480 - 500) / 500, grey likewise
+            assert.are.equal("|cffff4040-4%|r", c[16])                    -- (480 - 500) / 500
             -- TAP: the actual profit of all 25 pieces, (1480 - 1000) x 25.
             assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(25 * (dv - 1000)) .. "|r", c[17])
             assert.are.equal(25 * (dv - 1000), r.sort[17])
-            assert.is_truthy(r.tip[2]:find("5 of 25 pieces lost", 1, true))
+            assert.is_truthy(r.tip[2]:find("25 of 25 pieces had every unit", 1, true))
+            assert.is_truthy(r.tip[3]:find("5 of the 25 pieces with an actual value lost", 1, true))
         end
         assert.is_true(rows[2].group and rows[2].open)
         -- A heading closes and keeps its averages.
@@ -206,6 +233,8 @@ describe("The Reports' Accuracy tab", function()
         ns.db.ledger.archive = { d = { { k = "p1", quality = 2, classID = 4, band = 30, salvager = false, n = 1,
             ts = t - 500, known = 1, paid = 1000, promised = 1500, kvalue = 1200, value = 1200, planned = 1500,
             mats = { [DUST] = { u = 2, h = 1, ku = 2, kv = 1200, nq = {}, eq = {} } } } } }
+        ns.db.ledger.sales = salesOf(ns.db.ledger.disenchants)
+        table.insert(ns.db.ledger.sales, { t = t - 499, id = DUST, count = 2, net = 1200, untracked = 0 })   -- rolled up
         local rows = ns.Reports.AccuracyRows()
         -- Closed at first: the totals, Armor, Uncommon, the band; the band keeps its numbers.
         assert.are.equal(4, #rows)
@@ -239,11 +268,11 @@ describe("The Reports' Accuracy tab", function()
         -- A gear's click: its Gear Breakdown (ns.RowClick); the band's own click stays the toggle.
         assert.are.equal("gear", ns.RowKind(boots))
         assert.is_nil(boots.onClick)
-        -- The boots: 1 of 4 lost (AL share 25%, green); TAP (600 + 3 x 1700) - 4 x 1000.
-        assert.are.equal("|cff40ff40(25%)|r", boots.cells[9]:match("\n(.*)$"))
-        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(1700) .. "|r", boots.cells[17])
+        -- The boots: 1 of 4 lost (AL share 25%); TAP (600 + 3 x 1700) - 4 x 1000. Grey with "*": 4 pieces, too few.
+        assert.are.equal("|cff808080(25%)*|r", boots.cells[9]:match("\n(.*)$"))
+        assert.are.equal("|cff808080+" .. ns.MoneyColumn(1700) .. "*|r", boots.cells[17])
         -- The band's totals stay the sum of its gear.
-        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(1700 + 600 + 200) .. "|r", rows[4].cells[17])
+        assert.are.equal("|cff808080+" .. ns.MoneyColumn(1700 + 600 + 200) .. "*|r", rows[4].cells[17])
         -- It closes again, and the state is kept.
         rows[4].onClick()
         assert.are.equal(4, #ns.Reports.AccuracyRows())
@@ -256,9 +285,10 @@ describe("The Reports' Accuracy tab", function()
         -- EL's line: the chances of the outcomes under the price, per piece; bought for nothing of value: 100%.
         local t = time()
         ns.db.ledger.disenchants = { rec(t - 60, 1000, 0, 1000) }
+        ns.db.ledger.sales = salesOf(ns.db.ledger.disenchants)
         local c = ns.Reports.AccuracyRows()[1].cells
         assert.are.equal("|cffff4040(100%)|r", c[8]:match("\n(.*)$"))
-        assert.are.equal("|cff40ff40(0%)|r", c[9]:match("\n(.*)$"))     -- AL: it did not lose
+        assert.are.equal("|cff808080(0%)*|r", c[9]:match("\n(.*)$"))   -- AL: it did not lose (1 piece: grey, *)
     end)
 
     it("shows a band of one outcome (low = avg = high) as one value on one line, its row one line high", function()
@@ -335,11 +365,13 @@ describe("The Reports' Accuracy tab", function()
             rec(t - 120, 3000, 3300, 3180),    -- ER +10%, AR +6%: RD -4 points
             rec(t - 180, 0, 500, 400),         -- bought for nothing: no return of its own, left out of both averages
         }
+        ns.db.ledger.sales = salesOf(ns.db.ledger.disenchants)
         local rows = ns.Reports.AccuracyRows()
         for _, r in ipairs({ rows[1], rows[4] }) do   -- the totals and the band: computed the same way
             local c = r.cells
             assert.are.equal("+30%", plain(c[11]))   -- (50 + 10) / 2 over the two with a price, not EP / APP
-            assert.are.equal("+38%", plain(c[12]))   -- (70 + 6) / 2 = 30 + 8, not AP / APP (+32%: weighed by price)
+            -- (70 + 6) / 2 = 30 + 8, not AP / APP (+32%: weighed by price); grey with "*": 3 pieces.
+            assert.are.equal("|cff808080+38%*|r", c[12])
             assert.are.equal("|cff808080+8%*|r", c[13])   -- (20 - 4) / 2; grey with "*": 3 pieces
         end
         -- Sorted by their values, not their texts.
@@ -350,6 +382,34 @@ describe("The Reports' Accuracy tab", function()
         ns.db.ledger.disenchants = { rec(t - 180, 0, 500, 400) }
         local c = ns.Reports.AccuracyRows()[1].cells
         assert.are.same({ "-", "-", "-" }, { plain(c[11]), plain(c[12]), plain(c[13]) })
+    end)
+
+    it("shows a grey - in every actual value of a row with no piece sold in full, its hover says how many, and "
+        .. "marks the values of too few with a grey * (SDD NEXT)", function()
+        local t = time()
+        local L = ns.db.ledger
+        L.disenchants = { rec(t - 60, 1000, 1500, 1700), rec(t - 120, 1000, 1500, 1700) }
+        L.sales = {}                                                     -- nothing sold
+        local band = ns.Reports.AccuracyRows()[4]
+        local D = "|cff808080-|r"
+        for _, i in ipairs({ 6, 7, 10, 12, 13, 15, 16, 17 }) do assert.are.equal(D, band.cells[i], "column " .. i) end
+        assert.are.equal(D .. "\n" .. D, band.cells[9])                    -- AL keeps its two lines
+        assert.are.equal(ns.MoneyColumn(1000), band.cells[4])            -- the price and the expected values stay
+        assert.is_truthy(plain(band.cells[11]):find("+50%", 1, true))
+        assert.is_truthy(band.tip[2]:find("0 of 2 pieces had every unit", 1, true))
+        assert.is_truthy(band.tip[2]:find("0 of 4 units sold", 1, true))
+        assert.is_truthy(band.tip[2]:find("no estimate", 1, true))
+        -- One sold in full: its values alone, grey with "*" (1 piece, half the units).
+        L.sales = { { t = t - 30, id = DUST, count = 2, net = 1800, untracked = 0 } }
+        band = ns.Reports.AccuracyRows()[4]
+        assert.are.equal("|cff808080" .. ns.MoneyColumn(1800) .. "*|r", band.cells[6])
+        assert.are.equal("|cff808080+" .. ns.MoneyColumn(800) .. "*|r", band.cells[15])
+        assert.are.equal("|cff808080+80%*|r", band.cells[12])
+        assert.is_truthy(band.tip[2]:find("1 of 2 pieces had every unit", 1, true))
+        assert.is_truthy(band.tip[2]:find("2 of 4 units sold", 1, true))
+        band.onClick()
+        local gear = ns.Reports.AccuracyRows()[5]
+        assert.is_truthy(gear.hover:find("1 of 2 pieces had every unit", 1, true))
     end)
 
     it("draws the deviation in points, green over 0, red under", function()

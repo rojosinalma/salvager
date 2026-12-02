@@ -147,7 +147,8 @@ describe("The Min disenchants filter in the windows", function()
     it("is off by default: every row, the totals as before, \"All\" next to the box", function()
         local R = load(nil)
         assert.are.equal(0, ns.MinDisenchants())
-        assert.are.same({ "Total", "[Gear 1]", "[Gear 2]", "[Gear 4]", "[Gear 3]" }, names(R.ItemRows()))
+        -- (Gear 3 and 4: no unit sold, no actual value yet: last, SDD NEXT.)
+        assert.are.same({ "Total", "[Gear 1]", "[Gear 2]", "[Gear 3]", "[Gear 4]" }, names(R.ItemRows()))
         assert.is_nil(R.ItemRows()[1].tip)
         assert.are.equal("All", R.bars.minDeGear.state:GetText())
         assert.are.equal("", R.bars.minDeGear.edit:GetText())
@@ -248,6 +249,32 @@ describe("The Min disenchants filter in the windows", function()
         ns.SetMinDisenchants(0)
         assert.are.equal("3", plain(ns.GearWindow.HistoryRows({ itemID = 1, quality = 2, classID = 4, ilvl = 30,
             buyout = 100 })[1].cells[3]))
+    end)
+
+    it("takes the actual values of Purchases and Gear Details only from the pieces sold in full (SDD NEXT)", function()
+        local R = load(nil)
+        local GREY = "|cff808080"
+        -- 5 dust sold, first in, first out: gear 1's 3 pieces and gear 2's; gear 4's dust and gear 3's essence not.
+        local total = R.ProfitRows()[1]
+        assert.are.equal("6", plain(total.cells[2]))
+        assert.are.equal(ns.MoneyColumn(800), total.cells[4])            -- Total PP: all 6
+        assert.are.equal(GREY .. ns.MoneyColumn(1000) .. "*|r", total.cells[6])   -- ADV: the 4 sold, 5 x 200
+        assert.are.equal(GREY .. "+" .. ns.MoneyColumn(600) .. "*|r", total.cells[7])   -- AP: against their 400
+        assert.are.equal(GREY .. "+150%*|r", total.cells[8])
+        assert.are.equal(GREY .. "+" .. ns.MoneyColumn(150) .. "*|r", total.cells[9])   -- AP each: over the 4
+        assert.is_truthy(total.hover:find("4 of 6 pieces had every unit", 1, true))
+        local items = R.ItemRows()
+        assert.are.equal(GREY .. ns.MoneyColumn(250) .. "*|r", items[1].cells[5])   -- ADV each: 1000 / 4
+        local four
+        for _, r in ipairs(items) do if r.itemID == 4 then four = r end end
+        assert.are.same({ GREY .. "-|r", GREY .. "-|r", GREY .. "-|r" }, { four.cells[5], four.cells[6], four.cells[7] })
+        assert.is_truthy(four.hover:find("0 of 1 piece had every unit", 1, true))
+        local hist = ns.GearWindow.HistoryRows({ itemID = 4, quality = 2, classID = 2, ilvl = 30, buyout = 100 })
+        assert.are.same({ GREY .. "-|r", GREY .. "-|r", GREY .. "-|r" }, { hist[1].cells[5], hist[1].cells[6],
+            hist[1].cells[7] })
+        assert.is_truthy(table.concat(hist[1].notes, " "):find("0 of 1 piece had every unit", 1, true))
+        hist = ns.GearWindow.HistoryRows({ itemID = 1, quality = 2, classID = 4, ilvl = 30, buyout = 100 })
+        assert.are.equal(GREY .. ns.MoneyColumn(800) .. "*|r", hist[1].cells[5])   -- gear 1: 4 dust, 200 each
     end)
 
     it("is one value for every window: typed in one box, shown in the others; the X and Escape clear it", function()
