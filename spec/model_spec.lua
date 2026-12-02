@@ -74,6 +74,16 @@ describe("Model", function()
         assert.is_true(math.abs(with - 0.1875) < 1e-9)
     end)
 
+    it("counts a loss on the outcome's value in whole copper, as the odds show it", function()
+        -- One outcome: 1 essence at 22s 37c, after the 5% cut 21s 25.15c: shown as 21s 25c.
+        local o = { results = { { id = Data.ESS.gastral, chance = 1, min = 1, max = 1 } } }
+        local priceOf = function() return 2237 end
+        local shown = Model.Results(o, priceOf, {})[1].value
+        assert.are.equal(2125, shown)
+        assert.are.equal(0, Model.LossChance(o, priceOf, {}, shown))    -- a limit equal to the value: no loss
+        assert.are.equal(1, Model.LossChance(o, priceOf, {}, shown + 1))
+    end)
+
     it("also gives the value with every material at its lowest amount", function()
         local p = { [Data.DUST.soul] = 400, [Data.ESS.gastral] = 1600, [Data.SHARD.lglim] = 6000 }
         local priceOf = function(id) return p[id] end
