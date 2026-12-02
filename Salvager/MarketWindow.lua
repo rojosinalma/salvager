@@ -123,10 +123,17 @@ local function widen(data)
     return data
 end
 
+--- The tabs that list materials share one picked material (the user, 2026-12-02: "if a material has been selected,
+--- the same material selection should persist in other windows of the charts"): Materials and Time of day keep it
+--- under "material"; every other tab its own.
+local SHARED_PICK = { material = "material", hour = "material" }
+local function pickSlot(view) return SHARED_PICK[view] or view end
+Market.PickSlot = pickSlot
+
 --- A row the player can pick; the picked one of the view shows with a band.
 local function pickRow(key, cells, itemID)
     local view = Market.view   -- (the view of the instance that drew it: the window's or a pop-out's, SDD 138)
-    return { itemID = itemID, picked = Market.pick[view] == key, cells = cells,
+    return { itemID = itemID, picked = Market.pick[pickSlot(view)] == key, cells = cells,
         onClick = function() Market.Select(key, view) end }
 end
 
@@ -409,7 +416,7 @@ end
 
 --- Picks a row of a view (the one on show by default): its chart shows, in every instance on that view.
 function Market.Select(key, view)
-    view = view or Market.view
+    view = pickSlot(view or Market.view)
     Market.pick[view] = key
     local s = saved()
     s.pick = s.pick or {}
@@ -426,15 +433,17 @@ function Market.Rows()
     -- (Widgets.SortRows, as every table: grouped rows inside their group, under its heading; row.sort's values.)
     if sort and sort.col and VIEWS[Market.view].columns[sort.col] then rows = W.SortRows(rows, sort.col, sort.desc) end
     local picked
+    local slot = pickSlot(Market.view)
     for _, row in ipairs(rows) do
-        if row.key ~= nil and row.key == Market.pick[Market.view] then picked = row.key end
+        if row.key ~= nil and row.key == Market.pick[slot] then picked = row.key end
     end
     if picked == nil then
-        -- The first row that can be picked (headings cannot).
+        -- The first row that can be picked (headings cannot). A shared pick that this tab does not list (its search
+        -- or Min disenchants hides it) stays the pick of the other tabs: only this tab shows its first row.
         for _, row in ipairs(rows) do
             if row.key ~= nil then
                 picked = row.key
-                Market.pick[Market.view] = picked
+                if not SHARED_PICK[Market.view] or Market.pick[slot] == nil then Market.pick[slot] = picked end
                 break
             end
         end
@@ -560,6 +569,9 @@ local function loadState()
     -- (The Essences tab left in 0.4.0: a saved view of it opens Materials.)
     if s.view == "essence" then s.view = "material" end
     if VIEWS[s.view] then Market.view, ownView = s.view, s.view end
+    -- (Until 0.4.70 Materials and Time of day kept a pick each: Materials' wins, else Time of day's.)
+    if type(s.pick) == "table" and s.pick.material == nil and s.pick.hour ~= nil then s.pick.material = s.pick.hour end
+    if type(s.pick) == "table" then s.pick.hour = nil end
     for key, value in pairs(s.pick or {}) do Market.pick[key] = value end
     for _, r in ipairs(RANGES) do if r[1] == s.range then Market.range = r[1] end end
     if s.range == "all" or s.range == "session" or ns.Util.DaySpan(s.range) or scanStart(s.range) then Market.range = s.range end

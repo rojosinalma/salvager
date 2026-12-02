@@ -131,6 +131,34 @@ describe("The Charts' and Reports' signs (findings 4, 10)", function()
         assert.is_true(ns.Market.list.offset > 0, "offset " .. tostring(ns.Market.list.offset))
         ns.Market.Toggle()
     end)
+
+    it("keeps one picked material across Materials and Time of day, and on a tab change (the user, 2026-12-02)", function()
+        for _, m in ipairs(ns.Data.MATERIALS) do
+            ns.db.prices[m.id] = { p = 1000, t = env.clock }
+            ns.History.Add(ns.db.history, m.id, env.clock - 60, 1000, 1000, 10)
+        end
+        local rows = ns.Market.VIEWS.material.Rows()
+        local third = rows[3].key
+        ns.Market.ShowView("material")
+        ns.Market.Select(third)
+        ns.Market.tabs.hour:Click()
+        assert.are.equal("hour", ns.Market.view)
+        assert.are.equal(third, select(2, ns.Market.Rows()))
+        -- Picked on Time of day, it is Materials' pick too; the Bands tab between keeps its own.
+        ns.Market.Select(rows[2].key)
+        ns.Market.tabs.value:Click()
+        ns.Market.tabs.material:Click()
+        assert.are.equal(rows[2].key, select(2, ns.Market.Rows()))
+        assert.are.equal(rows[2].key, ns.db.windows.market.pick.material)
+        -- A search on Time of day that hides it shows that tab's first row, and the pick stays for Materials.
+        ns.Market.tabs.hour:Click()
+        ns.Market.search.hour = ns.MaterialName(rows[1].key)
+        assert.are.equal(rows[1].key, select(2, ns.Market.Rows()))
+        ns.Market.search.hour = nil
+        ns.Market.tabs.material:Click()
+        assert.are.equal(rows[2].key, select(2, ns.Market.Rows()))
+        ns.Market.Toggle()
+    end)
 end)
 
 describe("The Odds' facts on the gold band (findings 3, 23)", function()

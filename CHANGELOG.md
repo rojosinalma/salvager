@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.71
+
+A /reload is enough for this update.
+
+- Charts: a material picked on Materials or Time of day is the picked material on the other tab too, and stays when you switch tabs.
+
 ## Salvager 0.4.70
 
 A /reload is enough for this update.
