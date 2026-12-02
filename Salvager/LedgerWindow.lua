@@ -121,7 +121,9 @@ local COLUMNS = {
             .. "%)", "(EMV - EDV) / EDV: the "
             .. "difference between the expected materials value (EMV) and the expected disenchant value (EDV), in "
             .. "percent of the EDV: the luck of the disenchant (or material rates that are not what the addon assumes). On the "
-                .. "totals: of the disenchanted pieces only." } },
+                .. "totals: of the disenchanted pieces only.", "Not the same measure: EMV is units x price x 0.95 (the "
+                .. "cut); EDV also has the sell price ratio and takes off the deposits lost per unit, so an average "
+                .. "result reads a few percent (about 0 to 2%) off 0." } },
         { "Expected materials profit (EMP)", 84, key = "Profit so far", kind = "estimate",
             formula = "EMV - PP. A heading or the totals: the sum, of the disenchanted pieces only.",
             help = { "Expected materials profit (EMP)", "EMV - PP: "
@@ -863,6 +865,9 @@ function Window.ListingRows(lst)
             status = RED .. "undercut, difference " .. ns.Money(under, "calculated") .. "|r"
         elseif lowest == false then
             status = GREEN .. "only yours|r"
+        elseif lowest and lowest < r.each then
+            -- (Another seller is cheaper, by less than a cancel and a new post cost: not the lowest, not green.)
+            status = "|cffffffffundercut, under the repost cost|r"
         elseif lowest then
             status = GREEN .. "lowest|r"
         else

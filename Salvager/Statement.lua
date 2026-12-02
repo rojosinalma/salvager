@@ -31,19 +31,22 @@ end
 --- price ratio, after the cut, less the deposits lost per unit sold; `opts` as Model.Value), and gear not
 --- disenchanted yet at its expected value. Without a price (or an expected value), at its cost: no gain, no loss.
 --- Units with no known cost count at no cost.
---- @return table { v = value, c = cost, mv, mc (materials), gv, gc (gear) }
+--- @return table { v = value, c = cost, mv, mc (materials), gv, gc (gear), atCost (the materials and pieces of gear
+---   counted at their cost: no price or no expected value) }
 function Statement.StockValue(ledger, priceOf, opts)
-    local out = { mv = 0, mc = 0, gv = 0, gc = 0 }
+    local out = { mv = 0, mc = 0, gv = 0, gc = 0, atCost = 0 }
     for id, s in pairs(ledger.stock or {}) do
         local each = Model.StockUnitValue(id, priceOf, opts)
         local cost = s.cost or 0
         out.mc = out.mc + cost
         out.mv = out.mv + (each and math.floor(each * (s.qty or 0)) or cost)
+        if not each and (s.qty or 0) > 0 then out.atCost = out.atCost + 1 end
     end
     for _, list in pairs(ledger.purchases or {}) do
         for _, p in ipairs(list) do
             out.gc = out.gc + (p.each or 0)
             out.gv = out.gv + (p.ev or p.each or 0)
+            if not p.ev then out.atCost = out.atCost + 1 end
         end
     end
     out.v, out.c = out.mv + out.gv, out.mc + out.gc
@@ -144,15 +147,16 @@ local function endSnap(snaps, t)
 end
 
 --- The crafts of the Arcane Salvager after `after` and up to `upTo` (SDD 157): how many, what their reagents were
---- worth at the craft (`value`; a record with none counts at its cost) and what they cost.
---- @return table { n, value, cost }
+--- worth at the craft (`value`; a record with none counts at its cost, `atCost` of them) and what they cost.
+--- @return table { n, value, cost, atCost }
 function Statement.Reinvested(ledger, after, upTo)
-    local r = { n = 0, value = 0, cost = 0 }
+    local r = { n = 0, value = 0, cost = 0, atCost = 0 }
     for _, c in ipairs(ledger.crafts or {}) do
         local t = c.t or 0
         if t > after and t <= upTo then
             r.n, r.cost = r.n + 1, r.cost + (c.cost or 0)
             r.value = r.value + (c.value or c.cost or 0)
+            if not c.value then r.atCost = r.atCost + 1 end
         end
     end
     return r
@@ -220,7 +224,7 @@ function Statement.Compute(a)
     local s0, known = startSnap(a.snaps, from, to)
     local s1 = to >= a.now and a.stockNow or endSnap(a.snaps, to)
     if s0 and s1 then
-        st.stock = { known = known, since = s0.t, v0 = s0.v, c0 = s0.c, v1 = s1.v, c1 = s1.c }
+        st.stock = { known = known, since = s0.t, v0 = s0.v, c0 = s0.c, v1 = s1.v, c1 = s1.c, atCost = s1.atCost }
         local r = Statement.Reinvested(L, s0.t, s1.t or a.now)
         st.stock.change = (s1.v - s1.c) - (s0.v - s0.c) + (r.value - r.cost)
         if r.n > 0 then st.reinvest = r end

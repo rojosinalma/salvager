@@ -178,7 +178,7 @@ function Material.Chart(matID)
     for _, pt in ipairs(points) do
         price[#price + 1] = { pt.t, pt.p }
         lowest[#lowest + 1] = { pt.t, pt.lo }
-        units[#units + 1] = { pt.t, pt.n or 0 }
+        units[#units + 1] = { pt.t, pt.n }   -- (a point with no count stays without one: no "Units listed 0")
     end
     local data = widen({
         from = points[1] and (from and math.max(from, points[1].t) or points[1].t), to = to or time(),

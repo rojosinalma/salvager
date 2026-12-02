@@ -143,6 +143,7 @@ function Odds.Bands(x)
                     local wWith = (ns.Outcomes(quality, classID, up, true) or {}).n or 0
                     local mineW = both and wWithout or ((passWithout and wWithout or 0) + (passWith and wWith or 0))
                     entry.few, entry.fewWith = mineW < Model.FEW_RESULTS, wWith < Model.FEW_RESULTS
+                    entry.wWithout, entry.wWith = wWithout, wWith   -- (the card's Weighted fact shows both)
                     local inTable = {}
                     local function row(id, r)
                         local hits, rate, qty = seen(mine, id, entry.few)
@@ -170,7 +171,13 @@ function Odds.Bands(x)
                             lines[#lines + 1] = "Results with the Salvager: " .. tostring(w and w.hits or 0) .. " of "
                                 .. nWith .. "."
                         end
-                        if entry.few or (both and entry.fewWith) then lines[#lines + 1] = Odds.FEW_NOTE end
+                        -- (The note only when a cell of the row has the "*": a band with no results has none.)
+                        for i = 4, 7 do
+                            if cells[i] and tostring(cells[i]):find("*", 1, true) then
+                                lines[#lines + 1] = Odds.FEW_NOTE
+                                break
+                            end
+                        end
                         lines[#lines + 1] = shapeLine(r)
                         entry.rows[#entry.rows + 1] = { itemID = id, cells = cells, price = ns.PriceOf(id), sort = sort,
                             hits = hits, lines = lines }
@@ -207,8 +214,10 @@ end
 --- of their own for the column chooser. How many of your disenchants gave a material (its results) is on the row's
 --- hover; the band's total is the card's first fact.
 -- (Short titles, the user, 0.4.0: the cards were as wide as their titles. The group headings say whose rates.)
-local FEW_HELP = "Grey with *: few results, the weight of your disenchants of the band is under " .. Model.FEW_RESULTS
-    .. " (the card's Weighted fact): too few to trust."
+local FEW_HELP = "Grey with *: few results, the weight of the disenchants the column rests on is under "
+    .. Model.FEW_RESULTS .. ": too few to trust. The card's Weighted fact shows it: Your rates rest on the first "
+    .. "number (without the Salvager) while \"Show salvager columns\" is on, else on the results \"Filter salvager "
+    .. "results\" keeps; Salvager rates on the second (with it)."
 local TABLE_HELP = "By the game's disenchant table the addon uses (Classic's table; not confirmed for Forever)."
 local COLUMNS = {
     { "Material", 150, kind = "raw", help = { "Material", "What a disenchant in this band can give: the game's table, and what came "
@@ -291,10 +300,14 @@ function Odds.DisenchantsText(a, b)
     return factLabel("Disenchants") .. " " .. value(tostring(a + b)) .. factLabel("/") .. value(tostring(a))
         .. factLabel("/") .. SALV .. tostring(b) .. "|r"
 end
-function Odds.WeightedText(o)
-    local w = ns.WeightText(o and o.n or 0)
-    if o and o.few then return factLabel("Weighted") .. " " .. value(w) .. factLabel(" (few)") end
-    return factLabel("Weighted") .. " " .. value(w)
+--- `wWithout`, `wWith` (a band's card): the two weights, without / with the Salvager (the second in its light blue),
+--- as the Disenchants fact; "(few)" for the weight buying counts (`o`). Without them: `o`'s weight alone.
+function Odds.WeightedText(o, wWithout, wWith)
+    local w = value(ns.WeightText(o and o.n or 0))
+    if wWithout then
+        w = value(ns.WeightText(wWithout)) .. factLabel("/") .. SALV .. ns.WeightText(wWith or 0) .. "|r"
+    end
+    return factLabel("Weighted") .. " " .. w .. ((o and o.few) and factLabel(" (few)") or "")
 end
 local LOSS_HELP = { "Estimated loss risk", "The chance that one disenchant is worth less than Buy below (the most the addon "
     .. "lets you pay), so the risk when you pay the full limit. \"-\" when the limit is 0. The \"?\" has the rest." }
@@ -338,6 +351,7 @@ local function weightHelp(band)
     help[#help + 1] = "This band: " .. ns.WeightedResultsText(o.n, o.few) .. " from " .. (o.count or 0)
         .. (o.salvager and " disenchants with the Salvager" or " disenchants without the Salvager")
         .. ", as buying counts it. EDV now, Buy below and Estimated loss risk rest on the table blended with them."
+    help[#help + 1] = "Weighted shows two: without the Salvager / with it (light blue). " .. FEW_HELP
     help[#help + 1] = "Rule: " .. ns.EVIDENCE_TEXT[Model.Evidence(o)] .. "."
     return help
 end
@@ -347,7 +361,7 @@ function Odds.BandCard(band, title, indent)
     return { title = title, indent = indent, pair = true, rows = band.rows, band = band,
         facts = { { Odds.ResultsText(band.results), help = RESULTS_HELP },
             { DOT .. Odds.DisenchantsText(band.dWithout, band.dWith), help = DISENCHANTS_HELP },
-            { DOT .. Odds.WeightedText(band.outcomes), help = weightHelp(band) },
+            { DOT .. Odds.WeightedText(band.outcomes, band.wWithout, band.wWith), help = weightHelp(band) },
             { DOT .. factLabel("Estimated loss risk") .. " " .. value(band.lose and pct(band.lose) or "-"), help = LOSS_HELP } },
         more = function() return moreLines(band) end }
 end

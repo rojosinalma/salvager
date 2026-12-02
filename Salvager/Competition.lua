@@ -375,16 +375,19 @@ end
 
 --- Gold at stake now: your live auctions (`rows`: { auctionID, id, qty, each }) under-listed in the last search of
 --- their material (units × the gap to the lowest line of others), and units of a chain listed below their first price
---- (units × that difference). Not lost yet: they have not sold.
---- @return number total, number undercut part, number lowered part
+--- (units × that difference). Not lost yet: they have not sold. An auction whose material has no search in the last
+--- UNDERCUT_WINDOW is not known: left out of the undercut part, and counted in `unknown`.
+--- @return number total, number undercut part, number lowered part, number unknown (auctions)
 function Competition.AtStake(state, rows, now)
     Competition.Init(state)
-    local undercut, lowered = 0, 0
+    local undercut, lowered, unknown = 0, 0, 0
     for _, r in ipairs(rows) do
         local last = state.last[r.id]
         local low
         if last and now - last.t <= Competition.UNDERCUT_WINDOW then
             for _, l in ipairs(last.lines) do if not low or l.p < low then low = l.p end end
+        else
+            unknown = unknown + 1
         end
         if low and low < r.each then undercut = undercut + (r.each - low) * r.qty end
         local post = state.posts[r.auctionID]
@@ -392,5 +395,5 @@ function Competition.AtStake(state, rows, now)
             if c.base and c.base > r.each then lowered = lowered + (c.base - r.each) * c.n end
         end
     end
-    return undercut + lowered, undercut, lowered
+    return undercut + lowered, undercut, lowered, unknown
 end

@@ -256,11 +256,12 @@ function Breakdown.Summary(matID)
             if s.id == matID and not s.lost then sold, net = sold + s.count, net + s.net end
         end
     end
-    -- (The price's mark before it and what it means after it, UI.md Tables 2.)
+    -- (The price's mark before it; after it what it is and when it was scanned, UI.md Tables 2: the Auction house
+    -- table under it can be of a later search.)
     local mark = ns.PriceMark(info)
     local line2 = string.format("%sAverage price now|r %s", GOLD, price and ((mark or "") .. ns.Money(price, "average")
         .. " each, " .. ns.Money(math.floor(price * (1 - ns.Cut()) + 0.5), "average") .. " after the cut"
-        .. (mark and (GREY .. " (" .. ns.PriceSource(info) .. ")|r") or "")) or "not scanned")
+        .. GREY .. " (" .. ns.PriceSource(info) .. ")|r") or "not scanned")
     if sold > 0 then
         line2 = line2 .. string.format("    %sSold|r %d for an average of %s each after the cut", GOLD, sold,
             ns.Money(net / sold, "average"))

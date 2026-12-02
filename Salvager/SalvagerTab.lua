@@ -69,6 +69,11 @@ function Tab.Rows()
         row.sort = { nil, price or false, age or false,
             highAt or false, lowAt or false }
         row.notes[#row.notes + 1] = ns.PriceNote(info)
+        if x.commodity == false and price then
+            -- (Its price is one listing's: the title says "Average", the row says what it is.)
+            row.notes[#row.notes + 1] = "Average price now of the Blueprint: its cheapest buyout (one listing), not "
+                .. "an average."
+        end
         row.notes[#row.notes + 1] = highNote
         row.notes[#row.notes + 1] = lowNote
         out[#out + 1] = row

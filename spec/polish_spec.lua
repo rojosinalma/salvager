@@ -321,3 +321,78 @@ describe("The polish fixes in a popped-out tab (SDD 138, 141)", function()
         ns.Reports.pops.PutBack("materials", true)
     end)
 end)
+
+describe("The values audit's small ones (22)", function()
+    local env, ns
+    setup(function() env, ns = load() end)
+
+    it("a: the Weighted fact shows both weights, without / with the Salvager", function()
+        local w = ns.Odds.WeightedText({ n = 645.8 }, 44.6, 645.8)
+        assert.is_truthy(w:find("|cffffffff44.6|r", 1, true), w)
+        assert.is_truthy(w:find(ns.SALVAGER_COLOR .. "645.8|r", 1, true), w)
+    end)
+
+    it("b: a chart point with no count of units listed has none (no 'Units listed 0')", function()
+        ns.db.history[DUST] = { { t = env.clock - 600, p = 400, lo = 390 } }
+        ns.Market.range = "24h"
+        local data = ns.Market.VIEWS.material.Chart(DUST)
+        assert.are.equal(1, #data.bars.points)
+        assert.is_nil(data.bars.points[1][2])
+        ns.db.history[DUST] = nil
+    end)
+
+    it("c: a gear with one possible outcome shows one value in its tooltip, not a range of two equal ones", function()
+        for _, m in ipairs(ns.Data.MATERIALS) do ns.db.prices[m.id] = { p = 1000, lo = 1000, units = 20, t = env.clock } end
+        env.items[5003] = { name = "Blue Cloak", quality = 3, ilvl = 30, classID = 4 }
+        local lines = {}
+        local real = GameTooltip.AddDoubleLine
+        GameTooltip.AddDoubleLine = function(_, l, r) lines[#lines + 1] = tostring(l) .. " = " .. tostring(r) end
+        env.tooltipPost(GameTooltip, { hyperlink = "|cff0070dd|Hitem:5003::|h[Blue Cloak]|h|r" })
+        GameTooltip.AddDoubleLine = real
+        local text = table.concat(lines, "\n")
+        assert.is_truthy(text:find("Salvager only outcome", 1, true), text)
+        assert.is_nil(text:find("pessimistic - optimistic", 1, true), text)
+    end)
+
+    it("e: an auction undercut by less than the repost cost is not 'lowest'", function()
+        local L = ns.Listings
+        local real = { L.Undercut, L.Lowest }
+        L.Undercut, L.Lowest = function() return nil end, function() return 390 end
+        local was = ns.db.listings.rows
+        ns.db.listings.rows = { { auctionID = 1, itemID = DUST, qty = 1, each = 400, commodity = true } }
+        local rows = ns.LedgerWindow.ListingRows()
+        L.Undercut, L.Lowest, ns.db.listings.rows = real[1], real[2], was
+        local status
+        for _, r in ipairs(rows) do if r.auctionID == 1 then status = r.cells[2] end end
+        assert.are.equal("|cffffffffundercut, under the repost cost|r", status)
+    end)
+
+    it("f: unknown values say so: no 0c for a deposit, a price each, a stake or a stock value", function()
+        local AH = _G.C_AuctionHouse
+        local real = { AH.GetCancelCost, AH.CalculateCommodityDeposit }
+        AH.GetCancelCost, AH.CalculateCommodityDeposit = nil, nil
+        local cost, lost, again = ns.Listings.RepostCost({ auctionID = 77, itemID = DUST, qty = 1 })
+        AH.GetCancelCost, AH.CalculateCommodityDeposit = real[1], real[2]
+        assert.are.same({ 0, true, true }, { cost, lost == nil, again == nil })
+        local S = { last = {}, posts = {}, cancels = {}, reposts = {} }
+        local _, _, _, unknown = ns.Competition.AtStake(S, { { auctionID = 3, id = DUST, qty = 5, each = 400 } }, env.clock)
+        assert.are.equal(1, unknown)
+        local stock = ns.Statement.StockValue({ stock = { [99999] = { qty = 2, cost = 300 } }, purchases = {} },
+            function() return nil end)
+        assert.are.same({ 300, 1 }, { stock.mv, stock.atCost })
+    end)
+
+    it("g, h: the Breakdown's heading names when its price was scanned; the Blueprint's row says cheapest buyout", function()
+        ns.db.prices[DUST] = { p = 437, lo = 437, units = 20, t = env.clock - 600 }
+        local _, line2 = ns.Breakdown.Summary(DUST)
+        assert.is_truthy(line2:find("(avg of the cheapest 20, scanned 10 min ago)", 1, true), line2)
+        local BP = ns.Data.SALVAGER_BLUEPRINT
+        ns.db.prices[BP] = { p = 50000, lo = 50000, units = 1, t = env.clock - 600 }
+        local note
+        for _, r in ipairs(ns.SalvagerTab.Rows()) do
+            if r.itemID == BP then for _, n in ipairs(r.notes) do if n:find("cheapest buyout", 1, true) then note = n end end end
+        end
+        assert.is_truthy(note)
+        ns.db.prices[BP] = nil
+    end)
+end)

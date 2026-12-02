@@ -819,11 +819,18 @@ function Reports.StatementRows()
         tip[#tip + 1] = "The Vision Dust and Lesser Nether Essence your Arcane Salvager crafts used count at what they "
             .. "cost: reinvested, not lost. Crafts older than the newest " .. ns.Crafted.MAX .. " kept are not known: "
             .. "for them the stock's value drops by their materials' worth over their cost."
+        -- (Where the cost stands in for a value not known, the label says so: never a stand-in without a word.)
+        if (sk.atCost or 0) > 0 then
+            label = label .. string.format(" (%d at cost: no price)", sk.atCost)
+            tip[#tip + 1] = string.format("At cost: %d of the materials and pieces of gear in your stock have no price "
+                .. "or expected value now; they count at what they cost (no gain, no loss).", sk.atCost)
+        end
         lines[#lines + 1] = line(label, est(sk.change), tip)
         local r = st.reinvest
         if r then
-            local text = string.format("Reinvested in %d Arcane Salvager craft%s: estimated worth %s, total cost %s",
-                r.n, r.n == 1 and "" or "s", ns.Money(r.value, "estimate"), ns.Money(r.cost, "calculated"))
+            local text = string.format("Reinvested in %d Arcane Salvager craft%s: estimated worth %s%s, total cost %s",
+                r.n, r.n == 1 and "" or "s", ns.Money(r.value, "estimate"),
+                (r.atCost or 0) > 0 and string.format(" (%d at cost)", r.atCost) or "", ns.Money(r.cost, "calculated"))
             lines[#lines + 1] = line(GREY .. text .. "|r", "", { "Reinvested in Arcane Salvager crafts",
                 "The materials your crafts used in this time: what they were worth at each craft (as the stock counts "
                     .. "them) and what they cost. They left your stock at their cost, so the change above does not drop "
@@ -1043,14 +1050,20 @@ function Reports.MaterialRows()
     local rows = { false }   -- (the totals first, filled in below)
     local crafted = ns.Crafted.UnitsUsed(ns.db.ledger, from, to)   -- (SDD 157: on the material's hover, no column)
     local total = { got = 0, sold = 0, net = 0, cost = 0, profit = 0, depositsLost = 0, held = 0, listed = 0, value = 0 }
+    local priced, unpriced = 0, 0   -- (the materials held or listed, with and without a price: the total's hover)
     for _, m in ipairs(list) do
         local held, listed = heldAndListed(m.id)
-        local value = math.floor((ns.StockUnitValue(m.id) or 0) * (held + listed))
+        -- (No price: no Expected value, a grey "-", never 0c; the total leaves it out and says so.)
+        local unit = ns.StockUnitValue(m.id)
+        local value = unit and math.floor(unit * (held + listed)) or (held + listed == 0 and 0) or nil
+        if held + listed > 0 then
+            if value then priced = priced + 1 else unpriced = unpriced + 1 end
+        end
         for k, v in pairs({ got = m.got, sold = m.sold, net = m.net, cost = m.cost, profit = m.profit,
-            depositsLost = m.depositsLost, held = held, listed = listed, value = value }) do total[k] = total[k] + v end
+            depositsLost = m.depositsLost, held = held, listed = listed, value = value or 0 }) do total[k] = total[k] + v end
         rows[#rows + 1] = { itemID = m.id, cells = { ns.MaterialName(m.id) or tostring(m.id), tostring(m.got),
             tostring(m.sold), money(m.net), money(m.cost), m.depositsLost > 0 and signed(-m.depositsLost) or "-",
-            signed(m.profit), tostring(held), tostring(listed), money(value) },
+            signed(m.profit), tostring(held), tostring(listed), value and money(value) or (GREY .. "-|r") },
             hover = (crafted[m.id] or 0) > 0 and string.format("%d used in Arcane Salvager crafts%s: reinvested, not "
                 .. "lost.", crafted[m.id], from and " in this time" or "") or nil }
     end
@@ -1058,7 +1071,9 @@ function Reports.MaterialRows()
     rows[1] = shownOnly({ rule = "under", bold = true, pinned = true, cells = { totalLabel(), tostring(total.got),
         tostring(total.sold),
         money(total.net), money(total.cost), total.depositsLost > 0 and signed(-total.depositsLost) or "-",
-        signed(total.profit), tostring(total.held), tostring(total.listed), money(total.value) } }, "Total",
+        signed(total.profit), tostring(total.held), tostring(total.listed), money(total.value) },
+        tip = unpriced > 0 and { "Total", string.format("Expected value: %d of %d materials you hold or list have a "
+            .. "price; the others are left out.", priced, priced + unpriced) } or nil }, "Total",
         "reports.sales.materials")
     if Reports.Group("materials") ~= "date" then return rows end
     -- By date: the same totals; under them each day's materials, got at the day of their disenchant, sold at the day
@@ -1575,7 +1590,10 @@ function Reports.CompetitionSummaryRows()
             live[#live + 1] = { auctionID = r.auctionID, id = r.itemID, qty = r.qty, each = r.each }
         end
     end
-    local stake, undercut, lowered = ns.Competition.AtStake(state, live, time())
+    local stake, undercut, lowered, unknown = ns.Competition.AtStake(state, live, time())
+    -- (An auction with no search of its material in the last 30 minutes is not known: never 0c, "N of M" on hover.)
+    local unknownNote = unknown > 0 and string.format("%d of your %d auctions have no search of their material in the "
+        .. "last 30 minutes: not known, left out.", unknown, #live) or nil
     -- (No title rows, the user 2026-11-29: for whom and for which time is on the first heading's hover.)
     local rows = {}
     local heads = ns.GroupState("reports.compSummary")
@@ -1607,9 +1625,10 @@ function Reports.CompetitionSummaryRows()
     section(rows, heads, "stake", "Estimated gold at stake now (not sold yet)", real(-stake), { "Estimated gold at stake now", "Not lost "
         .. "yet: what your auctions on the auction house now stand to lose to the listings under them: the sum of the "
         .. "two lines under it." }, {
-        line("Undercut auctions, estimated: your units × the gap", flow(-undercut), { "Undercut auctions, estimated",
+        line("Undercut auctions, estimated: your units × the gap", (unknown > 0 and unknown == #live)
+            and (GREY .. "not known|r") or flow(-undercut), { "Undercut auctions, estimated",
             "Your auctions with a cheaper listing of others in the last search of their material (30 minutes at "
-                .. "most): units times the gap to the cheapest." }),
+                .. "most): units times the gap to the cheapest.", unknownNote }),
         line("Reposted units under their first price, estimated", flow(-lowered), { "Reposted units, estimated",
             "Units you reposted lower after an undercut: units times your first price minus the price now." }) })
     rows[#rows + 1] = GAP_ROW
