@@ -288,22 +288,49 @@ end
 --- The reason a control that needs the auction house is off, or nil when it is open.
 Widgets.AH_CLOSED = "Open the auction house first."
 
---- Collapse all / Expand all of a table with group headings (UI.md Tables 15, SDD 149): one toggle button above the
---- table, at its right end. "Collapse all" while any heading of the table is open, else "Expand all"; shown only while
---- the table has a heading that opens and closes. `b:Sync(any, open, states, changed)` sets it from the table (a
---- Widgets.List does it at each Refresh: list:SetGroupAll); a click sets every heading of `states` (the tables of
+--- Collapse all / Expand all of a table with group headings (UI.md Tables 15, SDD 149; the user, 2026-12-02: "Move the
+--- expand/collapse as a small icon (+ or -) ... to the left of the first column title. Leftmost aligned. It should
+--- align with the top most expand/collapse marker without it being another column on its own"): a small "-" while any
+--- heading of the table is open (a click closes them all), else "+" (a click opens them all); shown only while the
+--- table has a heading that opens and closes. Its tooltip says what the click does; GetText gives that name
+--- ("Collapse all" / "Expand all"). It sits in the table's title band, before the first title, centred on the x of
+--- the topmost heading's arrow: a Widgets.List places it there itself (list:SetGroupAll), other tables with `b:At`.
+--- `b:Sync(any, open, states, changed)` sets it from the table; a click sets every heading of `states` (the tables of
 --- ns.GroupState its headings are kept in) closed or open (ns.GroupAll), the headings under them too, then `changed()`.
---- `b:Over(list, dy, dx)`: placed on the line over `list`, at its right end (a table under a title of its own).
+--- Drawn of plain textures (a box with an edge and a gold sign), so it needs no game art.
 Widgets.COLLAPSE_ALL, Widgets.EXPAND_ALL = "Collapse all", "Expand all"
+Widgets.GROUP_ALL_SIZE = 14
 function Widgets.GroupAllButton(parent)
-    local function tw(t) return Widgets.TextWidth(t, "GameFontNormal") or (#t * 7) end
-    local width = math.ceil(math.max(tw(Widgets.COLLAPSE_ALL), tw(Widgets.EXPAND_ALL))) + 24
-    local b = Widgets.Button(parent, Widgets.EXPAND_ALL, width)
+    local S = Widgets.GROUP_ALL_SIZE
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(S, S)
+    b.uiKind = "button"
     b.groupAll = true
+    b.allText = Widgets.EXPAND_ALL
+    local edge = b:CreateTexture(nil, "BORDER")
+    edge:SetAllPoints()
+    edge:SetColorTexture(0.75, 0.62, 0.2, 1)
+    local fill = b:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    fill:SetColorTexture(0.08, 0.06, 0.03, 1)
+    local across = b:CreateTexture(nil, "OVERLAY")
+    across:SetSize(S - 6, 2)
+    across:SetPoint("CENTER", b, "CENTER", 0, 0)
+    across:SetColorTexture(1, 0.82, 0, 1)
+    local down = b:CreateTexture(nil, "OVERLAY")
+    down:SetSize(2, S - 6)
+    down:SetPoint("CENTER", b, "CENTER", 0, 0)
+    down:SetColorTexture(1, 0.82, 0, 1)
+    b.across, b.down = across, down
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.25)
+    function b.GetText(self) return self.allText end
     b:SetScript("OnClick", function(self) self:Apply() end)
     b:SetScript("OnEnter", function(self)
         Widgets.TipOwner(self, "ANCHOR_RIGHT")
-        Widgets.AddHelp(GameTooltip, self:GetText() or "", {
+        Widgets.AddHelp(GameTooltip, self.allText, {
             self.anyOpen and "Closes every heading of this table: only the headings with their totals stay."
                 or "Opens every heading of this table, and the headings under them.",
             "A click on one heading still opens or closes it alone." })
@@ -312,7 +339,8 @@ function Widgets.GroupAllButton(parent)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     function b.Sync(self, any, open, states, changed)
         self.states, self.changed, self.anyOpen = states, changed, open and true or false
-        self:SetText(self.anyOpen and Widgets.COLLAPSE_ALL or Widgets.EXPAND_ALL)
+        self.allText = self.anyOpen and Widgets.COLLAPSE_ALL or Widgets.EXPAND_ALL
+        self.down:SetShown(not self.anyOpen)   -- ("+" opens all, "-" closes all)
         self:SetShown((any and type(states) == "table" and #states > 0) and true or false)
     end
     function b.Apply(self)
@@ -320,11 +348,13 @@ function Widgets.GroupAllButton(parent)
         for _, st in ipairs(self.states or {}) do ns.GroupAll(st, mode) end
         if self.changed then self.changed() end
     end
-    function b.Over(self, list, dy, dx)
+    --- Placed on `frame`: its centre `cx` px right of the frame's left edge and `cy` px under its top (a table's title
+    --- band), over the frame's titles and their help areas.
+    function b.At(self, frame, cx, cy)
+        if self:GetParent() ~= frame then self:SetParent(frame) end
         self:ClearAllPoints()
-        self:SetPoint("BOTTOMRIGHT", list, "TOPRIGHT", dx or 0, dy or 1)
-        -- (Over a split bar that lies on that line: the bar keeps its handle in the middle, the button its click.)
-        self:SetFrameLevel((tonumber((list:GetFrameLevel())) or 1) + 10)
+        self:SetPoint("CENTER", frame, "TOPLEFT", cx, -cy)
+        self:SetFrameLevel((tonumber((frame:GetFrameLevel())) or 1) + 10)
         return self
     end
     b:Hide()

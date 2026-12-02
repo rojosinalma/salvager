@@ -1011,12 +1011,31 @@ function Widgets.List(parent, opts)
             local data = self.getRow(r)
             if data and not data.span and (not hasHeads or (data.indent or 0) <= 0) then lead = math.max(lead, ownLead(data)) end
         end
-        if HEAD_H > 0 and rawget(self, "titleOpen") ~= nil then lead = math.max(lead, STEP) end
+        -- The table's + / - (Collapse all / Expand all, Widgets.GroupAllButton) in the title band before the first
+        -- title, on the x of the topmost heading's arrow: the first title starts after it. A title band that opens and
+        -- closes keeps its own arrow one step right of it (`groupAllSlot`: a table that lines up with one that has it).
+        local gAll = HEAD_H > 0 and rawget(self, "groupAll") or nil
+        local slot = HEAD_H > 0 and (rawget(self, "groupAllSlot") or gAll ~= nil) or false
+        local bandOpen = HEAD_H > 0 and rawget(self, "titleOpen") ~= nil
+        if bandOpen then lead = math.max(lead, slot and 2 * STEP or STEP) end
+        if gAll and hasHeads then lead = math.max(lead, STEP) end
+        self.bandArrowX = (bandOpen and slot) and 4 + STEP or 4
         local function textX(data)
             local depth = (hasHeads and (data.indent or 0) > 0) and STEP * (data.depth or 1) or 0
             return math.max(lead + depth, ownLead(data))
         end
         self.textX, self.titleLead = textX, lead
+        -- (Where the + / - goes: the arrow of the topmost heading in the rows, else the band's left end.)
+        self.groupAllX = 4
+        if not bandOpen then
+            for r = 1, math.min(self.count, Widgets.MEASURE_ROWS) do
+                local data = self.getRow(r)
+                if data and data.open ~= nil and not data.span then
+                    self.groupAllX = 4 + textX(data) - (data.itemID and ROW_H or 0) - STEP
+                    break
+                end
+            end
+        end
         local function cellsOf(r)
             local data = self.getRow(r)
             if not data or data.span then return nil end
@@ -1080,7 +1099,11 @@ function Widgets.List(parent, opts)
         local band = rawget(self, "titleToggle")
         if band then
             band:SetShown(arrowW > 0)
-            if arrowW > 0 then Widgets.GroupArrow(band.arrow, titleOpen) end
+            if arrowW > 0 then
+                Widgets.GroupArrow(band.arrow, titleOpen)
+                band.arrow:ClearAllPoints()
+                band.arrow:SetPoint("LEFT", band, "LEFT", self.bandArrowX or 4, 0)
+            end
         end
         -- (The first title starts where the top-level rows' text does: `lead`, the band's arrow in it.)
         if need and lead > 0 then
@@ -1404,12 +1427,15 @@ function Widgets.List(parent, opts)
         end
     end
 
-    --- The table's Collapse all / Expand all (Widgets.GroupAllButton, SDD 149): `button` (nil: none) follows the
-    --- table's headings (rows with `open` ~= nil, and a title band that opens and closes) at each Refresh; a click sets
-    --- every heading of `states` (the tables of ns.GroupState the headings are kept in) closed or open, then `changed()`.
+    --- The table's Collapse all / Expand all, its + / - (Widgets.GroupAllButton, SDD 149): `button` (nil: none) follows
+    --- the table's headings (rows with `open` ~= nil, and a title band that opens and closes) at each Refresh, in the
+    --- table's title band before the first title, on the x of the topmost heading's arrow (the user, 2026-12-02); a
+    --- click sets every heading of `states` (the tables of ns.GroupState the headings are kept in) closed or open, then
+    --- `changed()`.
     function list:SetGroupAll(button, states, changed)
         local old = rawget(self, "groupAll")
         if old and old ~= button then old:Hide() end
+        if button and button:GetParent() ~= self then button:SetParent(self) end
         self.groupAll, self.groupStates, self.groupChanged = button, states, changed
     end
     function list:SyncGroupAll()
@@ -1425,6 +1451,9 @@ function Widgets.List(parent, opts)
             if data and data.open ~= nil then any, open = true, data.open and true or false end
         end
         b:Sync(any, open, rawget(self, "groupStates"), rawget(self, "groupChanged"))
+        if HEAD_H == 0 then b:Hide() return end
+        -- (Level with the first title: its one line, the last line of a band of wrapped titles.)
+        b:At(self, (rawget(self, "groupAllX") or 4) + TOGGLE / 2, titleH > HEAD_H and titleH - 11 or HEAD_H / 2)
     end
 
     --- Draws again only the live cells of the rows on screen (row.live = { [column] = function() -> text, seconds
@@ -1691,9 +1720,16 @@ function Widgets.CardList(parent)
         return math.ceil(Widgets.TextWidth(text or "", "GameFontNormal") or Widgets.EstimateWidth(text or "")) + 2
     end
     local CHOOSER_W = 16 + 4   -- (the chooser in a card: right of its "?", 4 px apart)
+    -- The stack's Collapse all / Expand all (`stack.groupAll`, Widgets.GroupAllButton, shown: its Sync before the
+    -- Refresh): its + / - at the left end of the first card's title band, on the x of the arrows; that card's arrow
+    -- and title one step right of it (the user, 2026-12-02).
+    local function groupAllOn(data)
+        local b = rawget(stack, "groupAll")
+        return b ~= nil and b:IsShown() and stack.data ~= nil and stack.data[1] == data
+    end
     local function factsNeed(data)
         local parts = type(data.facts) == "table" and data.facts or {}
-        local tx = data.open ~= nil and (6 + TOGGLE + 4) or 8   -- (as drawCard places them)
+        local tx = (data.open ~= nil and (6 + TOGGLE + 4) or 8) + (groupAllOn(data) and TOGGLE + 4 or 0)   -- (as drawCard)
         if data.summary then return tx + titleWidth(data.title) + 12 + factWidth(data.summary) + 8 end
         if #parts == 0 then return 0 end
         local w = tx
@@ -1846,13 +1882,17 @@ function Widgets.CardList(parent)
         card.click:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
         card.click:SetPoint("TOPRIGHT", card, "TOPRIGHT", data.heading and 0 or -200, 0)
         card.click:SetShown(data.onClick ~= nil)
-        local tx = 8
+        local tx, ax = 8, 6
+        if groupAllOn(data) then
+            stack.groupAll:At(card, 6 + TOGGLE / 2, (data.heading and 4 or 3) + TOGGLE / 2)
+            tx, ax = tx + TOGGLE + 4, ax + TOGGLE + 4
+        end
         if data.open ~= nil then
             Widgets.GroupArrow(card.toggle, data.open)
             card.toggle:ClearAllPoints()
-            card.toggle:SetPoint("TOPLEFT", card, "TOPLEFT", 6, -(data.heading and 4 or 3))
+            card.toggle:SetPoint("TOPLEFT", card, "TOPLEFT", ax, -(data.heading and 4 or 3))
             card.toggle:Show()
-            tx = 6 + TOGGLE + 4
+            tx = ax + TOGGLE + 4
         else
             card.toggle:Hide()
         end

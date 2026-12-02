@@ -145,14 +145,14 @@ describe("Competition: Group by competitor, material or date", function()
         assert.are.equal("all", LW.CompetitionPeriod())
     end)
 
-    it("shows the Group by row with its own Collapse all on the Competition subtab", function()
+    it("shows the Group by row on the Competition subtab", function()
         LW.ShowView("sales")
         ns.db.windows.ledger.salesTab = "competition"
         LW.Refresh()
         assert.is_true(LW.bars.compFilters:IsShown())
         assert.is_true(LW.bars.compPeriod:IsShown())
         assert.is_true(LW.bars.compPeriod.uiPicker)
-        assert.is_false(LW.bars.groupFilters:IsShown())
+        assert.is_nil(LW.bars.groupFilters)   -- (Pending has no row of its own: its + / - is in its table)
         LW.SetCompetitionGroup("date")
         assert.are.equal("date", LW.CompetitionGroup())
         ns.db.windows.ledger.salesTab = nil

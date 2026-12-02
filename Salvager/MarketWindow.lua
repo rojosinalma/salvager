@@ -517,22 +517,13 @@ function draw()
     timeLabel:ClearAllPoints()
     if searchable then timeLabel:SetPoint("LEFT", searchBox, "RIGHT", 16, 0)
     else timeLabel:SetPoint("LEFT", filterBar, "LEFT", 2, 0) end
-    -- (With its Collapse all over its right end, at least as wide as the filters before it, 16 px, and the button.)
-    -- (`controlsWidth`: the self-check lets its first column take that, Widgets.CheckLayout.)
-    local all = rawget(list, "marketAll")
+    -- (The list's Collapse all is its + / - in its title band: the filter row holds no button for it.)
     list.controlsWidth = nil
-    -- Min disenchants: after the Time; where the list has its Collapse all (Bands), after that button, over the
-    -- chart, so the list is no wider than its columns need.
+    -- Min disenchants: after the Time, over the chart, so the list is no wider than its columns need.
     minDe:SetShown(Market.view ~= "profit")
     minDe:Update()
     minDe.label:ClearAllPoints()
-    minDe.label:SetPoint("LEFT", (all and all:IsShown()) and all or rangeDrop, "RIGHT", 16, 0)
-    if all and all:IsShown() then
-        local l, r = filterBar:GetLeft(), rangeDrop:GetRight()
-        local before = (l and r) and (r - l) or filterBar.used
-        list.controlsWidth = math.ceil(before + 16 + (tonumber((all:GetWidth())) or 0))
-        lw = math.max(lw, list.controlsWidth)
-    end
+    minDe.label:SetPoint("LEFT", rangeDrop, "RIGHT", 16, 0)
     list.margin = 24 + 10 + CHART_MIN
     if math.abs((list:GetWidth() or 0) - lw) >= 1 then
         list:SetWidth(lw)
@@ -672,9 +663,8 @@ local function build(host)
     list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -(top + 30))
     list:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 14)
     list:SetWidth(370)   -- (until the first fit: Market.Refresh sets it from the columns)
-    -- The table's Collapse all / Expand all in the filter row, at the table's right end (over it, not the chart).
-    list.marketAll = W.GroupAllButton(filters):Over(list, 5)
-    filters:Track(list.marketAll, "L")
+    -- The table's Collapse all / Expand all: its + / - in the table's title band (SDD 149).
+    list.marketAll = W.GroupAllButton(list)
     -- A click on a column title sorts by it (Widgets.SortClick); a second click turns the order around.
     list.sortState, list.presorted = on(function(create) return sortOf(Market.view, create) end), true
     list.onSortChanged = function()

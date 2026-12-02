@@ -1,6 +1,7 @@
 -- Collapse all / Expand all (the user, 2026-11-29: "Add a collapse/expand all button above any inset table that has
--- collapsible/expansible groups"; SDD 149, UI.md Tables 15). For every table with headings that open and close: its
--- button shows over the table, at its right end, and says what a click does; a click closes every heading, the next
+-- collapsible/expansible groups"; SDD 149, UI.md Tables 15; 2026-12-02 a small + / - in the table's title band, over
+-- the topmost heading's arrow). For every table with headings that open and close: its + / - shows in its title band,
+-- at its left end, and says what a click does; a click closes every heading, the next
 -- opens every one (the ones that start closed, and those under a heading that was closed), a click on one heading still
 -- flips it alone, and all of it is kept in the saved data over a /reload. Old saved data (no Collapse all in it) loads
 -- as before.
@@ -222,8 +223,7 @@ describe("Collapse all / Expand all above every table with headings (SDD 149)", 
                 function() return ns.Market.list.marketAll end, function() return (ns.Market.Rows()) end,
                 function() return ns.Market.list end, true },
             { "Breakdown, bands", function() ns.Breakdown.Open(mat) end, function() return ns.Breakdown.bandsAll end,
-                function() return ns.Breakdown.BandRows(mat) end, function() return ns.Breakdown.bandsAll:GetPoint(1) and
-                    select(2, ns.Breakdown.bandsAll:GetPoint(1)) end, true },
+                function() return ns.Breakdown.BandRows(mat) end, function() return ns.Breakdown.stack.lists[2] end, true },
         }
         return CASES
     end
@@ -236,20 +236,48 @@ describe("Collapse all / Expand all above every table with headings (SDD 149)", 
     end
     local function now(c) return heads(c[4]()) end
 
-    -- The button is over its table, at its right end, the topmost thing there: no text or control of its window under it.
+    -- The + / - is in its table's title band, at its left end, on the x of the topmost heading's arrow (the user,
+    -- 2026-12-02: "to the left of the first column title. Leftmost aligned. It should align with the top most
+    -- expand/collapse marker without it being another column on its own"); where that arrow is in the same band (a
+    -- title band that opens and closes, the first Odds card) it is left of it. No text or control under it.
+    local function arrows(x, out)
+        if not x:IsShown() then return out end
+        for _, t in ipairs(x._regions) do
+            if t.kind == "Texture" and rawget(t, "open") ~= nil and t:IsShown() then
+                local r = check.rect(t)
+                if r and r.w > 0 then out[#out + 1] = r end
+            end
+        end
+        for _, k in ipairs(x._children) do arrows(k, out) end
+        return out
+    end
     local function placed(c, b)
         local br = check.rect(b)
         assert.is_table(br, c[1] .. ": the button is not placed")
+        assert.is_true(br.w <= 16 and br.h <= 16, c[1] .. ": the + / - is no small icon")
         local l = c[5] and c[5]()
-        if l then
-            local lr = check.rect(l)
-            assert.is_true(br.b >= lr.t - 1.5, string.format("%s: the button (%.0f..%.0f) is not over its table (top %.0f)",
-                c[1], br.b, br.t, lr.t))
-            assert.is_true(br.r <= lr.r + 0.5 and br.r >= lr.r - 40, string.format("%s: the button ends at %.0f, its table at %.0f",
-                c[1], br.r, lr.r))
+        assert.is_table(l, c[1] .. ": no table")
+        local lr = check.rect(l)
+        assert.is_true(br.l >= lr.l - 0.5 and br.l <= lr.l + 30, string.format("%s: the + / - (%.0f) is not at the "
+            .. "table's left end (%.0f)", c[1], br.l, lr.l))
+        assert.is_true(br.t <= lr.t + 0.5 and br.b >= lr.t - 48, string.format("%s: the + / - (%.0f..%.0f) is not in "
+            .. "the table's title band (top %.0f)", c[1], br.b, br.t, lr.t))
+        -- The topmost arrow of the table.
+        local top
+        for _, r in ipairs(arrows(l, {})) do if not top or r.t > top.t + 0.5 then top = r end end
+        -- (A table too short to show a heading under its totals has no arrow on show: nothing to line up with.)
+        if top then
+            local cy, ty = (br.t + br.b) / 2, (top.t + top.b) / 2
+            if math.abs(cy - ty) < 6 then
+                assert.is_true(br.r <= top.l + 0.5, string.format("%s: the + / - (%.0f..%.0f) is not left of the "
+                    .. "arrow in its band (%.0f)", c[1], br.l, br.r, top.l))
+            else
+                local cx, tx = (br.l + br.r) / 2, (top.l + top.r) / 2
+                assert.is_true(math.abs(cx - tx) <= 1, string.format("%s: the + / - (centre %.1f) is not over the "
+                    .. "topmost arrow (centre %.1f)", c[1], cx, tx))
+            end
+            c.aligned = true
         end
-        local win = b
-        while rawget(win, "parent") and win.parent ~= _G.UIParent do win = win.parent end
         local function visit(x)
             if not x:IsShown() or x == b then return end
             local r = check.rect(x)
@@ -257,7 +285,7 @@ describe("Collapse all / Expand all above every table with headings (SDD 149)", 
                 if r and (x.text or "") ~= "" then
                     local a, z = check.textSpan(x)
                     if a and not check.apart({ l = a, r = z, b = r.b, t = r.t }, br) then
-                        error(string.format("%s: the button overlaps the text \"%s\"", c[1], tostring(x.text):sub(1, 40)))
+                        error(string.format("%s: the + / - overlaps the text \"%s\"", c[1], tostring(x.text):sub(1, 40)))
                     end
                 end
                 return
@@ -265,12 +293,13 @@ describe("Collapse all / Expand all above every table with headings (SDD 149)", 
             if x.kind == "Texture" then return end
             if r and r.w > 0 and r.h > 0 and rawget(x, "uiKind") and (rawget(x, "uiKind") == "button"
                 or rawget(x, "uiKind") == "dropdown") and not check.apart(r, br) then
-                error(string.format("%s: the button overlaps a %s", c[1], x.uiKind))
+                error(string.format("%s: the + / - overlaps a %s", c[1], x.uiKind))
             end
-            if check.isList(x) or rawget(x, "cards") then return end   -- (a table's own parts lie under its title band)
             for _, k in ipairs(x._children) do visit(k) end
             for _, t in ipairs(x._regions) do visit(t) end
         end
+        local win = b
+        while rawget(win, "parent") and win.parent ~= _G.UIParent do win = win.parent end
         visit(win)
     end
 
@@ -307,6 +336,10 @@ describe("Collapse all / Expand all above every table with headings (SDD 149)", 
             assert.is_false(after[#after].open, c[1] .. ": the last heading did not close")
             assert.are.equal(#h > 1 and "Collapse all" or "Expand all", b:GetText(), c[1])
         end
+        -- (Nearly every table shows a heading's arrow to line up with; one too short for it is let off.)
+        local aligned, names = 0, {}
+        for _, c in ipairs(cases()) do if c.aligned then aligned = aligned + 1 else names[#names + 1] = c[1] end end
+        assert.is_true(aligned >= #cases() - 2, "not lined up with an arrow: " .. table.concat(names, ", "))
         -- (What each table shows now, for the /reload: after all of them, as the History by item and by date share
         -- one table's headings, and an Expand all of one is the other's too.)
         for _, c in ipairs(cases()) do

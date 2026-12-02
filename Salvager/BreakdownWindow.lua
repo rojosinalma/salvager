@@ -365,12 +365,11 @@ function Breakdown.Heading(win)
 end
 
 --- The width a breakdown window's heading and titles need (SDD 120): the name, the summary lines, the tables' titles
---- (`labels`), the band table's title with its Collapse all (`all`) at the right end of its line.
-function Breakdown.HeadingNeed(nm, labels, bandTitle, all)
+--- (`labels`). (The band table's Collapse all is its + / - in its title band: the table's own width.)
+function Breakdown.HeadingNeed(nm, labels)
     local function sw(fs) return tonumber((fs:GetStringWidth())) or 0 end
     local w = 14 + 26 + 8 + sw(nm) + 14
     for _, l in ipairs(labels) do w = math.max(w, 14 + sw(l) + 14) end
-    if all:IsShown() then w = math.max(w, 14 + sw(bandTitle) + 16 + (tonumber((all:GetWidth())) or 0) + 12) end
     return math.ceil(w)
 end
 
@@ -405,11 +404,11 @@ local function build()
         if Breakdown.matID then ns.Auction.Open(Breakdown.matID) end
     end, "Opens the Salvager Auction window for this material: Sell posts it, Buy buys the cheapest units.")
     footer:AddRight(scan.auction, auctionW)
-    -- The band table's Collapse all / Expand all on its title's line, at its right end (SDD 149).
-    Breakdown.bandsAll = W.GroupAllButton(f):Over(stack.lists[2])
+    -- The band table's Collapse all / Expand all: its + / - in the table's title band (SDD 149).
+    Breakdown.bandsAll = W.GroupAllButton(stack.lists[2])
     f.extraNeed = function()
         return Breakdown.HeadingNeed(name, { summary[1], summary[2], stack.titles[1], stack.titles[2], scan.title,
-            scan.depth }, stack.titles[2], Breakdown.bandsAll)
+            scan.depth })
     end
     f.onResize = Breakdown.Refresh
     f:HookScript("OnShow", Breakdown.Refresh)

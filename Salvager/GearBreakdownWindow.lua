@@ -226,11 +226,10 @@ local function build()
             { columns = BAND_COLUMNS, id = "gearbreakdown.band" },
             { columns = AUCTION_COLUMNS, id = "gearbreakdown.auction", rowHeight = 20 } } })
     Gear.stack = stack   -- (the specs read it)
-    -- The band table's Collapse all / Expand all on its title's line, at its right end (SDD 149).
-    Gear.bandsAll = W.GroupAllButton(f):Over(stack.lists[2])
+    -- The band table's Collapse all / Expand all: its + / - in the table's title band (SDD 149).
+    Gear.bandsAll = W.GroupAllButton(stack.lists[2])
     f.extraNeed = function()
-        return Breakdown.HeadingNeed(name, { summary[1], summary[2], stack.titles[1], stack.titles[2], stack.titles[3] },
-            stack.titles[2], Gear.bandsAll)
+        return Breakdown.HeadingNeed(name, { summary[1], summary[2], stack.titles[1], stack.titles[2], stack.titles[3] })
     end
     f.onResize = Gear.Refresh
     f:HookScript("OnShow", Gear.Refresh)

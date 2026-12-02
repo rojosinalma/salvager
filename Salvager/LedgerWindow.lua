@@ -1576,12 +1576,11 @@ function draw()
     bars.sales:SetShown(sales)
     bars.purchases:SetShown(purchases)
     if sales or purchases then top = top + W.BAR_H.subtabs + 4 end
-    -- (Pending has no filters: its row holds the table's Collapse all, SDD 149.)
+    -- (Pending has no filters, so no filter row: its table's Collapse all is the + / - in its title band, SDD 149.)
     local filterBar = (purchases and purchaseTab == "all" and bars.purchaseFilters)
         or (sales and history and bars.historyFilters) or (sales and not competition and bars.soldFilters)
-        or (competition and bars.compFilters) or (batchTab and bars.groupFilters) or nil
-    for _, b in ipairs({ bars.purchaseFilters, bars.soldFilters, bars.historyFilters, bars.compFilters,
-        bars.groupFilters }) do
+        or (competition and bars.compFilters) or nil
+    for _, b in ipairs({ bars.purchaseFilters, bars.soldFilters, bars.historyFilters, bars.compFilters }) do
         b:SetShown(b == filterBar)
     end
     for _, c in ipairs((filterBar == bars.purchaseFilters and purchaseControls)
@@ -1909,16 +1908,15 @@ local function build(host)
     local bar = W.SplitBar(f, listA, on(salesRoom), function(part)
         if part then Window.SetSalesSplit(part) else saved().salesSplit = nil Window.Refresh() end
     end)
-    -- The Sold table's Collapse all / Expand all on its title's line, at its right end (SDD 149).
-    bars.soldAll = W.GroupAllButton(f):Over(listB)
-    salesParts = { titleA, listA, titleB, listB, bar, bars.soldAll }
-    -- The window is at least as wide as the two tables' titles, the Sold one with its Collapse all at its right end
-    -- (the tables alone may be narrower since their titles wrap, SDD 159).
+    -- The Sold table's Collapse all / Expand all: its + / - in the table's title band (SDD 149).
+    bars.soldAll = W.GroupAllButton(listB)
+    salesParts = { titleA, listA, titleB, listB, bar }
+    -- The window is at least as wide as the two tables' titles (the tables alone may be narrower since their titles
+    -- wrap, SDD 159).
     f.extraNeed = function()
         if not titleB:IsShown() then return 0 end
         local a = W.TextWidth(titleA:GetText() or "", "GameFontNormal") or 0
-        local b = (W.TextWidth(titleB:GetText() or "", "GameFontNormal") or 0)
-            + (bars.soldAll:IsShown() and (16 + (tonumber((bars.soldAll:GetWidth())) or 0)) or 0)
+        local b = W.TextWidth(titleB:GetText() or "", "GameFontNormal") or 0
         return math.ceil(math.max(a, b) + 14 + 12)
     end
     -- The subtabs of the Sales view: what is open and what is sold; and the history.
@@ -1995,8 +1993,7 @@ local function build(host)
         bars.purchaseFilters2:Hide()
         bars.purchaseMinDe = ns.MinDeBox(bars.purchaseFilters2, { view = "ledger.purchases", count = "your disenchants of the same "
             .. "gear, all time (a row is one purchase; the count is on no column)." })
-        bars.purchaseAll = W.GroupAllButton(fbar)
-        fbar:AddRight(bars.purchaseAll, bars.purchaseAll:GetWidth())
+        bars.purchaseAll = W.GroupAllButton(f)   -- (in the table's title band: list:SetGroupAll)
         fbar:Hide()
     end
     -- The Sold table's and the History's filter row: how the sales are grouped (SDD 146), one choice.
@@ -2055,15 +2052,12 @@ local function build(host)
             end), GROUP_HELP, "Group by", nil, true)
         gbar:AddFilter(h and "Group by" or "Group sold by", drop, 80, GROUP_HELP)
         controls[#controls + 1] = drop
-        if h then
-            bars.historyAll = W.GroupAllButton(gbar)
-            gbar:AddRight(bars.historyAll, bars.historyAll:GetWidth())
-        end
+        if h then bars.historyAll = W.GroupAllButton(f) end   -- (in the table's title band: list:SetGroupAll)
         bars[h and "historyFilters" or "soldFilters"], bars[h and "historyGroup" or "soldGroup"] = gbar, drop
         bars[h and "historyControls" or "soldControls"] = controls
         gbar:Hide()
     end
-    -- Competition's row: how it groups (the user, 2026-11-30), and the table's Collapse all / Expand all.
+    -- Competition's row: how it groups (the user, 2026-11-30).
     do
         local COMP_HELP = "How Competition groups the undercuts: by competitor (each seller, their undercuts under "
             .. "them), by material (a heading per material, its sellers under it) or by date (year, month, day; the "
@@ -2091,16 +2085,12 @@ local function build(host)
                 Window.SetCompetitionGroup(key)
             end), COMP_HELP, "Group by", nil, true)
         cbar:AddFilter("Group by", drop, 100, COMP_HELP)
-        bars.compAll = W.GroupAllButton(cbar)
-        cbar:AddRight(bars.compAll, bars.compAll:GetWidth())
+        bars.compAll = W.GroupAllButton(f)   -- (in the table's title band: list:SetGroupAll)
         bars.compFilters, bars.compGroup, bars.compPeriod, bars.compControls = cbar, drop, period, { period, drop }
         cbar:Hide()
     end
-    -- Pending's row: only the table's Collapse all / Expand all (SDD 149).
-    bars.groupFilters = W.Bar(f, "filters")
-    bars.groupAll = W.GroupAllButton(bars.groupFilters)
-    bars.groupFilters:AddRight(bars.groupAll, bars.groupAll:GetWidth())
-    bars.groupFilters:Hide()
+    -- Pending's Collapse all / Expand all (SDD 149): in its table's title band (list:SetGroupAll); no row of its own.
+    bars.groupAll = W.GroupAllButton(f)
     f.onResize = on(function() draw() end)
     f:HookScript("OnShow", Window.Refresh)
     f:HookScript("OnHide", on(keep))

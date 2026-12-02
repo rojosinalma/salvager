@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.74
+
+A /reload is enough for this update.
+
+- Every table with headings that open and close: the "Collapse all / Expand all" button is now a small + / - icon in the table's title row, at the left end before the first column's title, right over the topmost heading's arrow; its tooltip still says what a click does.
+
 ## Salvager 0.4.73
 
 A /reload is enough for this update.

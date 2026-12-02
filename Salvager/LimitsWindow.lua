@@ -220,21 +220,22 @@ function Limits.NewList(parent, changed)
     return list
 end
 
---- The Limits tab's content in the main window (UI.lua places it): its filter row, the status at the left, Collapse
---- all / Expand all and the help at the right end; the table under it (the caller anchors it).
+--- The Limits tab's content in the main window (UI.lua places it): its filter row, the status at the left, the help
+--- at the right end; the table under it (the caller anchors it), its Collapse all / Expand all the + / - in its title
+--- band.
 --- @return table c { bar, list, status, groupAll }
 function Limits.Content(f0, top, changed)
     local bar = W.Bar(f0, "filters"):Place(top, 12, 12)
     local c = { bar = bar }
-    bar:AddRight(W.HelpButton(bar, "Limits", Limits.HelpLines), 22)
-    c.groupAll = W.GroupAllButton(bar)
-    bar:AddRight(c.groupAll, c.groupAll:GetWidth())
+    local help = W.HelpButton(bar, "Limits", Limits.HelpLines)
+    bar:AddRight(help, 22)
     c.status = W.Label(bar, "", "GameFontHighlightSmall")
     bar:Add(c.status, 300)
-    c.status:SetPoint("RIGHT", c.groupAll, "LEFT", -10, 0)
+    c.status:SetPoint("RIGHT", help, "LEFT", -10, 0)
     c.status:SetJustifyH("LEFT")
     c.status:SetWordWrap(false)
     c.list = Limits.NewList(f0, changed)
+    c.groupAll = W.GroupAllButton(c.list)
     return c
 end
 
@@ -264,11 +265,9 @@ local function build(host)
     status:SetWordWrap(false)
     f.layoutName = "limits"
     local list = Limits.NewList(f, function() Limits.Refresh() end)
-    -- Over the table, the row of its Collapse all / Expand all (SDD 149), at its right end.
-    local bar = W.Bar(f, "filters"):Place(30, 12, 12)
-    local groupAll = W.GroupAllButton(bar)
-    bar:AddRight(groupAll, groupAll:GetWidth())
-    list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -(30 + W.BAR_H.filters + 4))
+    -- (Its Collapse all / Expand all: the + / - in the table's title band, SDD 149.)
+    local groupAll = W.GroupAllButton(list)
+    list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -34)
     list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 40)
     win = { list = list, status = status, groupAll = groupAll }
     Limits.list, Limits.footer, Limits.groupAll = list, footer, groupAll   -- (the specs read them)

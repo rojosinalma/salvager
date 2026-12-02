@@ -473,9 +473,9 @@ function Odds.NewView(parent, bar, checkBar)
     -- The cards' column chooser once, at the right end of the second filter row: the cards share their columns (the
     -- user, 2026-12-02).
     view.stack:ChooserOn(row)
-    -- The cards' Collapse all / Expand all at the right end of the row over them (SDD 149).
-    view.groupAll = W.GroupAllButton(row)
-    row:AddRight(view.groupAll, view.groupAll:GetWidth())
+    -- The cards' Collapse all / Expand all (SDD 149): the + / - at the left end of the first card's title band.
+    view.groupAll = W.GroupAllButton(view.stack)
+    view.stack.groupAll = view.groupAll
     view.stack.onColumnsChanged = function() Odds.Refresh() end
     view.stack.sortId = "odds"   -- (one order with and without the Salvager columns)
     function view:SetShown(on)
@@ -496,9 +496,9 @@ function Odds.NewView(parent, bar, checkBar)
         local cards = Odds.Cards()
         self.stack:SetCards(cards)
         self.minDe:Update()
-        self.stack:Refresh()
         local any, open = W.HeadingsOf(cards)
-        self.groupAll:Sync(any, open, { f0.collapsed }, Odds.Refresh)
+        self.groupAll:Sync(any, open, { f0.collapsed }, Odds.Refresh)   -- (before the cards: the first one makes room)
+        self.stack:Refresh()
     end
     views[#views + 1] = view
     return view

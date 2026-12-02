@@ -1848,7 +1848,7 @@ function draw()
     end
     for key, b in pairs(goldTabs) do b:SetSelected(key == Reports.goldTab) end
     for key, b in pairs(gearTabs) do b:SetSelected(key == Reports.gearTab) end
-    -- Collapse all / Expand all (SDD 149): the filter row's, for the table under it with headings that open and close.
+    -- Collapse all / Expand all (SDD 149): the + / - in the title band of the table with headings that open and close.
     local function groups(id) return id and { ns.GroupState(id) } or nil end
     local groupKey = Reports.GroupKey()
     local byDate = groupKey and Reports.Group(groupKey) == "date"
@@ -1972,9 +1972,8 @@ local function build(host)
     -- Gear view's own filters.
     filterRow = W.Bar(f, "filters")
     bars.filters = filterRow
-    -- The table's Collapse all / Expand all at the row's right end (UI.md Controls 6, SDD 149).
-    bars.groupAll = W.GroupAllButton(filterRow)
-    filterRow:AddRight(bars.groupAll, bars.groupAll:GetWidth())
+    -- The table's Collapse all / Expand all (SDD 149): the + / - in its title band (list:SetGroupAll).
+    bars.groupAll = W.GroupAllButton(f)
     local SEARCH_HELP = "Shows the rows whose name has this text, in any case: the gear's name (Purchases; Sales, "
         .. "Gear), the material's (Sales, Materials and Auctions), the competitor's and the material's (Sales, "
         .. "Competition), what changed your "
@@ -2196,21 +2195,15 @@ local function build(host)
         saved().compSumSplit = part
         Reports.Refresh()
     end)
-    -- Each table's Collapse all / Expand all on its title's line, at its right end (SDD 149); the summary's is the
-    -- filter row's.
-    comp.namesAll = W.GroupAllButton(f):Over(comp.names)
-    comp.matsAll = W.GroupAllButton(f):Over(comp.mats)
-    comp.parts = { comp.summary, comp.namesTitle, comp.names, comp.matsTitle, comp.mats, comp.bar, comp.sumBar,
-        comp.namesAll, comp.matsAll }
+    -- Each table's Collapse all / Expand all (SDD 149): the + / - in its title band (list:SetGroupAll).
+    comp.namesAll = W.GroupAllButton(comp.names)
+    comp.matsAll = W.GroupAllButton(comp.mats)
+    comp.parts = { comp.summary, comp.namesTitle, comp.names, comp.matsTitle, comp.mats, comp.bar, comp.sumBar }
     -- The Competition view's two titles are content too: the window is at least as wide as they are.
     f.extraNeed = on(function()
         if not onCompetition() then return 0 end
         local w = 0
-        -- (Each with its Collapse all at the right end of its line, 16 px after it.)
-        for _, x in ipairs({ { comp.namesTitle, comp.namesAll }, { comp.matsTitle, comp.matsAll } }) do
-            local b = x[2]:IsShown() and (16 + (tonumber((x[2]:GetWidth())) or 0)) or 0
-            w = math.max(w, (tonumber((x[1]:GetStringWidth())) or 0) + b)
-        end
+        for _, t in ipairs({ comp.namesTitle, comp.matsTitle }) do w = math.max(w, tonumber((t:GetStringWidth())) or 0) end
         return math.ceil(w) + 2 + 24
     end)
     if not host then Reports.comp = comp end   -- (the specs read it)

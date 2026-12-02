@@ -18,7 +18,7 @@ local LIST_MARGIN = 10 + 2 + 20 + 10   -- the window's width less the list's (in
 -- Under the title bar: the tabs (24 to 54 px), then the view: the Gear view's settings block, or the Materials
 -- view's filter row; the list under it. The footer: two lines of text and the row of buttons (UI.md Controls 1).
 local TABS_TOP, SETTINGS_TOP, SETTINGS_H, FILTERS_TOP, LIST_BOTTOM = 24, 58, 140, 58, 68
-local SALV_ALL_H = 30   -- the Arcane Salvager tab: from the items' table to Craft Cost, the line of its Collapse all
+local SALV_ALL_H = 6   -- the Arcane Salvager tab: from the items' table to Craft Cost
 local ROWS = 15          -- rows that fit now (set from the list height)
 local CLASS_NAME = { [2] = "Weapon", [4] = "Armor" }
 
@@ -643,6 +643,9 @@ local function layout(view, data)
         if col and colShown(view, i) then x = x + w[i] + gapAfter(view, i) end
     end
     xs[#view.cols + 1] = x
+    -- (The Scan List: the + / - at the left end of its title band, over the headings' arrows (x 4).)
+    local groupAll = view.id == "deals" and P.gearAll or nil
+    if groupAll then groupAll:At(UI.list, 4 + 7, top + ROW_H / 2) end
     if helpButton then
         helpButton:ClearAllPoints()
         if UI.view == "deals" and P.settingsHeading then
@@ -1061,6 +1064,7 @@ function draw()
         -- One Collapse all / Expand all for both insets: they are one statement, their state one (SDD 149).
         local any, open = W.HeadingsOf({ st.cost, st.profit })
         P.salvAll:Sync(any, open, { ns.SalvagerTab.Closed() }, UI.Refresh)
+        P.salvAll:At(P.statement, 4 + 9, (tonumber(P.statement.headHeight) or 22) / 2)
         UI.leastHeight = math.min(math.floor(UIParent:GetHeight()), insetTop + h + SALV_ALL_H + costH + 6
             + (#st.profit.rows + 1) * 22 + 4 + (UI.listBottom or LIST_BOTTOM))
     else
@@ -1078,6 +1082,8 @@ function draw()
     if gear then
         local any, open = W.HeadingsOf(data)
         P.gearAll:Sync(any, open, { ns.GroupState("main.gear") }, UI.Refresh)
+    else
+        P.gearAll:Hide()
     end
     if not salvager then P.salvAll:Hide() end
     UI.tableNeed = nil
@@ -1811,22 +1817,12 @@ local function buildSettings()
         end
     end
 
-    -- The Scan List's Collapse all / Expand all (SDD 149): at the right end of the settings' last line, the filter
-    -- row right over the table (UI.md Tables 15). No row of its own between the settings and the table (the user,
-    -- 2026-12-01: "The scan tab has a weird gap between the filter section and the content"). The settings keep its
-    -- room while it is hidden (no heading to open), so nothing moves when it shows.
-    P.gearAll = W.GroupAllButton(box)
-    P.gearAll:SetPoint("RIGHT", box, "TOPRIGHT", -8, LINE2)
-    UI.gearAll = P.gearAll
-
     local settingsRows = {
         { left = function() return P.maxLossPct:GetRight() end, right = onceLabel },
         { left = function() return P.typeRows[1].Right() end, right = box, edge = true },
         { left = function() return P.typeRows[2].Right() end, right = box, edge = true },
         { left = function() return P.typeRows[1].BuyRight() end, right = box, edge = true },
         { left = function() return P.typeRows[2].BuyRight() end, right = box, edge = true },
-        { left = function() return P.typeRows[1].BuyRight() end, right = P.gearAll },
-        { left = function() return P.typeRows[2].BuyRight() end, right = P.gearAll },
     }
     function P.settingsNeed()
         local l, r = box:GetLeft(), box:GetRight()
@@ -2083,7 +2079,9 @@ local function build(host)
     P.statement:Hide()
     P.profit:Hide()
     -- One Collapse all / Expand all for Craft Cost and Craft Profit, on the line over Craft Cost (SDD 149).
-    P.salvAll = W.GroupAllButton(f):Over(P.statement, 4)
+    -- (The + / - at the left end of Craft Cost's title band, its arrow one step right; Craft Profit's in line with it.)
+    P.salvAll = W.GroupAllButton(P.statement)
+    P.statement.groupAllSlot, P.profit.groupAllSlot = true, true
     UI.salvagerAll = P.salvAll
 
     ---------------------------------------------------------------- the list, in its own sunken panel
@@ -2115,6 +2113,10 @@ local function build(host)
         return UI.view == "materials" and "Materials" or (UI.view == "salvager" and "Arcane Salvager") or "Scan"
     end), own(helpLines), { left = true })
     helpButton:SetSize(20, 20)
+    -- The Scan List's Collapse all / Expand all (SDD 149; the user, 2026-12-02): the + / - in the title band, at its
+    -- left end over the headings' arrows.
+    P.gearAll = W.GroupAllButton(list)
+    UI.gearAll = P.gearAll
 
     -- Scroll bar on the right, inside the panel.
     local bar = W.ScrollBar(P.inset, own(function(value)

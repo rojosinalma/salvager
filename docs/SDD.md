@@ -2934,8 +2934,18 @@ kind from all bands (118).
     - d. The Arcane Salvager tab: one button for Craft Cost and Craft Profit, on a line over Craft Cost: the two
        insets are one statement with one saved state (`salvager.statement`), and a button over each would split the
        tab's height for no gain.
-    - e. `spec/groupall_spec.lua`: for each of the 19 tables (the History in both groupings), the button over its
-       table and over no text or control; a click closes every heading, the next opens every one (and the ones
+    - e. 0.4.74 (the user, 2026-12-02: "Move the expand/collapse as a small icon (+ or -) ... to the left of the first
+       column title. Leftmost aligned. It should align with the top most expand/collapse marker without it being
+       another column on its own"): the button is a 14 px + / - icon of plain textures (no game art), no longer an
+       action button, and c's places are gone: it sits in the table's title band, in the first column's title cell
+       before its title, centred on the x of the topmost heading's arrow (`list.groupAllX`, placed by
+       `list:SyncGroupAll` with `b:At`); the first title starts after it (`lead` at least one step). A title band that
+       opens and closes (the Arcane Salvager tab's insets: `groupAllSlot` on both, so they line up) and the first Odds
+       card keep their arrow one step right of it. The main window's Scan List: at x 4 over its arrows. The rows that held only the button are gone (the Limits window's, the Ledger's Pending), and so is the
+       room windows kept for it (Breakdown titles, Charts' `controlsWidth`, the Scan settings' right end).
+    - f. `spec/groupall_spec.lua`: for each of the 19 tables (the History in both groupings), the + / - in its
+       table's title band at its left end, centred over the topmost arrow (or left of it in the same band), over no
+       text or control; a click closes every heading, the next opens every one (and the ones
        under them), one heading still flips alone, the state is the same after a /reload of the saved data; old
        saved data reads unchanged.
 150. **The Tracker window and the mini panel's Auctions** (0.4.20, branch tracker; the user, 2026-11-29: "Add another
