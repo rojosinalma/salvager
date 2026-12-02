@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.70
+
+A /reload is enough for this update.
+
+- The mini panel's buttons are 2 px apart instead of 10: the panel is 40 px shorter.
+
 ## Salvager 0.4.69
 
 A /reload is enough for this update.

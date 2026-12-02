@@ -711,6 +711,13 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
             above = wide
         end
         assert.are.equal(6, #ns.MiniPanel.bars)
+        -- 2 px between the rows (the user, 2026-12-02), and 13 px from the last to the window's bottom.
+        local order = { "Scan", "Ledger", "Auctions", "Materials", "Disenchant", "Tracker" }
+        for i = 2, #order do
+            local gap = r(order[i - 1]).b - r(order[i]).t
+            assert.is_true(math.abs(gap - 2) < EPS, string.format("%s to %s: %.1f px", order[i - 1], order[i], gap))
+        end
+        assert.is_true(math.abs(r("Tracker").b - rect(ns.MiniPanel.Frame()).b - 13) < EPS)
         assert.is_nil(b.Salvager)   -- (the user, 2026-12-01: "Remove it"; the tab's pop-out icon opens it)
         assert.is_nil(b.Limits)   -- (the user, 2026-11-29: /salv limits opens it)
         -- The Reports button opens the Reports on the tab seen last (the Odds here).

@@ -45,12 +45,14 @@ local ROWS = {
     { { "Tracker", function() ns.Tracker.Toggle() end, "SalvagerTrackerFrame", "Opens or closes the tracker: the gold "
         .. "on its way in the mail and the time until it is there; open its table for the materials sold." } },
 }
-local PAD, GAP, BUTTON_W, ROW_GAP = 12, 4, 92, 4
-local TOP = 28   -- under the title bar
+-- Rows of the button's own height, 2 px apart (the user, 2026-12-02: "Make the vertical spacing of the buttons in the
+-- mini panel narrower"; 2 px his pick). The first button 31 px under the window's top, the last 13 px over its bottom.
+local PAD, GAP, BUTTON_W, ROW_GAP = 12, 4, 92, 2
+local ROW_H, TOP, BOTTOM = 22, 31, 13
 
 local function build()
     local w = PAD * 2 + 4 + 2 * BUTTON_W + GAP   -- (a bar starts its first button 2 px in, and keeps 2 px at its end)
-    local h = TOP + #ROWS * (W.BAR_H.footer + ROW_GAP) + 6
+    local h = TOP + #ROWS * ROW_H + (#ROWS - 1) * ROW_GAP + BOTTOM
     f = W.Window("SalvagerMiniFrame", "Salvager", "mini", w, h, w, h, true)
     f.launcher = true   -- (not a window the main window opens or closes)
     for i = #UISpecialFrames, 1, -1 do
@@ -58,7 +60,7 @@ local function build()
     end
     MiniPanel.bars, MiniPanel.buttons = {}, {}
     for r, row in ipairs(ROWS) do
-        local bar = W.Bar(f, "footer"):Place(TOP + (r - 1) * (W.BAR_H.footer + ROW_GAP), PAD, PAD)
+        local bar = W.Bar(f, "footer", ROW_H):Place(TOP + (r - 1) * (ROW_H + ROW_GAP), PAD, PAD)
         MiniPanel.bars[r] = bar
         local width = #row == 1 and (2 * BUTTON_W + GAP) or BUTTON_W
         for i, b in ipairs(row) do
