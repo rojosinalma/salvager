@@ -82,7 +82,7 @@ describe("Materials price marks (SDD 139a)", function()
         ns.Market.view = "material"
         local chartRow
         for _, r in ipairs(ns.Market.VIEWS.material.Rows()) do if r.key == DUST then chartRow = r end end
-        assert.are.equal("*" .. plain(ns.Money(437)), plain(chartRow.cells[2]))
+        assert.are.equal("*" .. plain(ns.Money(437)), plain(chartRow.cells[3]))   -- after Disenchanted
         assert.is_true(hasNote(chartRow, "The last price seen"))
         local mark, notes = ns.Market.ValueMark({ results = { { id = DUST }, { id = 99999 } } }, { missing = { 99999 } })
         assert.are.equal("?", mark)

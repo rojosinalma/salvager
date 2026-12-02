@@ -406,7 +406,8 @@ function Materials.Refresh()
     -- The window is as tall as its rows need, up to the room on the screen; past that the list scrolls.
     local room = (UIParent:GetHeight() or 768) - 120
     -- (Its title band as its titles wrap, SDD 159: list.onHeadChanged draws the window again when it changes.)
-    local head = tonumber(rawget(list, "headHeight")) or ROW_H
+    -- (And the table's bottom border, which the rows end over: Widgets.List's `edge`.)
+    local head = (tonumber(rawget(list, "headHeight")) or ROW_H) + (tonumber(rawget(list, "edge")) or 0)
     local fit = math.max(1, math.min(#rows, math.floor((room - TOP - BOTTOM - head) / ROW_H)))
     f:SetHeight(TOP + ROW_H * fit + head + BOTTOM)
     list:SetSource(#rows, function(i) return rows[i] end)

@@ -713,6 +713,7 @@ function Widgets.List(parent, opts)
     local SKIN = not opts.plain
     -- (The rows end over the bottom border's 1 px, never on it: Widgets.RowsOverEdge.)
     local EDGE = SKIN and 1 or 0
+    list.edge = EDGE   -- (a window as tall as its rows adds it: MaterialsWindow)
     if SKIN then
         Widgets.Skin(list, 0, 0, 0, 0.5)
         if HEAD_H > 0 then
