@@ -2202,7 +2202,7 @@ describe("Salvager listings", function()
         -- By hour: the average per hour of the day.
         local byHour = ns.History.ByHour({ { t = 1, p = 100 }, { t = 2, p = 300 }, { t = 3, p = 50 } },
             function(t) return t == 3 and 5 or 2 end)
-        assert.are.same({ { 2, 200 }, { 5, 50 } }, byHour)
+        assert.are.same({ { 2, 200, 2 }, { 5, 50, 1 } }, byHour)   -- (the third: its prices)
         assert.are.equal(500, ns.History.At(ns.db.history, DUST, time() - 100))
         -- Sorting by a column, and every time range.
         ns.Market.view = "material"

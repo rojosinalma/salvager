@@ -159,4 +159,43 @@ describe("Materials cells (SDD 139c)", function()
         assert.is_nil(line1:find("1 units", 1, true), line1)
         ns.db.ledger.disenchants = {}
     end)
+    -- SDD NEXT: the Materials show the material's own median, never the blend with all
+    -- materials (that stays inside the forecast); few sales grey with "*", no sale a grey "-".
+    it("shows a material's own median sell price ratio and time to sell, the forecast keeps its blend", function()
+        local VD, SOUL, DREAM = D.DUST.vision, D.DUST.soul, D.DUST.dream
+        local sales = ns.db.ledger.sales
+        local keep = #sales
+        local function sale(id, each, val, wait)
+            sales[#sales + 1] = { t = env.clock - 60, id = id, count = 1, gross = each, each = each, cut = 0, net = each,
+                cost = 0, val = val, postedAt = env.clock - 60 - wait }
+        end
+        for _ = 1, 6 do sale(VD, 900, 1000, 60) end         -- Vision Dust: 6 sales at 90%, 1 min each
+        sale(SOUL, 1100, 1000, 3 * 3600)                    -- Soul Dust: 1 sale at 110%, 3 h
+        ns.ForecastChanged()
+        local rows = ns.Materials.Rows()
+        local vd, soul, dream = rowOf(rows, VD), rowOf(rows, SOUL), rowOf(rows, DREAM)
+        assert.are.same({ "90.0%", "1 min" }, { plain(vd.cells[11]), plain(vd.cells[12]) })
+        -- One sale: its own 110% and 3 h, grey with "*"; the forecast blends it toward all sales.
+        assert.are.same({ "110.0%*", "3 h 00 min*" }, { plain(soul.cells[11]), plain(soul.cells[12]) })
+        assert.are.same({ GREY, GREY }, { colourOf(soul.cells[11]), colourOf(soul.cells[12]) })
+        assert.are.equal(ns.FEW_OWN_NOTE, soul.notes[1])
+        assert.is_true(ns.SellRatio(SOUL).ratio < 1.1)
+        assert.is_true(ns.TimeToSell(SOUL).seconds < 3 * 3600)
+        -- No sale: a grey "-" in both (the forecast still has its value from all sales), no "*" note.
+        assert.are.same({ "-", "-" }, { plain(dream.cells[11]), plain(dream.cells[12]) })
+        assert.are.same({ GREY, GREY }, { colourOf(dream.cells[11]), colourOf(dream.cells[12]) })
+        assert.is_number(ns.SellRatio(DREAM).ratio)
+        for _, n in ipairs(dream.notes) do assert.are_not.equal(ns.FEW_OWN_NOTE, n) end
+        -- The tooltip shows the same: own value, or "no sale yet".
+        local lines = {}
+        local old = GameTooltip.AddDoubleLine
+        GameTooltip.AddDoubleLine = function(_, l, r) lines[plain(l)] = plain(r) end
+        env.tooltipPost(GameTooltip, { hyperlink = "|Hitem:" .. SOUL .. "|h" })
+        env.tooltipPost(GameTooltip, { hyperlink = "|Hitem:" .. DREAM .. "|h" })
+        GameTooltip.AddDoubleLine = old
+        assert.are.equal("no sale yet", lines["Salvager median sell price ratio"])
+        assert.are.equal("no sale yet", lines["Salvager median time to sell"])
+        for i = #sales, keep + 1, -1 do sales[i] = nil end
+        ns.ForecastChanged()
+    end)
 end)

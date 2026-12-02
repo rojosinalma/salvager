@@ -264,8 +264,11 @@ reply must say so.
     only for the units the stock holds and the price now for the rest; their labels say how many units come from the
     stock ("6 of 60 from your stock"), their hovers how many of each reagent.
 20. Highest at / Lowest at (Materials tab and window, Arcane Salvager tab): the window's hours ("18:00-21:00") on the
-    Times option's clock, sorted by the start hour, grey "few data" or "no clear time" (sorted last); the row's hover
-    says how much higher or lower than the day's average, on how many prices; the titles' help names the clock.
+    Times option's clock, sorted by the start hour, grey "few data" or "no clear time" (sorted last); only 3 hours
+    with 8 prices on 3 days or more of their own can be the window (SDD NEXT); the row's hover says how much higher or
+    lower than the day's average, on how many prices and days in the window, then in the 14 days; the titles' help
+    names the clock. Charts > Time of day: an hour with fewer than 3 prices is no lowest or highest hour; each hour's
+    count of prices is a bar, on the hover.
 21. A group heading row is a dark strip (the user, 2026-11-30, "Dim headings"), every level and every table, darker
     than any row under it and lighter than the totals, each level a little lighter (Armor or a year, Uncommon or a
     month, a day). No heading has a line under it or around it (the user, 2026-12-01, SDD 168: "Remove the bottom

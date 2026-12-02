@@ -29,14 +29,17 @@ local function addLines(tooltip, link)
                 or "not scanned", 1, 1, 1, 1, 1, 1)
         local note = ns.PriceNote(info)
         if note then tooltip:AddLine(note, 0.6, 0.6, 0.6, true) end
-        local r = ns.SellRatio(id)
-        tooltip:AddDoubleLine(COLOR .. "Salvager median sell price ratio|r", string.format("%s, %d %s (weighted %s)%s",
-            string.format("%.1f%%", r.ratio * 100), r.count or 0, r.count == 1 and "sale" or "sales",
-            ns.WeightText(r.n), r.few and " (few sales)" or ""), 1, 1, 1, 1, 1, 1)
-        local tts = ns.TimeToSell(id)
-        tooltip:AddDoubleLine(COLOR .. "Salvager median time to sell|r", tts.seconds and string.format("%s, %d %s (weighted %s)%s",
-            ns.DurationText(tts.seconds), tts.count or 0, tts.count == 1 and "sale" or "sales", ns.WeightText(tts.n),
-            tts.few and " (few sales)" or "") or "no sale yet", 1, 1, 1, 1, 1, 1)
+        -- (The material's own medians, as the Materials show them; the forecast's blend is not shown here.)
+        local function own(value, x)
+            return string.format("%s, %d %s (weighted %s)%s", value, x.count, x.count == 1 and "sale" or "sales",
+                ns.WeightText(x.n), x.few and " (few sales)" or "")
+        end
+        local ratio, r = ns.OwnSellRatio(id)
+        tooltip:AddDoubleLine(COLOR .. "Salvager median sell price ratio|r",
+            ratio and own(string.format("%.1f%%", ratio * 100), r) or "no sale yet", 1, 1, 1, 1, 1, 1)
+        local seconds, tts = ns.OwnTimeToSell(id)
+        tooltip:AddDoubleLine(COLOR .. "Salvager median time to sell|r",
+            seconds and own(ns.DurationText(seconds), tts) or "no sale yet", 1, 1, 1, 1, 1, 1)
         local perUnit = ns.DepositPerUnit(id)
         tooltip:AddDoubleLine(COLOR .. "Salvager calculated deposits lost per unit sold|r",
             string.format("%.2f copper", perUnit), 1, 1, 1, 1, 1, 1)

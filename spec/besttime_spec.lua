@@ -106,4 +106,22 @@ describe("Highest at / Lowest at (History.BestTime, pure)", function()
         local r = History.BestTime(state, ID, NOW, utcHour, "high")
         assert.are.equal(18, r.from)
     end)
+    -- SDD NEXT: a window of 3 prices from 2 days was the "Highest avg at", 47% higher.
+    it("counts a window only with 8 prices on 3 days of its own, and gives the window's own count", function()
+        -- Every hour at 1000 for 14 days, but 05:00-08:00 only on 2 days, at 1500.
+        local state = build(14, function(h, day)
+            if h >= 5 and h <= 7 then return (day % 7 == 0) and 1500 or nil end
+            return 1000
+        end)
+        local r = History.BestTime(state, ID, NOW, utcHour, "high")
+        assert.are_not.equal(5, r.from)
+        assert.is_true(r.winPoints >= History.BEST_MIN_POINTS, tostring(r.winPoints))
+        assert.is_true(r.winDays >= History.BEST_MIN_WINDOW_DAYS, tostring(r.winDays))
+        assert.is_true(r.points > r.winPoints)
+        -- Each hour on 2 days only (14 days, every hour of the day): no window reaches the floor, few data.
+        local thin = build(14, function(h, day) return (day % 7 == h % 7) and 1000 + h or nil end)
+        local t = History.BestTime(thin, ID, NOW, utcHour, "high")
+        assert.are.same({ "few", true }, { t.status, t.thin })
+        assert.is_nil(t.from)
+    end)
 end)
