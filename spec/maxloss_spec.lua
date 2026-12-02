@@ -59,8 +59,18 @@ describe("Max loss risk on the Scan tab", function()
     it("hides the gear whose Estimated loss risk is over it, keeps the gear at it, and says so in the footer", function()
         local r = risks()
         local all, limit = #r, someLimit()
+        local from = #ns.db.log
         set(tostring(limit))
         assert.are.equal(limit, ns.db.settings.maxLossRisk)   -- (in the saved settings)
+        -- The Log line says why they are hidden: over Max loss risk, not over their buy limit (a bug until 0.4.77).
+        local line
+        for i = from + 1, #ns.db.log do
+            local t = ns.LogText(ns.db.log[i])
+            if t:find("settings changed:", 1, true) then line = t end
+        end
+        assert.is_truthy(line, "no settings changed line")
+        assert.is_truthy(line:find(string.format("over Max loss risk %d%%", limit), 1, true), line)
+        assert.is_nil(line:find("over their buy limit", 1, true), line)
         local kept = 0
         for _, x in ipairs(r) do if x <= limit then kept = kept + 1 end end
         assert.are.equal(kept, #ns.Scanner.deals)

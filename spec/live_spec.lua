@@ -451,13 +451,13 @@ describe("The Live scan", function()
         setReturn(20)
         assert.are.equal(0, dealsOf(a.id))                           -- hidden, not shown
         assert.are.equal(1, #ns.Scanner.hidden)
-        assert.is_truthy(logged("settings changed: 1 deals hidden (over their buy limit now, kept), 0 shown again"))
+        assert.is_truthy(logged("settings changed: 1 deals hidden (1 over their buy limit now; kept), 0 shown again"))
         setReturn(15)
         assert.are.equal(1, dealsOf(a.id))                           -- back at once
         assert.are.equal(0, #ns.Scanner.hidden)
         assert.is_nil(ns.Scanner.deals[1].hidden)
         assert.are.equal(0, #sentSince(from))                        -- without a browse or a search
-        assert.is_truthy(logged("0 deals hidden (over their buy limit now, kept), 1 shown again"))
+        assert.is_truthy(logged("settings changed: 0 deals hidden, 1 shown again"))
     end)
 
     it("searches first, in a round that starts at once, the gear a looser filter lets through whose search is stale",

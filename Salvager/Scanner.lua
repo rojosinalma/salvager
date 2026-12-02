@@ -109,6 +109,20 @@ function Scanner.Shows(d, f)
     return band ~= nil and d.buyout <= band.limit and d.buyout >= band.min
 end
 
+--- Why `Scanner.Shows(d, f)` hides the deal now, in words for the Log ("over Max loss risk 30%"), or nil when it shows.
+--- The first reason in the order Shows checks them.
+function Scanner.HideReason(d, f)
+    if not f.classes[d.classID] or not (d.ilvl and ns.LevelAllowed(d.ilvl, d.classID)) then
+        return "of a gear type or item level the scan skips now"
+    end
+    if Scanner.TooRisky(d, f.maxLoss) then return string.format("over Max loss risk %d%%", f.maxLoss) end
+    local band = currentBand(d.quality, d.classID, d.ilvl, f.limits)
+    if band == nil then return "of a quality or band the scan skips now" end
+    if d.buyout > band.limit then return "over their buy limit now" end
+    if d.buyout < band.min then return "under their Min price now" end
+    return nil
+end
+
 --- A row the player is buying: on its way, waiting for the auction house, or showing "Buy now". Scans never
 --- remove or replace it.
 local function inHand(d) return d.pending or d.wait or d.buyNow end
@@ -1375,6 +1389,12 @@ function Scanner.Refilter()
     filterSig = sig
     Scanner.settingsSeq = Scanner.settingsSeq + 1
     local hid, back, stale = 0, 0, {}
+    -- (Why each deal is hidden, for the Log line: the count per reason, in the order first seen.)
+    local why, whyOrder = {}, {}
+    local function because(reason)
+        if not why[reason] then why[reason], whyOrder[#whyOrder + 1] = 0, reason end
+        why[reason] = why[reason] + 1
+    end
     for i = #Scanner.deals, 1, -1 do
         local d = Scanner.deals[i]
         if not inHand(d) and not Scanner.Shows(d, f) then
@@ -1382,6 +1402,7 @@ function Scanner.Refilter()
             d.hidden = true
             Scanner.hidden[#Scanner.hidden + 1] = d
             hid = hid + 1
+            because(Scanner.HideReason(d, f) or "by the filters now")
         end
     end
     local now = GetTime()
@@ -1402,11 +1423,17 @@ function Scanner.Refilter()
     end
     if back > 0 then sortDeals() end
     local first = ns.Live and ns.Live.SettingsChanged(f, stale, changed) or 0
-    hid = hid + Scanner.CapTop()
+    local overTop = Scanner.CapTop()
+    if overTop > 0 then because("over Show top " .. (tonumber(ns.db.settings.maxChecks) or 0)) end
+    hid = hid + overTop
     if hid + back > 0 or (changed and first > 0) then
-        ns.Log("INFO", "scan", string.format("settings changed: %d deals hidden (over their buy limit now, kept), %d shown "
-            .. "again, %d gear to search first", hid, back, first), { hidden = hid, shown = back, first = first,
-            kept = #Scanner.hidden })
+        -- Why they are hidden, each reason with its count ("1 over Max loss risk 30%, 2 over their buy limit now").
+        local parts = {}
+        for _, reason in ipairs(whyOrder) do parts[#parts + 1] = why[reason] .. " " .. reason end
+        local hidText = hid > 0 and string.format("%d deals hidden (%s; kept)", hid, table.concat(parts, ", "))
+            or "0 deals hidden"
+        ns.Log("INFO", "scan", string.format("settings changed: %s, %d shown again, %d gear to search first", hidText,
+            back, first), { hidden = hid, shown = back, first = first, kept = #Scanner.hidden, why = why })
     end
     ns.Fire("SALVAGER_DEALS")
 end
