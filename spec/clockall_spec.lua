@@ -54,7 +54,7 @@ describe("Times follow the option everywhere (0.4.32)", function()
         assert.are.equal("00:00", chart.xTicks[1][2])
     end)
 
-    -- SDD NEXT: one price at an hour made it the "Lowest avg at".
+    -- SDD 184: one price at an hour made it the "Lowest avg at".
     it("the Charts' Time of day: an hour with fewer than 3 prices is no lowest or highest hour; its count on the hover",
         function()
         -- (In time order: History.Add appends.) One low price at 00:13 UTC, between the two hours of 3.

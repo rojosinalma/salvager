@@ -1489,7 +1489,7 @@ end
 
 --- What the trading made from `from` on (nil = all of it), to report it by quality and gear type, by band,
 --- by item and by material. Only disenchants with a known cost count in the first three.
----   sold value of a disenchant = its actual disenchant value (ADV, SDD NEXT): what the sales and crafts that took its
+---   sold value of a disenchant = its actual disenchant value (ADV, SDD 181): what the sales and crafts that took its
 ---   units brought (Ledger.Trace, first in, first out); only a piece whose every unit was taken has one.
 --- @return table {
 ---   total = sums, groups = { { quality, classID, bands = { sums with band }, sums... } },
@@ -1624,7 +1624,7 @@ function Ledger.Profits(state, from, keep, to, dayOf)
     return out
 end
 
---- The first in, first out trace of the materials (SDD 157, SDD NEXT): which sales took the units of each disenchant. A
+--- The first in, first out trace of the materials (SDD 157, SDD 181): which sales took the units of each disenchant. A
 --- material's sales, in time order, take its units of the disenchants first in, first out (the units carry no tag of
 --- the piece they came from, so the trace is an estimate); an essence and its other form are one queue, a greater
 --- counting three lesser (conversions keep no record). Each sale's tracked units carry its net each; the Arcane Salvager
@@ -1741,7 +1741,7 @@ end
 --- What each gear's disenchants really brought (Reports > Sales > Gear), from the trace (Ledger.Trace). The cost of a
 --- piece is its own price paid (not the band's share: that would give every gear of a band one return). Only
 --- disenchants with a known cost, made from `from` to `to` (nil: all, now), that `keep` takes.
---- The actual values (SDD NEXT): only the pieces whose every unit sold (or went into a craft) have an actual disenchant
+--- The actual values (SDD 181): only the pieces whose every unit sold (or went into a craft) have an actual disenchant
 --- value; a unit not sold yet has none, so the others are left out (`an` of the `n` pieces, `apaid` what they cost,
 --- `adv` the sum of their ADV). No unit is valued at its value when disenchanted.
 --- @return table { { itemID, link, ilvl, quality, classID, n, paid, units, sold, used, left (lesser units), leftQty
@@ -2183,10 +2183,10 @@ end
 --- pieces with a price over 0), `er` (the sum of their expected returns, (EDV - PP) / PP each), `risk` (the sum of the
 --- pieces' expected loss risks, the second value of `opts.lossOf`: the chance one piece is worth less than its price;
 --- 0 without it). A rolled-up day counts as `n` pieces of its average.
---- The expected values (SDD NEXT) are of the pieces with a value saved when bought (`evAtBuy`; a rolled-up day: its
+--- The expected values (SDD 180) are of the pieces with a value saved when bought (`evAtBuy`; a rolled-up day: its
 --- `promised`): `en` of the `n`, `epaid` what they cost; `promised`, `el`, `risk`, `rn`, `er` and the range are
 --- summed over those only. `planned` (the value at the disenchant) stands in for none.
---- The actual values (SDD NEXT) are of the pieces whose every unit a sale or a craft took (Ledger.Trace: first in,
+--- The actual values (SDD 181) are of the pieces whose every unit a sale or a craft took (Ledger.Trace: first in,
 --- first out); a unit not sold yet has no actual value, so the other pieces are left out of them: `an` of the `n`
 --- pieces, `apaid` what they cost, `adv` their actual disenchant value, `loss` (what those whose ADV was under their
 --- price lost: paid - ADV; a rolled-up day by its sums, all its pieces when they lost together), `losers` (those
@@ -2197,7 +2197,7 @@ end
 --- Each band has `items` too (the user, 2026-12-02: "they should contain the items of their respective bands that we
 --- have seen ... just one row per item"): { { itemID, link, ilvl, the same fields }, ... }, the most pieces first;
 --- itemID 0 = the pieces rolled up past Ledger.DAY_DAYS, which keep no item (last).
---- The range (SDD NEXT): `lo` and `hi` are sums over the pieces that have a range only, `rangeN` of the row's `n`
+--- The range (SDD 180): `lo` and `hi` are sums over the pieces that have a range only, `rangeN` of the row's `n`
 --- (`rangePaid`: what those cost, `rangeEv`: their value when bought): a range saved when bought (`judged.lo`/`hi`,
 --- since 0.4.0), or a band with one possible outcome, whose value is its range (`rangeOne` of them,
 --- Ledger.OneOutcome). No stand-in for the others.
@@ -2261,7 +2261,7 @@ function Ledger.Accuracy(state, keep, opts)
         local tr = trace[r] or { units = 0, sold = 0, used = 0 }
         local units, soldUnits, full, adv = tr.units, tr.sold + tr.used, tr.full, tr.adv
         local short = full and paid - adv or 0
-        -- The value when bought (`promised`): nil where none was saved (SDD NEXT): no stand-in, the piece is left out
+        -- The value when bought (`promised`): nil where none was saved (SDD 180): no stand-in, the piece is left out
         -- of every value made from it (`en` of the `n` have one).
         local has = promised ~= nil
         local el, risk = 0, 0
@@ -2311,7 +2311,7 @@ function Ledger.Accuracy(state, keep, opts)
         if r.costKnown and (not keep or keep(r)) then
             local gave = {}
             for id, qty in pairs(r.got or {}) do gave[id] = { qty, r.vals and r.vals[id] or 0 } end
-            -- (The value when bought only: `planned`, the value at the disenchant, stands in for none, SDD NEXT.)
+            -- (The value when bought only: `planned`, the value at the disenchant, stands in for none, SDD 180.)
             local j = r.judged
             add(r, 1, r.cost or 0, r.evAtBuy, r.value or 0, gave, j and j.lo and j.hi and j.lo, j and j.lo and j.hi and j.hi)
         end

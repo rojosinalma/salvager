@@ -47,7 +47,7 @@ describe("Ledger.GearSales", function()
         assert.are.equal(300, two.unsold)                      -- the unit not sold: half its value at the disenchant
         assert.are.equal(1, two.leftQty)
         assert.is_false(two.full)
-        -- Sales > Gear: only piece 1 has an actual value; piece 2 waits for its last unit (SDD NEXT), no stand-in.
+        -- Sales > Gear: only piece 1 has an actual value; piece 2 waits for its last unit (SDD 181), no stand-in.
         local g = byItem(Ledger.GearSales(state))
         assert.are.same({ 1, 1, 1000, 880 }, { g[1].n, g[1].an, g[1].apaid, g[1].adv })
         assert.are.same({ 1, 0, 0, 0, 1, 1, 1 }, { g[2].n, g[2].an, g[2].apaid, g[2].adv, g[2].sold, g[2].left,

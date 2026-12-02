@@ -139,7 +139,7 @@ function Materials.BestCell(id, mode)
     end
     local pct = math.floor(math.abs(r.diff or 0) * 100 + 0.5)
     local how = string.format("%d%% %s than the day's average", pct, (r.diff or 0) < 0 and "lower" or "higher")
-    -- (The window's own prices and days, then all the 14 days': SDD NEXT.)
+    -- (The window's own prices and days, then all the 14 days': SDD 184.)
     local rests = string.format("%d prices on %s in these %d hours, of %d on %s; %s", r.winPoints, days(r.winDays),
         H.BEST_WINDOW, r.points, days(r.days), ns.TimesName())
     if r.status == "none" then

@@ -117,7 +117,7 @@ describe("Crafting the Arcane Salvager, booked (Crafted, SDD 132)", function()
             assert.are.equal(before.stock.change, after.stock.change)
             assert.are.same({ n = 1, value = 4750, cost = 1000, atCost = 0 }, after.reinvest)
             assert.is_nil(before.reinvest)
-            -- (The craft took the units, SDD NEXT: they count as used; no sale of them, so no actual value yet.)
+            -- (The craft took the units, SDD 181: they count as used; no sale of them, so no actual value yet.)
             local accAfter, profAfter = ns.Ledger.Accuracy(L).total, ns.Ledger.Profits(L).total
             assert.are.same({ 0, 3, 0 }, { acc.total.soldUnits, accAfter.soldUnits, accAfter.an })
             assert.are.same({ 0, 3, 0 }, { prof.total.soldUnits, profAfter.soldUnits, profAfter.an })

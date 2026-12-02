@@ -415,11 +415,11 @@ local function pieces(n) return n .. (n == 1 and " piece" or " pieces") end
 --- A heading's PP that leaves out pieces with no recorded purchase price: " +1?" (grey, as the Sales tables' Cost).
 local function unrecorded(n) return n > 0 and (GREY .. " +" .. n .. "?|r") or "" end
 
---- An expected disenchant value when bought (SDD NEXT): nil (none was saved) is a grey "-"; no stand-in.
+--- An expected disenchant value when bought (SDD 180): nil (none was saved) is a grey "-"; no stand-in.
 local function edv(c) return c and ns.Money(c, "column") or (GREY .. "-|r") end
 --- The EDV of a sum of `n` pieces, `valued` of them with a saved value: their sum, a grey "-" where none.
 local function edvSum(sum, valued) return valued > 0 and ns.Money(sum, "column") or (GREY .. "-|r") end
---- What a heading's hover says where not all its `n` pieces had a value saved when bought (SDD NEXT); nil else.
+--- What a heading's hover says where not all its `n` pieces had a value saved when bought (SDD 180); nil else.
 function Window.SavedNote(valued, n)
     if valued >= n then return nil end
     return string.format("Expected disenchant value (EDV): %d of %s had a value saved when bought; the sum is of "
@@ -648,7 +648,7 @@ Window.BATCH = { gear = 1, ilvl = 2, paid = 3, ev = 4, ep = 5, got = 6, dv = 7, 
 --- SDD 116): `ev` its value then, `paid` its price, `j` what was saved with the purchase (lo, hi, q, cls, band, ilvl),
 --- `band` = { quality, classID, band, salvager } where the piece is disenchanted. No range saved (a purchase from
 --- before 0.4.0): the average between two dashes, on three lines as every range: no estimate stands in, and the rows
---- of the table keep one height (the user, 2026-12-02; SDD NEXT); the average alone where the gear has one possible
+--- of the table keep one height (the user, 2026-12-02; SDD 180); the average alone where the gear has one possible
 --- outcome (Ledger.OneOutcome). No value saved: three dashes.
 local function profitRange(ev, paid, j, band)
     j = j or {}
@@ -683,7 +683,7 @@ end
 --- COLUMNS.batch, and its numbers (paid, ev, got = its Disenchant value, units not posted, now = their value now).
 function Window.BatchDoneRow(x)
     local r = x.rec
-    -- (The value when bought only: none saved is a grey "-", the piece left out of the EDV sums, SDD NEXT.)
+    -- (The value when bought only: none saved is a grey "-", the piece left out of the EDV sums, SDD 180.)
     local ev, paid = r.evAtBuy, r.cost or 0
     local now = 0
     for id, n in pairs(x.left) do now = now + n * (ns.UnitValue(id) or 0) end
@@ -748,7 +748,7 @@ end
 
 --- The cells of a batch total in COLUMNS.batch's order (Paid, EV, EP; DV, DV/EV %, Profit so far where `d.n` > 0):
 --- the Disenchant panel's totals. The disenchanted pieces' EDV, EP and EDV/EMV % are of those with a value saved when
---- bought (`d.valued`, `d.evPaid`, `d.evGot`, SDD NEXT); without those fields every piece counts.
+--- bought (`d.valued`, `d.evPaid`, `d.evGot`, SDD 180); without those fields every piece counts.
 function Window.BatchTotals(label, w, d)
     local n = (w.n or 0) + d.n
     local valued = d.valued or d.n

@@ -147,7 +147,7 @@ describe("The Min disenchants filter in the windows", function()
     it("is off by default: every row, the totals as before, \"All\" next to the box", function()
         local R = load(nil)
         assert.are.equal(0, ns.MinDisenchants())
-        -- (Gear 3 and 4: no unit sold, no actual value yet: last, SDD NEXT.)
+        -- (Gear 3 and 4: no unit sold, no actual value yet: last, SDD 181.)
         assert.are.same({ "Total", "[Gear 1]", "[Gear 2]", "[Gear 3]", "[Gear 4]" }, names(R.ItemRows()))
         assert.is_nil(R.ItemRows()[1].tip)
         assert.are.equal("All", R.bars.minDeGear.state:GetText())
@@ -251,7 +251,7 @@ describe("The Min disenchants filter in the windows", function()
             buyout = 100 })[1].cells[3]))
     end)
 
-    it("takes the actual values of Purchases and Gear Details only from the pieces sold in full (SDD NEXT)", function()
+    it("takes the actual values of Purchases and Gear Details only from the pieces sold in full (SDD 181)", function()
         local R = load(nil)
         local GREY = "|cff808080"
         -- 5 dust sold, first in, first out: gear 1's 3 pieces and gear 2's; gear 4's dust and gear 3's essence not.

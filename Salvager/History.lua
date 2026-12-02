@@ -140,7 +140,7 @@ function History.Ceiling(state, matID, now, units, thinUnits)
     return math.floor(median * History.CEILING_RISE + 0.5)
 end
 
--- Charts > Time of day: an hour with fewer prices than this is never its lowest or highest hour (SDD NEXT: one
+-- Charts > Time of day: an hour with fewer prices than this is never its lowest or highest hour (SDD 184: one
 -- price at 06:00 was "Lowest avg at"); 3 is the fewest that can show a time, not one scan.
 History.HOUR_MIN_POINTS = 3
 
@@ -181,7 +181,7 @@ History.BEST_DAYS = 14         -- days of history looked at
 History.BEST_WINDOW = 3        -- hours in the window
 History.BEST_MIN_DAYS = 3      -- fewer days with points: "few data"
 History.BEST_MIN_HOURS = 12    -- fewer hours of the day with points: "few data"
--- A window counts only with this many points from this many days of its own (SDD NEXT): 3
+-- A window counts only with this many points from this many days of its own (SDD 184): 3
 -- prices from 2 days, the floor before, let one odd scan make a window 47% higher. 8 prices on 3 days is about 3 days
 -- with one scan or more in that window: no single scan or day makes it, and a window scanned daily passes in 3 days.
 History.BEST_MIN_POINTS = 8

@@ -335,7 +335,7 @@ describe("The one-time repair at load", function()
     end)
 end)
 
-describe("A purchase with no value saved when bought (SDD NEXT)", function()
+describe("A purchase with no value saved when bought (SDD 180)", function()
     it("shows a grey - for its EDV in the Ledger's Purchases and Pending, no value of its disenchant stands in", function()
         wow.install()
         local t = time()

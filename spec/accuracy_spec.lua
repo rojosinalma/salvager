@@ -26,7 +26,7 @@ local function rec(t, cost, ev, value, extra)
 end
 
 -- The sales of every piece's 2 Soul Dust, each right after its disenchant at its value then (first in, first out,
--- Ledger.Trace: each sale takes its piece's units), so every piece is sold in full (SDD NEXT).
+-- Ledger.Trace: each sale takes its piece's units), so every piece is sold in full (SDD 181).
 local function salesOf(list)
     local out = {}
     for _, r in ipairs(list) do out[#out + 1] = { t = r.t + 1, id = DUST, count = 2, net = r.value, untracked = 0 } end
@@ -59,7 +59,7 @@ describe("Ledger.Accuracy's averages, range and loss (pure)", function()
         end })
         local b = acc.bands[1]
         assert.are.same({ 2, 2000, 3000, 900, 2400 }, { b.n, b.paid, b.promised, b.lo, b.hi })
-        -- The range: of 1 of the 2 pieces, which cost 1000 and was worth 1500; no stand-in for the other (SDD NEXT).
+        -- The range: of 1 of the 2 pieces, which cost 1000 and was worth 1500; no stand-in for the other (SDD 180).
         assert.are.same({ 1, 0, 1000, 1500 }, { b.rangeN, b.rangeOne, b.rangePaid, b.rangeEv })
         assert.are.same({ 1, 0, 1000, 900, 2400 }, { acc.total.rangeN, acc.total.rangeOne, acc.total.rangePaid,
             acc.total.lo, acc.total.hi })
@@ -74,7 +74,7 @@ describe("Ledger.Accuracy's averages, range and loss (pure)", function()
         assert.are.same({ 2, 1 }, { b.arn, b.aer })
     end)
 
-    it("leaves a piece not sold in full out of every actual value, with no stand-in (SDD NEXT)", function()
+    it("leaves a piece not sold in full out of every actual value, with no stand-in (SDD 181)", function()
         local state = Ledger.Init({})
         state.disenchants = { rec(100, 1000, 1500, 1800), rec(200, 1000, 1500, 700) }
         -- 3 dust sold: the first piece's 2 and 1 of the second's (first in, first out).
@@ -385,7 +385,7 @@ describe("The Reports' Accuracy tab", function()
     end)
 
     it("shows a grey - in every actual value of a row with no piece sold in full, its hover says how many, and "
-        .. "marks the values of too few with a grey * (SDD NEXT)", function()
+        .. "marks the values of too few with a grey * (SDD 181)", function()
         local t = time()
         local L = ns.db.ledger
         L.disenchants = { rec(t - 60, 1000, 1500, 1700), rec(t - 120, 1000, 1500, 1700) }
@@ -413,7 +413,7 @@ describe("The Reports' Accuracy tab", function()
     end)
 
     it("leaves a piece with no value saved when bought out of the expected values, no value of its disenchant "
-        .. "standing in (SDD NEXT)", function()
+        .. "standing in (SDD 180)", function()
         local t = time()
         local D = "|cff808080-|r"
         local L = ns.db.ledger

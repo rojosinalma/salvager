@@ -180,7 +180,7 @@ describe("The Disenchant panel", function()
             local want = ledgerRow.cells[LW.BATCH[key]]:gsub("\n", P.RANGE_SEP)
             assert.are.equal(want, top[1].cells[i + 2], key)
         end
-        -- A purchase with no saved range (before 0.4.0): "- / avg / -", no estimate (SDD NEXT); the Ledger's Pending
+        -- A purchase with no saved range (before 0.4.0): "- / avg / -", no estimate (SDD 180); the Ledger's Pending
         -- shows the same on three lines.
         local dash = "|cff808080-|r"
         assert.are.equal(dash .. P.RANGE_SEP, top[1].cells[5]:sub(1, #dash + #P.RANGE_SEP))

@@ -82,7 +82,7 @@ Reports.Pct = pct   -- (the specs read it)
 local function note(text) return { cells = { GREY .. text .. "|r" }, span = true } end
 local function count(n) return (n < FEW and GREY or "") .. n .. (n < FEW and "|r" or "") end
 
--- The actual values (SDD NEXT): made from the actual disenchant value (ADV) of the pieces whose every unit a sale or a
+-- The actual values (SDD 181): made from the actual disenchant value (ADV) of the pieces whose every unit a sale or a
 -- craft took (Ledger.Trace). Nil (no such piece) is a grey "-"; `few` (Reports.ActualFew) is grey with "*".
 local DASH = GREY .. "-|r"
 local function actualMoney(c, few)
@@ -103,13 +103,13 @@ local function actualPct(part, whole, few)
     return GREY .. (p > 0 and "+" or "") .. p .. "%*|r"
 end
 
---- Too few to judge the actual values of a row (SDD NEXT): fewer than 20 pieces with an actual value (`an`), or less
+--- Too few to judge the actual values of a row (SDD 181): fewer than 20 pieces with an actual value (`an`), or less
 --- than half of the row's units sold or used in crafts (`soldUnits` of `units`, Ledger.Trace).
 function Reports.ActualFew(x)
     return (x.an or 0) < FEW or ((x.units or 0) > 0 and (x.soldUnits or 0) < x.units / 2)
 end
 
---- What a row's hover says of its actual values (SDD NEXT): how many of its `n` pieces have one (`an`: every unit of
+--- What a row's hover says of its actual values (SDD 181): how many of its `n` pieces have one (`an`: every unit of
 --- their materials sold or used in a craft), and how many of its units sold (`soldUnits` of `units`, lesser units).
 function Reports.SoldNote(x)
     local n, an = x.n or 0, x.an or 0
@@ -209,7 +209,7 @@ function Reports.PeriodOptions()
     return out
 end
 
--- The help line of every actual value (SDD NEXT): which pieces have one.
+-- The help line of every actual value (SDD 181): which pieces have one.
 local ACTUAL_ONLY = "Only the pieces sold in full count: every unit of their materials sold or went into a craft. A "
     .. "unit not sold yet has no actual value, so its piece is left out until it sells (the row's hover says how many; "
     .. "\"-\": none). Grey with * = fewer than 20 pieces sold in full, or less than half of the row's units sold."
@@ -1105,7 +1105,7 @@ function Reports.ChangeRows()
     return log
 end
 
--- (The actual values, SDD NEXT: of the `an` pieces sold in full, against what those cost; "-" where none.)
+-- (The actual values, SDD 181: of the `an` pieces sold in full, against what those cost; "-" where none.)
 local function profitCells(x, name)
     local few, an = Reports.ActualFew(x), x.an or 0
     local profit = an > 0 and (math.floor(x.sold + 0.5) - x.apaid) or nil
@@ -1284,7 +1284,7 @@ function Reports.ItemRows()
     local items = atLeast("reports.gear.history", p.items, function(it) return it.n end)
     if #items == 0 then return { note(MinDe.Empty("gear", ns.MinDisenchants())) } end
     -- The totals row first, under the titles (UI.md Tables 13): every piece shown, "each" its average. The actual
-    -- values are of the pieces sold in full (SDD NEXT): their ADV each, and their profit against what they cost.
+    -- values are of the pieces sold in full (SDD 181): their ADV each, and their profit against what they cost.
     local SUMS = { "n", "paid", "sold", "an", "apaid", "units", "soldUnits" }
     local function sumOf(of)
         local t = {}
@@ -1328,7 +1328,7 @@ end
 --- Sales > Gear: each gear, what its materials really brought (Ledger.GearSales), under gear type and quality
 --- headings (each with the sums of its section), the best average actual profit first; the totals first. The
 --- Purchases filters (gear type, quality, bands, Salvager) and the search apply (Reports.Keep).
--- (The actual values, SDD NEXT: of the `an` pieces sold in full, their ADV against their own price; "-" where none.)
+-- (The actual values, SDD 181: of the `an` pieces sold in full, their ADV against their own price; "-" where none.)
 local function gearSalesRow(x, name, ilvl)
     local n, an = x.n, x.an or 0
     local app = x.paid / n
@@ -1606,7 +1606,7 @@ end
 Reports.DiffPct = diffPct   -- (the specs read it)
 
 -- A range of values (no sign: a value, not a gain), "low - avg - high", in full as the Gear list's range. A part
--- not known (nil: no piece of the row had a range saved) is a grey "-" on its line (ns.StackText, SDD NEXT).
+-- not known (nil: no piece of the row had a range saved) is a grey "-" on its line (ns.StackText, SDD 180).
 local function valueRange(lo, avg, hi)
     local function v(c) return c and ("|cffffffff" .. ns.Money(c, "column") .. "|r") or nil end
     return ns.StackText(v(lo), v(avg), v(hi))
@@ -1670,14 +1670,14 @@ local function riskLine(share)
 end
 Reports.RiskLine = riskLine   -- (the specs read it)
 
---- Does a row show a low and a high (SDD NEXT)? When every piece of it has a range, or some had one saved; the
+--- Does a row show a low and a high (SDD 180)? When every piece of it has a range, or some had one saved; the
 --- pieces of one possible outcome alone do not speak for the others.
 function Reports.HasRange(b)
     local ranged = b.rangeN or 0
     return ranged > 0 and (ranged == (b.en or b.n) or ranged > (b.rangeOne or 0))
 end
 
---- What a row's hover says about its ranges (SDD NEXT): how many of its `n` pieces had a range saved when bought
+--- What a row's hover says about its ranges (SDD 180): how many of its `n` pieces had a range saved when bought
 --- (`ranged` have one in all, `one` of them by their one possible outcome); `own`: the average value of those pieces
 --- (copper), said where the row's low and high are theirs and not of all its pieces.
 function Reports.RangeNote(ranged, one, n, own, valued)
@@ -1699,7 +1699,7 @@ function Reports.RangeNote(ranged, one, n, own, valued)
         valued == n and ("all " .. n) or ("the " .. valued .. " with a saved value"))
 end
 
---- What a row's hover says of its expected values (SDD NEXT), where not all its `n` pieces had a value saved when
+--- What a row's hover says of its expected values (SDD 180), where not all its `n` pieces had a value saved when
 --- bought (`en` had); nil where all had one.
 function Reports.SavedNote(en, n)
     if en >= n then return nil end
@@ -1715,12 +1715,12 @@ end
 local function accuracyRow(b, name, ilvl)
     local n = b.n
     local paid = n > 0 and b.paid / n or 0
-    -- The expected values (SDD NEXT): of the `en` pieces with a value saved when bought, against what those cost; nil
+    -- The expected values (SDD 180): of the `en` pieces with a value saved when bought, against what those cost; nil
     -- (a grey "-") where none had one: the value at the disenchant does not stand in.
     local en = b.en or 0
     local function eavg(x) return en > 0 and x / en or nil end
     local ev, epaid, el, risk = eavg(b.promised), eavg(b.epaid), eavg(b.el), eavg(b.risk or 0)
-    -- The actual values (SDD NEXT): of the `an` pieces whose every unit sold or went into a craft; nil where none;
+    -- The actual values (SDD 180): of the `an` pieces whose every unit sold or went into a craft; nil where none;
     -- grey with "*" where too few. The deviations compare the `aen` pieces that have both, with their own values.
     local an, arn, aen = b.an or 0, b.arn or 0, b.aen or 0
     local few = Reports.ActualFew(b)
@@ -1730,7 +1730,7 @@ local function accuracyRow(b, name, ilvl)
     local bdv, bev, bpaid, bel, bal = both(b.aeadv), both(b.aev), both(b.aepaid), both(b.ael), both(b.aeloss)
     local soldNote = n > 0 and Reports.SoldNote(b) or nil
     local savedNote = n > 0 and Reports.SavedNote(en, n) or nil
-    -- The range (SDD NEXT): its low and high are the averages of the pieces that have a range (`rangeN` of them:
+    -- The range (SDD 180): its low and high are the averages of the pieces that have a range (`rangeN` of them:
     -- saved when bought, or one possible outcome), their profit against what those pieces cost. No piece had one
     -- saved (Reports.HasRange): no value, a dash on its line. The average is of the pieces with a saved value.
     local rangeN = b.rangeN or 0
@@ -1847,7 +1847,7 @@ function Reports.AccuracyRows()
                     if not ilvl then row.cells[2] = GREY .. "-|r" end   -- (not known: UI.md Tables 30)
                     -- (A click: its Gear Breakdown, ns.RowClick; the item's tooltip on its name.)
                     row.itemID, row.link, row.tip = it.itemID, it.link, nil
-                    -- (How many of its pieces have an actual value, and had a saved range: SDD NEXT.)
+                    -- (How many of its pieces have an actual value, and had a saved range: SDD 181.)
                     row.hover = row.soldNote .. (row.savedNote and ("\n" .. row.savedNote) or "") .. "\n" .. row.rangeNote
                 end
                 row.indent, row.depth, row.section = 3 * INDENT, 3, r.section

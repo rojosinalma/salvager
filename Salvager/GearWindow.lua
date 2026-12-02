@@ -80,7 +80,7 @@ end
 
 ------------------------------------------------------------------ the sections
 
--- The help line of every actual value (SDD NEXT): which pieces have one (as the Reports').
+-- The help line of every actual value (SDD 181): which pieces have one (as the Reports').
 local ACTUAL_ONLY = "Only the pieces sold in full count: every unit of their materials sold or went into a craft. A "
     .. "unit not sold yet has no actual value, so its piece is left out until it sells (the row's hover says how many; "
     .. "\"-\": none). Grey with * = fewer than 20 pieces sold in full, or less than half of the row's units sold."
@@ -237,7 +237,7 @@ function Gear.HistoryRows(d)
     end
     local function row(label, x)
         if not x or x.n == 0 then return { cells = { label, "", grey("0"), grey("-"), grey("-"), grey("-"), grey("-") } } end
-        -- The actual values (SDD NEXT): of the pieces sold in full, against what those cost; "-" where none, grey with
+        -- The actual values (SDD 181): of the pieces sold in full, against what those cost; "-" where none, grey with
         -- "*" where too few (ns.Reports.ActualFew).
         local few, has = ns.Reports.ActualFew(x), x.an > 0
         local profit = has and (math.floor(x.sold + 0.5) - x.apaid) or nil

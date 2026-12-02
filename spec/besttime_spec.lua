@@ -106,7 +106,7 @@ describe("Highest at / Lowest at (History.BestTime, pure)", function()
         local r = History.BestTime(state, ID, NOW, utcHour, "high")
         assert.are.equal(18, r.from)
     end)
-    -- SDD NEXT: a window of 3 prices from 2 days was the "Highest avg at", 47% higher.
+    -- SDD 184: a window of 3 prices from 2 days was the "Highest avg at", 47% higher.
     it("counts a window only with 8 prices on 3 days of its own, and gives the window's own count", function()
         -- Every hour at 1000 for 14 days, but 05:00-08:00 only on 2 days, at 1500.
         local state = build(14, function(h, day)

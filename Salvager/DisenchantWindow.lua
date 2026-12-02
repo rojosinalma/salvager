@@ -385,7 +385,7 @@ function Panel.Rows(pieces, batch)
         top[1] = note("No gear you bought is in your bags. Take its \"Auction won\" mail: it shows here.", #BAG_COLS)
     end
     local bottom = { false }   -- (the totals first: set below)
-    -- (EDV, EP and EDV/EMV % of the pieces with a value saved when bought: `valued`, SDD NEXT.)
+    -- (EDV, EP and EDV/EMV % of the pieces with a value saved when bought: `valued`, SDD 180.)
     local d = { n = 0, paid = 0, ev = 0, got = 0, valued = 0, evPaid = 0, evGot = 0 }
     for _, x in ipairs(batch.done) do
         local row = LW.BatchDoneRow(x)

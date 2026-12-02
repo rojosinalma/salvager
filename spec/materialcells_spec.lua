@@ -159,7 +159,7 @@ describe("Materials cells (SDD 139c)", function()
         assert.is_nil(line1:find("1 units", 1, true), line1)
         ns.db.ledger.disenchants = {}
     end)
-    -- SDD NEXT: the Materials show the material's own median, never the blend with all
+    -- SDD 183: the Materials show the material's own median, never the blend with all
     -- materials (that stays inside the forecast); few sales grey with "*", no sale a grey "-".
     it("shows a material's own median sell price ratio and time to sell, the forecast keeps its blend", function()
         local VD, SOUL, DREAM = D.DUST.vision, D.DUST.soul, D.DUST.dream

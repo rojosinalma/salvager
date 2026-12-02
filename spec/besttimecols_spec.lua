@@ -35,7 +35,7 @@ describe("Highest at / Lowest at columns", function()
         assert.is_truthy(tip:find("Highest avg at 18:00%-21:00: %d+%% higher than the day's average"), tip)
         assert.is_truthy(tip:find("Lowest avg at 04:00%-07:00: %d+%% lower than the day's average"), tip)
         assert.is_truthy(tip:find(ns.TimesName(), 1, true))
-        -- The window's own prices and days first (SDD NEXT), then all the 14 days'.
+        -- The window's own prices and days first (SDD 184), then all the 14 days'.
         assert.is_truthy(tip:find("(42 prices on 14 days in these 3 hours, of 336 on 15 days;", 1, true), tip)
         -- The main window's Materials tab has the same cells.
         local main = rowOf(DUST, ns.UI.Unsorted("materials"))

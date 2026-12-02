@@ -354,7 +354,7 @@ describe("A range of one outcome: one value on one line (UI.md Words 1)", functi
             ns.RangeText(400, 500, 500))
     end)
 
-    it("shows a grey dash for a part that is due and was not saved, on three lines; no estimate (SDD NEXT)", function()
+    it("shows a grey dash for a part that is due and was not saved, on three lines; no estimate (SDD 180)", function()
         local dash = "|cff808080-|r"
         assert.are.equal(dash, ns.NO_PART)
         assert.are.equal(dash .. "\nb\n" .. dash, ns.StackText(nil, "b", nil))

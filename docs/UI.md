@@ -122,7 +122,7 @@ reply must say so.
    disguise: its parts are real outcomes and the average, each named. A low or high that is due and was not saved (a
    purchase from before 0.4.0 has no range) is a grey "-" on its line, the average between them: no estimate stands
    in, and the row keeps its three lines (the user, 2026-12-02: "show dashes to keep row height consistancy", "Dont
-   estimate"; SDD NEXT). A row of several pieces makes its low and high from the pieces that have a range, and its
+   estimate"; SDD 180). A row of several pieces makes its low and high from the pieces that have a range, and its
    hover says how many ("N of M pieces had a saved range").
 2. Tight, measured, never a constant (the user, 2026-11-28; SDD 120). A column is as wide as the widest text it shows
    now: its title (with its sort arrow) and its rows (on show and in the data), plus 2 px; an empty table is as wide as
@@ -269,7 +269,7 @@ reply must say so.
     stock ("6 of 60 from your stock"), their hovers how many of each reagent.
 20. Highest at / Lowest at (Materials tab and window, Arcane Salvager tab): the window's hours ("18:00-21:00") on the
     Times option's clock, sorted by the start hour, grey "few data" or "no clear time" (sorted last); only 3 hours
-    with 8 prices on 3 days or more of their own can be the window (SDD NEXT); the row's hover says how much higher or
+    with 8 prices on 3 days or more of their own can be the window (SDD 184); the row's hover says how much higher or
     lower than the day's average, on how many prices and days in the window, then in the 14 days; the titles' help
     names the clock. Charts > Time of day: an hour with fewer than 3 prices is no lowest or highest hour; each hour's
     count of prices is a bar, on the hover.
@@ -378,7 +378,7 @@ reply must say so.
    what they really sold for: each unit at the net of the sale that took it, first in, first out, less its part of
    the deposits lost; only a piece whose every unit sold or went into a craft has one, a unit not sold has no actual
    value and no stand-in: the other pieces are left out, the row's hover says "N of M pieces", a row with none a grey
-   "-", SDD NEXT), Expected profit (EP = EDV - PP), Expected materials profit (EMP = EMV - PP), Actual
+   "-", SDD 181), Expected profit (EP = EDV - PP), Expected materials profit (EMP = EMV - PP), Actual
    profit (AP = ADV - PP), Expected return (ER % = EP / PP), Actual return (AR % = AP / PP), Expected return per day
    (ER/day %), Expected loss and Actual loss (EL, AL), Loss risk (the chance one disenchant is worth less than its
    price), Break-even, Result rate, Avg units (the average units when a material came), Pessimistic and Optimistic (the outcomes 9 in 10 and 1 in 10 disenchants reach), Sell
@@ -413,7 +413,7 @@ reply must say so.
    deviation (EDV/EMV %), and in the Reports' Bands Breakdown (SDD 147c) Average purchase price (APP), Average expected
    disenchant value (EDV), Average actual disenchant value (ADV), Average disenchant value deviation (EDV/ADV %),
    Average loss deviation (EL/AL %), Average profit deviation (EP/AP %), and its three returns, each the average of
-   the pieces' own returns so that ER + deviation = AR (SDD NEXT): Average expected return (ER %), Average actual
+   the pieces' own returns so that ER + deviation = AR (SDD 179): Average expected return (ER %), Average actual
    return (AR %), Average return deviation (ER/AR %). Never "Diff" or a nickname. Where the
    title wraps, the abbreviation is its grey line (Tables 12). The help's first line is the full name; a percent's
    help gives the formula ("Expected return (ER %)": "EP / PP: ...").

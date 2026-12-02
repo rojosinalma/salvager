@@ -49,7 +49,7 @@ local function valueAt(s) return s.val or prices[s.id] end
 local function totals(ns, state, from)
     local Ledger = ns.Ledger
     local out = {}
-    -- (The actual values are of the pieces sold in full, SDD NEXT: a rolled-up day keeps no piece apart, so it has
+    -- (The actual values are of the pieces sold in full, SDD 181: a rolled-up day keeps no piece apart, so it has
     -- one only when all its units sold, and the trace takes its units at its average time.)
     local ACTUAL = { an = true, apaid = true, aev = true, adv = true, ael = true, arn = true, aer = true, rd = true,
         loss = true, losers = true, soldUnits = true,

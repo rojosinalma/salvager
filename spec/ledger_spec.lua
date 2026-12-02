@@ -29,7 +29,7 @@ describe("Ledger", function()
         assert.are.same({ 2, 4, 2, 1 }, { green.quality, green.classID, green.n, green.salvager })
         assert.are.equal(30, green.bands[1].band)
         -- The sales take the oldest dust first (Ledger.Trace): the piece of t 10, then the 3 of t 100, sold in full at
-        -- 475 each. The shard has not sold: its piece has no actual value yet (SDD NEXT), left out, no stand-in.
+        -- 475 each. The shard has not sold: its piece has no actual value yet (SDD 181), left out, no stand-in.
         assert.are.same({ 1, 1000, 3 * 475 }, { green.an, green.apaid, math.floor(green.sold + 0.5) })
         assert.are.same({ 4, 3 }, { green.units, green.soldUnits })
         assert.are.equal(3, p.groups[2].quality)
@@ -372,7 +372,7 @@ describe("Ledger", function()
         assert.are.equal(2400, b.promised)
         assert.are.equal(760 + 1520, b.got)
         -- The 2 dust sold were the first piece's (first in, first out): it alone has an actual value; the essence has
-        -- not sold, so its piece has none yet (SDD NEXT).
+        -- not sold, so its piece has none yet (SDD 181).
         assert.are.same({ 1, 1000, 1200, 2 * 285 }, { b.an, b.apaid, b.aev, b.adv })
         assert.is_nil(b.sold)
         assert.are.equal(3, b.units)
