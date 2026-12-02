@@ -368,11 +368,11 @@ function Auction.BuildBuy(win, top)
             .. (c and ns.Money(c.each, "average") or "-")
             .. (c and c.top and c.top ~= c.each and ("   " .. GREY .. "the dearest " .. ns.Money(c.top, "raw") .. "|r")
                 or ""))
-        local price = ns.PriceOf(id)
-        local age = ns.Prices.Age(id)
-        d.lines[3]:SetText("Average price now: " .. (price and ns.Money(price, "average") or (GREY .. "not scanned|r"))
-            .. (price and string.format("  %s(%s%s)|r", GREY, x.commodity and string.format("avg of the cheapest %d, ",
-                ns.db.settings.priceUnits or 20) or "", "scanned " .. ns.LastScan.AgoText(age)) or ""))
+        -- (The note from the price's own source, ns.PriceSource: its mark, what it is and the age of that price.)
+        local info = ns.PriceInfo(id)
+        local price = info and info.p
+        d.lines[3]:SetText("Average price now: " .. (price and ((ns.PriceMark(info) or "") .. ns.Money(price, "average"))
+            or (GREY .. "not scanned|r")) .. (price and string.format("  %s(%s)|r", GREY, ns.PriceSource(info)) or ""))
         local s = ns.db.ledger.stock[id]
         local avg = ns.Ledger.AvgCost(ns.db.ledger, id)
         d.lines[4]:SetText("In your stock: " .. (s and s.qty > 0 and (s.qty .. (avg and (" at an avg cost of "

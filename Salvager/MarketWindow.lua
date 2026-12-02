@@ -142,7 +142,8 @@ end
 local Material = { title = "Materials", columns = { { "Material", 150, kind = "raw" },
     { "Average price now", 70, key = "Now", kind = "average", formula = "the stored price of the material: the "
         .. "average price each of its cheapest units at its last scan", help = { "Average price now", "The "
-        .. "material's price now: the average of its cheapest units at its last scan." } },
+        .. "material's price now: the average of its cheapest units at its last scan.\n\nA mark before it (* the last "
+        .. "price seen, ~ the other essence form, ^ held at its ceiling, m a thin market's median): hover the row." } },
     { "Calculated price change", 54, key = "Change", kind = "calculated", formula = "(the last average price in the "
         .. "time picked - the first one) / the first one", help = { "Calculated price change", "How much the "
         .. "average price moved over the time picked (Time)." } } } }
@@ -155,10 +156,12 @@ function Material.Rows()
         local listed = hasHistory(m.id) and matches(ns.MaterialName(m.id))
         if listed and not ns.MinDe.Passes(gave[m.id] or 0, min) then listed, hidden = false, hidden + 1 end
         if listed then
-            local price = ns.PriceOf(m.id)
-            rows[#rows + 1] = pickRow(m.id, { ns.MaterialName(m.id), price and ns.Money(price, "column") or (GREY .. "-|r"),
+            -- (The price's one mark before it, its meaning on the row's hover: UI.md Tables 2.)
+            local info = ns.PriceInfo(m.id)
+            local price = info and info.p
+            rows[#rows + 1] = pickRow(m.id, { ns.MaterialName(m.id), ns.Materials.PriceCell(info),
                 percent((History.Change(History.Points(ns.db.history, m.id, from, to)))) }, m.id)
-            rows[#rows].key = m.id
+            rows[#rows].key, rows[#rows].notes = m.id, { ns.PriceNote(info) }
             -- (The Material column sorts in the materials' order, as every material list: Data.MaterialRank.)
             rows[#rows].sort = { Data.MaterialRank(m.id), price or -1,
                 (History.Change(History.Points(ns.db.history, m.id, from, to))) or -math.huge }
@@ -215,7 +218,8 @@ local Value = { title = "Bands", columns = { { "Band", 190, kind = "raw" }, { "E
     help = { "Expected disenchant value now (EDV)",
     "Expected disenchant value (EDV) now: what one disenchant of the band is worth on average over many pieces at today's prices, "
         .. "times the sell price ratio, after the cut, less the deposits lost. One "
-        .. "disenchant gives one of its outcomes (the Scan List's profit shows them)." } },
+        .. "disenchant gives one of its outcomes (the Scan List's profit shows them).\n\n? = a material has no price: "
+        .. "left out of the sum. *, ~, ^ or m = a material's price has that mark: hover the row." } },
     { "Calculated value change", 54, key = "Change", kind = "calculated", formula = "(the last EDV in the time "
         .. "picked - the first one) / the first one", help = { "Calculated value change", "How much the Expected "
         .. "disenchant value (EDV) of one disenchant moved over the time picked (Time)." } } } }
@@ -239,6 +243,28 @@ function Market.ValueSeries(quality, classID, up, from, to)
     return out
 end
 
+--- The one mark of an EDV now (UI.md Tables 2) and its row's notes: "?" when a material has no price (left out of the
+--- sum: "N of M"), else the mark of the first of its materials whose price has one (ns.PriceMark), each named.
+function Market.ValueMark(outcomes, v)
+    local notes, mark, ids, seen = {}, nil, {}, {}
+    for _, r in ipairs(outcomes and outcomes.results or {}) do
+        if not seen[r.id] then seen[r.id], ids[#ids + 1] = true, r.id end
+    end
+    if #v.missing > 0 then
+        mark = "?"
+        notes[1] = string.format("? %d of %d materials have no price: left out of the sum", #v.missing, #ids)
+    end
+    for _, id in ipairs(ids) do
+        local info = ns.PriceInfo(id)
+        local m = ns.PriceMark(info)
+        if m then
+            mark = mark or m
+            notes[#notes + 1] = ns.MaterialName(id) .. ": " .. ns.PriceNote(info)
+        end
+    end
+    return mark, notes
+end
+
 --- By gear type, quality under it, and each band by its range (ns.GroupedRows).
 function Value.Rows()
     local entries, from, to = {}, since()
@@ -249,9 +275,11 @@ function Value.Rows()
                 local series = matches(ns.BandShort(q[1], classID, band.up))
                     and Market.ValueSeries(q[1], classID, band.up, from, to) or {}
                 if #series > 0 then
-                    local v = Model.Value(ns.Outcomes(q[1], classID, band.up, opts.salvager), ns.PriceOf, opts)
+                    local outcomes = ns.Outcomes(q[1], classID, band.up, opts.salvager)
+                    local v = Model.Value(outcomes, ns.PriceOf, opts)
+                    local mark, notes = Market.ValueMark(outcomes, v)
                     entries[#entries + 1] = { quality = q[1], classID = classID, band = band.up, net = v.net,
-                        change = (History.Change(series)) }
+                        change = (History.Change(series)), mark = mark, notes = notes }
                 end
             end
         end
@@ -265,8 +293,8 @@ function Value.Rows()
     ns.MinDe.SetHidden("market.value", hidden)
     return ns.GroupedRows(entries, function(e)
         local key = Ledger.BandKey(e.quality, e.classID, e.band)
-        local r = pickRow(key, { "", ns.Money(e.net, "column"), percent(e.change) })
-        r.key = key
+        local r = pickRow(key, { "", (e.mark or "") .. ns.Money(e.net, "column"), percent(e.change) })
+        r.key, r.notes = key, e.notes
         r.sort = { e.band, e.net, e.change or -math.huge }
         return r
     end, function(_, label) return { cells = { label, "", "" } } end, nil,

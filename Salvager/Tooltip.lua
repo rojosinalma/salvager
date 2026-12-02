@@ -17,10 +17,9 @@ local function addLines(tooltip, link)
     local id = ns.ItemID(link)
     if not id then return end
     if Data.MATERIAL_BY_ID[id] then
-        local e = ns.db.prices[id]
         local info = ns.PriceInfo(id)
         local price = info and info.p
-        local age = e and e.t and math.floor((time() - e.t) / 60)
+        local age = info and info.t and math.floor((time() - info.t) / 60)   -- (of the price shown)
         local mark = ns.PriceMark(info)
         local when = string.format("%s min ago", age or "?")
         tooltip:AddDoubleLine(COLOR .. "Salvager average price|r",
