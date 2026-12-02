@@ -1728,13 +1728,13 @@
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 925
+      "width": 900
     },
     "market/Bands/smallest": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 925
+      "width": 828
     },
     "market/Materials/default": {
       "cut": 0,
@@ -1836,13 +1836,13 @@
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 925
+      "width": 900
     },
     "pop.charts.value/-/smallest": {
       "cut": 0,
       "gap": 16,
       "overlap": 0,
-      "width": 925
+      "width": 828
     },
     "pop.ledger.purchases/-/All purchases/default": {
       "cut": 0,
@@ -2302,46 +2302,46 @@
     }
   },
   "perf": {
-    "disenchant": 53.474,
+    "disenchant": 42.228,
     "judge per listing (us)": 0.166,
-    "ledger/Purchases": 57.142,
-    "ledger/Purchases/All purchases": 78.671,
-    "ledger/Purchases/Mail": 31.901,
-    "ledger/Purchases/Pending": 49.068,
-    "ledger/Sales": 6.697,
-    "ledger/Sales/Auctions": 6.865,
-    "ledger/Sales/Competition": 3.083,
-    "ledger/Sales/History": 8.969,
+    "ledger/Purchases": 57.804,
+    "ledger/Purchases/All purchases": 69.046,
+    "ledger/Purchases/Mail": 33.065,
+    "ledger/Purchases/Pending": 48.272,
+    "ledger/Sales": 9.558,
+    "ledger/Sales/Auctions": 11.755,
+    "ledger/Sales/Competition": 13.217,
+    "ledger/Sales/History": 12.254,
     "limits": 0.526,
     "log": 0.053,
-    "log/5000 lines": 102.825,
-    "log/5000 lines resize": 100.178,
-    "log/5000 lines wheel": 198.809,
+    "log/5000 lines": 222.152,
+    "log/5000 lines resize": 175.051,
+    "log/5000 lines wheel": 414.440,
     "main/Arcane Salvager": 6.672,
-    "main/Limits": 8.664,
-    "main/Materials": 7.357,
+    "main/Limits": 9.374,
+    "main/Materials": 8.139,
     "main/Scan": 5.265,
     "main/Scan/Armor": 0.034,
     "main/Scan/Weapons": 0.034,
     "market/Bands": 1.474,
     "market/Materials": 0.422,
-    "market/Profit": 12.670,
+    "market/Profit": 11.863,
     "market/Time of day": 0.793,
     "materials": 0.325,
-    "reports/Bands Breakdown": 27.237,
-    "reports/Disenchant Odds": 25.510,
+    "reports/Bands Breakdown": 28.590,
+    "reports/Disenchant Odds": 16.520,
     "reports/Gold": 0.922,
     "reports/Gold/All": 0.190,
     "reports/Gold/Sessions": 0.180,
     "reports/Gold/Statement": 0.923,
-    "reports/Purchases": 24.794,
-    "reports/Purchases/Bands": 23.337,
+    "reports/Purchases": 17.104,
+    "reports/Purchases/Bands": 21.788,
     "reports/Purchases/Gear": 25.414,
-    "reports/Sales": 23.746,
+    "reports/Sales": 37.023,
     "reports/Sales/Auctions": 0.458,
     "reports/Sales/Competition": 0.463,
-    "reports/Sales/Gear": 36.025,
-    "reports/Sales/Materials": 26.647,
+    "reports/Sales/Gear": 38.871,
+    "reports/Sales/Materials": 16.293,
     "tick: Ledger Sales countdown": 0.002,
     "tracker": 0.661
   },
@@ -2371,7 +2371,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 935
+      "specs": 941
     }
   }
 }
