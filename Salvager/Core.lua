@@ -586,13 +586,31 @@ function ns.DurationText(seconds)
     return string.format("%d d %d h", math.floor(h / 24), h % 24)
 end
 
---- Time to sell as text, grey with "*" when it rests on few sales (UI.md Data 2; the column's help and the row's hover
---- say what the "*" means, ns.FEW_SALES_NOTE).
+-- (The forecast's "*": a value of few sales that leans on all your sales together, the Gear details' days to sell.)
 ns.FEW_SALES_NOTE = "* few sales: weighing under 5, it leans on all your sales together."
-function ns.TimeToSellText(id)
+-- (The Materials' "*": the material's own median of few sales, nothing blended in, SDD NEXT.)
+ns.FEW_OWN_NOTE = "* few sales: your sales of it weigh under 5 (a sale counts 0.5^(its age in days / 30)), so its "
+    .. "own median can still move a lot."
+
+--- The material's own median sell price ratio and time to sell, as the Materials and its tooltip show them: its sales
+--- only, never blended with all your sales (that blend is the forecast's, ns.SellRatio, ns.TimeToSell).
+--- @return number|nil median (nil: no sale of it), table the forecast's entry (n, count, few)
+function ns.OwnSellRatio(id)
+    local r = ns.SellRatio(id)
+    return (r.count or 0) > 0 and r.measured or nil, r
+end
+function ns.OwnTimeToSell(id)
     local x = ns.TimeToSell(id)
-    if not x.seconds then return "|cff808080-|r" end
-    local text = ns.DurationText(x.seconds)
+    return (x.count or 0) > 0 and x.measured or nil, x
+end
+
+--- The material's own median time to sell as text (ns.OwnTimeToSell), grey with "*" when its sales weigh under the
+--- floor (UI.md Data 2; the column's help and the row's hover say what the "*" means, ns.FEW_OWN_NOTE); no sale of
+--- it: a grey "-".
+function ns.TimeToSellText(id)
+    local seconds, x = ns.OwnTimeToSell(id)
+    if not seconds then return "|cff808080-|r" end
+    local text = ns.DurationText(seconds)
     if x.few then return "|cff808080" .. text .. "*|r" end
     return text
 end
@@ -653,10 +671,12 @@ function ns.UnitValue(id) return Model.UnitValue(id, ns.PriceOf, ns.ValueOptions
 --- One unit of stock: an essence at the better of its two forms (Model.StockUnitValue).
 function ns.StockUnitValue(id) return Model.StockUnitValue(id, ns.PriceOf, ns.ValueOptions()) end
 
---- The sell price ratio as text: "99.8%", grey with "*" when it rests on few sales (UI.md Data 2).
+--- The material's own median sell price ratio as text (ns.OwnSellRatio): "99.8%", grey with "*" when its sales weigh
+--- under the floor (UI.md Data 2); no sale of it: a grey "-".
 function ns.SellRatioText(id)
-    local r = ns.SellRatio(id)
-    local text = string.format("%.1f%%", r.ratio * 100)
+    local ratio, r = ns.OwnSellRatio(id)
+    if not ratio then return "|cff808080-|r" end
+    local text = string.format("%.1f%%", ratio * 100)
     if r.few then return "|cff808080" .. text .. "*|r" end
     return text
 end

@@ -32,15 +32,18 @@ Materials.HELP = {
     [10] = { "Expected profit each", "What one unit brings if you sell it at the average price now: the price after "
         .. "the 5% cut, minus its average cost. Expected: not sold yet.\n\n+ green: a sale at this price gains. - red: "
         .. "it loses money (the price is below your break-even)." },
-    [11] = { "Median sell price ratio", "What one unit really sold for (before the cut) against the price when you "
-        .. "posted it: the median of your sales, recent ones weighing more (a sale counts 0.5^(its age in days / 30)). "
-        .. "Deal values and buy limits use the price times this ratio. Grey with * = few sales (weighing under 5): it "
-        .. "leans on all your sales together, and with none at all on 100%. "
+    [11] = { "Median sell price ratio", "What one unit really sold for (before the cut) against the Average Price "
+        .. "Each when you posted it: the median of your own sales of this material, recent ones weighing more (a sale "
+        .. "weighs its units x 0.5^(its age in days / 30)).\n\nGrey with * = few sales: its sales weigh under 5 (each "
+        .. "sale 0.5^(its age in days / 30)), so its median can still move a lot. Grey - = no sale of it yet.\n\n"
+        .. "The forecast (EDV, deal values, buy limits) uses the price times this ratio; while it has few sales, the "
+        .. "forecast blends it with the median of all your sales (and, with none at all, 100%). "
         .. "The material's tooltip has the number of sales and the deposits lost per unit sold." },
     [12] = { "Median time to sell", "How long your posts of it took to sell: from the post to the sale, the median of "
-        .. "your sales, recent ones weighing more (posts made with Salvager). Grey with * = few sales (weighing under "
-        .. "5): it leans on all your materials together. Expected return per day (ER/day %) in the Scan tab's tooltips "
-        .. "uses it." },
+        .. "your own sales of this material, recent ones weighing more (posts made with Salvager; a sale weighs its "
+        .. "units x 0.5^(its age in days / 30)).\n\nGrey with * = few sales: its sales weigh under 5, so its median "
+        .. "can still move a lot. Grey - = no sale of it yet.\n\nExpected return per day (ER/day %) in the Scan tab's "
+        .. "tooltips uses it, blended with the median of all your materials while it has few sales." },
     -- (Which clock, read when the help shows: the Times option, UI.md Data 3.)
     [13] = { "Highest avg at", function() return "The 3 hours of the day when its average price is highest: the time "
         .. "to sell.\n\nFrom its prices of the last 14 days, each against its own day's average, so a price that rose "
@@ -70,10 +73,11 @@ Materials.COLUMNS = {
     { "Calculated break-even", 85, kind = "calculated", formula = "Avg cost each / (1 - 5% cut) = Avg cost each / 0.95, "
         .. "rounded up to the copper." },
     { "Expected profit each", 85, kind = "estimate", formula = "Average Price Each x 0.95 (the 5% cut) - Avg cost each." },
-    { "Median sell price ratio", 90, kind = "average", formula = "the weighted median of (price each sold / price each "
-        .. "posted) over your sales of it, each sale weighing 0.5^(its age in days / 30)." },
+    { "Median sell price ratio", 90, kind = "average", formula = "the weighted median of (price each sold / the "
+        .. "Average Price Each when it was posted) over your sales of this material only, each sale weighing its units "
+        .. "x 0.5^(its age in whole days / 30)." },
     { "Median time to sell", 80, kind = "average", formula = "the weighted median of (sale time - post time) over your "
-        .. "sales of it, each weighing 0.5^(its age in days / 30)." },
+        .. "sales of this material only, each sale weighing its units x 0.5^(its age in whole days / 30)." },
     { "Highest avg at", 80, kind = "average", formula = "each price of the last 14 days / the average of its day; the "
         .. "3 hours of the day whose average of that is highest." },
     { "Lowest avg at", 80, kind = "average", formula = "each price of the last 14 days / the average of its day; the "
@@ -211,7 +215,9 @@ function Materials.Rows()
         local highText, highAt, highNote = Materials.BestCell(m.id, "high")
         local lowText, lowAt, lowNote = Materials.BestCell(m.id, "low")
         local notes = { highNote, lowNote }
-        if ns.SellRatio(m.id).few or ns.TimeToSell(m.id).few then table.insert(notes, 1, ns.FEW_SALES_NOTE) end
+        local ownRatio, sr = ns.OwnSellRatio(m.id)
+        local ownTime, ts = ns.OwnTimeToSell(m.id)
+        if (ownRatio and sr.few) or (ownTime and ts.few) then table.insert(notes, 1, ns.FEW_OWN_NOTE) end
         local priceNote = ns.PriceNote(info)
         if priceNote then table.insert(notes, 1, priceNote) end
         local show = not only or mine
