@@ -24,6 +24,8 @@ done <<< "$changed"
 mapfile -t specs < <(printf '%s\n' "${specs[@]}" | grep . | grep -v '^spec/perf_spec.lua$' | sort -u)
 echo "quick: ${#specs[@]} spec files for $(grep -c . <<< "$changed") changed files since $(git rev-parse --short "$BASE")"
 
+# (A fresh worktree has no .ratchet/ yet: the lint writes into it before the specs make it.)
+mkdir -p .ratchet
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/src "${IMAGE:-salvager-test}" luacheck -q Salvager spec scripts/ratchet.lua \
     > .ratchet/quick-lint.txt 2>&1 &
 lint=$!
