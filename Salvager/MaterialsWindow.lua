@@ -210,7 +210,7 @@ function Materials.Rows()
     end
     -- (No Min disenchants: the main window has none, its Materials tab and that tab's pop-out alike; the user,
     -- 2026-12-02, SDD 171i.)
-    for _, m in ipairs(Data.MATERIALS) do
+    for _, m in ipairs(Data.MATERIAL_ORDER) do   -- (the materials' order, UI.md Tables 16)
         local e = ns.db.prices[m.id]
         local info = ns.PriceInfo(m.id)
         local price = info and info.p

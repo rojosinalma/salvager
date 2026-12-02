@@ -2252,7 +2252,8 @@ describe("Salvager listings", function()
         -- Sorting by a column, and every time range.
         ns.Market.view = "material"
         local byOrder = ns.Market.Rows()                           -- with no click: the materials' order (Data.MaterialRank)
-        for i = 2, #byOrder do assert.is_true(byOrder[i - 1].sort[1] < byOrder[i].sort[1]) end
+        local rank = ns.Data.MaterialRank
+        for i = 2, #byOrder do assert.is_true(rank(byOrder[i - 1].key) < rank(byOrder[i].key)) end
         ns.Market.sort.material = { col = 2, desc = true }
         local sorted = ns.Market.Rows()
         assert.is_true(sorted[1].sort[2] >= sorted[#sorted].sort[2])

@@ -20,8 +20,8 @@ local SHARD = {
 }
 Data.DUST, Data.ESS, Data.SHARD = DUST, ESS, SHARD
 
--- Every material the addon prices, in display order. `name` is a fallback
--- until the client has the item's own (localised) name.
+-- Every material the addon prices, by kind. `name` is a fallback until the client has the item's own (localised)
+-- name. (The order lists show them in is Data.MATERIAL_ORDER, below the disenchant tables it comes from.)
 Data.MATERIALS = {
     { id = DUST.strange, name = "Strange Dust", kind = "dust" },
     { id = DUST.soul, name = "Soul Dust", kind = "dust" },
@@ -50,28 +50,6 @@ Data.MATERIALS = {
 }
 Data.MATERIAL_BY_ID = {}
 for _, m in ipairs(Data.MATERIALS) do Data.MATERIAL_BY_ID[m.id] = m end
-
--- The one order of materials in every list (the Materials window's): dust, then essences, then shards, each from
--- the lowest level up (the order of Data.MATERIALS). Every other material list sorts with Data.SortMaterials.
-local RANK = {}
-for i, m in ipairs(Data.MATERIALS) do RANK[m.id] = i end
-
---- A material's place in the order (1 = first); an id that is not a material comes after them all.
-function Data.MaterialRank(id) return RANK[id] or (#Data.MATERIALS + 1) end
-
---- Sorts `list` in place in the materials' order; `idOf(entry)` gives an entry's material id (default: the entry
---- itself). Ties keep their order.
-function Data.SortMaterials(list, idOf)
-    idOf = idOf or function(x) return x end
-    for i, x in ipairs(list) do list[i] = { x = x, i = i } end
-    table.sort(list, function(a, b)
-        local ra, rb = Data.MaterialRank(idOf(a.x)), Data.MaterialRank(idOf(b.x))
-        if ra ~= rb then return ra < rb end
-        return a.i < b.i
-    end)
-    for i, e in ipairs(list) do list[i] = e.x end
-    return list
-end
 
 -- Three lesser essences combine into one greater, and one greater splits into
 -- three lesser. Used only to fill in a price that is missing.
@@ -119,6 +97,64 @@ Data.PURPLE = {
     { up = 55, res = { SHARD.sbril, 2, 4 } }, { up = 60, res = { SHARD.nexus, 1, 1 }, inferred = true },
     { up = 999, res = { SHARD.nexus, 1, 2 }, inferred = true },
 }
+
+-- The one order of materials in every list (the user, 2026-12-02: "Tables that list materials should start sorted by
+-- the material difficulty (respective to their item level band)"; "Just sort, no groups"): by the item level band a
+-- material first comes from (the lowest band's upper item level in Data.GREEN, BLUE and PURPLE), then inside a band
+-- dust, lesser essence, greater essence, small shard, large shard, crystal. One flat list: Strange Dust, Lesser Magic
+-- Essence (1-15), Greater Magic Essence, Small Glimmering Shard (16-20), Lesser Astral Essence (21-25), Soul Dust ...
+-- Data.MATERIAL_ORDER is Data.MATERIALS in it (a list of materials walks that one); every other material list sorts
+-- with Data.SortMaterials. A click on a Material column title sorts by name; the third click brings this order back
+-- (Widgets.SortClick).
+local STEP = { dust = 1, lesser = 2, greater = 3, small = 4, large = 5, crystal = 6 }
+local function stepOf(m)
+    if m.kind == "dust" then return STEP.dust end
+    if m.kind == "crystal" then return STEP.crystal end
+    local first = (m.name:match("^(%a+)") or ""):lower()
+    return STEP[first] or (m.kind == "essence" and STEP.greater or STEP.large)
+end
+local BAND = {}   -- material id -> the upper item level of the first band that gives it
+local function seen(id, up) if id and (not BAND[id] or up < BAND[id]) then BAND[id] = up end end
+for _, b in ipairs(Data.GREEN) do
+    seen(b.dust and b.dust[1], b.up)
+    seen(b.ess and b.ess[1], b.up)
+    seen(b.shard and b.shard[1], b.up)
+end
+for _, b in ipairs(Data.BLUE) do seen(b.shard, b.up) end
+for _, b in ipairs(Data.PURPLE) do seen(b.res and b.res[1], b.up) end
+--- The item level band a material first comes from (its upper item level; 999 when none gives it).
+function Data.MaterialBand(id) return BAND[id] or 999 end
+Data.MATERIAL_ORDER = {}
+do
+    local before = {}
+    for i, m in ipairs(Data.MATERIALS) do before[m.id] = i Data.MATERIAL_ORDER[i] = m end
+    table.sort(Data.MATERIAL_ORDER, function(a, b)
+        local ba, bb = Data.MaterialBand(a.id), Data.MaterialBand(b.id)
+        if ba ~= bb then return ba < bb end
+        local sa, sb = stepOf(a), stepOf(b)
+        if sa ~= sb then return sa < sb end
+        return before[a.id] < before[b.id]
+    end)
+end
+local RANK = {}
+for i, m in ipairs(Data.MATERIAL_ORDER) do RANK[m.id] = i end
+
+--- A material's place in the order (1 = first); an id that is not a material comes after them all.
+function Data.MaterialRank(id) return RANK[id] or (#Data.MATERIALS + 1) end
+
+--- Sorts `list` in place in the materials' order; `idOf(entry)` gives an entry's material id (default: the entry
+--- itself). Ties keep their order.
+function Data.SortMaterials(list, idOf)
+    idOf = idOf or function(x) return x end
+    for i, x in ipairs(list) do list[i] = { x = x, i = i } end
+    table.sort(list, function(a, b)
+        local ra, rb = Data.MaterialRank(idOf(a.x)), Data.MaterialRank(idOf(b.x))
+        if ra ~= rb then return ra < rb end
+        return a.i < b.i
+    end)
+    for i, e in ipairs(list) do list[i] = e.x end
+    return list
+end
 
 Data.DISENCHANT_SPELL = 13262
 Data.SALVAGER_RECIPE_SPELL = 1263056

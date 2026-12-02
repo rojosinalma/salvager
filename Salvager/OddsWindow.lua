@@ -154,7 +154,9 @@ function Odds.Bands(x)
                             rate, qty }
                         local m = mine and mine.mats[id]
                         -- The values it sorts by (Widgets.List / CardList: a click on a title): numbers, not texts.
-                        local sort = { Data.MaterialRank(id), expected and r.tableChance or nil,
+                        -- (The Material column by its name: a click sorts by name, Widgets.SortClick; none, the
+                        -- materials' order the rows come in.)
+                        local sort = { nil, expected and r.tableChance or nil,
                             expected and (r.min + r.max) / 2 or nil, n > 0 and (m and m.hits or 0) / n or nil,
                             m and m.hits > 0 and m.qty / m.hits or nil }
                         -- Its results (how many of your disenchants gave it) on the row's hover (they left the table).
@@ -195,6 +197,8 @@ function Odds.Bands(x)
                             end
                         end
                     end
+                    -- (In the materials' one order, UI.md Tables 16: a click on Material sorts by name.)
+                    Data.SortMaterials(entry.rows, function(e) return e.itemID end)
                     bands[#bands + 1] = entry
                 end
             end

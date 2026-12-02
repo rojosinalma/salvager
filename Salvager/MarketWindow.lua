@@ -152,7 +152,7 @@ function Material.Rows()
     local rows, from, to = {}, since()
     -- Min disenchants (SDD 171): your disenchants that gave the material, all time (the list has no column of it).
     local min, gave, hidden = ns.MinDisenchants(), ns.DisenchantCounts().mats, 0
-    for _, m in ipairs(Data.MATERIALS) do
+    for _, m in ipairs(Data.MATERIAL_ORDER) do   -- (the materials' order, UI.md Tables 16)
         local listed = hasHistory(m.id) and matches(ns.MaterialName(m.id))
         if listed and not ns.MinDe.Passes(gave[m.id] or 0, min) then listed, hidden = false, hidden + 1 end
         if listed then
@@ -162,8 +162,9 @@ function Material.Rows()
             rows[#rows + 1] = pickRow(m.id, { ns.MaterialName(m.id), ns.Materials.PriceCell(info),
                 percent((History.Change(History.Points(ns.db.history, m.id, from, to)))) }, m.id)
             rows[#rows].key, rows[#rows].notes = m.id, { ns.PriceNote(info) }
-            -- (The Material column sorts in the materials' order, as every material list: Data.MaterialRank.)
-            rows[#rows].sort = { Data.MaterialRank(m.id), price or -1,
+            -- (The rows come in the materials' order, Data.MATERIALS; a click on Material sorts by the name, the
+            -- third click brings that order back: Widgets.SortClick.)
+            rows[#rows].sort = { nil, price or -1,
                 (History.Change(History.Points(ns.db.history, m.id, from, to))) or -math.huge }
         end
     end

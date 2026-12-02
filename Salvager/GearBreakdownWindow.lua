@@ -125,7 +125,7 @@ function Gear.MaterialRows(b)
                 white(string.format("%.2f", m.units / m.gave)),
                 costEach and white(ns.Money(costEach, "column")) or grey("not known"),
                 nowEach and white(ns.Money(nowEach, "column")) or grey("no price"), signed(perUnit) },
-            sort = { Data.MaterialRank(m.id), m.gave, m.gave / b.all, m.units, m.units / m.gave, costEach, nowEach, perUnit },
+            sort = { nil, m.gave, m.gave / b.all, m.units, m.units / m.gave, costEach, nowEach, perUnit },
             notes = known(b.known) }
     end
     if #rows == 0 then rows[1] = { cells = { grey("No disenchant of this gear yet.") }, span = true } end

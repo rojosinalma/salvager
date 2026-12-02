@@ -2174,7 +2174,10 @@ local function build(host)
             local lines = {}
             for n = 2, #(help or {}) do lines[#lines + 1] = help[n] end
             W.AddHelp(GameTooltip, help and help[1] or tostring(rawget(self, "title") or ""), lines)
-            if col then W.AddHelp(GameTooltip, nil, W.SORT_HINT, 0.5, 0.8, 1) end
+            if col then
+                local view = VIEWS[UI.view]
+                W.AddHelp(GameTooltip, nil, W.SortHint({ view and view.header[col] }), 0.5, 0.8, 1)
+            end
             GameTooltip:Show()
         end)
         area:SetScript("OnLeave", function() GameTooltip:Hide() end)

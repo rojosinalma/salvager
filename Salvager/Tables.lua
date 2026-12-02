@@ -142,6 +142,21 @@ end
 Widgets.SORT_DOWN = " |TInterface\\Buttons\\Arrow-Down-Up:10|t"
 Widgets.SORT_UP = " |TInterface\\Buttons\\Arrow-Up-Up:10|t"
 Widgets.SORT_HINT = "Click: sort by this column; again: the other way round."
+-- A Material column (UI.md Tables 16; the user, 2026-12-02: "Tables that list materials should start sorted by the
+-- material difficulty (respective to their item level band), clicking the material column sorts them by name, the
+-- third click restores the sorting"): its first click sorts by name, the second the other way round, the third brings
+-- back the materials' order (Data.MaterialRank: by item level band, then dust, essences, shards).
+Widgets.MATERIAL_SORT_HINT = "Click: sort by name; again: the other way round; a third time: back to the materials' "
+    .. "order (by item level band, then dust, lesser and greater essence, small and large shard, crystal)."
+
+--- Is the column a table's Material column (its title "Material", or `material = true`)? Its click cycles name,
+--- name the other way round, the materials' order.
+function Widgets.MaterialColumn(col)
+    if type(col) ~= "table" then return false end
+    return col.material == true or Widgets.ColumnKey(col) == "Material"
+end
+--- The sort hint of a column's title (Widgets.SORT_HINT, a Material column's own).
+function Widgets.SortHint(col) return Widgets.MaterialColumn(col) and Widgets.MATERIAL_SORT_HINT or Widgets.SORT_HINT end
 
 --- The saved order of table `id` ({ key, desc } or nil); `create`: make it.
 function Widgets.SortState(id, create)
@@ -257,6 +272,11 @@ end
 function Widgets.SortClick(state, cols, i, rows)
     local key = Widgets.ColumnKey(cols[i])
     if state.key == key or (state.key == nil and tonumber(state.col) == i) then
+        -- (A Material column's third click: no sort, the rows in the materials' order they come in.)
+        if state.desc and Widgets.MaterialColumn(cols[i]) then
+            state.key, state.col, state.desc = nil, nil, nil
+            return
+        end
         state.desc = not state.desc
     else
         local numeric = false
@@ -266,7 +286,7 @@ function Widgets.SortClick(state, cols, i, rows)
                 if kind == "number" then numeric = true break end
             end
         end
-        state.desc = numeric
+        state.desc = numeric and not Widgets.MaterialColumn(cols[i])   -- (a Material column: by name, A to Z)
     end
     state.key, state.col = key, nil
 end
@@ -693,7 +713,7 @@ function Widgets.List(parent, opts)
             local lines = {}
             for n = 2, #(help or {}) do lines[#lines + 1] = helpLine(help[n]) end
             Widgets.AddHelp(GameTooltip, help and help[1] or tostring(Widgets.ColumnKey(list.columns[i])), lines)
-            if sortable then Widgets.AddHelp(GameTooltip, nil, Widgets.SORT_HINT, 0.5, 0.8, 1) end
+            if sortable then Widgets.AddHelp(GameTooltip, nil, Widgets.SortHint(list.columns[i]), 0.5, 0.8, 1) end
             GameTooltip:Show()
         end)
         area:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1728,7 +1748,7 @@ function Widgets.CardList(parent)
                     local own = help or {}
                     help = { own[1] or tostring(Widgets.ColumnKey(col)) }
                     for n = 2, #own do help[#help + 1] = own[n] end
-                    help[#help + 1] = Widgets.SORT_HINT
+                    help[#help + 1] = Widgets.SortHint(col)
                 end
                 tip(self, help)
             end)

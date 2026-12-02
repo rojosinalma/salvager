@@ -234,8 +234,15 @@ reply must say so.
     a heading that opens and closes. It closes or opens every heading, the ones that start closed and the ones under
     a closed one too; a click on one heading afterwards still flips it alone. The Arcane Salvager tab has one for
     both insets, in Craft Cost's title band. No filter row or title line holds it.
-16. Every list of materials is in one order, the Materials window's (dust, essences, shards, each from the lowest
-    level up): `Data.SortMaterials`. A click on a column title may re-sort it; with none, that order.
+16. Every list of materials is in one order (the user, 2026-12-02: "Tables that list materials should start sorted by
+    the material difficulty (respective to their item level band), clicking the material column sorts them by name,
+    the third click restores the sorting"; "Just sort, no groups"): by the item level band a material first comes
+    from (Data.GREEN, BLUE, PURPLE), then inside a band dust, lesser essence, greater essence, small shard, large
+    shard, crystal; one flat list, no headings (Strange Dust, Lesser Magic Essence, Greater Magic Essence, Small
+    Glimmering Shard, Lesser Astral Essence, Soul Dust ...): `Data.MATERIAL_ORDER`, `Data.SortMaterials`. Every table
+    of materials starts in it (the Odds' cards too). A click on the Material column's title sorts by name (A to Z),
+    the second the other way round, the third brings that order back (`Widgets.MaterialColumn`, `Widgets.SortClick`;
+    its title's hover says so); a click on another column re-sorts as Tables 10.
 17. A stack of small tables of the same kind (the Disenchant Odds' bands) sets two next to each other where both fit, each half
     the width, else one per row; a heading row stays across the whole width. Their columns line up in every card.
     Groups of columns (the Disenchant Odds: Game rates, Your rates, Salvager rates) have a line before them and a heading row
