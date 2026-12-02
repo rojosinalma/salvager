@@ -70,6 +70,18 @@ describe("Whole-unit outcomes and the range of one disenchant", function()
         assert.is_true(below <= 0.1 + 1e-9 and above <= 0.1 + 1e-9)
     end)
 
+    it("takes as optimistic the best outcome 1 in 10 reach, also when an outcome ends exactly at 90%", function()
+        -- 90% get 1 dust, exactly 10% 1 essence: the essence is reached by 1 in 10, so it is the optimistic one.
+        local o = { band = 99, results = { { id = 11083, chance = 0.9, min = 1, max = 1, bonus = false },
+            { id = 11082, chance = 0.1, min = 1, max = 1, bonus = false } } }
+        local sp = Model.Spread(o, price, opts)
+        assert.are.same({ 11083, 11082 }, { sp.low.id, sp.high.id })
+        -- The mirror at 10%: exactly 10% get the dust, 90% the essence: 9 in 10 reach the essence.
+        local m = Model.Spread({ band = 99, results = { { id = 11083, chance = 0.1, min = 1, max = 1, bonus = false },
+            { id = 11082, chance = 0.9, min = 1, max = 1, bonus = false } } }, price, opts)
+        assert.are.same({ 11082, 11082 }, { m.low.id, m.high.id })
+    end)
+
     it("marks Epic 56+ as inferred, its optimistic outcome not proven until you got it, and observed from 50 of yours", function()
         local o = Model.Outcomes(4, Data.CLASS_ARMOR, 61)
         assert.is_true(o.inferred)
