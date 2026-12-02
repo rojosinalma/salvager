@@ -327,6 +327,18 @@ describe("A range of one outcome: one value on one line (UI.md Words 1)", functi
             ns.RangeText(400, 500, 500))
     end)
 
+    it("shows a grey dash for a part that is due and was not saved, on three lines; no estimate (SDD NEXT)", function()
+        local dash = "|cff808080-|r"
+        assert.are.equal(dash, ns.NO_PART)
+        assert.are.equal(dash .. "\nb\n" .. dash, ns.StackText(nil, "b", nil))
+        assert.are.equal("a\nb\n" .. dash, ns.StackText("a", "b", nil))
+        -- A profit range: the average alone as before, unless a range is due.
+        assert.are.equal(ns.SignedProfit(500), ns.RangeText(nil, 500, nil))
+        assert.are.equal(dash .. "\n" .. ns.SignedProfit(500) .. "\n" .. dash, ns.RangeText(nil, 500, nil, nil, true))
+        assert.are.equal(dash .. "\n" .. dash .. "\n" .. dash, ns.RangeText(nil, nil, nil, nil, true))
+        assert.are.equal(ns.SignedProfit(500), ns.RangeText(500, 500, 500, nil, true))   -- one outcome: one value
+    end)
+
     it("gives Rare gear one outcome (one shard): low = avg = high; 1-2 dust keeps low < high", function()
         local o = ns.Model.Outcomes(3, ns.Data.CLASS_ARMOR, 28)
         local sp = ns.Spread(o)

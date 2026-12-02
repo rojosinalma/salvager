@@ -119,7 +119,11 @@ reply must say so.
    its range (title "Expected
    profit" with "EP: low - avg - high" on a grey line under it, Tables 12; its help in full), each part green or red by its
    sign; the column sorts by the average, and the cell's hover lists every outcome. A range is never a single number in
-   disguise: its parts are real outcomes and the average, each named.
+   disguise: its parts are real outcomes and the average, each named. A low or high that is due and was not saved (a
+   purchase from before 0.4.0 has no range) is a grey "-" on its line, the average between them: no estimate stands
+   in, and the row keeps its three lines (the user, 2026-12-02: "show dashes to keep row height consistancy", "Dont
+   estimate"; SDD NEXT). A row of several pieces makes its low and high from the pieces that have a range, and its
+   hover says how many ("N of M pieces had a saved range").
 2. Tight, measured, never a constant (the user, 2026-11-28; SDD 120). A column is as wide as the widest text it shows
    now: its title (with its sort arrow) and its rows (on show and in the data), plus 2 px; an empty table is as wide as
    its titles (or its note, Tables 6). Only a live column (a countdown, an age) keeps the width of its widest possible

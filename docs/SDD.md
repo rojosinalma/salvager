@@ -3304,7 +3304,9 @@ kind from all bands (118).
        money text drawn, in a cell, a tooltip or the chat, has its copper.
     - d. A range (low, avg, high) stands on three lines, one value per line, no " - " (`ns.StackText`; the user,
        2026-11-30: "the columns with ranges show one value per line"): in the Scan list, Ledger Purchases (and the
-       Disenchant panel, its columns), Reports Accuracy (EDV, EP). Three lines also where the values are equal. A
+       Disenchant panel, its columns), Reports Accuracy (EDV, EP). One line where the three are equal (one possible
+       outcome: the value alone, the user 2026-11-30); three lines with a grey "-" for a low or high that was not
+       saved (SDD NEXT). A
        column of them (`col.stack`) is as wide as its widest value; its row is as tall as its lines (Widgets.List: rows
        of their own heights, as the Log's; the main window's list: `UI.RowHeights`). The sort reads the middle line.
     - e. Every cell of every table row is as tall as its row and centred in it ("center lines in rows vertically too.

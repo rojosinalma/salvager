@@ -37,11 +37,11 @@ describe("Ledger.Accuracy's averages, range and loss (pure)", function()
     local Ledger
     setup(function() Ledger = helper.load().Ledger end)
 
-    it("keeps sums of the pieces, the range when bought (the average where none), the loss and the expected loss", function()
+    it("keeps sums of the pieces, the range of the pieces that have one, the loss and the expected loss", function()
         local state = Ledger.Init({})
         state.disenchants = {
             rec(100, 1000, 1500, 1800, { judged = { q = 2, cls = 4, band = 30, lo = 900, hi = 2400 } }),
-            rec(200, 1000, 1500, 700),                                   -- no range kept: the average for both ends
+            rec(200, 1000, 1500, 700),                                   -- no range kept: it is in no range sum
         }
         local seen = {}
         local acc = Ledger.Accuracy(state, nil, { lossOf = function(r, paid, ev)
@@ -49,7 +49,11 @@ describe("Ledger.Accuracy's averages, range and loss (pure)", function()
             return 50
         end })
         local b = acc.bands[1]
-        assert.are.same({ 2, 2000, 3000, 900 + 1500, 2400 + 1500 }, { b.n, b.paid, b.promised, b.lo, b.hi })
+        assert.are.same({ 2, 2000, 3000, 900, 2400 }, { b.n, b.paid, b.promised, b.lo, b.hi })
+        -- The range: of 1 of the 2 pieces, which cost 1000 and was worth 1500; no stand-in for the other (SDD NEXT).
+        assert.are.same({ 1, 0, 1000, 1500 }, { b.rangeN, b.rangeOne, b.rangePaid, b.rangeEv })
+        assert.are.same({ 1, 0, 1000, 900, 2400 }, { acc.total.rangeN, acc.total.rangeOne, acc.total.rangePaid,
+            acc.total.lo, acc.total.hi })
         assert.are.equal(2500, b.sold)                                    -- none sold yet: the disenchant values
         assert.are.same({ 300, 1 }, { b.loss, b.losers })                -- 1000 - 700: one piece lost
         assert.are.equal(100, b.el)                                       -- 50 a piece
@@ -90,6 +94,24 @@ describe("Ledger.Accuracy's averages, range and loss (pure)", function()
         local sum = 0
         for _, it in ipairs(b.items) do sum = sum + it.paid end
         assert.are.equal(b.paid, sum)
+    end)
+
+    it("takes the value of gear with one possible outcome as its range; the Salvager adds to dust, not to shards",
+        function()
+        -- (Rare gear: one shard. Uncommon gear: dust, essence or a shard in several quantities.)
+        assert.is_true(Ledger.OneOutcome(3, 4, 50))
+        assert.is_true(Ledger.OneOutcome(3, 2, 50, true))
+        assert.is_false(Ledger.OneOutcome(2, 4, 30))
+        assert.is_false(Ledger.OneOutcome(2, 4, nil))
+        local state = Ledger.Init({})
+        state.disenchants = {
+            rec(100, 20000, 22000, 21000, { quality = 3, band = 50 }),                       -- Rare, no range saved
+            rec(200, 20000, 23000, 21000, { quality = 3, band = 50, judged = { lo = 23000, hi = 23000 } }),
+        }
+        local b = Ledger.Accuracy(state).bands[1]
+        assert.are.same({ 2, 2, 1, 40000, 45000, 45000 }, { b.n, b.rangeN, b.rangeOne, b.rangePaid, b.lo, b.hi })
+        -- (Each gear of the band has the same sums: its row shows its own range.)
+        assert.are.same({ 2, 2, 1 }, { b.items[1].n, b.items[1].rangeN, b.items[1].rangeOne })
     end)
 
     it("counts the records an older version marked under a pricing fault like every other one", function()
@@ -254,6 +276,56 @@ describe("The Reports' Accuracy tab", function()
         -- (Two lines high: the loss risks under EL and AL, the user 2026-12-02; not the three of a range.)
         assert.are.equal(22 + math.ceil(ns.Widgets.LineHeight()), ns.Widgets.RowHeightOf(band, 22))
         assert.are.same({ 249, 149 }, { band.sort[5], band.sort[14] })               -- sorts by its value
+    end)
+
+    it("shows dashes for the low and high no piece has, on three lines, and makes a range only from saved ranges "
+        .. "(the user, 2026-12-02)", function()
+        local t = time()
+        local GREY = "|cff808080-|r"
+        local function lines(cell) return select(2, cell:gsub("\n", "")) + 1 end
+        -- No piece of the band has a range: "-", the average of all, "-"; the row keeps its three lines.
+        ns.db.ledger.disenchants = { rec(t - 60, 1000, 1500, 1700), rec(t - 120, 1000, 1700, 1700) }
+        local band = ns.Reports.AccuracyRows()[4]
+        assert.are.equal("26-30", band.cells[1])
+        assert.are.equal(GREY .. "\n|cffffffff" .. ns.Money(1600) .. "|r\n" .. GREY, band.cells[5])
+        assert.are.equal(GREY .. "\n" .. ns.SignedProfit(600) .. "\n" .. GREY, band.cells[14])
+        assert.are.same({ 3, 3 }, { lines(band.cells[5]), lines(band.cells[14]) })
+        assert.are.equal(ns.Widgets.RowHeightOf({ cells = { "a\nb\nc" } }, 22), ns.Widgets.RowHeightOf(band, 22))
+        assert.are.same({ 1600, 600 }, { band.sort[5], band.sort[14] })   -- sorted by the average, as every range
+        assert.is_truthy(band.tip[3]:find("0 of 2 pieces had a saved range", 1, true))
+        assert.is_truthy(band.tip[3]:find("no estimate", 1, true))
+        -- One of three has a range: low and high are that piece's (its own price for the profit), the average of all.
+        ns.db.ledger.disenchants[3] = rec(t - 180, 2000, 2400, 1700,
+            { judged = { q = 2, cls = 4, band = 30, lo = 900, hi = 5000 } })
+        band = ns.Reports.AccuracyRows()[4]
+        local lo, avg, hi = plain(band.cells[5]):match("^([^\n]*)\n([^\n]*)\n([^\n]*)$")
+        assert.are.same({ ns.Money(900), ns.Money((1500 + 1700 + 2400) / 3), ns.Money(5000) }, { lo, avg, hi })
+        assert.are.equal(ns.RangeText(900 - 2000, math.floor((5600 - 4000) / 3 + 0.5), 5000 - 2000), band.cells[14])
+        assert.is_truthy(band.tip[3]:find("1 of 3 pieces had a saved range", 1, true))
+        assert.is_truthy(band.tip[3]:find("the average of those 1, whose own average value is " .. ns.Money(2400,
+            "average") .. "; the average in the middle is of all 3", 1, true))
+        -- Its gear's row, under the band: the same range, and the note on its hover (its name has the item's tooltip).
+        band.onClick()
+        local gear = ns.Reports.AccuracyRows()[5]
+        assert.are.equal(band.cells[5], gear.cells[5])
+        assert.is_nil(gear.tip)
+        assert.is_truthy(gear.hover:find("1 of 3 pieces had a saved range", 1, true))
+        ns.Reports.AccuracyRows()[4].onClick()
+        -- Pieces of one possible outcome do not speak for the others: a total of Rare and Uncommon gear without a
+        -- saved range keeps its dashes (it would read low and high over its average).
+        ns.db.ledger.disenchants = { rec(t - 60, 1000, 1500, 1700), rec(t - 120, 20000, 22000, 21000,
+            { quality = 3, band = 50 }) }
+        local total = ns.Reports.AccuracyRows()[1]
+        assert.are.equal(GREY .. "\n|cffffffff" .. ns.Money(11750) .. "|r\n" .. GREY, total.cells[5])
+        assert.is_truthy(total.tip[3]:find("0 of 2 pieces had a saved range; 1 more has one possible outcome", 1, true))
+        assert.is_truthy(total.tip[3]:find("No range for the row", 1, true))
+        -- Rare gear (one shard) without a saved range: one value on one line, as with one (UI.md Tables 1).
+        ns.db.ledger.disenchants = { rec(t - 60, 20000, 22000, 21000, { quality = 3, band = 50 }) }
+        local rare = ns.Reports.AccuracyRows()[4]
+        assert.are.equal("|cffffffff" .. ns.Money(22000) .. "|r", rare.cells[5])
+        assert.are.equal(ns.SignedProfit(2000), rare.cells[14])
+        assert.are.same({ 1, 1 }, { lines(rare.cells[5]), lines(rare.cells[14]) })   -- (no range: no three lines)
+        assert.is_truthy(rare.tip[3]:find("0 of 1 piece had a saved range; 1 more has one possible outcome", 1, true))
     end)
 
     it("averages the expected return, the actual return and their deviation per piece: ER + deviation = AR", function()

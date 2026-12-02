@@ -176,8 +176,17 @@ describe("The Disenchant panel", function()
         assert.are.equal("In your bags: Bag 1, slot 4", top[1].hover)
         assert.are.equal(ledgerRow.cells[LW.BATCH.ilvl], top[1].cells[2])
         for i, key in ipairs({ "paid", "ev", "ep" }) do
-            assert.are.equal(ledgerRow.cells[LW.BATCH[key]], top[1].cells[i + 2], key)
+            -- (The range on one line here, SDD 173.)
+            local want = ledgerRow.cells[LW.BATCH[key]]:gsub("\n", P.RANGE_SEP)
+            assert.are.equal(want, top[1].cells[i + 2], key)
         end
+        -- A purchase with no saved range (before 0.4.0): "- / avg / -", no estimate (SDD NEXT); the Ledger's Pending
+        -- shows the same on three lines.
+        local dash = "|cff808080-|r"
+        assert.are.equal(dash .. P.RANGE_SEP, top[1].cells[5]:sub(1, #dash + #P.RANGE_SEP))
+        assert.are.equal(P.RANGE_SEP .. dash, top[1].cells[5]:sub(-(#dash + #P.RANGE_SEP)))
+        local _, lines = ledgerRow.cells[LW.BATCH.ep]:gsub("\n", "")
+        assert.are.equal(2, lines)
         -- Results: the totals first (pinned under the titles, a line under them, 0.4.14), then the last disenchant
         -- (5 dust), then the one before (3).
         assert.are.equal(3, #bottom)

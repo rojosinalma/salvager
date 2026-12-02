@@ -105,8 +105,10 @@ local COLUMNS = {
             "Before the disenchant: what one disenchant is expected to make against the purchase price (PP), as the Scan tab "
                 .. "showed it when you bought "
             .. "(9 in 10 give the first or more, the middle is the average over many pieces, 1 in 10 gives the last "
-            .. "or more). Gear bought before 0.3.152, a disenchanted piece, a heading and the totals: the average "
-            .. "profit alone (EDV - PP; summed: an average too)." } },
+            .. "or more). Gear bought before 0.4.0 has no saved range: its first and last show \"-\", no estimate "
+            .. "stands in. Gear with one possible outcome: that value alone.",
+            "A disenchanted piece keeps what it showed. A heading and the totals: the average profit alone (EDV - PP; "
+            .. "summed: an average too)." } },
         { "Materials", 120, key = "Materials got", kind = "raw", help = { "Materials", "What the disenchant gave: each "
             .. "material and its units. Grey \"not disenchanted yet\": "
             .. "not known until you disenchant it." } },
@@ -598,21 +600,29 @@ local function ilvlText(ilvl) return ilvl and tostring(ilvl) or NONE end
 Window.BATCH_COLUMNS = COLUMNS.batch
 Window.BATCH = { gear = 1, ilvl = 2, paid = 3, ev = 4, ep = 5, got = 6, dv = 7, dvev = 8, profit = 9, left = 10, now = 11 }
 
---- A purchase's profit before its disenchant: the range the Gear tab showed when it was bought (pessimistic -
---- average - optimistic, SDD 116), or the average alone for a purchase from before 0.3.152.
-local function profitRange(p)
-    if not p.ev then return NONE end
-    local paid, j = p.each or 0, p.j or {}
-    if j.lo and j.hi then return ns.RangeText(j.lo - paid, p.ev - paid, j.hi - paid) end
-    return gap(p.ev - paid)
+--- The expected profit of a piece as the Scan tab showed it when it was bought (pessimistic, average, optimistic,
+--- SDD 116): `ev` its value then, `paid` its price, `j` what was saved with the purchase (lo, hi, q, cls, band, ilvl),
+--- `band` = { quality, classID, band, salvager } where the piece is disenchanted. No range saved (a purchase from
+--- before 0.4.0): the average between two dashes, on three lines as every range: no estimate stands in, and the rows
+--- of the table keep one height (the user, 2026-12-02; SDD NEXT); the average alone where the gear has one possible
+--- outcome (Ledger.OneOutcome). No value saved: three dashes.
+local function profitRange(ev, paid, j, band)
+    j = j or {}
+    if ev and j.lo and j.hi then return ns.RangeText(j.lo - paid, ev - paid, j.hi - paid) end
+    local quality, classID, up, salvager = j.q, j.cls, j.band or j.ilvl, nil
+    if band then quality, classID, up, salvager = band.quality, band.classID, band.band, band.salvager end
+    if ev and Ledger.OneOutcome(quality, classID, up, salvager) then return gap(ev - paid) end
+    return ns.RangeText(nil, ev and (ev - paid) or nil, nil, nil, true)
 end
+Window.ProfitRange = profitRange   -- (the specs read it)
 
 --- A row of the Current batch for a piece not disenchanted yet (an entry of Ledger.Batch's `waiting`): its cells in
 --- the order of COLUMNS.batch, and its numbers (paid, ev). One builder for the Ledger and the Disenchant panel.
 function Window.BatchWaitingRow(p)
     local ilvl = (p.j and p.j.ilvl) or (p.link and ns.ItemLevelOf(p.link)) or ns.db.ilvl[p.itemID]
     return { itemID = p.itemID, link = p.link, indent = INDENT, paid = p.each or 0, ev = p.ev or 0,
-        cells = { itemName(p.itemID, p.link), ilvlText(ilvl), money(p.each), money(p.ev), profitRange(p),
+        cells = { itemName(p.itemID, p.link), ilvlText(ilvl), money(p.each), money(p.ev),
+            profitRange(p.ev, p.each or 0, p.j),
             NOT_YET, NONE, NONE, NONE, NONE, NONE } }
 end
 
@@ -635,7 +645,8 @@ function Window.BatchDoneRow(x)
     return { itemID = r.itemID, link = r.link, indent = INDENT, paid = paid, ev = ev, got = r.value or 0,
         units = x.units, now = now,
         cells = { itemName(r.itemID, r.link) .. (r.salvager and "  |cff9370db[Salvager]|r" or ""),
-            ilvlText(r.ilvl or r.band), money(paid), money(ev), gap(ev - paid), matsText(r.got or {}),
+            ilvlText(r.ilvl or r.band), money(paid), money(ev), profitRange(ev, paid, r.judged, r),
+            matsText(r.got or {}),
             money(r.value or 0), share(r.value or 0, ev), signed((r.value or 0) - paid), matsText(x.left),
             ns.Money(now, "column") } }
 end

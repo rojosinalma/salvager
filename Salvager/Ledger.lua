@@ -2144,6 +2144,15 @@ function Ledger.GearBreakdown(state, itemID)
     return out
 end
 
+--- Has one disenchant of this band one possible outcome (one material in one quantity: Rare gear's one shard)? Its
+--- value is then its whole range. With the Arcane Salvager a result it adds to (dust, essence) has more than one.
+function Ledger.OneOutcome(quality, classID, band, salvager)
+    local o = band and Model.Outcomes(quality, classID, band)
+    if not o or #o.results ~= 1 then return false end
+    local r = o.results[1]
+    return r.min == r.max and not (salvager and r.bonus) and true or false
+end
+
 --- How well the promise held, in three steps: what the Gear list promised at the purchase, what the
 --- materials were worth at the disenchant, and what materials really sold for.
 --- Only disenchants with a recorded purchase count.
@@ -2157,7 +2166,7 @@ end
 ---              soldUnits, soldNet (all your sales of it) }, ... } }
 --- Every money field is a sum over the row's pieces (n): divide by n for the average of one piece (SDD 147b).
 --- Each band and the total also have (SDD 147c, d): `lo`, `hi` (the pessimistic and optimistic value of one
---- disenchant when bought, `judged.lo`/`hi`; the Average value where the record has none: before 0.3.152, rolled up),
+--- disenchant when bought, `judged.lo`/`hi`, summed over the pieces that have a range: see `rangeN` below),
 --- `loss` (what the pieces whose sold value was under their price lost: paid - sold where sold < paid; a rolled-up day
 --- by its sums, all its pieces when they lost together), `losers` (those pieces), `el` (the expected loss: `opts.lossOf(record, paid each,
 --- average value each)` per piece, 0 without it), `rn` (the pieces with a price over 0), `er` (the sum of their expected
@@ -2167,6 +2176,10 @@ end
 --- Each band has `items` too (the user, 2026-12-02: "they should contain the items of their respective bands that we
 --- have seen ... just one row per item"): { { itemID, link, ilvl, the same fields }, ... }, the most pieces first;
 --- itemID 0 = the pieces rolled up past Ledger.DAY_DAYS, which keep no item (last).
+--- The range (SDD NEXT): `lo` and `hi` are sums over the pieces that have a range only, `rangeN` of the row's `n`
+--- (`rangePaid`: what those cost, `rangeEv`: their value when bought): a range saved when bought (`judged.lo`/`hi`,
+--- since 0.4.0), or a band with one possible outcome, whose value is its range (`rangeOne` of them,
+--- Ledger.OneOutcome). No stand-in for the others.
 --- `keep(record)` (optional): only the disenchants it says yes to count.
 function Ledger.Accuracy(state, keep, opts)
     opts = opts or {}
@@ -2185,6 +2198,7 @@ function Ledger.Accuracy(state, keep, opts)
         local b = extra or {}
         b.n, b.paid, b.promised, b.got, b.sold, b.units, b.soldUnits = 0, 0, 0, 0, 0, 0, 0
         b.lo, b.hi, b.loss, b.losers, b.el = 0, 0, 0, 0, 0
+        b.rangeN, b.rangeOne, b.rangePaid, b.rangeEv = 0, 0, 0, 0
         b.rn, b.er, b.rd, b.risk = 0, 0, 0, 0
         return b
     end
@@ -2237,6 +2251,11 @@ function Ledger.Accuracy(state, keep, opts)
         -- minus it, (ADV - EDV) / PP; only pieces with a price (`rn`).
         local rn, er, rd = 0, 0, 0
         if n > 0 and paid > 0 then rn, er, rd = n, n * (promised - paid) / paid, n * (soldValue - promised) / paid end
+        -- The range when bought: saved, or the value itself where the band has one possible outcome; else none.
+        local ranged, one = lo ~= nil and hi ~= nil, 0
+        if not ranged and n > 0 and Ledger.OneOutcome(r.quality, r.classID, r.band, r.salvager) then
+            ranged, one, lo, hi = true, n, promised, promised
+        end
         for _, x in ipairs({ b, item, out.total }) do
             x.n = x.n + n
             x.paid = x.paid + paid
@@ -2244,7 +2263,11 @@ function Ledger.Accuracy(state, keep, opts)
             x.got = x.got + got
             x.sold = x.sold + soldValue
             x.units, x.soldUnits = x.units + units, x.soldUnits + soldUnits
-            x.lo, x.hi, x.el = x.lo + (lo or promised), x.hi + (hi or promised), x.el + el
+            x.el = x.el + el
+            if ranged then
+                x.rangeN, x.rangeOne, x.rangePaid = x.rangeN + n, x.rangeOne + one, x.rangePaid + paid
+                x.lo, x.hi, x.rangeEv = x.lo + lo, x.hi + hi, x.rangeEv + promised
+            end
             if short > 0 then x.loss, x.losers = x.loss + short, x.losers + n end
             x.rn, x.er, x.rd, x.risk = x.rn + rn, x.er + er, x.rd + rd, x.risk + risk
         end

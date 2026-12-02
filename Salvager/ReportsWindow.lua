@@ -394,14 +394,16 @@ local COLUMNS = {
         { "Average purchase price (APP)", 70, kind = "average", formula = "the sum of the purchase prices / Disenchanted",
             help = { "Average purchase price (APP)", "What you paid for one piece, on average." } },
         { "Average expected disenchant value (EDV)", 120, sub = "low - avg - high", stack = true, kind = "average",
-            formula = "each part (pessimistic, average, optimistic EDV when bought) summed over the pieces / Disenchanted",
+            formula = "the average: the sum of the pieces' EDV when bought / Disenchanted; low and high: the sums of "
+                .. "the pessimistic and the optimistic EDV of the pieces with a saved range / those pieces",
             help = { "Average expected disenchant value (EDV)",
             "What one piece's materials were worth at the material prices when you bought it, after the auction house "
                 .. "cut, the sell price ratio and the deposits lost (the Scan tab's value). The materials were not known "
                 .. "then, so it is a range: pessimistic (9 in 10 disenchants give this or more), the average over many "
                 .. "pieces, optimistic (1 in 10 gives this or more).",
-            "Each part is averaged over the pieces of the row. A piece bought before 0.3.152, or rolled up after "
-                .. "the days kept in full, has only its average: it counts as that in all three parts.",
+            "The average is of all the pieces of the row. Low and high are of the pieces that had a range saved "
+                .. "when you bought them (since 0.4.0; gear with one possible outcome needs none: its value is its "
+                .. "range); the row's hover says how many. Where none had one they show \"-\": no estimate stands in.",
             "Sorted by the average." } },
         { "Average actual disenchant value (ADV)", 70, key = "Average disenchant value (DV)", kind = "average",
             formula = "the sum over the pieces of their materials x the average net price their units sold for / Disenchanted",
@@ -467,10 +469,13 @@ local COLUMNS = {
             "Materials not sold yet count at their value when you disenchanted. Grey with * = fewer than 20 pieces, or "
             .. "more than half of the row's materials not sold yet." } },
         { "Average expected profit (EP)", 120, sub = "low - avg - high", stack = true, kind = "average",
-            formula = "each part of the Average EDV - APP (pessimistic, average, optimistic)",
+            formula = "the average: Average EDV - APP; low and high: the sums of (pessimistic or optimistic EDV - "
+                .. "price) of the pieces with a saved range / those pieces",
             help = { "Average expected profit (EP)", "The average expected "
             .. "disenchant value minus the price, part by part: pessimistic, average, optimistic, as the Scan tab "
-            .. "showed it when you bought. Averaged over the pieces of the row.", "Sorted by the average." } },
+            .. "showed it when you bought. The average is of all the pieces of the row.",
+            "Low and high are of the pieces that had a range saved when you bought them, as in the EDV; \"-\" where "
+            .. "none had one.", "Sorted by the average." } },
         { "Average actual profit (AP)", 70, kind = "average", formula = "Average ADV - APP",
             help = { "Average actual profit (AP)", "The average actual disenchant value (ADV) minus the "
             .. "average purchase price (APP): what one piece really made." } },
@@ -1369,9 +1374,10 @@ local function diffPct(actual, expected, upGood, few)
 end
 Reports.DiffPct = diffPct   -- (the specs read it)
 
--- A range of values (no sign: a value, not a gain), "low - avg - high", in full as the Gear list's range.
+-- A range of values (no sign: a value, not a gain), "low - avg - high", in full as the Gear list's range. A part
+-- not known (nil: no piece of the row had a range saved) is a grey "-" on its line (ns.StackText, SDD NEXT).
 local function valueRange(lo, avg, hi)
-    local function v(c) return "|cffffffff" .. ns.Money(c, "column") .. "|r" end
+    local function v(c) return c and ("|cffffffff" .. ns.Money(c, "column") .. "|r") or nil end
     return ns.StackText(v(lo), v(avg), v(hi))
 end
 
@@ -1433,6 +1439,33 @@ local function riskLine(share)
 end
 Reports.RiskLine = riskLine   -- (the specs read it)
 
+--- Does a row show a low and a high (SDD NEXT)? When every piece of it has a range, or some had one saved; the
+--- pieces of one possible outcome alone do not speak for the others.
+function Reports.HasRange(b)
+    local ranged = b.rangeN or 0
+    return ranged > 0 and (ranged == b.n or ranged > (b.rangeOne or 0))
+end
+
+--- What a row's hover says about its ranges (SDD NEXT): how many of its `n` pieces had a range saved when bought
+--- (`ranged` have one in all, `one` of them by their one possible outcome); `own`: the average value of those pieces
+--- (copper), said where the row's low and high are theirs and not of all its pieces.
+function Reports.RangeNote(ranged, one, n, own)
+    local saved = ranged - one
+    local text = string.format("Low and high of the expected value and profit: %d of %d %s had a saved range", saved, n,
+        n == 1 and "piece" or "pieces")
+    if one > 0 then
+        text = text .. string.format("; %d more %s", one, one == 1 and "has one possible outcome, so its value is "
+            .. "its range" or "have one possible outcome, so their value is their range")
+    end
+    if ranged == n then return text .. "." end
+    if saved == 0 then
+        return text .. ". No range for the row: low and high show \"-\" (a range is saved with a purchase since 0.4.0; "
+            .. "no estimate stands in)."
+    end
+    return text .. string.format(". Low and high are the average of those %d, whose own average value is %s; the "
+        .. "average in the middle is of all %d.", ranged, ns.Money(math.floor((own or 0) + 0.5), "average"), n)
+end
+
 -- The cells of one row: every value the average of one piece (SDD 147b), and its sort values. `ilvl`: the gear's
 -- item level (a gear's row), nil on a band or a heading.
 local function accuracyRow(b, name, ilvl)
@@ -1440,8 +1473,19 @@ local function accuracyRow(b, name, ilvl)
     local few = n < FEW
     local unsold = b.units > 0 and b.soldUnits < b.units / 2
     local function avg(x) return n > 0 and x / n or 0 end
-    local paid, ev, lo, hi, dv = avg(b.paid), avg(b.promised), avg(b.lo), avg(b.hi), avg(b.sold)
+    local paid, ev, dv = avg(b.paid), avg(b.promised), avg(b.sold)
     local el, al = avg(b.el), avg(b.loss)
+    -- The range (SDD NEXT): its low and high are the averages of the pieces that have a range (`rangeN` of them:
+    -- saved when bought, or one possible outcome), their profit against what those pieces cost. No piece had one
+    -- saved (Reports.HasRange): no value, a dash on its line. The average is of all the pieces, as every other column.
+    local rangeN = b.rangeN or 0
+    local lo, hi, loEP, hiEP
+    if Reports.HasRange(b) then
+        lo, hi = b.lo / rangeN, b.hi / rangeN
+        loEP, hiEP = math.floor(lo - b.rangePaid / rangeN + 0.5), math.floor(hi - b.rangePaid / rangeN + 0.5)
+    end
+    local rangeNote = n > 0 and Reports.RangeNote(rangeN, b.rangeOne or 0, n, rangeN > 0 and (b.rangeEv or 0) / rangeN
+        or nil) or nil
     -- (Each line its own colour: a white one around both kept the risk white in the sim, 0.4.72.)
     local function lossLines(c, part)
         return "|cffffffff" .. money(math.floor(c + 0.5)) .. "|r\n" .. riskLine(avg(part or 0))
@@ -1451,13 +1495,15 @@ local function accuracyRow(b, name, ilvl)
         lossLines(el, b.risk), lossLines(al, b.losers), diffPct(al, el, false, few),
         pct(b.rn > 0 and b.er or 0, b.rn), pct(b.rn > 0 and (b.er + b.rd) or 0, b.rn),
         points(b.rn > 0 and b.rd / b.rn or nil, few or unsold),
-        ns.RangeText(math.floor(lo - paid + 0.5), math.floor(ev - paid + 0.5), math.floor(hi - paid + 0.5)),
+        ns.RangeText(loEP, math.floor(ev - paid + 0.5), hiEP, nil, true),
         signed(dv - paid), diffPct(dv - paid, ev - paid, true, few or unsold), signed(b.sold - b.paid) },
         sort = { [2] = ilvl, [5] = ev, [8] = el, [9] = al, [11] = b.rn > 0 and b.er / b.rn or nil,
             [12] = b.rn > 0 and (b.er + b.rd) / b.rn or nil, [13] = b.rn > 0 and b.rd / b.rn or nil, [14] = ev - paid,
             [17] = b.sold - b.paid },
         tip = n > 0 and { "Pieces that lost", string.format("%d of %d pieces lost: their actual disenchant value (ADV) was "
-            .. "under their price. Average actual loss (AL) is what they lost, spread over all %d.", b.losers, n, n) } or nil }
+            .. "under their price. Average actual loss (AL) is what they lost, spread over all %d.", b.losers, n, n),
+            rangeNote } or nil,
+        rangeNote = rangeNote }
 end
 
 --- The Accuracy view (SDD 147): its totals first (UI.md Tables 13), then gear type, quality and item level band
@@ -1474,7 +1520,7 @@ function Reports.AccuracyRows()
             .. (Reports.filter.accSalvager == false and ", without the Arcane Salvager." or ".")) }
     end
     local FIELDS = { "n", "paid", "promised", "lo", "hi", "sold", "units", "soldUnits", "el", "loss", "losers", "rn",
-        "er", "rd", "risk" }
+        "er", "rd", "risk", "rangeN", "rangeOne", "rangePaid", "rangeEv" }
     local function sum(of)
         local t = {}
         for _, k in ipairs(FIELDS) do t[k] = 0 end
@@ -1517,7 +1563,7 @@ function Reports.AccuracyRows()
                 if it.itemID == 0 then
                     row = accuracyRow(it, GREY .. "older gear, not kept by name|r")
                     row.tip = { "Older gear, not kept by name", "The pieces of this band rolled up after "
-                        .. Ledger.DAY_DAYS .. " days: their records keep the band, not the gear." }
+                        .. Ledger.DAY_DAYS .. " days: their records keep the band, not the gear.", row.rangeNote }
                 else
                     local gname, glink = ns.GetItemInfo(it.itemID)
                     local name = it.link or glink or gname or ("gear " .. it.itemID)
@@ -1526,6 +1572,7 @@ function Reports.AccuracyRows()
                     if not ilvl then row.cells[2] = GREY .. "-|r" end   -- (not known: UI.md Tables 30)
                     -- (A click: its Gear Breakdown, ns.RowClick; the item's tooltip on its name.)
                     row.itemID, row.link, row.tip = it.itemID, it.link, nil
+                    row.hover = row.rangeNote   -- (how many of its pieces had a saved range: SDD NEXT)
                 end
                 row.indent, row.depth, row.section = 3 * INDENT, 3, r.section
                 rows[#rows + 1] = row

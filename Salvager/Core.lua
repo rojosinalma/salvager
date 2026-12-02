@@ -1052,17 +1052,25 @@ end
 --- lines. Where the three texts are equal (one possible outcome: one material, one quantity) the value alone, on one
 --- line (the user, 2026-11-30: "Items that can only give one material as a result of a disenchant don't need a
 --- range"). The table makes the row as tall as its lines (Widgets.List, `col.stack`).
+--- A part that is due and was not saved (`low` or `high` nil: a purchase from before 0.4.0 has no range) is a grey "-"
+--- on its line: no estimate stands in, and the row keeps its three lines (the user, 2026-12-02; SDD NEXT).
+ns.NO_PART = SIGN_GREY .. "-|r"
 function ns.StackText(low, avg, high)
-    if low == avg and avg == high then return avg end
-    return low .. "\n" .. avg .. "\n" .. high
+    if low ~= nil and low == avg and avg == high then return avg end
+    return (low or ns.NO_PART) .. "\n" .. avg .. "\n" .. (high or ns.NO_PART)
 end
 
 --- The profit range cell (Scan list, Ledger Purchases, Bands Breakdown): pessimistic, average and optimistic profit on three
 --- lines (ns.StackText), each green or red by its sign; a grey "?" after the optimistic one when it is not proven on
---- Forever. Without a range, or where the three are equal: the average alone (with its "?").
-function ns.RangeText(low, avg, high, unproven)
+--- Forever. Where the three are equal: the average alone (with its "?"). Without a low and a high: the average alone
+--- too, but with `due` (a range is due and was not saved: SDD NEXT) the average between two dashes, on three lines;
+--- `avg` nil with `due`: three dashes.
+function ns.RangeText(low, avg, high, unproven, due)
     local mark = unproven and (SIGN_GREY .. "?|r") or ""
-    if not (low and high) then return ns.SignedProfit(avg) end
+    if not (low and high) then
+        if not due then return ns.SignedProfit(avg) end
+        return ns.StackText(nil, avg and ns.SignedProfit(avg) or ns.NO_PART, nil)
+    end
     local lo, mid, hi = ns.SignedProfit(low), ns.SignedProfit(avg), ns.SignedProfit(high)
     if lo == mid and mid == hi then return mid .. mark end
     return ns.StackText(lo, mid, hi .. mark)
