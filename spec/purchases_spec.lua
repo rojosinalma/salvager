@@ -364,7 +364,8 @@ describe("A purchase with no value saved when bought (SDD 180)", function()
         local d = { n = 2, paid = 2000, ev = saved.ev, got = 2600, units = 0, now = 0, valued = 1, evPaid = 1000,
             evGot = 1300 }
         local cells = LW.BatchTotals("Pending", { n = 0, paid = 0, ev = 0 }, d)
-        assert.are.equal(ns.Money(1500, "column"), cells[4])
+        -- (A sum that leaves a piece out carries the grey "?" of the Pending sums, values audit 15a.)
+        assert.are.equal(ns.Money(1500, "column") .. "|cff808080?|r", cells[4])
         assert.is_truthy(cells[5]:find(ns.Money(500, "column"), 1, true))   -- EP: 1500 - its own 1000
         assert.is_truthy(cells[8]:find("-13%", 1, true))                     -- (1300 - 1500) / 1500
     end)
