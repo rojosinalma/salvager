@@ -1488,13 +1488,13 @@
       "cut": 0,
       "gap": 30,
       "overlap": 0,
-      "width": 553
+      "width": 535
     },
     "bandodds/-/smallest": {
       "cut": 0,
       "gap": 30,
       "overlap": 0,
-      "width": 553
+      "width": 535
     },
     "breakdown/-/default": {
       "cut": 0,
@@ -2302,12 +2302,12 @@
     }
   },
   "perf": {
-    "disenchant": 26.211,
+    "disenchant": 53.474,
     "judge per listing (us)": 0.166,
     "ledger/Purchases": 57.142,
-    "ledger/Purchases/All purchases": 52.162,
+    "ledger/Purchases/All purchases": 78.671,
     "ledger/Purchases/Mail": 31.901,
-    "ledger/Purchases/Pending": 28.603,
+    "ledger/Purchases/Pending": 49.068,
     "ledger/Sales": 6.697,
     "ledger/Sales/Auctions": 6.865,
     "ledger/Sales/Competition": 3.083,
@@ -2328,19 +2328,19 @@
     "market/Profit": 12.670,
     "market/Time of day": 0.793,
     "materials": 0.325,
-    "reports/Bands Breakdown": 15.790,
+    "reports/Bands Breakdown": 27.237,
     "reports/Disenchant Odds": 25.510,
     "reports/Gold": 0.922,
     "reports/Gold/All": 0.190,
     "reports/Gold/Sessions": 0.180,
     "reports/Gold/Statement": 0.923,
-    "reports/Purchases": 12.957,
+    "reports/Purchases": 24.794,
     "reports/Purchases/Bands": 23.337,
-    "reports/Purchases/Gear": 12.941,
+    "reports/Purchases/Gear": 25.414,
     "reports/Sales": 23.746,
     "reports/Sales/Auctions": 0.458,
     "reports/Sales/Competition": 0.463,
-    "reports/Sales/Gear": 23.265,
+    "reports/Sales/Gear": 36.025,
     "reports/Sales/Materials": 26.647,
     "tick: Ledger Sales countdown": 0.002,
     "tracker": 0.661
@@ -2371,7 +2371,7 @@
   "suite": {
     "all": {
       "luacheck": 0,
-      "specs": 934
+      "specs": 935
     }
   }
 }
