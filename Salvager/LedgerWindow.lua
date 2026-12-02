@@ -165,12 +165,14 @@ local COLUMNS = {
             .. "first." } },
         { "Median gap", 76, key = "Typical gap", kind = "average",
             formula = "The median, over the times seen, of (your price each - their price each).",
-            help = { "Median gap", "How far under your price their price each was: the median, in coins." } },
+            help = { "Median gap", "How far under your price their price each was: the median, in coins.", "- on a row "
+                .. "of more than one material: coins of different materials do not compare (Median gap % does)." } },
         { "Median gap %", 50, key = "Typical gap %", kind = "average",
             formula = "The median, over the times seen, of (your price each - their price each) / your price each × 100.",
             help = { "Median gap %", "The same in percent of your price each." } },
         { "Lowest price each", 76, key = "Lowest price seen", kind = "raw", help = { "Lowest price each", "The lowest "
-            .. "price each of theirs seen under your price (the material is in the row's tooltip)." } },
+            .. "price each of theirs seen under your price (the material is in the row's tooltip).", "- on a row of "
+            .. "more than one material: prices of different materials do not compare." } },
         { "Calculated profit lost to them", 84, key = "Profit lost to them", kind = "calculated",
             formula = "The sum of: the cancel fees and deposits of your undercut auctions you cancelled, the deposits of "
                 .. "the reposts, and (your first price each - the price each your reposted units sold at) × those units; "
@@ -1213,7 +1215,16 @@ end
 local EVENTS_SHOWN = 30   -- events listed under an opened competitor (the Reports have them all)
 
 local function gapText(g) return g and (RED .. "-" .. ns.Money(math.floor(g + 0.5), "column") .. "|r") or "-" end
-local function gapPct(p) return p and string.format("%s-%.1f%%|r", RED, p) or "-" end
+local function gapPct(p)
+    if not p then return "-" end
+    local t = string.format("%.1f", p)
+    if tonumber(t) == 0 then return "0.0%" end   -- (a gap under 0.05%: no sign, no "-0.0%")
+    return RED .. "-" .. t .. "%|r"
+end
+-- A row over more than one material (a heading, a seller): its gap in coins and its lowest price are a grey "-",
+-- as coins of different materials do not compare; its Median gap % stays (audit 18c).
+local MIXED = GREY .. "-|r"
+local function oneMaterial(g) return #(g.matOrder or {}) <= 1 end
 local function lostText(c)
     c = math.floor((c or 0) + 0.5)
     return c > 0 and (RED .. "-" .. ns.Money(c, "column") .. "|r") or ns.Money(0, "column")
@@ -1290,8 +1301,9 @@ local function groupedCompetitionRows(rows, state, lost, byDate, groups, from, t
         local head = { group = true, item = not byDate or nil, itemID = (not byDate) and g.key or nil, indent = indent,
             depth = byDate and level > 1 and level - 1 or nil, tip = tip,
             cells = { GOLD .. label .. "|r" .. GREY .. "  " .. #names .. (#names == 1 and " seller" or " sellers") .. "|r",
-                tostring(g.n), byDate and "" or stamp(g.last), byDate and matList(g.matOrder) or "", gapText(g.gap),
-                gapPct(g.pct), ns.Money(g.lowest, "column"), lostText(lostSum) } }
+                tostring(g.n), byDate and "" or stamp(g.last), byDate and matList(g.matOrder) or "",
+                oneMaterial(g) and gapText(g.gap) or MIXED, gapPct(g.pct),
+                oneMaterial(g) and ns.Money(g.lowest, "column") or MIXED, lostText(lostSum) } }
         rows[#rows + 1] = head
         return head, names
     end
@@ -1304,8 +1316,9 @@ local function groupedCompetitionRows(rows, state, lost, byDate, groups, from, t
         end)
         for _, m in ipairs(names) do
             rows[#rows + 1] = { indent = indent, depth = depth, cells = { m.key, tostring(m.n),
-                byDate and ns.Clock(m.last) or stamp(m.last), byDate and matList(m.matOrder) or "", gapText(m.gap),
-                gapPct(m.pct), ns.Money(m.lowest, "column"), lostText(lostOf(g, m.key)) },
+                byDate and ns.Clock(m.last) or stamp(m.last), byDate and matList(m.matOrder) or "",
+                oneMaterial(m) and gapText(m.gap) or MIXED, gapPct(m.pct),
+                oneMaterial(m) and ns.Money(m.lowest, "column") or MIXED, lostText(lostOf(g, m.key)) },
                 tip = { m.key, string.format("Lowest price seen: %s each, on %s.", ns.Money(m.lowest, "raw"),
                     ns.MaterialName(m.lowestId) or "?") } }
         end
@@ -1372,8 +1385,10 @@ function Window.CompetitionRows()
         total = total + seen.n
         local by = lost.by[name] or { total = 0, cancel = 0, repost = 0, price = 0 }
         lostTotal = lostTotal + by.total
+        local one = oneMaterial(g)
         local head = { group = true, item = true, cells = { name, tostring(seen.n), stamp(seen.last), matList(g.matOrder),
-            gapText(g.gap), gapPct(g.pct), ns.Money(g.lowest, "column"), lostText(by.total) },
+            one and gapText(g.gap) or MIXED, gapPct(g.pct), one and ns.Money(g.lowest, "column") or MIXED,
+            lostText(by.total) },
             tip = { name, string.format("Lowest price seen: %s each, on %s.", ns.Money(g.lowest, "raw"),
                 ns.MaterialName(g.lowestId) or "?"),
                 "Calculated profit lost to them: cancel fees and deposits " .. lostText(by.cancel) .. ", deposits of the reposts "
