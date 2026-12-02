@@ -167,7 +167,7 @@ function Material.Rows()
             -- (The price's one mark before it, its meaning on the row's hover: UI.md Tables 2.)
             local info = ns.PriceInfo(m.id)
             local price = info and info.p
-            rows[#rows + 1] = pickRow(m.id, { ns.MaterialName(m.id), tostring(gave[m.id] or 0),
+            rows[#rows + 1] = pickRow(m.id, { ns.MaterialText(m.id), tostring(gave[m.id] or 0),
                 ns.Materials.PriceCell(info),
                 percent((History.Change(History.Points(ns.db.history, m.id, from, to)))) }, m.id)
             rows[#rows].key, rows[#rows].notes = m.id, { ns.PriceNote(info) }

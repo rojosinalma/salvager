@@ -1230,7 +1230,7 @@ function Reports.MaterialRows()
         end
         lines[#lines + 1] = noCostLine(m)
         local c = salesCells(m)
-        rows[#rows + 1] = { itemID = m.id, cells = { ns.MaterialName(m.id) or tostring(m.id), tostring(m.got),
+        rows[#rows + 1] = { itemID = m.id, cells = { ns.MaterialText(m.id), tostring(m.got),
             tostring(m.sold), c[1], c[2], c[3], c[4], tostring(held), tostring(listed),
             value and money(value) or (GREY .. "-|r") },
             hover = #lines > 0 and table.concat(lines, "\n") or nil }
@@ -1267,7 +1267,7 @@ function Reports.MaterialRows()
         for _, m in ipairs(of) do for k in pairs(t) do t[k] = t[k] + m[k] end end
         return { cells = cells(label, t) }
     end, function(m)
-        return { itemID = m.id, cells = cells(ns.MaterialName(m.id) or tostring(m.id), m), hover = noCostLine(m) }
+        return { itemID = m.id, cells = cells(ns.MaterialText(m.id), m), hover = noCostLine(m) }
     end)
     if #rows == 1 then rows[2] = note("Nothing got or sold in this time: only what you hold or have listed now.") end
     return rows
@@ -1998,7 +1998,7 @@ function Reports.CompetitorRows()
             for i, m in ipairs(g.matOrder) do order[i] = m end
             for _, m in ipairs(ns.Data.SortMaterials(order, function(x) return x.id end)) do
                 local x = g.byMat[m.id]
-                rows[#rows + 1] = { indent = INDENT, itemID = m.id, cells = { ns.MaterialName(m.id) or tostring(m.id),
+                rows[#rows + 1] = { indent = INDENT, itemID = m.id, cells = { ns.MaterialText(m.id),
                     tostring(x.n), "", "", gapCol(x.gap), gapPctCol(x.pct), money(x.lowest), when(x.first),
                     when(x.last), hoursText(x.hourOrder), "", lostCol(by.mats[m.id]) } }
             end

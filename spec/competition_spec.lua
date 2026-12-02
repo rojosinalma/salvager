@@ -196,7 +196,7 @@ describe("Competition in a simulated client", function()
         assert.are.equal(lost.total, lost.by.Bob.total + unknown)
         if comp[2].open == false then comp[2].onClick() end
         comp = ns.Reports.CompetitorRows()
-        assert.are.equal(ns.MaterialName(DUST), comp[3].cells[1])
+        assert.are.equal(ns.MaterialText(DUST), comp[3].cells[1])
         assert.are.equal("", comp[3].cells[3])
     end)
 

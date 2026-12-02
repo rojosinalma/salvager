@@ -348,7 +348,7 @@ function Auction.BuildBuy(win, top)
         local id = d.itemID
         if not id then return end
         d.icon:SetTexture(W.IconOf(id))
-        d.name:SetText(ns.MaterialName(id))
+        d.name:SetText(ns.MaterialText(id))
         local qty = p.quantity()
         local x = Auction.BuyFacts(id, math.max(1, qty))
         d.listed:SetText(x.commodity and string.format("of %d listed by others", x.listed)

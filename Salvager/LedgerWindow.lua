@@ -498,7 +498,7 @@ local function itemRows(rows, entries, x, scope, indent)
         if ns.HeadingToggle(head, x.open, scope .. ":" .. tostring(g.itemID), function() Window.Refresh() end, true) then
             for _, e in ipairs(g.entries) do
                 local gave = {}
-                for _, m in ipairs(e.mats or {}) do gave[#gave + 1] = m.qty .. "x " .. ns.MaterialName(m.id) end
+                for _, m in ipairs(e.mats or {}) do gave[#gave + 1] = m.qty .. "x " .. ns.MaterialText(m.id) end
                 local what = e.done and table.concat(gave, ", ")
                     or (GREY .. (ns.NoDisenchant(e.itemID) and "cannot be disenchanted" or "not disenchanted") .. "|r")
                 rows[#rows + 1] = {
@@ -629,7 +629,7 @@ local function matsText(units)
         if va ~= vb then return va > vb end
         return a.id < b.id
     end)
-    for i, m in ipairs(names) do names[i] = m.n .. "x " .. ns.MaterialName(m.id) end
+    for i, m in ipairs(names) do names[i] = m.n .. "x " .. ns.MaterialText(m.id) end
     return table.concat(names, ", ")
 end
 
@@ -962,7 +962,8 @@ function Window.ListingRows(lst)
                 local now = left - (time() - built)
                 return countdown(now), now
             end } or nil,
-            cells = { r.qty .. "x " .. ((r.link and r.link:match("%[(.-)%]")) or ns.MaterialName(r.itemID)), status,
+            cells = { r.qty .. "x " .. (Data.MATERIAL_BY_ID[r.itemID] and ns.MaterialText(r.itemID)
+                or (r.link and r.link:match("%[(.-)%]")) or ns.MaterialName(r.itemID)), status,
                 -- (No seconds from the game: its time-left band, else the words that say so; never a "?", SDD 146.)
                 left and countdown(left) or (GREY .. (BAND_TEXT[r.band] or "no time given") .. "|r"),
                 expected(ns.Money(r.each, "column")), expected(ns.Money(gross, "column")), expected(ns.Money(net, "column")),
@@ -1151,7 +1152,7 @@ function Window.SoldRows(history)
         return GREY .. "not seen|r"
     end
     local function saleRow(s, indent)
-        local first = byDate and ((s.lost and (s.qty or 0) or s.count) .. "x " .. ns.MaterialName(s.id))
+        local first = byDate and ((s.lost and (s.qty or 0) or s.count) .. "x " .. ns.MaterialText(s.id))
             or units(s.lost and (s.qty or 0) or s.count)
         local sold = byDate and ns.Clock(s.t or 0) or stamp(s.t)
         if s.lost then
@@ -1486,7 +1487,7 @@ function Window.CompetitionRows()
                     if shown > EVENTS_SHOWN then break end
                     rows[#rows + 1] = { indent = INDENT, itemID = e.id, cells = {
                         string.format("%d of theirs under your %d", e.q, e.u), "", stamp(e.t),
-                        ns.MaterialName(e.id) or tostring(e.id), gapText(e.g), gapPct(e.my > 0 and e.g / e.my * 100 or 0),
+                        ns.MaterialText(e.id), gapText(e.g), gapPct(e.my > 0 and e.g / e.my * 100 or 0),
                         ns.Money(e.p, "column"), "" },
                         tip = { ns.MaterialName(e.id) or "", string.format("%s: %d units at %s each, under your %d at %s each "
                             .. "(difference %s).", stamp(e.t), e.q, ns.Money(e.p, "raw"), e.u, ns.Money(e.my, "raw"),

@@ -339,7 +339,7 @@ function Breakdown.Refresh()
     local matID = Breakdown.matID
     local b = Ledger.Breakdown(ns.db.ledger, matID)
     icon:SetTexture(W.IconOf(matID))
-    name:SetText(ns.MaterialName(matID))
+    name:SetText(ns.MaterialText(matID))
     local a, c = Breakdown.Summary(matID)
     summary[1]:SetText(a)
     summary[2]:SetText(c)

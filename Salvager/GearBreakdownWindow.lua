@@ -121,7 +121,7 @@ function Gear.MaterialRows(b)
         local costEach = m.knownUnits > 0 and (m.cost / m.knownUnits) or nil
         local perUnit = (nowEach and costEach) and (nowEach - costEach) or nil
         rows[#rows + 1] = { itemID = m.id,
-            cells = { ns.MaterialName(m.id), white(tostring(m.gave)), white(pct(m.gave / b.all)), white(tostring(m.units)),
+            cells = { ns.MaterialText(m.id), white(tostring(m.gave)), white(pct(m.gave / b.all)), white(tostring(m.units)),
                 white(string.format("%.2f", m.units / m.gave)),
                 costEach and white(ns.Money(costEach, "column")) or grey("not known"),
                 nowEach and white(ns.Money(nowEach, "column")) or grey("no price"), signed(perUnit) },

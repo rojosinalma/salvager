@@ -51,6 +51,15 @@ Data.MATERIALS = {
 Data.MATERIAL_BY_ID = {}
 for _, m in ipairs(Data.MATERIALS) do Data.MATERIAL_BY_ID[m.id] = m end
 
+-- The item quality of each kind of material, as the game has it (dust Common, essences Uncommon, shards Rare, Nexus
+-- Crystal Epic): the colour of its name where the client's item table does not have the item yet.
+Data.MATERIAL_QUALITY = { dust = 1, essence = 2, shard = 3, crystal = 4 }
+--- The item quality of a material (nil: not one).
+function Data.MaterialQuality(id)
+    local m = Data.MATERIAL_BY_ID[id]
+    return m and Data.MATERIAL_QUALITY[m.kind] or nil
+end
+
 -- Three lesser essences combine into one greater, and one greater splits into
 -- three lesser. Used only to fill in a price that is missing.
 Data.ESSENCE_PAIR = {}

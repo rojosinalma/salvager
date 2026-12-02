@@ -152,7 +152,7 @@ function Odds.Bands(x)
                     local function row(id, r)
                         local hits, rate, qty = seen(mine, id, entry.few)
                         local expected = r and not r.unexpected
-                        local cells = { ns.MaterialName(id),
+                        local cells = { ns.MaterialText(id),
                             expected and pct(r.tableChance) or (RED .. "not expected|r"),
                             expected and (r.min == r.max and tostring(r.min) or (r.min .. "-" .. r.max)) or "",
                             rate, qty }

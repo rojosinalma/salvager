@@ -114,7 +114,7 @@ function Day.MaterialRows(d)
         lost(d.deposits), signed(d.profit) }) }
     for _, m in ipairs(mats) do
         rows[#rows + 1] = { itemID = m.id,
-            cells = { ns.MaterialName(m.id), white(tostring(m.sales)), white(tostring(m.units)), money(m.net),
+            cells = { ns.MaterialText(m.id), white(tostring(m.sales)), white(tostring(m.units)), money(m.net),
                 money(m.cost), lost(m.deposits), signed(m.profit) },
             sort = { Data.MaterialRank(m.id), m.sales, m.units, m.net, m.cost, m.deposits, m.profit } }
     end

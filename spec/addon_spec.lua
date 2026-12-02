@@ -198,7 +198,7 @@ describe("Salvager in a simulated client", function()
         rows = ns.LedgerWindow.PurchaseRows()
         assert.are.equal(4, #rows)
         assert.is_true(rows[4].indent > rows[3].indent)       -- each purchase under it, with what it gave
-        assert.is_truthy(rows[4].cells[1]:find("2x Soul Dust", 1, true))
+        assert.is_truthy(rows[4].cells[1]:find("2x " .. ns.MaterialText(11083), 1, true))   -- (in its quality colour)
         rows[1].onClick()                                     -- the day closes: its heading stays, with its totals
         rows = ns.LedgerWindow.PurchaseRows()
         assert.are.equal(1, #rows)
@@ -562,7 +562,7 @@ describe("Salvager in a simulated client", function()
         assert.is_truthy(rows[2].cells[6]:find("not disenchanted yet", 1, true))
         assert.is_truthy(rows[3].cells[1]:find("^Disenchanted, not posted"))
         local de = rows[4].cells
-        assert.are.same({ 7002, "28", "2x Soul Dust", ns.Money(1600), "2x Soul Dust" },
+        assert.are.same({ 7002, "28", "2x " .. ns.MaterialText(11083), ns.Money(1600), "2x " .. ns.MaterialText(11083) },
             { rows[4].itemID, de[2], de[6], de[7], de[10] })
         assert.is_truthy(de[8]:find("+33%", 1, true))                           -- luck: 1600 against 1200
         assert.is_truthy(de[9]:find(ns.Money(600), 1, true))                    -- Profit so far
@@ -577,7 +577,7 @@ describe("Salvager in a simulated client", function()
         for _, r in ipairs(rows) do assert.is_nil(r.rule) end
         ns.db.posted[1] = { itemID = 11083, qty = 1, each = 500, t = 100 }      -- partly posted: it stays
         env.bags[11083] = 1
-        assert.are.equal("1x Soul Dust", W.BatchRows()[4].cells[10])
+        assert.are.equal("1x " .. ns.MaterialText(11083), W.BatchRows()[4].cells[10])
         ns.db.posted[2] = { itemID = 11083, qty = 1, each = 500, t = 110 }      -- all posted: it leaves
         env.bags[11083] = 0
         rows = W.BatchRows()

@@ -240,7 +240,7 @@ function Materials.Rows()
         if priceNote then table.insert(notes, 1, priceNote) end
         local show = not only or mine
         if show then out[#out + 1] = {
-            cells = Materials.OwnColours({ ns.MaterialName(m.id), cheapest and ns.Money(cheapest, "column") or "-",
+            cells = Materials.OwnColours({ ns.MaterialText(m.id), cheapest and ns.Money(cheapest, "column") or "-",
                 priceText, ageText, bags > 0 and tostring(bags) or "-",
                 listed[m.id] and tostring(listed[m.id]) or "-",
                 waiting[m.id] and (WHITE .. waiting[m.id] .. "|r") or "-",

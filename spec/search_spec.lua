@@ -14,7 +14,7 @@ describe("One material order, and a search on the Reports and Market filter rows
     end
     local function firstCells(rows)
         local out = {}
-        for _, r in ipairs(rows) do out[#out + 1] = r.cells[1] end
+        for _, r in ipairs(rows) do out[#out + 1] = (r.cells[1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
         return out
     end
     local function idsOf(rows)

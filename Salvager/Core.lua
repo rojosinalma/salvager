@@ -413,6 +413,22 @@ function ns.MaterialName(id)
     return m and m.name or ("item " .. id)
 end
 
+-- The colour codes of the item qualities, where the client has no ITEM_QUALITY_COLORS (Common white to Epic).
+local QUALITY_HEX = { [0] = "|cff9d9d9d", [1] = "|cffffffff", [2] = "|cff1eff00", [3] = "|cff0070dd", [4] = "|cffa335ee",
+    [5] = "|cffff8000" }
+--- A material's name in the colour of its item quality, as gear names are (the user, 2026-12-02: "Color the materials
+--- with their rarities too"): for table rows, titles and lines that name it. The quality is the client's
+--- (GetItemInfo), else the one of its kind (Data.MaterialQuality: the client's item table is partial); none: plain.
+function ns.MaterialText(id)
+    local name = ns.MaterialName(id)
+    local q = select(3, GetItemInfo(id))
+    if type(q) ~= "number" then q = Data.MaterialQuality(id) end
+    local colors = _G.ITEM_QUALITY_COLORS
+    local hex = q and ((colors and colors[q] and colors[q].hex) or QUALITY_HEX[q])
+    if not hex then return name end
+    return hex .. name .. "|r"
+end
+
 ------------------------------------------------------------------ prices and value
 
 -- The last price seen stays in use when a scan finds no listings, for a day at most. A price is never
