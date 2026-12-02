@@ -92,7 +92,7 @@ describe("The tables' columns (SDD 153)", function()
         assert.is_false(wow.isCut(l.headers[2]))
     end)
 
-    it("starts the first column's title, its top-level rows and its totals at one x, one step in under a heading", function()
+    it("starts the first column's title, its top-level rows and its totals at one x, one step in under each heading", function()
         local l = list({ { "Band", 200 }, { "Paid", 80 } }, {
             { cells = { "Total", "3s" }, bold = true, pinned = true, rule = "under" },
             { cells = { "Armor", "3s" }, group = true, open = true },
@@ -103,7 +103,9 @@ describe("The tables' columns (SDD 153)", function()
         assert.are.equal(x, textX(1))
         assert.are.equal(x, textX(2))
         assert.are.equal(x + 22, textX(3))
-        assert.are.equal(x + 22, textX(4))   -- (no deeper staircase)
+        -- (Under its heading Uncommon one step further: the user, 2026-12-02, "Expanded items should always be indented
+        -- from their parent header"; until then no deeper than one step.)
+        assert.are.equal(x + 44, textX(4))
         -- Date groups (`depth`, the user 2026-11-30): each level one step right of its parent heading's text.
         local dated = list({ { "Material", 200 }, { "Paid", 80 } }, {
             { cells = { "Total", "3s" }, bold = true, pinned = true, rule = "under" },
