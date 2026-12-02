@@ -79,7 +79,7 @@ reply must say so.
     Options on their Disenchant tab (the user, 2026-12-01; SDD 172).
 14. Checked by the specs (rows of tabs hold tabs only; filters under the subtabs; every row fits the smallest width;
     `spec/fit_spec.lua`: no cut text, no overlap in a row, nothing outside its window, at the smallest and the
-    default size, SDD 106; the self-check: every text of a window, cut or outside it, logged, SDD 127l; `spec/tight_spec.lua`: no window or column wider than its content, Tables 2, SDD 120)
+    default size, SDD 106; the self-check: every text of a window, cut or outside it, logged, SDD 127l; no row's background over its table's border, left, right or bottom, `Widgets.RowsOverEdge` (the user, 2026-12-02: "Some tabes seem to have their rows outside of the table limits"); `spec/tight_spec.lua`: no window or column wider than its content, Tables 2, SDD 120)
     and by `make layout` (a row of tabs with another control; a statement's amounts not at the panel's right edge; a
     tab, subtab or dropdown with the red button's art).
 15. Start and stop of one thing is one toggle button: the play arrow while it is off, the stop square while it runs;

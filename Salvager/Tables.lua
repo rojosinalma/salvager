@@ -546,13 +546,20 @@ function Widgets.HeadingLevel(data)
 end
 --- The textures of the look on `row` (hidden until ShowHeading / ChildStripe): the strip and the light stripe.
 --- `row.stripe` (the faint white one of every second row), if any, gives way to the light stripe.
-function Widgets.HeadingStrip(row)
+--- `left`: px the textures start right of the row's left edge (a Widgets.List row: 1, its table's border).
+function Widgets.HeadingStrip(row, left)
     row.headStrip = row:CreateTexture(nil, "BACKGROUND", nil, 2)
-    row.headStrip:SetAllPoints()
+    Widgets.RowFill(row.headStrip, row, left)
     row.headStrip:Hide()
     row.childBg = row:CreateTexture(nil, "BACKGROUND", nil, -1)
-    row.childBg:SetAllPoints()
+    Widgets.RowFill(row.childBg, row, left)
     row.childBg:Hide()
+end
+--- Lays a row's background texture `t` over `row`, `left` px in from its left edge (0: all of it).
+function Widgets.RowFill(t, row, left)
+    if (left or 0) == 0 then t:SetAllPoints() return end
+    t:SetPoint("TOPLEFT", row, "TOPLEFT", left, 0)
+    t:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
 end
 --- Shows the strip of `level` (1-3) on `row`, or hides it (nil).
 function Widgets.ShowHeading(row, level)
@@ -634,6 +641,8 @@ function Widgets.List(parent, opts)
     list.headHeight = HEAD_H
     list.rowHeight = ROW_H   -- (a row of one line; a row of more lines is taller: the layout specs read it)
     local SKIN = not opts.plain
+    -- (The rows end over the bottom border's 1 px, never on it: Widgets.RowsOverEdge.)
+    local EDGE = SKIN and 1 or 0
     if SKIN then
         Widgets.Skin(list, 0, 0, 0, 0.5)
         if HEAD_H > 0 then
@@ -742,21 +751,24 @@ function Widgets.List(parent, opts)
         row:SetHeight(ROW_H)
         row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -HEAD_H - (r - 1) * ROW_H)
         row:SetPoint("RIGHT", list, "RIGHT", -BAR_W, 0)
+        -- (The row starts at the table's left edge; its backgrounds 1 px right of it, so an opaque one never covers
+        -- the table's border: the rows read as outside the table, the user 2026-12-02. Widgets.RowsOverEdge.)
+        local IN = SKIN and 1 or 0
         local hl = row:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints()
+        Widgets.RowFill(hl, row, IN)
         hl:SetColorTexture(1, 1, 1, 0.08)
         if SKIN then
             if r % 2 == 0 then
                 local stripe = row:CreateTexture(nil, "BACKGROUND")
-                stripe:SetAllPoints()
+                Widgets.RowFill(stripe, row, IN)
                 stripe:SetColorTexture(1, 1, 1, 0.035)
                 row.stripe = stripe
             end
             row.groupBand = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-            row.groupBand:SetAllPoints()
+            Widgets.RowFill(row.groupBand, row, IN)
             row.groupBand:SetColorTexture(1, 0.82, 0, 0.07)
             row.groupBand:Hide()
-            Widgets.HeadingStrip(row)   -- (a heading's strip; the light stripes under headings)
+            Widgets.HeadingStrip(row, IN)   -- (a heading's strip; the light stripes under headings)
         end
         -- The rules of a total line, over the amount columns: one above, and a double one under the final total.
         row.rules = {}
@@ -1092,7 +1104,7 @@ function Widgets.List(parent, opts)
         local fit
         if not prose then
             fit = math.max(1, math.min(MAX_ROWS,
-                math.floor((Widgets.SettledHeight(self) - headH + Widgets.FIT_SLACK) / ROW_H)))
+                math.floor((Widgets.SettledHeight(self) - headH - EDGE + Widgets.FIT_SLACK) / ROW_H)))
             self.offset = math.max(0, math.min(self.offset, self.count - fit))
             self.atBottom = self.offset >= self.count - fit   -- (a log follows its last line while this is true)
             bar:Update(self.offset, self.count - fit)
@@ -1266,7 +1278,7 @@ function Widgets.List(parent, opts)
         for i, col in ipairs(cols) do if shown[i] and fits[i] and col.stack then stack[#stack + 1] = i end end
         if prose or #stack > 0 then
             pinned = false
-            local room = Widgets.SettledHeight(self) - headH + Widgets.FIT_SLACK
+            local room = Widgets.SettledHeight(self) - headH - EDGE + Widgets.FIT_SLACK
             local wrapW = prose and math.max(10, ws[prose])
             local memo = {}
             rowsOf = {}

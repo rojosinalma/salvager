@@ -1942,6 +1942,36 @@ local function plainText(text)
         :gsub("|h", ""))
 end
 
+--- The rows of a skinned table (Widgets.List) whose background (stripe, light stripe, heading strip, picked band, the
+--- hover) on show lies over the table's 1 px border: at its left or right edge, or over its bottom edge while the row
+--- starts above it. An opaque row there hides the border, so the rows read as outside the table (the user,
+--- 2026-12-02). @return string|nil  "N rows (first: left)" or nil when none
+function Widgets.RowsOverEdge(l)
+    local border = rawget(l, "skinEdges")
+    if not (border and border[1] and border[1]:IsShown()) then return nil end
+    local L, R, B = l:GetLeft(), l:GetRight(), l:GetBottom()
+    if not (L and R and B) then return nil end
+    local n, first = 0, nil
+    for _, row in ipairs(rawget(l, "rows") or {}) do
+        if row:IsShown() and rawget(row, "data") then
+            for _, key in ipairs({ "stripe", "childBg", "headStrip", "groupBand" }) do
+                local t = rawget(row, key)
+                if t and t:IsShown() then
+                    local tl, tr, tb, tt = t:GetLeft(), t:GetRight(), t:GetBottom(), t:GetTop()
+                    local side = (tl and tl < L + 1 - 0.5 and "left") or (tr and tr > R - 1 + 0.5 and "right")
+                        or (tb and tt and tt > B + 1 and tb < B + 1 - 0.5 and "bottom") or nil
+                    if side then
+                        n, first = n + 1, first or side
+                        break
+                    end
+                end
+            end
+        end
+    end
+    if n == 0 then return nil end
+    return string.format("%d rows (first: %s)", n, first)
+end
+
 function Widgets.CheckLayout(f, lists, view)
     local name = (rawget(f, "layoutName") or "window") .. "/" .. tostring(view or "-")
     if logged[name] then return end
@@ -1998,6 +2028,10 @@ function Widgets.CheckLayout(f, lists, view)
             -- A table of gear has the item level right after the gear's name (UI.md Tables 30).
             local gear = Widgets.GearProblem(Widgets.ColumnDefs(l))
             if gear then problems[#problems + 1] = "gear table: " .. plainText(gear) end
+            -- No row's background over the table's border (the user, 2026-12-02: "Some tabes seem to have their rows
+            -- outside of the table limits").
+            local onEdge = Widgets.RowsOverEdge(l)
+            if onEdge then problems[#problems + 1] = "rows over the table's border: " .. onEdge end
         end
     end
     if drift then
