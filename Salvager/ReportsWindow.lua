@@ -13,7 +13,8 @@ local _, ns = ...
 
 local Ledger, W = ns.Ledger, ns.Widgets
 
-local Reports = { view = "gold", range = "24h", goldTab = "statement", gearTab = "history", salesTab = "gear",
+-- auctionsRange: the Sales > Auctions subtab's own Period (the user, 2026-12-02: "default is this session").
+local Reports = { view = "gold", range = "24h", auctionsRange = "session", goldTab = "statement", gearTab = "history", salesTab = "gear",
     -- The Gear view's filters (kept in the window's saved data).
     filter = { classes = { [4] = true, [2] = true }, qualities = { [2] = true, [3] = true, [4] = true }, bandsOff = {},
         salvager = "all" } }
@@ -80,9 +81,14 @@ local function gapPctCol(p) return p and string.format("%s-%.1f%%|r", RED, p) or
 
 local function sessions() return ns.db.sessions end
 
+--- Does the view on show keep its own Period? Sales > Auctions (the user, 2026-12-02), This session at first.
+function Reports.OwnPeriod() return Reports.view == "materials" and Reports.salesTab == "auctions" end
+--- The Period value of the view on show.
+function Reports.Range() return Reports.OwnPeriod() and Reports.auctionsRange or Reports.range end
+
 --- A past session picked in the Period menu (range "s:<start>"), or nil.
-local function picked()
-    local start = tonumber(tostring(Reports.range):match("^s:(%d+)$"))
+local function picked(key)
+    local start = tonumber(tostring(key or Reports.range):match("^s:(%d+)$"))
     return start and ns.Statement.Find(sessions(), ns.Gold.Char(true), start) or nil
 end
 
@@ -125,16 +131,18 @@ function Reports.SessionTime(key)
     return tonumber(tostring(key):match("^s:(%d+)$"))
 end
 
---- The time picked: its start (nil = all), its name, and its end (nil = now).
-function Reports.From()
-    if Reports.range == "session" then return ns.SessionStart(), "This session", nil end
-    local s = picked()
+--- The time picked: its start (nil = all), its name, and its end (nil = now). `key`: a Period value (default the
+--- shared one, Reports.range).
+function Reports.From(key)
+    key = key or Reports.range
+    if key == "session" then return ns.SessionStart(), "This session", nil end
+    local s = picked(key)
     if s then return s.start, "Session " .. Reports.SessionName(s), s.stop end
     -- A day or a range of days (SDD 154): from its first 00:00 to its last second (now, while that is to come).
-    local dFrom, dTo, dText = ns.Util.DaySpan(Reports.range)
+    local dFrom, dTo, dText = ns.Util.DaySpan(key)
     if dFrom then return dFrom, dText, (dTo < time()) and dTo or nil end
     for _, r in ipairs(RANGES) do
-        if r[1] == Reports.range then return r[3] and (time() - r[3]) or nil, r[2], nil end
+        if r[1] == key then return r[3] and (time() - r[3]) or nil, r[2], nil end
     end
     return nil, "All time", nil
 end
@@ -1196,7 +1204,7 @@ local BAND_TEXT = { [0] = "under 30 min", [1] = "30 min - 2 h", [2] = "2 h - 12 
 --- deposit). For sale first (UI.md Tables 4), then sold, then lost; the newest first; the totals first. The money of
 --- an auction not sold yet is expected: grey (UI.md Words 2).
 function Reports.AuctionRows()
-    local from, _, to = Reports.From()
+    local from, _, to = Reports.From(Reports.auctionsRange)
     local l = ns.db.listings or {}
     local open, soldNow = {}, {}
     for _, r in ipairs(l.rows or {}) do
@@ -1700,6 +1708,7 @@ end
 function Reports.Save()
     local s = saved()
     s.range, s.goldTab, s.gearTab, s.salesTab = Reports.range, Reports.goldTab, Reports.gearTab, Reports.salesTab
+    s.auctionsRange = Reports.auctionsRange ~= "session" and Reports.auctionsRange or nil
     s.compMaterial = Reports.compMaterial
 end
 local FILTERED = { gear = true }
@@ -1924,6 +1933,10 @@ local function loadState()
     for _, t in ipairs(SALES_TABS) do if t[1] == s.salesTab then Reports.salesTab = t[1] end end
     for _, r in ipairs(RANGES) do if r[1] == s.range then Reports.range = r[1] end end
     if tostring(s.range):match("^s:%d+$") or ns.Util.DaySpan(s.range) then Reports.range = s.range end
+    for _, r in ipairs(RANGES) do if r[1] == s.auctionsRange then Reports.auctionsRange = r[1] end end
+    if tostring(s.auctionsRange):match("^s:%d+$") or ns.Util.DaySpan(s.auctionsRange) then
+        Reports.auctionsRange = s.auctionsRange
+    end
     for _, t in ipairs(GOLD_TABS) do if t[1] == s.goldTab then Reports.goldTab = t[1] end end
     if type(s.search) == "table" then Reports.search = s.search end
     s.search = Reports.search
@@ -1992,10 +2005,11 @@ local function build(host)
     table.remove(presets, 1)   -- (All time: the picker's first row)
     rangeDrop = W.DatePicker(filterRow, Reports.PERIOD_W, { title = "Period", presets = presets, noun = "sessions",
         tooltip = "The period every report covers: all time, " .. ns.SESSION_HELP .. ", the last 24 hours, 7 or 30 "
-            .. "days, or on the calendar a day, one past session or a range of days.",
-        get = function() return Reports.range end,
+            .. "days, or on the calendar a day, one past session or a range of days. Sales, Auctions keeps its own "
+            .. "(This session until you pick another).",
+        get = function() return Reports.Range() end,
         set = on(function(key)
-            Reports.range = key
+            if Reports.OwnPeriod() then Reports.auctionsRange = key else Reports.range = key end
             Reports.Save()
             list.offset = 0
             Reports.Refresh()
@@ -2006,6 +2020,7 @@ local function build(host)
             return s and Reports.SessionName(s) or nil
         end })
     periodLabel = filterRow:AddFilter("Period", rangeDrop, Reports.PERIOD_W, "The time the reports cover.")
+    if not host then Reports.periodDrop = rangeDrop end   -- (the specs pick in it)
     local flt = Reports.filter
     local changed = on(function()
         list.offset = 0

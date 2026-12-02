@@ -6,7 +6,7 @@ local DUST = 10940   -- Strange Dust
 
 local function plain(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
-local function load(range)
+local function load(range, auctionsRange)
     local env = wow.install()
     local now = time()
     _G.SalvagerDB = {
@@ -24,7 +24,8 @@ local function load(range)
         } },
         ledger = { sales = { { t = now - 600, id = DUST, count = 5, gross = 1000, net = 950, cost = 0, profit = 950,
             untracked = 5, postedAt = now - 3600 } } },
-        windows = { reports = { view = "materials", salesTab = "auctions", range = range or "24h" } },
+        windows = { reports = { view = "materials", salesTab = "auctions", range = range or "24h",
+            auctionsRange = auctionsRange or range or "24h" } },
     }
     local ns = wow.loadAddon()
     wow.fire(ns, "ADDON_LOADED", "Salvager")
@@ -76,14 +77,54 @@ describe("The Reports' Sales > Auctions subtab", function()
         local _, ns, now = load("all")
         assert.are.equal(7, #ns.Reports.AuctionRows())
         -- A past day: only the posts of that day, nothing "for sale now".
-        ns.Reports.range = "day:" .. ns.Util.FormatDate(now - 10 * 86400)
+        ns.Reports.auctionsRange = "day:" .. ns.Util.FormatDate(now - 10 * 86400)
         local rows = ns.Reports.AuctionRows()
         assert.are.equal(2, #rows)
         assert.are.equal("3", rows[2].cells[2])
-        ns.Reports.range = "all"
+        ns.Reports.auctionsRange = "all"
         ns.Reports.search["sales.auctions"] = "zzz"
         rows = ns.Reports.AuctionRows()
         assert.are.equal(1, #rows)
         assert.is_true(rows[1].span)
+    end)
+
+    -- The user, 2026-12-02: "Add a period filter to the auctions subtab, default is this session."
+    it("has its own Period, This session until another is picked; the other views keep theirs", function()
+        local env = wow.install()
+        local now = time()
+        env.launch = env.clock - 2400   -- (the game client started 40 min ago)
+        _G.SalvagerDB = {
+            posted = {
+                { auctionID = 1, itemID = DUST, qty = 2, each = 100, t = now - 1200, deposit = 3, lost = "expired" },
+                { auctionID = 2, itemID = DUST, qty = 4, each = 100, t = now - 3 * 3600, deposit = 3, lost = "expired" },
+            },
+            ledger = {},
+            windows = { reports = { view = "materials", salesTab = "auctions", range = "7d" } },
+        }
+        local ns = wow.loadAddon()
+        wow.fire(ns, "ADDON_LOADED", "Salvager")
+        ns.Reports.Show()
+        local R = ns.Reports
+        assert.are.same({ "session", "7d" }, { R.auctionsRange, R.range })
+        assert.are.equal("session", R.Range())
+        assert.are.equal("This session", tostring(R.periodDrop.text))
+        local rows = R.AuctionRows()
+        assert.are.equal(2, #rows)   -- the totals and the post of this session
+        assert.are.equal("2", rows[2].cells[2])
+        -- A pick on Auctions is its own: the shared Period stays.
+        R.periodDrop.checks[1]:Click()   -- All time
+        assert.are.same({ "all", "7d" }, { R.auctionsRange, R.range })
+        assert.are.equal(3, #R.AuctionRows())
+        -- Saved with the window; the default (This session) saves as nothing.
+        assert.are.equal("all", ns.db.windows.reports.auctionsRange)
+        -- On Gear the picker shows and sets the shared one.
+        R.salesTabs.gear.scripts.OnClick(R.salesTabs.gear)
+        assert.are.equal("Last 7 days", tostring(R.periodDrop.text))
+        R.periodDrop.checks[2]:Click()   -- This session
+        assert.are.same({ "all", "session" }, { R.auctionsRange, R.range })
+        R.salesTabs.auctions.scripts.OnClick(R.salesTabs.auctions)
+        assert.are.equal("All time", tostring(R.periodDrop.text))
+        R.periodDrop.checks[2]:Click()
+        assert.is_nil(ns.db.windows.reports.auctionsRange)
     end)
 end)

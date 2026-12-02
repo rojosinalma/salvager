@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.76
+
+A /reload is enough for this update.
+
+- Reports, Sales: the Auctions subtab has its own Period, This session (since the game client started) until you pick another; the other views keep the shared Period.
+
 ## Salvager 0.4.75
 
 A /reload is enough for this update.
