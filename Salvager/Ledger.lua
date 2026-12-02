@@ -1762,15 +1762,18 @@ function Ledger.GearSales(state, from, to, keep, dayOf)
     return out
 end
 
---- The part of a band's cost that falls on each material of each disenchant, by the same rule as the pools
---- (SDD 4) over the band's whole record: what the band's disenchants with a known cost were paid, shared by
---- the value of what they gave at the disenchants (by units when nothing had a value).
+--- The part of a group's cost that falls on each material of each disenchant, by the same rule as the pools
+--- (SDD 4) over the group's whole record: what the group's disenchants with a known cost were paid, shared by
+--- the value of what they gave at the disenchants (by units when nothing had a value). The group is the band
+--- (`bandShares`: the books' rule), or the gear itself (`gearShares`, SDD 178: the breakdowns' gear rows, so a
+--- gear's material costs add up to what that gear cost).
+--- @param keyOf function(rec) -> the group's key (a disenchant, or a rolled-up day of them)
 --- @return function(rec, matID) -> copper (not rounded), or nil when the disenchant's cost is not known
-local function bandShares(state)
+local function sharesBy(state, keyOf)
     local bands = {}
     for _, r in ipairs(state.disenchants) do
         if r.costKnown then
-            local key = Ledger.BandKey(r.quality, r.classID, r.band)
+            local key = keyOf(r)
             local b = bands[key] or { paid = 0, value = 0, units = 0 }
             bands[key] = b
             b.paid = b.paid + (r.cost or 0)
@@ -1782,7 +1785,7 @@ local function bandShares(state)
     end
     for _, a in ipairs(archived(state, "d")) do
         if a.known > 0 then
-            local key = Ledger.BandKey(a.quality, a.classID, a.band)
+            local key = keyOf(a)
             local b = bands[key] or { paid = 0, value = 0, units = 0 }
             bands[key] = b
             b.paid = b.paid + a.paid
@@ -1793,12 +1796,18 @@ local function bandShares(state)
     return function(r, id)
         local a = r.mats and r
         if (a and a.known == 0) or (not a and not r.costKnown) then return nil end
-        local b = bands[Ledger.BandKey(r.quality, r.classID, r.band)]
+        local b = bands[keyOf(r)]
         local qty = a and (a.mats[id] and a.mats[id].ku or 0) or (r.got and r.got[id] or 0)
         local val = a and (a.mats[id] and a.mats[id].kv or 0) or ((r.vals and r.vals[id]) or 0)
         if b.value > 0 then return val * b.paid / b.value end
         return b.units > 0 and qty * b.paid / b.units or 0
     end
+end
+local function bandShares(state)
+    return sharesBy(state, function(r) return Ledger.BandKey(r.quality, r.classID, r.band) end)
+end
+local function gearShares(state)
+    return sharesBy(state, function(r) return r.itemID or 0 end)
 end
 
 --- The current batch (SDD 107): the gear you bought and picked up that is not disenchanted yet, and the
@@ -1990,12 +1999,13 @@ end
 --- source = {
 ---   itemID, link (items) or quality, classID, band (bands),
 ---   gave (disenchants that gave this material), all (all disenchants of that item or band),
----   units, knownUnits, cost            -- of this material, from that source
+---   units, knownUnits, cost            -- of this material, from that source (an item: its own purchase prices
+---                                      -- shared over all it gave by value, SDD 178; a band: the band's share, SDD 4)
 ---   paid, got, known                   -- the source as a whole: what its disenchants cost and gave (all materials),
 ---                                      -- over the `known` disenchants that have a recorded purchase
 --- }
 function Ledger.Breakdown(state, matID)
-    local shareOf = bandShares(state)
+    local shareOf, ownOf = bandShares(state), gearShares(state)
     local out = { units = 0, knownUnits = 0, cost = 0, items = {}, bands = {} }
     local byItem, byBand = {}, {}
     local function source(map, list, key, make)
@@ -2025,7 +2035,7 @@ function Ledger.Breakdown(state, matID)
                 s.units = s.units + qty
                 if r.costKnown then
                     s.knownUnits = s.knownUnits + qty
-                    s.cost = s.cost + shareOf(r, matID)
+                    s.cost = s.cost + (s == item and ownOf or shareOf)(r, matID)
                 end
             end
         end
@@ -2043,12 +2053,16 @@ function Ledger.Breakdown(state, matID)
         local band = source(byBand, out.bands, Ledger.BandKey(a.quality, a.classID, a.band),
             function() return { quality = a.quality, classID = a.classID, band = a.band } end)
         local share = m and a.known > 0 and shareOf(a, matID) or 0
+        local own = m and a.known > 0 and ownOf(a, matID) or 0
         for _, x in ipairs({ item, band, out }) do
             if x ~= out then
                 x.all, x.known, x.paid, x.got = x.all + a.n, x.known + a.known, x.paid + a.paid, x.got + a.kvalue
                 if m then x.gave = x.gave + m.h end
             end
-            if m then x.units, x.knownUnits, x.cost = x.units + m.u, x.knownUnits + m.ku, x.cost + share end
+            if m then
+                x.units, x.knownUnits = x.units + m.u, x.knownUnits + m.ku
+                x.cost = x.cost + (x == item and own or share)
+            end
         end
     end
     -- Only the sources that gave this material; costs to the copper.
@@ -2068,10 +2082,11 @@ end
 --- @return table {
 ---   link, all (its disenchants), known (those with a recorded purchase), paid, got (over the known ones: what they
 ---   cost and the value of all their materials at the disenchant), units (of all materials),
----   mats = { { id, gave (disenchants that gave it), units, knownUnits, cost (its part of the purchase prices) }, ... },
+---   mats = { { id, gave (disenchants that gave it), units, knownUnits, cost (its part of this gear's purchase prices,
+---     shared over all it gave by value at the disenchants, SDD 178: the costs add up to paid) }, ... },
 ---   bands = { { quality, classID, band, all, known, paid, got, units }, ... } }
 function Ledger.GearBreakdown(state, itemID)
-    local shareOf = bandShares(state)
+    local shareOf = gearShares(state)   -- (SDD 178: this gear's own purchase prices, not its bands' share)
     local out = { all = 0, known = 0, paid = 0, got = 0, units = 0, mats = {}, bands = {} }
     local byMat, byBand = {}, {}
     local function mat(id)

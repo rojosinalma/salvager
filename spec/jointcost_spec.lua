@@ -9,11 +9,13 @@ describe("Ledger joint cost per band", function()
     local paid, written
 
     -- One item bought for `cost` and disenchanted into `got`, in item level band `band` (uncommon armor).
-    local function de(cost, got, band, t)
-        Ledger.AddPurchase(state, 77, 1, cost, nil, t or 1)
+    -- (`item`: the gear, 77 when not given.)
+    local function de(cost, got, band, t, item)
+        item = item or 77
+        Ledger.AddPurchase(state, item, 1, cost, nil, t or 1)
         paid = paid + cost
-        return Ledger.Disenchant(state, { t = t or 2, itemID = 77, quality = 2, classID = 4, band = band or 30,
-            got = got }, Ledger.TakePurchase(state, 77), priceOf, 0)
+        return Ledger.Disenchant(state, { t = t or 2, itemID = item, quality = 2, classID = 4, band = band or 30,
+            got = got }, Ledger.TakePurchase(state, item), priceOf, 0)
     end
 
     -- Everything paid is in a booked sale or on a unit not sold yet, to the copper; and each pool's parts add
@@ -56,6 +58,31 @@ describe("Ledger joint cost per band", function()
         -- The dust's break-even is near its price, not near the 11s its item cost.
         assert.are.equal(math.ceil(508 / 3 / 0.95), Ledger.BreakEven(state, DUST, 0.05))
         assert.is_true(Ledger.BreakEven(state, DUST, 0.05) < 2 * prices[DUST])
+        conserved()
+    end)
+
+    it("costs a breakdown's gear rows from that gear's own purchases; the books and band rows keep the band's share",
+        function()
+        de(1100, { [DUST] = 3 }, 30, 2, 77)       -- an 11s gear that gave three dust worth 3s
+        de(200, { [SHARD] = 1 }, 30, 3, 78)       -- a 2s gear of the same band that gave a 10s shard
+        -- The books (SDD 4): 13s over 13s of value.
+        assert.are.equal(300, state.stock[DUST].cost)
+        assert.are.equal(1000, state.stock[SHARD].cost)
+        assert.are.equal(100, Ledger.AvgCost(state, DUST))
+        -- Materials Breakdown: the gear row from gear 77's own 11s, the band row from the band's share.
+        local b = Ledger.Breakdown(state, DUST)
+        assert.are.same({ 77, 1100 }, { b.items[1].itemID, b.items[1].cost })
+        assert.are.equal(300, b.bands[1].cost)
+        assert.are.equal(300, b.cost)
+        -- Gear Breakdown: a gear's material costs add up to what it cost.
+        local g = Ledger.GearBreakdown(state, 77)
+        assert.are.same({ 1100, 1100 }, { g.paid, g.mats[1].cost })
+        de(900, { [DUST] = 2, [ESS] = 1 }, 30, 4, 79)   -- dust 2s, essence 4s of 6s: 300 and 600
+        g = Ledger.GearBreakdown(state, 79)
+        local byId = {}
+        for _, m in ipairs(g.mats) do byId[m.id] = m.cost end
+        assert.are.same({ 300, 600 }, { byId[DUST], byId[ESS] })
+        assert.are.equal(1100 + 300, Ledger.Breakdown(state, DUST).items[1].cost + Ledger.Breakdown(state, DUST).items[2].cost)
         conserved()
     end)
 

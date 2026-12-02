@@ -36,10 +36,14 @@ local MATERIAL_COLUMNS = {
     { "Avg units", 60, kind = "average", formula = "the units of it from this gear / the disenchants of this gear "
         .. "that gave it", help = { "Avg units: average units", "How many came on average when a disenchant of this "
         .. "gear gave it: an average of whole units (one disenchant gives a whole number)." } },
-    { "Average cost each", 84, kind = "average", formula = "the part of the purchase prices of this gear that went to "
-        .. "this material / the units of it from them (only disenchants with a recorded purchase)",
-        help = { "Average cost each", "What one unit cost you from this gear on average: the part of the purchase "
-        .. "prices that went to this material, divided by the units. Only disenchants with a recorded purchase count." } },
+    -- (SDD 178: this gear's own purchase prices, so the costs of its materials add up to its PP.)
+    { "Average cost each", 84, kind = "average", formula = "(this gear's purchase prices x this material's value / "
+        .. "the value of all materials they gave, both at the disenchants) / the units of it from them (only "
+        .. "disenchants with a recorded purchase)",
+        help = { "Average cost each", "What one unit cost you from this gear on average: this gear's purchase prices, "
+        .. "shared over all the materials they gave by their value when disenchanted; this material's part, divided "
+        .. "by its units. Only disenchants with a recorded purchase count.\n\nThe costs of all its materials add up "
+        .. "to what you paid for it." } },
     { "Average price each", 84, kind = "average", formula = "the price of your last material scan (the average of the "
         .. "cheapest units) x (1 - the 5% cut)", help = { "Average price each", "What one unit brings if you sell it "
         .. "at the price of your last material scan, after the 5% cut. That price is the average of the cheapest "

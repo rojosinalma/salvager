@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.79
+
+A /reload is enough for this update.
+
+- Breakdowns: in the Materials Breakdown's By gear table and the Gear Breakdown's By material table, a gear's Average cost each and Expected profit each now come from what you paid for that gear, so its material costs add up to its purchase price and agree with its EMP. Band rows and your stock's average cost are unchanged.
+
 ## Salvager 0.4.78
 
 A /reload is enough for this update.

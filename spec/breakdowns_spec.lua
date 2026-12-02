@@ -46,6 +46,9 @@ describe("The breakdown windows (the user, 2026-12-01)", function()
         assert.are.same({ 3, 6, 5 }, { b.mats[1].gave, b.mats[1].units, b.mats[1].knownUnits })
         assert.are.same({ 1, 1, 1 }, { b.mats[2].gave, b.mats[2].units, b.mats[2].knownUnits })
         assert.are.equal(1600, b.mats[1].cost + b.mats[2].cost)      -- the purchase prices, shared over the materials
+        -- (SDD 178: by their value at the disenchants, over this gear's own purchases: 1600 x 2250 / 2700, x 450 / 2700.)
+        assert.are.same({ 1333, 267 }, { b.mats[1].cost, b.mats[2].cost })
+        assert.are.equal(1333, ns.Ledger.Breakdown(ns.db.ledger, DUST).items[1].cost)
         assert.are.equal(1, #b.bands)
         assert.are.same({ 2, 4, 30, 3, 2, 1600, 2700, 7 }, { b.bands[1].quality, b.bands[1].classID, b.bands[1].band,
             b.bands[1].all, b.bands[1].known, b.bands[1].paid, b.bands[1].got, b.bands[1].units })

@@ -50,7 +50,8 @@ flipping is out of scope for now.
    gives up its last unit gives up all its cost. Sum of booked sale costs + cost of unsold units = what the known
    disenchants cost (plus opening stock), to the copper. Opening stock set by hand replaces what the pools held of
    that material, with its part of their cost. Breakdown and the Ledger's per-material share use the same rule over
-   the band's whole record (paid × value ÷ the band's value). Ledgers from before 0.3.120 are recalculated once at
+   the band's whole record (paid × value ÷ the band's value); the breakdowns' gear rows over the gear's own record
+   since SDD 178 (paid × value ÷ the gear's value). Ledgers from before 0.3.120 are recalculated once at
    load (`Ledger.Recost`, flag `ledger.jointCost`), after a backup (88): disenchants and sales replayed in time
    order; each sale's known units from the pools at that moment's average, units the pools do not hold (no record:
    opening stock, conversions) at their old cost; then units the pools hold beyond the stock go with their cost,
@@ -3579,3 +3580,20 @@ kind from all bands (118).
        loss risk is and that Buy Top skips hidden gear.
     - e. `spec/maxloss_spec.lua`: off shows all (empty, 0, 100), the filter hides and keeps, a fresh scan too, Buy Top
        skips, the setting is saved.
+178. **A breakdown's gear rows cost from that gear's own purchases** (0.4.79, the user, 2026-12-02: "Own
+   purchases"; values audit finding 6; changes SDD 4 for these rows only). In the Materials Breakdown's "By gear"
+   table and the Gear Breakdown's "By material" table, a gear's cost of a material is that gear's own purchase
+   prices (its disenchants with a known cost), shared over all the materials they gave by their value at the
+   disenchants (by units when none had a value), not the band's share (SDD 4: the paid of all gear of the band over
+   the band's value). So the material costs of one gear add up to what the gear cost (to the copper, each rounded),
+   and Average cost each and Expected profit each agree with the EMP of the same row (until now 46 of 186 gear rows
+   showed the other sign, and the Magus Long Staff of Defense's costs added up to 11g 89s 18c of its 15g 22s 00c).
+   - a. Band rows (By item level band) and the material's own Average cost line keep the band's share: they are the
+     band, and they match the books.
+   - b. The books do not change: the pools, `Ledger.AvgCost`, the stock's cost, sale costs, the Gold statement and
+     the Materials tab's Avg cost each stay on SDD 4. Only these two tables' gear rows read the gear's own share.
+   - c. Code: `Ledger.lua` `sharesBy(state, keyOf)` (the one rule, grouped by band in `bandShares` or by gear in
+     `gearShares`); `Ledger.Breakdown` items use `gearShares`, bands `bandShares`; `Ledger.GearBreakdown` mats use
+     `gearShares`. The Average cost each formula and help of each table say whose prices they share.
+   - d. `spec/jointcost_spec.lua` (two gear of one band: gear rows on their own prices, band rows and the books on
+     the band's share), `spec/breakdowns_spec.lua` (a gear's material costs by value, adding up to its PP).

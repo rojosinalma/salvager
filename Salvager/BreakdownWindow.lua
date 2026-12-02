@@ -21,10 +21,7 @@ local SHARED = {
     { "Materials", 56, key = "Results", kind = "raw", help = help("Materials", "How many of those disenchants gave "
         .. "this material. Fewer than Disenchants: the others gave something else.") },
     { "Units", 50, kind = "raw", help = help("Units", "How many of this material came from it.") },
-    { "Average cost each", 84, kind = "average", formula = "the part of the purchase prices of this source that went "
-        .. "to this material / the units of it from them (only disenchants with a recorded purchase)",
-        help = help("Average cost each", "What one unit cost you from this source on average: the part of the "
-        .. "purchase prices that went to this material, divided by the units. Only disenchants with a recorded purchase count.") },
+    "cost",   -- (Average cost each: its own per table, `costColumn`)
     { "Average price each", 84, kind = "average", formula = "the price of your last material scan (the average of the "
         .. "cheapest units) x (1 - the 5% cut)",
         help = help("Average price each", "What one unit brings if you sell it at the price of your last "
@@ -35,11 +32,24 @@ local SHARED = {
         .. "not sold yet.\n\n+ green: each unit from "
         .. "this source sells for more than it cost you. - red: it costs you more than it sells for now.") },
 }
+--- Average cost each: a gear's row from that gear's own purchase prices (SDD 178: a gear's material costs add up to
+--- what it cost, as its EMP), a band's row from the band's share (SDD 4, the books' rule).
+local function costColumn(first)
+    local gear = first == "Gear"
+    local whose = gear and "this gear's purchase prices" or "the purchase prices of all gear of this band"
+    return { "Average cost each", 84, kind = "average", formula = "(" .. whose .. " x this material's value / the "
+        .. "value of all materials they gave, both at the disenchants) / the units of it from them (only disenchants "
+        .. "with a recorded purchase)",
+        help = help("Average cost each", "What one unit cost you from this " .. first:lower() .. " on average: "
+        .. whose .. ", shared over all the materials they gave by their value when disenchanted; this material's "
+        .. "part, divided by its units. Only disenchants with a recorded purchase count."
+        .. (gear and "\n\nThe costs of all materials of a gear add up to what you paid for it." or "")) }
+end
 local function columns(first)
     local cols = { { first, 190, kind = "raw" } }
     -- (A table of gear: the item level right after the gear's name, UI.md Tables 30.)
     if W.IsGearColumn(cols[1]) then cols[2] = W.ItemLevelColumn("The gear's item level.") end
-    for _, c in ipairs(SHARED) do cols[#cols + 1] = c end
+    for _, c in ipairs(SHARED) do cols[#cols + 1] = c == "cost" and costColumn(first) or c end
     -- The source's profit with everything it gave, at the prices of each disenchant: EMP (UI.md Words 2; until 0.4.47
     -- "Gear profit" / "Band profit", which read as the real result).
     local title = "Expected materials profit (EMP)"
