@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.81
+
+A /reload is enough for this update.
+
+- Arcane Salvager tab: the profit per stack of 20 and the crafts to pay the Blueprint back use your stock's average cost only for the materials you hold, and the price now for the rest; the line says how many come from your stock.
+
 ## Salvager 0.4.80
 
 A /reload is enough for this update.

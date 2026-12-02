@@ -256,7 +256,9 @@ reply must say so.
     (Tables 15); what, for whom and at which time is on its hover. No total row repeats it; the profit per craft (the
     title) and per stack (a row) are the same font size. Its Scan at the right end of the tab's filter row, off away
     from the auction house and while a material scan runs, with the reason. A value from the stock's average cost says
-    "Avg" in its label.
+    "Avg" in its label. The profit per stack and the crafts to pay the Blueprint back take the stock's average cost
+    only for the units the stock holds and the price now for the rest; their labels say how many units come from the
+    stock ("6 of 60 from your stock"), their hovers how many of each reagent.
 20. Highest at / Lowest at (Materials tab and window, Arcane Salvager tab): the window's hours ("18:00-21:00") on the
     Times option's clock, sorted by the start hour, grey "few data" or "no clear time" (sorted last); the row's hover
     says how much higher or lower than the day's average, on how many prices; the titles' help names the clock.

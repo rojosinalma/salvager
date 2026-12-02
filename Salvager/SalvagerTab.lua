@@ -106,6 +106,25 @@ function Tab.MarkWords(id)
 end
 local SOURCE = { stock = "at your Avg cost", price = "at the average price now" }
 
+--- A label's end for many crafts' materials (Craft.Units `u`): how many units come from the stock, "" when none.
+function Tab.FromStock(u)
+    return u.stock > 0 and string.format(" (%d of %d from your stock)", u.stock, u.need) or ""
+end
+
+--- What many crafts' materials are made of (Craft.Units `u`), per reagent: the units from the stock at their Avg cost
+--- and the rest at the average price now, each with its price each.
+function Tab.UnitsWords(u)
+    local out = {}
+    for _, p in ipairs(u.parts) do
+        local each = function(c) return c and (" (" .. ns.Money(math.floor(c + 0.5), "average") .. " each)") or
+            " (no price yet)" end
+        out[#out + 1] = string.format("%d %s: %d from your stock at their Avg cost%s, %d at the average price now%s.",
+            p.need, ns.MaterialName(p.id), p.stock, p.stock > 0 and each(p.avg) or "", p.rest,
+            p.rest > 0 and each(p.price) or "")
+    end
+    return table.concat(out, " ")
+end
+
 --- What the statement is, for whom and for which time (UI.md Statements 1): the first line of each title's help.
 function Tab.StatementTitle()
     local char = ns.Gold and ns.Gold.Char(true)
@@ -164,21 +183,29 @@ function Tab.Statement(s)
         s.sale and flow(s.sale) or NOT_SCANNED,
         { "Average sale price", "The Arcane Salvager's average price now x (1 - " .. cut .. " auction house cut)." })
     rows[#rows + 1] = line(costName, costAmount, { costName, "From " .. costName .. ", above." })
-    -- (In the cells' font, the same size as the profit per craft in the title: the user, 2026-11-29.)
-    rows[#rows + 1] = top(string.format("%s per stack of %d", avg and "Avg profit" or "Expected profit", s.stack),
-        s.profitStack and real(s.profitStack) or grey("not known"), { (avg and "Avg" or "Expected") .. " profit per stack",
-            string.format("%d crafts and sales: %d times the %s.", s.stack, s.stack, profitName) })
+    -- (In the cells' font, the same size as the profit per craft in the title: the user, 2026-11-29.) A stack takes
+    -- the stock's Avg cost only for the units it holds, the rest at the price now (Craft.Units).
+    local su = s.stackCost
+    local stackAvg = su.stock > 0
+    rows[#rows + 1] = top(string.format("%s per stack of %d%s", stackAvg and "Avg profit" or "Expected profit", s.stack,
+        Tab.FromStock(su)), s.profitStack and real(s.profitStack) or grey("not known"),
+        { (stackAvg and "Avg" or "Expected") .. " profit per stack", string.format("%d crafts and sales: %d x the "
+            .. "Average sale price, after the cut, less the materials of %d crafts. ", s.stack, s.stack, s.stack)
+            .. Tab.UnitsWords(su) })
     if not s.known then
         rows[#rows + 1] = heading("Blueprint: Arcane Salvager", { "Blueprint: Arcane Salvager", "You do not know the "
             .. "recipe: the Blueprint teaches it." })
         rows[#rows + 1] = line("Cheapest buyout now" .. Tab.MarkWords(Data.SALVAGER_BLUEPRINT),
             s.blueprint and flow(-s.blueprint) or NOT_SCANNED, { "Blueprint",
             "Its cheapest buyout on the auction house now." })
-        local back = s.payback and tostring(s.payback)
-            or grey((s.blueprint and s.profit) and "never at these prices" or "not known")
-        rows[#rows + 1] = line("Calculated crafts to pay it back", back, { "Calculated crafts to pay it back", "The Blueprint's "
-            .. "price divided by the " .. profitName .. ", rounded up. Never: a craft makes no profit at these "
-            .. "prices." })
+        local back = s.payback and tostring(s.payback) or grey(s.never and "never at these prices" or "not known")
+        local pu = s.paybackUnits
+        rows[#rows + 1] = line("Calculated crafts to pay it back" .. (pu and Tab.FromStock(pu) or ""), back,
+            { "Calculated crafts to pay it back", "Crafts made and sold one after another until their profits add up "
+            .. "to the Blueprint's price: each the Average sale price, after the cut, less its materials, from your "
+            .. "stock at their Avg cost while it holds them, then at the average price now."
+            .. (pu and (" " .. Tab.UnitsWords(pu)) or ""), "Never: after your stock, a craft makes no profit at "
+            .. "these prices." })
     end
     local profitPart = { key = "profit", title = profitName, amount = s.profit and real(s.profit) or grey("not known"),
         value = s.profit, all = rows, help = { profitName, who, "What one crafted Arcane Salvager brings when you sell it at the price "

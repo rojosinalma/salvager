@@ -70,11 +70,13 @@ describe("Arcane Salvager recipe in money (Craft, pure)", function()
 
     it("works out the profit per craft after the cut, per stack of 20, and the Blueprint's payback", function()
         assert.are.equal(8930 - 4800, Craft.Profit(9400, 4800, 0.05))
-        assert.are.equal(15, Craft.Payback(60000, 4130))   -- 14.5 crafts: the 15th pays it back
-        assert.are.equal(1, Craft.Payback(100, 4130))
-        assert.is_nil(Craft.Payback(60000, 0))              -- no profit: never paid back
-        assert.is_nil(Craft.Payback(60000, -50))
-        assert.is_nil(Craft.Payback(nil, 4130))
+        local o = { priceOf = prices({ [VD] = 900, [LNE] = 3000 }) }
+        assert.are.equal(15, Craft.PaybackFrom(o, 60000, 8930))   -- 14.5 crafts: the 15th pays it back
+        assert.are.equal(1, Craft.PaybackFrom(o, 100, 8930))
+        assert.are.same({ nil, true }, { Craft.PaybackFrom(o, 60000, 4800) })   -- no profit: never paid back
+        assert.are.same({ nil, true }, { Craft.PaybackFrom(o, 60000, 4750) })
+        assert.is_nil(Craft.PaybackFrom(o, nil, 8930))
+        assert.is_nil(Craft.PaybackFrom({ priceOf = prices({ [VD] = 900 }) }, 60000, 8930))   -- not known, not never
         local s = Craft.Summary({ priceOf = prices({ [VD] = 900, [LNE] = 3000, [279985] = 9400, [273103] = 60000 }),
             cut = 0.05, known = false })
         assert.is_false(s.known)
@@ -87,6 +89,33 @@ describe("Arcane Salvager recipe in money (Craft, pure)", function()
         assert.are.equal(4130 * 20, s.profitStack)
         assert.are.equal(60000, s.blueprint)
         assert.are.equal(15, s.payback)
+    end)
+
+    it("takes the stock's Avg cost per stack and for the payback only for the units the stock holds (va 5)", function()
+        -- His data, 2026-12-01: no Vision Dust held (8s 41c now), 6 Lesser Nether Essence at 39s 43c avg (49s 95c now),
+        -- an Arcane Salvager at 75s 23c, the Blueprint at 2g 37s 75c.
+        local opts = { priceOf = prices({ [VD] = 841, [LNE] = 4995, [279985] = 7523, [273103] = 23775 }),
+            avgCostOf = function(id) return id == LNE and 3943 or nil end,
+            knownOf = function(id) return id == LNE and 6 or 0 end, cut = 0.05 }
+        local s = Craft.Summary(opts)
+        assert.are.equal(7147 - 1682 - 3943, s.profit)                     -- one craft: from the stock, as before
+        assert.are.equal(60, s.stackCost.need)
+        assert.are.equal(6, s.stackCost.stock)                              -- 6 of the 20 essences from the stock
+        assert.are.equal(40 * 841 + 6 * 3943 + 14 * 4995, s.stackCost.total)
+        assert.are.equal(20 * 7147 - s.stackCost.total, s.profitStack)      -- not 20 x the one craft
+        -- 6 crafts at 15s 22c, then 4s 70c each: 9132 + 32 x 470 >= 23775.
+        assert.are.equal(38, s.payback)
+        assert.are.equal(6, s.paybackUnits.stock)
+        assert.are.equal(38 * 3, s.paybackUnits.need)
+        -- The stock alone pays it back: no price for the rest needed.
+        opts.knownOf = function(id) return id == LNE and 100 or 0 end
+        assert.are.equal(16, Craft.Summary(opts).payback)
+        -- The stock stops, and then a craft loses: never.
+        opts.knownOf = function(id) return id == LNE and 2 or 0 end
+        opts.priceOf = prices({ [VD] = 841, [LNE] = 9000, [279985] = 7523, [273103] = 23775 })
+        s = Craft.Summary(opts)
+        assert.is_nil(s.payback)
+        assert.is_true(s.never)
     end)
 
     it("leaves what it cannot know empty", function()

@@ -129,6 +129,17 @@ describe("The Arcane Salvager tab", function()
         assert.is_truthy(st:find("2 Vision Dust, at your Avg cost=-" .. ns.MoneyColumn(1000), 1, true), st)
         assert.is_truthy(st:find("Avg Craft Cost=-" .. ns.MoneyColumn(1500), 1, true), st)
         assert.is_truthy(st:find("Avg Craft Profit=", 1, true), st)
+        -- A stack takes the stock only for the units it holds (10 + 10 of 40 + 20), the rest at the price now (va 5).
+        local s = ns.Prices.Salvager()
+        assert.are.equal(20 * s.sale - (10 * 500 + 30 * 1000 + 10 * 500 + 10 * 3000), s.profitStack)
+        assert.is_truthy(st:find("Avg profit per stack of 20 (20 of 60 from your stock)=" .. (s.profitStack > 0 and "+" or "")
+            .. ns.MoneyColumn(s.profitStack), 1, true), st)
+        for _, r in ipairs(ns.SalvagerTab.StatementRows()) do
+            if plain(r.cells[1]):find("^Avg profit per stack") then
+                assert.is_truthy(r.tip[2]:find("40 Vision Dust: 10 from your stock at their Avg cost", 1, true), r.tip[2])
+                assert.is_truthy(r.tip[2]:find("30 at the average price now", 1, true), r.tip[2])
+            end
+        end
         ns.Ledger.AvgCost, ns.Ledger.KnownQty = real.avg, real.known
         _G.IsPlayerSpell = was
     end)
