@@ -150,9 +150,9 @@ end
 
 --- Trading profit and total of a session; kept with a closed session (its records do not change).
 function Gold.SessionSums(s)
-    if s.stop and s.sum then return s.sum end
+    if s.stop and s.sum and s.sum.rule == Statement.SUMS_RULE then return s.sum end
     local st = Gold.Statement(s.start, s.stop)
-    local sum = { trading = st.trading, total = st.total }
+    local sum = { trading = st.trading, total = st.total, rule = Statement.SUMS_RULE }
     if s.stop then s.sum = sum end
     return sum
 end

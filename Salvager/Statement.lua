@@ -16,6 +16,9 @@ ns.Statement = Statement
 
 Statement.MAX_SESSIONS = 200
 Statement.MAX_SNAPS = 1000
+-- The rule a closed session's saved sums (Gold.SessionSums) were made with; older sums are made again.
+-- 2: the net of units with no known cost out of the trading profit (audit finding 7).
+Statement.SUMS_RULE = 2
 Statement.NEAR = 100   -- copper: a "Not explained" this small counts as none (rounding of part payments)
 
 -- The kinds of the gold journal that are trading (the rest is gold not from trading).
@@ -162,7 +165,8 @@ end
 --- args = { ledger, journal (SalvagerDB.money), char, from, to, now, snaps, stockNow (StockValue now) }
 --- @return table {
 ---   sales, salesN, cost, depositsLost, cancel (<= 0), trading,                          the trading
----   away = { net, cost, profit, n },                                                     sold while you were away
+---   away = { net, cost, netUntracked, profit, n },                                       sold while you were away
+---   noCost = { net, units },                    the units sold with no known cost: no profit (SDD 5), in the Total
 ---   stock = { known, since, v0, c0, v1, c1, change } or nil (no snapshot),              stock change
 ---   reinvest = { n, value, cost } or nil (no craft in the stock change),                 crafts at value = cost
 ---   total,
@@ -173,7 +177,12 @@ function Statement.Compute(a)
     local from, to = a.from or 0, a.to or a.now
     local L = a.ledger
     local st = { from = from, to = to, sales = 0, salesN = 0, cost = 0, depositsLost = 0, cancel = 0,
-        away = { net = 0, cost = 0, profit = 0, n = 0 } }
+        away = { net = 0, cost = 0, netUntracked = 0, profit = 0, n = 0 }, noCost = { net = 0, units = 0 } }
+    -- (Audit finding 7: a unit sold with no known cost has no profit, as in Reports > Sales > Materials: its net is
+    -- out of the Net trading profit and of the away line, on a line of its own in the Total.)
+    local function noCost(net, units)
+        st.noCost.net, st.noCost.units = st.noCost.net + (net or 0), st.noCost.units + (units or 0)
+    end
     local salesAll, back = 0, 0
     for _, s in ipairs(L.sales or {}) do
         local t = s.t or 0
@@ -182,11 +191,14 @@ function Statement.Compute(a)
                 st.depositsLost = st.depositsLost - (s.net or 0)
             elseif (s.count or 0) > 0 then
                 salesAll = salesAll + (s.net or 0)
+                local nu = s.netUntracked or 0
+                noCost(nu, s.untracked)
                 if s.away then
                     st.away.net, st.away.cost, st.away.n = st.away.net + (s.net or 0), st.away.cost + (s.cost or 0),
                         st.away.n + 1
+                    st.away.netUntracked = st.away.netUntracked + nu
                 else
-                    st.sales, st.cost, st.salesN = st.sales + (s.net or 0), st.cost + (s.cost or 0), st.salesN + 1
+                    st.sales, st.cost, st.salesN = st.sales + (s.net or 0) - nu, st.cost + (s.cost or 0), st.salesN + 1
                 end
             end
         end
@@ -202,13 +214,15 @@ function Statement.Compute(a)
                 salesAll = salesAll + b.net
                 st.away.net, st.away.cost, st.away.n = st.away.net + b.awayNet, st.away.cost + b.awayCost,
                     st.away.n + b.awayN
-                st.sales, st.cost = st.sales + b.net - b.awayNet, st.cost + b.cost - b.awayCost
+                -- (A bucket keeps no away part of its net with no known cost: all of it comes off the sales.)
+                noCost(b.netUntracked, b.untracked)
+                st.sales, st.cost = st.sales + b.net - b.awayNet - (b.netUntracked or 0), st.cost + b.cost - b.awayCost
                 st.salesN = st.salesN + b.n - b.awayN
             end
             back = back + b.back
         end
     end
-    st.away.profit = st.away.net - st.away.cost
+    st.away.profit = st.away.net - st.away.netUntracked - st.away.cost
     local sum = Journal.Summary(a.journal, a.char, from, to)
     local kinds = sum.kinds
     local function k(name) local x = kinds[name] return x and (x.gain + x.loss) or 0 end
@@ -225,7 +239,7 @@ function Statement.Compute(a)
         st.stock.change = (s1.v - s1.c) - (s0.v - s0.c) + (r.value - r.cost)
         if r.n > 0 then st.reinvest = r end
     end
-    st.total = st.trading + st.away.profit + (st.stock and st.stock.change or 0)
+    st.total = st.trading + st.away.profit + st.noCost.net + (st.stock and st.stock.change or 0)
 
     st.other, st.otherSum = {}, 0
     for _, kind in ipairs(Journal.KINDS) do

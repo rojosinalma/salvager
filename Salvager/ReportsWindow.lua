@@ -217,8 +217,11 @@ local COLUMNS = {
         { "Got", 44, kind = "raw", help = { "Got", "Units your disenchants gave in this time." } },
         { "Sold", 44, kind = "raw" },
         { "Net you got", 80, key = "Sold for", kind = "calculated",
-            formula = "the sum of the material's sales in this time, each after the auction house cut",
-            help = { "Net you got", "What the sales brought, after the cut." } },
+            formula = "the sum of the material's sales in this time, each after the auction house cut, of the units "
+                .. "with a known cost",
+            help = { "Net you got", "What the sales of the units with a known cost brought, after the cut.",
+                "A unit sold with no known cost has no profit: its net is on the row's hover, in no column. \"-\": "
+                    .. "no unit sold had a known cost." } },
         { "Cost total", 80, key = "Cost of sold", kind = "calculated",
             formula = "the sum over the units sold of each unit's share of the purchase price of the gear it came from",
             help = { "Cost total", "The part of what you paid for the gear that went to "
@@ -227,10 +230,9 @@ local COLUMNS = {
             formula = "the sum of the deposits of the material's auctions that were cancelled or ran out",
             help = { "Deposits lost total", "Deposits of auctions that were cancelled or ran out." } },
         { "Actual profit total", 80, key = "Profit", kind = "calculated",
-            formula = "Net you got (units with a known cost) - Cost total - Deposits lost total",
-            help = { "Actual profit total", "You got, minus the cost of the units with a "
-            .. "known cost, minus "
-            .. "the deposits lost." } },
+            formula = "Net you got - Cost total - Deposits lost total",
+            help = { "Actual profit total", "What the units with a known cost brought, minus their cost, minus the "
+                .. "deposits lost." } },
         { "Held", 44, kind = "raw", help = { "Held", "Units in your bags and your bank now.",
             "A material's hover says how many you used in Arcane Salvager crafts." } },
         { "Listed", 44, kind = "raw", help = { "Listed", "Units on the auction house now, not sold yet (as of the last "
@@ -746,10 +748,12 @@ function Reports.StatementRows()
     section(rows, state, "trading", "Net trading profit", real(st.trading), { "Net trading profit", "What your sales "
         .. "brought, minus what the things sold cost you: the sales, minus the cost of what you sold, minus the "
         .. "deposits lost, minus the cancel fees.", Reports.SpanText(from, name, to) }, {
-        line("Total sales, after the auction house cut", flow(st.sales), { "Total sales, after the auction house cut",
-            string.format("What your materials sold for in this time, after the auction house cut: %d sales, each "
-                .. "counted when it showed as sold (or when its mail was taken, if the addon did not see it sold).",
-                st.salesN) }),
+        line("Total sales of units with a known cost, after the cut", flow(st.sales), {
+            "Total sales of units with a known cost, after the cut",
+            string.format("What your materials with a known cost sold for in this time, after the auction house cut: "
+                .. "%d sales, each counted when it showed as sold (or when its mail was taken, if the addon did not see "
+                .. "it sold).", st.salesN),
+            "A unit sold with no known cost has no profit: its net is in the Total below, on its own line." }),
         line("Total cost of what you sold", flow(-st.cost), { "Total cost of what you sold", "What the sold units cost "
             .. "you: their part of what you paid for the gear they came from (shared per band by value). Units with no "
             .. "recorded cost count at no cost." }),
@@ -803,7 +807,16 @@ function Reports.StatementRows()
             "Net from sales while you were away", string.format("%d sales made before this session started and found "
                 .. "now (their mail, or your auctions): total %s after the cut, minus their total cost %s. Not counted "
                 .. "as this session's trading.", st.away.n, ns.Money(st.away.net, "calculated"),
-                ns.Money(st.away.cost, "calculated")) })
+                ns.Money(st.away.cost, "calculated")),
+            st.away.netUntracked > 0 and string.format("Less their net of units with no known cost, %s: on its own "
+                .. "line.", ns.Money(st.away.netUntracked, "calculated")) or nil })
+    end
+    if st.noCost.units > 0 then
+        lines[#lines + 1] = line("Net of units sold with no known cost", flow(st.noCost.net), {
+            "Net of units sold with no known cost", string.format("%d units sold in this time had no recorded cost "
+                .. "(not bought through the addon, or more than its records hold): their total net after the cut. "
+                .. "Without a cost they have no profit, so they are not in the Net trading profit; their gold is "
+                .. "yours, so it is in the Total.", st.noCost.units) })
     end
     local sk = st.stock
     if sk then
@@ -842,6 +855,7 @@ function Reports.StatementRows()
     end
     section(rows, state, "richer", "Total", real(st.total), { "Total", "How much richer your trading made you: "
         .. "Net trading profit" .. (st.away.n > 0 and ", plus Net from sales while you were away" or "")
+        .. (st.noCost.units > 0 and ", plus the net of units sold with no known cost" or "")
         .. ", plus the change in your stock's value. Other sources are not in it." }, lines)
     -- The check against the gold: what the gold and the mail did, against what the records explain, and the gap.
     rows[#rows + 1] = GAP_ROW
@@ -1023,6 +1037,23 @@ local function heldAndListed(id)
 end
 Reports.HeldAndListed = heldAndListed
 
+-- Audit finding 7 (SDD 5): a unit sold with no known cost has no profit. Net you got, Cost total, Deposits lost
+-- total and Actual profit total of a material's sales: Net is of the units with a known cost, so Net - Cost - Deposits
+-- = Profit; with no such unit sold, "-" (the profit too, unless deposits were lost).
+local function salesCells(m)
+    local known = (m.sold or 0) - (m.untracked or 0)
+    local none = m.sold > 0 and known <= 0
+    return { none and (GREY .. "-|r") or money(m.net - (m.netUntracked or 0)), none and (GREY .. "-|r") or money(m.cost),
+        m.depositsLost > 0 and signed(-m.depositsLost) or "-",
+        (none and m.depositsLost <= 0) and (GREY .. "-|r") or signed(m.profit) }
+end
+-- The units sold with no known cost, for the hover: their net is in no column.
+local function noCostLine(m)
+    if (m.untracked or 0) <= 0 then return nil end
+    return string.format("%d unit%s sold with no known cost: net %s, not in Net you got and in no profit.", m.untracked,
+        m.untracked == 1 and "" or "s", ns.Money(m.netUntracked or 0, "calculated"))
+end
+
 function Reports.MaterialRows()
     local from, _, to = Reports.From()
     local p = Ledger.Profits(ns.db.ledger, from, nil, to)
@@ -1035,7 +1066,7 @@ function Reports.MaterialRows()
         local held, listed = heldAndListed(mat.id)
         if not seen[mat.id] and held + listed > 0 and matches(ns.MaterialName(mat.id)) then
             list[#list + 1] = { id = mat.id, got = 0, sold = 0, net = 0, cost = 0, profit = 0, untracked = 0,
-                depositsLost = 0 }
+                netUntracked = 0, depositsLost = 0 }
         end
     end
     if #list == 0 then MinDe.SetHidden("reports.sales.materials", 0) end
@@ -1048,24 +1079,30 @@ function Reports.MaterialRows()
     ns.Data.SortMaterials(list, function(m) return m.id end)   -- (the materials' order, as every material list)
     local rows = { false }   -- (the totals first, filled in below)
     local crafted = ns.Crafted.UnitsUsed(ns.db.ledger, from, to)   -- (SDD 157: on the material's hover, no column)
-    local total = { got = 0, sold = 0, net = 0, cost = 0, profit = 0, depositsLost = 0, held = 0, listed = 0, value = 0 }
+    local total = { got = 0, sold = 0, net = 0, cost = 0, profit = 0, untracked = 0, netUntracked = 0, depositsLost = 0,
+        held = 0, listed = 0, value = 0 }
     for _, m in ipairs(list) do
         local held, listed = heldAndListed(m.id)
         local value = math.floor((ns.StockUnitValue(m.id) or 0) * (held + listed))
         for k, v in pairs({ got = m.got, sold = m.sold, net = m.net, cost = m.cost, profit = m.profit,
-            depositsLost = m.depositsLost, held = held, listed = listed, value = value }) do total[k] = total[k] + v end
+            untracked = m.untracked, netUntracked = m.netUntracked, depositsLost = m.depositsLost, held = held,
+            listed = listed, value = value }) do total[k] = total[k] + v end
+        local lines = {}
+        if (crafted[m.id] or 0) > 0 then
+            lines[#lines + 1] = string.format("%d used in Arcane Salvager crafts%s: reinvested, not lost.", crafted[m.id],
+                from and " in this time" or "")
+        end
+        lines[#lines + 1] = noCostLine(m)
+        local c = salesCells(m)
         rows[#rows + 1] = { itemID = m.id, cells = { ns.MaterialName(m.id) or tostring(m.id), tostring(m.got),
-            tostring(m.sold), money(m.net), money(m.cost), m.depositsLost > 0 and signed(-m.depositsLost) or "-",
-            signed(m.profit), tostring(held), tostring(listed), money(value) },
-            hover = (crafted[m.id] or 0) > 0 and string.format("%d used in Arcane Salvager crafts%s: reinvested, not "
-                .. "lost.", crafted[m.id], from and " in this time" or "") or nil }
+            tostring(m.sold), c[1], c[2], c[3], c[4], tostring(held), tostring(listed), money(value) },
+            hover = #lines > 0 and table.concat(lines, "\n") or nil }
     end
     -- The totals row is the first one, under the titles, with a line under it (UI.md Tables 13).
+    local tc = salesCells(total)
     rows[1] = shownOnly({ rule = "under", bold = true, pinned = true, cells = { totalLabel(), tostring(total.got),
-        tostring(total.sold),
-        money(total.net), money(total.cost), total.depositsLost > 0 and signed(-total.depositsLost) or "-",
-        signed(total.profit), tostring(total.held), tostring(total.listed), money(total.value) } }, "Total",
-        "reports.sales.materials")
+        tostring(total.sold), tc[1], tc[2], tc[3], tc[4], tostring(total.held), tostring(total.listed), money(total.value) },
+        tip = noCostLine(total) and { "Total", noCostLine(total) } or nil }, "Total", "reports.sales.materials")
     if Reports.Group("materials") ~= "date" then return rows end
     -- By date: the same totals; under them each day's materials, got at the day of their disenchant, sold at the day
     -- of the sale. Held, Listed and Expected value are of now, so only the totals have them. Only the materials the
@@ -1077,15 +1114,17 @@ function Reports.MaterialRows()
     end
     ns.Data.SortMaterials(days, function(m) return m.id end)
     local function cells(name, m)
-        return { name, tostring(m.got), tostring(m.sold), money(m.net), money(m.cost),
-            m.depositsLost > 0 and signed(-m.depositsLost) or "-", signed(m.profit), "", "", "" }
+        local c = salesCells(m)
+        return { name, tostring(m.got), tostring(m.sold), c[1], c[2], c[3], c[4], "", "", "" }
     end
     rows = { rows[1] }
     dateRows(rows, days, GROUPED.materials, function(of, label)
-        local t = { got = 0, sold = 0, net = 0, cost = 0, profit = 0, depositsLost = 0 }
+        local t = { got = 0, sold = 0, net = 0, cost = 0, profit = 0, untracked = 0, netUntracked = 0, depositsLost = 0 }
         for _, m in ipairs(of) do for k in pairs(t) do t[k] = t[k] + m[k] end end
         return { cells = cells(label, t) }
-    end, function(m) return { itemID = m.id, cells = cells(ns.MaterialName(m.id) or tostring(m.id), m) } end)
+    end, function(m)
+        return { itemID = m.id, cells = cells(ns.MaterialName(m.id) or tostring(m.id), m), hover = noCostLine(m) }
+    end)
     if #rows == 1 then rows[2] = note("Nothing got or sold in this time: only what you hold or have listed now.") end
     return rows
 end
