@@ -126,7 +126,12 @@ local function lostCol(c)   -- money lost: red with its "-" (UI.md Tables 7)
     return c > 0 and (RED .. "-" .. ns.MoneyColumn(c, "column") .. "|r") or ns.MoneyColumn(0, "column")
 end
 local function gapCol(g) return g and (RED .. "-" .. ns.MoneyColumn(math.floor(g + 0.5), "column") .. "|r") or "-" end
-local function gapPctCol(p) return p and string.format("%s-%.1f%%|r", RED, p) or "-" end
+local function gapPctCol(p)
+    if not p then return "-" end
+    local t = string.format("%.1f", p)
+    if tonumber(t) == 0 then return "0.0%" end   -- (a gap under 0.05%: no sign, no "-0.0%")
+    return RED .. "-" .. t .. "%|r"
+end
 
 local function sessions() return ns.db.sessions end
 
@@ -301,16 +306,19 @@ local COLUMNS = {
         { "Undercuts", 54, kind = "raw", help = { "Undercuts", "Price lines of theirs seen under one of your auctions in "
             .. "this period: once per line, not again while the line stays the same." } },
         { "Share", 44, kind = "calculated", formula = "their undercuts / all undercuts in this period x 100",
-            help = { "Share", "Their part of all undercuts in this period." } },
+            help = { "Share", "Their part of all undercuts in this period. Empty on a material row under a seller "
+                .. "(its count is in Undercuts)." } },
         { "Materials", 120, kind = "raw", help = { "Materials", "Which of your materials they undercut, the most often first." } },
         { "Median gap", 70, key = "Typical gap", kind = "average",
             formula = "the median of (your price each - their price each) over their undercuts",
-            help = { "Median gap", "How far under your price each: the median, in coins." } },
+            help = { "Median gap", "How far under your price each: the median, in coins.", "- on a seller of more "
+                .. "than one material: coins of different materials do not compare (Median gap % does)." } },
         { "Median gap %", 50, key = "Typical gap %", kind = "average",
             formula = "the median of (your price each - their price each) / your price each x 100 over their undercuts",
             help = { "Median gap %", "The same in percent of your price each." } },
         { "Lowest price each", 70, key = "Lowest price", kind = "raw",
-            help = { "Lowest price each", "Their lowest price each seen under yours." } },
+            help = { "Lowest price each", "Their lowest price each seen under yours.", "- on a seller of more than one "
+                .. "material: prices of different materials do not compare (the row's tooltip names it)." } },
         { "First seen", 76, kind = "raw", help = ns.TimeHelp("First seen", "Their first undercut in this period.") },
         { "Last seen", 76, kind = "raw", help = ns.TimeHelp("Last seen", "Their last undercut in this period.") },
         { "Active hours (total)", 70, key = "Active hours", kind = "calculated",
@@ -1950,9 +1958,11 @@ function Reports.CompetitorRows()
             local d = g.n - (before[g.key] or 0)
             trend = d == 0 and "0" or ((d < 0 and GREEN or RED) .. (d > 0 and "+" or "") .. d .. "|r")
         end
+        -- (Over more than one material the coins do not compare: a grey "-", the % stays; audit 18c.)
+        local one, mixed = #g.matOrder <= 1, GREY .. "-|r"
         local head = { group = true, item = true, cells = { g.key, tostring(g.n), share(g.n, total), matNames(g.matOrder),
-            gapCol(g.gap), gapPctCol(g.pct), money(g.lowest), when(g.first), when(g.last), hoursText(g.hourOrder), trend,
-            lostCol(by.total) },
+            one and gapCol(g.gap) or mixed, gapPctCol(g.pct), one and money(g.lowest) or mixed, when(g.first),
+            when(g.last), hoursText(g.hourOrder), trend, lostCol(by.total) },
             tip = { g.key, "Total profit lost to them: cancel fees and deposits " .. lostCol(by.cancel) .. ", deposits of the "
                 .. "reposts " .. lostCol(by.repost) .. ", lower sale prices " .. lostCol(by.price) .. ".",
                 string.format("Lowest price: %s each, on %s.", ns.Money(g.lowest, "raw"), ns.MaterialName(g.lowestId) or "?"),
@@ -1964,7 +1974,7 @@ function Reports.CompetitorRows()
             for _, m in ipairs(ns.Data.SortMaterials(order, function(x) return x.id end)) do
                 local x = g.byMat[m.id]
                 rows[#rows + 1] = { indent = INDENT, itemID = m.id, cells = { ns.MaterialName(m.id) or tostring(m.id),
-                    tostring(x.n), share(x.n, g.n), "", gapCol(x.gap), gapPctCol(x.pct), money(x.lowest), when(x.first),
+                    tostring(x.n), "", "", gapCol(x.gap), gapPctCol(x.pct), money(x.lowest), when(x.first),
                     when(x.last), hoursText(x.hourOrder), "", lostCol(by.mats[m.id]) } }
             end
         end
@@ -1973,8 +1983,17 @@ function Reports.CompetitorRows()
         return { note(Reports.SearchText() ~= "" and W.NoMatch(Reports.SearchText())
             or "No named seller under you in this period.") }
     end
-    rows[1] = { rule = "under", bold = true, pinned = true, cells = { "Total", tostring(shownN), share(shownN, total), "",
-        "", "", "", "", "", "", "", lostCol(shownLost) } }
+    -- The Total sums the named sellers' rows shown; the hover gives the part of the sellers with no name, which the
+    -- summary's Total profit lost to competitors counts (audit 18a).
+    local unknownN = 0
+    for _, g in ipairs(list) do if g.key == ns.Competition.UNKNOWN then unknownN = g.n end end
+    local unknownLost = (lost.by[ns.Competition.UNKNOWN] or { total = 0 }).total
+    rows[1] = { rule = "under", bold = true, pinned = true, cells = { "Total, named sellers", tostring(shownN),
+        share(shownN, total), "", "", "", "", "", "", "", "", lostCol(shownLost) },
+        tip = { "Total, named sellers", "The sum of the named sellers' rows shown: their undercuts, their share of all "
+            .. "undercuts, and the profit lost to them.", string.format("Left out: sellers the client gave no name for, "
+            .. "%d undercuts, %s lost. The summary's Total profit lost to competitors counts them.", unknownN,
+            lostCol(unknownLost)) } }
     return rows
 end
 

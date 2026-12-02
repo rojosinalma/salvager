@@ -239,7 +239,7 @@ describe("Competition without the Unknown seller, the totals first", function()
         ns.Reports.Show()
         ns.Reports.range = "all"
         local comp = ns.Reports.CompetitorRows()
-        assert.are.same({ "Total", true }, { comp[1].cells[1], comp[1].pinned })
+        assert.are.same({ "Total, named sellers", true }, { comp[1].cells[1], comp[1].pinned })
         for _, r in ipairs(comp) do assert.are_not.equal(ns.Competition.UNKNOWN, r.cells[1]) end
     end)
 
