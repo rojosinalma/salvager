@@ -6,7 +6,8 @@
 --   list  = { session, ... },               closed sessions, oldest first
 --   snaps = { { t, v, c }, ... },           the stock's value and cost at each session start and end, oldest first
 -- }
--- session = { c = character, start, last (last time seen), stop (when closed), sum = { trading, total } (closed) }
+-- session = { c = character, start, last (last time seen), stop (when closed) }
+--   (Older versions kept sum = { trading, total } on a closed session: it went stale, it is dropped at load.)
 local _, ns = ...
 ns = ns or {}
 
@@ -16,9 +17,6 @@ ns.Statement = Statement
 
 Statement.MAX_SESSIONS = 200
 Statement.MAX_SNAPS = 1000
--- The rule a closed session's saved sums (Gold.SessionSums) were made with; older sums are made again.
--- 2: the net of units with no known cost out of the trading profit (audit finding 7).
-Statement.SUMS_RULE = 2
 Statement.NEAR = 100   -- copper: a "Not explained" this small counts as none (rounding of part payments)
 
 -- The kinds of the gold journal that are trading (the rest is gold not from trading).
@@ -27,6 +25,7 @@ Statement.TRADING = { buy = true, sale = true, deposit = true, cancel = true, au
 function Statement.Init(state)
     state.list = state.list or {}
     state.snaps = state.snaps or {}
+    for _, s in ipairs(state.list) do s.sum = nil end
     return state
 end
 

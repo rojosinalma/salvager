@@ -175,3 +175,30 @@ describe("The Odds' Disenchants (SDD 152)", function()
         assert.is_truthy(table.concat(ns.Odds.HELP.disenchants, " "):find("total / without / with", 1, true))
     end)
 end)
+
+describe("The Reports' Gold > Sessions (values audit 11)", function()
+    it("shows each session's sums as its statement does: from the records, no sum kept from before", function()
+        local DUST = 11083
+        local env = wow.install()
+        env.items[DUST] = { name = "Soul Dust", quality = 1, ilvl = 1, classID = 7 }
+        local ns = wow.loadAddon()
+        wow.fire(ns, "ADDON_LOADED", "Salvager")
+        wow.fire(ns, "PLAYER_ENTERING_WORLD", true, false)
+        wow.tick(ns, 5)
+        local char, now = ns.Gold.Char(true), time()
+        -- A closed session saved by an older version with its sum then: a trading profit of 1s 00c, gone stale.
+        local s = { c = char, start = now - 7200, last = now - 3600, stop = now - 3600, sum = { trading = 100, total = 100 } }
+        table.insert(ns.db.sessions.list, s)
+        table.insert(ns.db.ledger.sales, { id = DUST, count = 1, gross = 500, net = 475, cost = 100, untracked = 0,
+            profit = 375, each = 500, t = now - 5000, unpaid = 0, paidAt = now - 4900 })
+        ns.Statement.Init(ns.db.sessions)                                  -- (as at load)
+        assert.is_nil(s.sum)                                               -- the old saved sum is dropped
+        ns.Reports.range = "all"
+        local rows = ns.Reports.SessionRows()
+        local st = ns.Gold.Statement(s.start, s.stop)
+        assert.are.equal(375, st.trading)
+        local row
+        for _, r in ipairs(rows) do if r.sort and r.sort[1] == s.start then row = r end end
+        assert.are.same({ st.trading, st.total }, { row.sort[2], row.sort[3] })
+    end)
+end)

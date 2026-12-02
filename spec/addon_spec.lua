@@ -3232,7 +3232,8 @@ describe("Sessions and the statement in a simulated client", function()
         assert.is_truthy(rows[2].cells[1]:find("(now)", 1, true))
         assert.are.equal(name, rows[3].cells[1])
         assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(807) .. "|r", rows[3].cells[2])
-        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(ns.db.sessions.list[1].sum.total) .. "|r", rows[3].cells[3])
+        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(ns.Gold.Statement(1700000000, stop).total) .. "|r",
+            rows[3].cells[3])                                                 -- (its statement's Total)
         assert.is_truthy(table.concat(rows[3].tip, " "):find("Net trading profit: |cff40ff40+" .. ns.MoneyColumn(807), 1,
             true))
         rows[3].onClick()

@@ -148,13 +148,11 @@ function Gold.Statement(from, to)
         to = math.min(to or now, now), now = now, snaps = sessions().snaps, stockNow = Gold.Stock() })
 end
 
---- Trading profit and total of a session; kept with a closed session (its records do not change).
+--- Trading profit and total of a session, from its records each time, as its statement shows them: a record can
+--- change after the session closed (a craft gets its value, SDD 157), so no sum is kept.
 function Gold.SessionSums(s)
-    if s.stop and s.sum and s.sum.rule == Statement.SUMS_RULE then return s.sum end
     local st = Gold.Statement(s.start, s.stop)
-    local sum = { trading = st.trading, total = st.total, rule = Statement.SUMS_RULE }
-    if s.stop then s.sum = sum end
-    return sum
+    return { trading = st.trading, total = st.total }
 end
 
 -- (This client gives no realm name at all, measured 2026-11-26: the name alone is used after a short wait.)
