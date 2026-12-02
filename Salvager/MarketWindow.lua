@@ -294,24 +294,26 @@ end
 
 local Profit = { title = "Profit", columns = { { "Day", 110, kind = "raw", help = ns.TimeHelp("Day", "The day of the "
     .. "sales.") },
-    { "Sales", 50, kind = "raw" }, { "Total actual profit", 90, key = "Profit", kind = "calculated", formula = "the "
+    { "Sales", 50, kind = "raw", help = { "Sales", "The day's sales. A deposit lost is not a sale: it counts only "
+        .. "as a loss in the profit." } }, { "Total actual profit", 90, key = "Profit", kind = "calculated", formula = "the "
         .. "day's sales added up: each sale's amount after the cut - its units' avg cost; deposits lost count as a loss",
         help = { "Total actual profit", "What the day's sales made: what you got after the cut minus what the "
         .. "materials cost you." } } } }
 
---- The sales with a known cost, and the deposits lost, from `from` on (up to `to`), oldest first. A sale's profit
---- counts only its units with a known cost.
+--- The sales with a known cost, and the deposits lost, from `from` on (up to `to`), oldest first: { t, profit,
+--- n (the sales it holds: 1 for a sale, 0 for a deposit lost, a rolled-up day's count) }. A sale's profit counts only
+--- its units with a known cost; a deposit lost counts only as a loss, never as a sale (the user, 2026-12-02).
 local function sales(from, to)
     local out = {}
     for _, s in ipairs(ns.db.ledger.sales) do
         if (s.lost or (s.count - (s.untracked or 0)) > 0) and s.t and (not from or s.t >= from) and (not to or s.t <= to)
-        then out[#out + 1] = s end
+        then out[#out + 1] = { t = s.t, profit = s.profit, n = s.lost and 0 or 1, lost = s.lost and 1 or 0 } end
     end
-    -- A rolled-up day of sales (Ledger.Archive): at its average time, `n` sales.
+    -- A rolled-up day of sales (Ledger.Archive): at its average time, `n` sales (or `n` deposits lost).
     for _, b in ipairs(ns.db.ledger.archive and ns.db.ledger.archive.s or {}) do
         local t = math.floor(b.ts / b.n)
         if (b.lost or b.count - b.untracked > 0) and (not from or t >= from) and (not to or t <= to) then
-            out[#out + 1] = { t = t, profit = b.profit, n = b.n }
+            out[#out + 1] = { t = t, profit = b.profit, n = b.lost and 0 or b.n, lost = b.lost and b.n or 0 }
         end
     end
     table.sort(out, function(a, b) return a.t < b.t end)
@@ -326,7 +328,7 @@ function Profit.Rows()
             days[day] = { n = 0, profit = 0 }
             order[#order + 1] = day
         end
-        days[day].n, days[day].profit = days[day].n + (s.n or 1), days[day].profit + s.profit
+        days[day].n, days[day].profit = days[day].n + s.n, days[day].profit + s.profit
     end
     local rows = {}
     for i = #order, 1, -1 do
@@ -339,9 +341,9 @@ end
 
 function Profit.Chart()
     local from, to = since()
-    local list_, line, total = sales(from, to), {}, 0
+    local list_, line, total, n, lost = sales(from, to), {}, 0, 0, 0
     for _, s in ipairs(list_) do
-        total = total + s.profit
+        total, n, lost = total + s.profit, n + s.n, lost + s.lost
         line[#line + 1] = { s.t, total }
     end
     if list_[1] then table.insert(line, 1, { list_[1].t - 1, 0 }) end
@@ -352,8 +354,8 @@ function Profit.Chart()
         levels = { { value = 0, color = { 0.6, 0.6, 0.6 }, label = "Zero" } },
         empty = "No sale with a known cost in this time.",
     }), "Total actual profit of your sales", string.format(
-        "%sSales|r %d    %sTotal actual profit|r %s    %s(units with no recorded cost are left out; deposits lost count)|r", GOLD, #list_,
-        GOLD, signed(total), GREY)
+        "%sSales|r %d    %sTotal actual profit|r %s    %s(units with no recorded cost left out; %d %s lost "
+        .. "count as a loss)|r", GOLD, n, GOLD, signed(total), GREY, lost, lost == 1 and "deposit" or "deposits")
 end
 
 ------------------------------------------------------------------ By hour

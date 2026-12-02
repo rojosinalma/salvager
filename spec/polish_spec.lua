@@ -104,6 +104,27 @@ describe("The Charts' and Reports' signs (findings 4, 10)", function()
         assert.are.equal(GREEN .. "+5%|r", ns.Reports.Pct(5, 100))
     end)
 
+    it("counts real sales only in Profit's Sales and summary; a deposit lost is only a loss (audit 13)", function()
+        local t = env.clock - 60
+        ns.db.ledger.sales = {
+            { id = DUST, count = 1, gross = 600, net = 570, cost = 70, profit = 500, t = t },
+            { id = DUST, count = 0, gross = 0, net = -100, untracked = 0, profit = -100, lost = "expired", t = t },
+        }
+        -- A rolled-up day of 3 sales and one of 2 deposits lost (Ledger.Archive's buckets).
+        ns.db.ledger.archive = { s = {
+            { id = DUST, n = 3, ts = 3 * (t - 1), count = 3, untracked = 0, profit = 300 },
+            { id = DUST, n = 2, ts = 2 * (t - 1), count = 0, untracked = 0, profit = -50, lost = "expired" },
+        } }
+        ns.Market.range = "24h"
+        local row = ns.Market.VIEWS.profit.Rows()[1]
+        assert.are.equal("4", row.cells[2])
+        assert.are.equal(GREEN .. "+" .. ns.Money(650, "column") .. "|r", row.cells[3])
+        local _, _, text = ns.Market.VIEWS.profit.Chart()
+        assert.is_truthy(text:find("Sales|r 4 ", 1, true), text)
+        assert.is_truthy(text:find("3 deposits lost count as a loss", 1, true), text)
+        ns.db.ledger.archive, ns.db.ledger.sales = nil, {}
+    end)
+
     it("scrolls the picked row into view on opening and when it changes, never on a tab change", function()
         for _, m in ipairs(ns.Data.MATERIALS) do
             ns.db.prices[m.id] = { p = 1000, t = env.clock }
