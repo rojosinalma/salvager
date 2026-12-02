@@ -372,7 +372,7 @@ function Auction.BuildBuy(win, top)
         local info = ns.PriceInfo(id)
         local price = info and info.p
         d.lines[3]:SetText("Average price now: " .. (price and ((ns.PriceMark(info) or "") .. ns.Money(price, "average"))
-            or (GREY .. "not scanned|r")) .. (price and string.format("  %s(%s)|r", GREY, ns.PriceSource(info)) or ""))
+            or (GREY .. "not scanned|r")) .. (price and string.format(" %s(%s)|r", GREY, ns.PriceSource(info)) or ""))
         local s = ns.db.ledger.stock[id]
         local avg = ns.Ledger.AvgCost(ns.db.ledger, id)
         d.lines[4]:SetText("In your stock: " .. (s and s.qty > 0 and (s.qty .. (avg and (" at an avg cost of "
