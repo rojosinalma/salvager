@@ -3223,19 +3223,26 @@ describe("Sessions and the statement in a simulated client", function()
         assert.is_nil(labels(rows):find("Sessions", 1, true))
         ns.Reports.goldTab = "sessions"
         ns.Reports.Refresh()
+        ns.GroupAll(ns.GroupState("reports.sessions.date"), "open")         -- (the days start closed)
         rows = ns.Reports.SessionRows()
-        assert.are.equal(3, #rows)
         assert.is_true(rows[1].pinned and rows[1].bold)
         assert.are.equal("under", rows[1].rule)
         assert.are.equal("Total", rows[1].cells[1])
         assert.are.equal(ns.Reports.COLUMNS.sessions, rawget(ns.Reports.list, "columns"))
-        assert.is_truthy(rows[2].cells[1]:find("(now)", 1, true))
-        assert.are.equal(name, rows[3].cells[1])
-        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(807) .. "|r", rows[3].cells[2])
-        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(ns.db.sessions.list[1].sum.total) .. "|r", rows[3].cells[3])
-        assert.is_truthy(table.concat(rows[3].tip, " "):find("Net trading profit: |cff40ff40+" .. ns.MoneyColumn(807), 1,
+        assert.is_true(rows[2].group)                                       -- the year's heading, under the totals
+        local srows = {}
+        for _, r in ipairs(rows) do if r.showsView then srows[#srows + 1] = r end end
+        assert.are.equal(2, #srows)
+        assert.is_truthy(srows[1].cells[1]:find("(now)", 1, true))
+        local past = srows[2]
+        assert.are.equal(ns.Clock(1700000000) .. name:match(",.*$"), past.cells[1])   -- under its day: the time
+        assert.are.equal(name, past.tip[1])                                 -- the full name on hover
+        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(807) .. "|r", past.cells[2])
+        assert.are.equal("|cff40ff40+" .. ns.MoneyColumn(ns.Gold.Statement(1700000000, stop).total) .. "|r",
+            past.cells[3])                                                  -- (its statement's Total)
+        assert.is_truthy(table.concat(past.tip, " "):find("Net trading profit: |cff40ff40+" .. ns.MoneyColumn(807), 1,
             true))
-        rows[3].onClick()
+        past.onClick()
         assert.are.equal("s:1700000000", ns.Reports.range)
         assert.are.equal("statement", ns.Reports.goldTab)                   -- its statement
         assert.are.equal("s:1700000000", ns.db.windows.reports.range)       -- remembered with the window

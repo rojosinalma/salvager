@@ -1494,7 +1494,9 @@ end
 --- @return table {
 ---   total = sums, groups = { { quality, classID, bands = { sums with band }, sums... } },
 ---   items = { sums with itemID, link, ilvl (nil where none was kept) },
----   mats = { id, got, sold, net, cost, profit, untracked, depositsLost } }
+---   mats = { id, got, sold, net, cost, profit, untracked, netUntracked, depositsLost } }
+---   (net: of every unit sold; netUntracked: its part of the units with no known cost, which have no profit, so
+---   net - netUntracked - cost - depositsLost = profit)
 ---   sums = { n, paid, value (disenchant value), salvager (disenchants with it), units, soldUnits (lesser units of
 ---   the materials, and those sales or crafts took), an (the pieces with an actual value), apaid (what those cost),
 ---   sold (their actual value) }
@@ -1520,7 +1522,8 @@ function Ledger.Profits(state, from, keep, to, dayOf)
         local key = day and (day .. "|" .. id) or id
         local m = mats[key]
         if not m then
-            m = { id = id, day = day, got = 0, sold = 0, net = 0, cost = 0, profit = 0, untracked = 0, depositsLost = 0 }
+            m = { id = id, day = day, got = 0, sold = 0, net = 0, cost = 0, profit = 0, untracked = 0, netUntracked = 0,
+                depositsLost = 0 }
             mats[key] = m
             out.mats[#out.mats + 1] = m
         end
@@ -1588,6 +1591,7 @@ function Ledger.Profits(state, from, keep, to, dayOf)
                 m.net = m.net + (s.net or 0)
                 m.cost = m.cost + (s.cost or 0)
                 m.untracked = m.untracked + (s.untracked or 0)
+                m.netUntracked = m.netUntracked + (s.netUntracked or 0)
             end
             m.profit = m.profit + (s.profit or 0)
         end
@@ -1600,6 +1604,7 @@ function Ledger.Profits(state, from, keep, to, dayOf)
             else
                 m.sold, m.net, m.cost = m.sold + s.count, m.net + s.net, m.cost + s.cost
                 m.untracked = m.untracked + s.untracked
+                m.netUntracked = m.netUntracked + (s.netUntracked or 0)
             end
             m.profit = m.profit + s.profit
         end

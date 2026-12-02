@@ -68,7 +68,7 @@ describe("The Reports' Sales > Auctions subtab", function()
         assert.is_truthy(rows[2].cells[8]:find("^|cff808080"))
         assert.is_truthy(rows[2].hover:find("expected", 1, true))
         -- The expired one: no net, its deposit lost.
-        assert.are.equal("", rows[7].cells[8])
+        assert.are.equal("-", plain(rows[7].cells[8]))
         assert.is_truthy(plain(rows[7].cells[9]):find("^%-"))
         assert.is_truthy(plain(rows[7].cells[11]):find("^%-"))
     end)
@@ -86,6 +86,58 @@ describe("The Reports' Sales > Auctions subtab", function()
         rows = ns.Reports.AuctionRows()
         assert.are.equal(1, #rows)
         assert.is_true(rows[1].span)
+    end)
+
+    -- Audit finding 3 (the user, 2026-12-02: "Dont estimate, just show dashes"): a sold auction's net, cost and
+    -- profit are those booked on its sales; the units still for sale at the average cost now (grey); an ended,
+    -- expired or cancelled one has "-" (profit: the deposit lost); the totals sum the same rows.
+    it("takes a sold auction's money from its booked sales, dashes where none is known, totals of the same rows", function()
+        wow.install()
+        local now = time()
+        local function sale(count, net, cost, untracked, postedAt)
+            local tracked = count - untracked
+            local netKnown = math.floor(net * tracked / count + 0.5)
+            return { t = now - 300, id = DUST, count = count, gross = net, net = net, cost = cost, untracked = untracked,
+                netUntracked = net - netKnown, profit = netKnown - cost, postedAt = postedAt }
+        end
+        _G.SalvagerDB = {
+            posted = {
+                { auctionID = 1, itemID = DUST, qty = 10, each = 100, t = now - 7200, deposit = 30 },   -- 6 sold, 4 left
+                { auctionID = 2, itemID = DUST, qty = 5, each = 200, t = now - 3600, deposit = 20 },    -- sold
+                { auctionID = 3, itemID = DUST, qty = 2, each = 300, t = now - 1800, deposit = 10, lost = "expired" },
+                { auctionID = 4, itemID = DUST, qty = 1, each = 400, t = now - 900, deposit = 5 },      -- ended
+            },
+            listings = { t = now - 60, rows = { { auctionID = 1, itemID = DUST, qty = 4, each = 100, left = 3600 } } },
+            ledger = { stock = { [DUST] = { qty = 10, cost = 1000, unknown = 0 } },
+                sales = { sale(6, 570, 360, 0, now - 7200), sale(3, 570, 300, 0, now - 3600),
+                    sale(2, 380, 0, 2, now - 3600) } },
+            windows = { reports = { view = "materials", salesTab = "auctions", auctionsRange = "all" } },
+        }
+        local ns = wow.loadAddon()
+        wow.fire(ns, "ADDON_LOADED", "Salvager")
+        ns.Reports.Show()
+        local function m(c) return plain(ns.MoneyColumn(c, "column")) end
+        local rows = ns.Reports.AuctionRows()
+        local function money(r) return { plain(r.cells[8]), plain(r.cells[10]), plain(r.cells[11]) } end
+        assert.are.same({ "10 listed, 4 left", "1 ended", "5 sold", "2 expired" }, {
+            plain(rows[2].cells[2] .. " " .. rows[2].cells[3]), plain(rows[3].cells[2] .. " " .. rows[3].cells[3]),
+            plain(rows[4].cells[2] .. " " .. rows[4].cells[3]), plain(rows[5].cells[2] .. " " .. rows[5].cells[3]) })
+        -- For sale: its 6 units booked (570 net, 360 cost, 210 profit) plus 4 left at 100 each after the cut (380),
+        -- at the average cost now (400): grey, expected.
+        assert.are.same({ m(950), m(760), "+" .. m(190) }, money(rows[2]))
+        assert.is_truthy(rows[2].cells[10]:find("^|cff808080"))
+        assert.is_truthy(rows[2].hover:find("6 of 10 units booked", 1, true))
+        -- Ended: nothing known.
+        assert.are.same({ "-", "-", "-" }, money(rows[3]))
+        -- Sold: its sales as booked, not the average cost now; 2 units with no known cost are in no profit.
+        assert.are.same({ m(950), m(300), "+" .. m(270) }, money(rows[4]))
+        assert.is_falsy(rows[4].cells[8]:find("^|cff808080"))
+        assert.is_truthy(rows[4].hover:find("2 units with no known cost", 1, true))
+        -- Expired: no net, no cost, its deposit lost.
+        assert.are.same({ "-", "-", m(-10) }, money(rows[5]))
+        -- The totals: each column the sum of the same rows.
+        assert.are.same({ m(1900), m(1060), "+" .. m(450) }, money(rows[1]))
+        assert.is_truthy(rows[1].tip[3]:find("2 of 4 auctions", 1, true))
     end)
 
     -- The user, 2026-12-02: "Add a period filter to the auctions subtab, default is this session."
