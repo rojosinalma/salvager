@@ -178,6 +178,21 @@ describe("The range in the Gear list, the inferred buy limit and the highlight (
         for _, r in ipairs(ns.Limits(true)) do if r.quality == 2 and r.up == 30 then row = r end end
         assert.is_false(row.armor.fromLow)
         assert.are.equal(row.armor.value, row.armor.recommended)
+        -- The Limits table marks the price set by the pessimistic value, says why on the row's hover, and its
+        -- formula says what the code does (audit 17).
+        ns.GroupAll(ns.GroupState("limits"), "open")
+        local marked, plain
+        for _, r in ipairs(ns.LimitsWindow.Rows()) do
+            if r.bandRef and r.bandRef.quality == 4 and r.bandRef.band == 999 then marked = r end
+            if r.bandRef and r.bandRef.quality == 2 and r.bandRef.band == 30 then plain = r end
+        end
+        assert.is_truthy(marked.cells[2]:find(ns.LimitsWindow.LOW_MARK, 1, true))
+        assert.is_truthy(marked.hover:find("not measured on Forever", 1, true))
+        assert.is_falsy(plain.cells[2]:find(ns.LimitsWindow.LOW_MARK, 1, true))
+        assert.is_nil(plain.hover)
+        local formula = ns.LimitsWindow.Formula("armor's")
+        assert.is_truthy(formula:find("pessimistic value", 1, true))
+        assert.is_truthy(formula:find("never below 0c", 1, true))
         -- The leggings at 50g are under the 57g limit: a deal, shown with its range.
         local d = deal(701)
         assert.is_table(d)

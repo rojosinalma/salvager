@@ -18,6 +18,11 @@ function Limits.SalvagerPart()
     return ns.SalvagerForBuy() and " plus the Arcane Salvager's average extra units" or ""
 end
 
+-- The mark of a recommended price set by the pessimistic value (ns.LimitBasis: the band's rule is not measured on
+-- Forever, SDD 116); its meaning is on the row's hover.
+local LOW_MARK = "(low)"
+Limits.LOW_MARK = LOW_MARK
+
 --- How a recommended price is made, for a gear type ("armor's", "the weapons'"): the column's formula (its hover).
 function Limits.Formula(whose)
     local cut = math.floor(ns.Cut() * 100 + 0.5) .. "%"
@@ -25,8 +30,10 @@ function Limits.Formula(whose)
         and ("the value of one disenchant with every material at its lowest amount" .. Limits.SalvagerPart()
             .. " (cautious pricing)")
         or "the Expected disenchant value (EDV) of one disenchant of the band at today's prices"
-    return value .. ", after the " .. cut .. " cut, minus " .. whose .. " min profit; or that value after the cut / "
-        .. "(1 + " .. whose .. " min return), when that is lower"
+    return value .. "; for a band whose rule is not measured on Forever: its pessimistic value (the 10th percentile "
+        .. "outcome), when that is lower (marked " .. LOW_MARK .. "); after the " .. cut .. " cut, minus " .. whose
+        .. " min profit; or that value after the cut / (1 + " .. whose .. " min return), when that is lower; never "
+        .. "below 0c: 0c = no price pays"
 end
 
 -- (The titles are centred over their columns, the cells keep their own justification: a pair of columns per gear
@@ -37,7 +44,8 @@ local COLUMNS = {
         formula = function() return Limits.Formula("armor's") end, help = { "Armor: Calculated recommended price",
         "The most to pay for one piece of armor of this band: its value after the cut, less armor's min profit, or less "
             .. "its min return when that asks for more (the Armor subtab of the Scan settings).",
-        "A % after the amount: the min return sets it. ?: a material of the band has no price yet." } },
+        "A % after the amount: the min return sets it. ?: a material of the band has no price yet. (low): the "
+            .. "band's rule is not measured on Forever, so its pessimistic value sets it. 0c: no price pays." } },
     { "Armor: Override", 184, least = EDIT_W, kind = "raw", help = { "Armor: Override",
         "The limit you set by hand for armor of this band: the scan uses it instead of the recommended price.",
         "Empty: the recommended price. Type your own (yellow); the x next to it empties it again.",
@@ -55,6 +63,7 @@ local function recommendedText(x, dim)
     local t = ns.Money(x.recommended, "column")
     if x.missing then t = t .. "?" end
     if x.rule == "return" then t = t .. " %" end   -- (set by the min return, not the min profit)
+    if x.fromLow then t = t .. " |cff808080" .. LOW_MARK .. "|r" end   -- (set by the pessimistic value)
     if dim then return "|cff808080" .. t .. "|r" end
     return t
 end
@@ -79,7 +88,14 @@ function Limits.Rows()
             -- Grey where the scan does not look: that gear type, or that quality of that type (SDD 163).
             local dimA = not qa[r.quality] or not classes[Data.CLASS_ARMOR]
             local dimW = not qw[r.quality] or not classes[Data.CLASS_WEAPON]
+            -- A price set by the pessimistic value says why on the row's hover.
+            local low = {}
+            if r.armor and r.armor.fromLow then low[#low + 1] = "armor" end
+            if r.weapon and r.weapon.fromLow then low[#low + 1] = "weapons" end
             out[#out + 1] = {
+                hover = #low > 0 and (LOW_MARK .. ": the rule of this band is not measured on Forever, so the "
+                    .. table.concat(low, " and ") .. (#low > 1 and " prices come" or " price comes")
+                    .. " from its pessimistic value (the 10th percentile outcome), lower than its Expected disenchant value (EDV).") or nil,
                 cells = { ns.BandRange(r.quality, r.up),
                     recommendedText(r.armor, dimA), "", recommendedText(r.weapon, dimW), "" },
                 indent = 22,
@@ -104,6 +120,8 @@ function Limits.HelpLines()
             or ("Calculated recommended price: the Expected disenchant value (EDV) after the " .. cut .. " cut, minus "
                 .. "that gear type's min profit, or "
                 .. "minus its min return when that asks for more (a % after the amount)."),
+        LOW_MARK .. ": the band's rule is not measured on Forever: its pessimistic value (the 10th percentile outcome) "
+            .. "sets the price instead, as it is lower. Never below 0c: 0c = no price pays.",
         "Limit used: the limit the scan uses. Type gold, silver and copper to set your own; it then shows in yellow. "
             .. "x: back to the recommended one.",
         "Grey: a gear type, or a quality of it, that the scan does not look at.",
