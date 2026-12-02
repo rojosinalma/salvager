@@ -501,7 +501,7 @@ function Profit.Chart()
         levels = { { value = 0, color = { 0.6, 0.6, 0.6 }, label = "Zero" } },
         empty = "No sale with a known cost in this time.",
     }), "Total actual profit of your sales", string.format(
-        "%sSales|r %d    %sTotal actual profit|r %s    %s(units with no recorded cost left out; %d %s lost "
+        "%sSales|r %d    %sTotal actual profit|r %s\n%s(units with no recorded cost left out; %d %s lost "
         .. "count as a loss)|r", GOLD, n, GOLD, signed(total), GREY, lost, lost == 1 and "deposit" or "deposits")
 end
 
@@ -530,9 +530,9 @@ function Hour.Chart(matID)
         History.HOUR_MIN_POINTS)
     local text = #byHour < 2 and (GREY .. "Prices from one hour of the day only so far. This chart needs scans at "
         .. "different hours, best over several days.|r")
-        or counted < 2 and string.format("%sLowest avg at|r %sfew data|r    %sHighest avg at|r %sfew data|r    %s",
+        or counted < 2 and string.format("%sLowest avg at|r %sfew data|r    %sHighest avg at|r %sfew data|r\n%s",
             GOLD, GREY, GOLD, GREY, hours)
-        or string.format("%sLowest avg at|r %s    %sHighest avg at|r %s    %s", GOLD, at(low), GOLD, at(high), hours)
+        or string.format("%sLowest avg at|r %s    %sHighest avg at|r %s\n%s", GOLD, at(low), GOLD, at(high), hours)
     return {
         -- (The hours on the Times option's clock, as it shows them: "04:00", or "4 AM" on a 12-hour clock.)
         from = 0, to = 23, xFormat = hourText,
@@ -713,7 +713,9 @@ function draw()
         chart:SetData({ empty = "The addon has not seen a price for this yet." })
     end
     -- The chart starts under the facts, which take as many lines as they need.
+    -- (Its box as high as its lines, set: a wrapped line left to the text's own size was cut, as in GearWindow.)
     local lines = math.max(12, math.ceil(tonumber((facts:GetStringHeight())) or 12))
+    facts:SetHeight(lines)
     chart:SetPoint("TOPLEFT", list, "TOPRIGHT", 10, -(26 + lines + 8))
     chart:Refresh()
     -- The self-check after the chart is drawn (its labels are texts of the window too).
