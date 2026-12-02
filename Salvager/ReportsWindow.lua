@@ -360,24 +360,30 @@ local COLUMNS = {
             .. "the price it was posted at." } },
         { "Price total", 76, kind = "calculated", formula = "Price each x Units; on the totals the sum of its rows.",
             help = { "Price total", "Price each times the units, before the cut: what the buyers pay." } },
-        { "Net you get", 76, kind = "calculated", formula = "Price total x (1 - the auction house cut); on the totals "
-            .. "the sum of the auctions for sale and sold.",
-            help = { "Net you get", "Price total after the auction house cut: the money that comes by mail when every "
-                .. "unit sells. Empty for an auction that expired or was cancelled." } },
+        { "Net you get", 76, kind = "calculated", formula = "A sold auction: the sum of the net of the sales booked "
+                .. "from it. For sale: those, plus the units left x Price each x (1 - the auction house cut). On the totals "
+                .. "the sum of its rows.",
+            help = { "Net you get", "The money after the auction house cut: of a sold auction what its booked sales "
+                .. "brought; of one for sale, also what the units left bring when they sell (grey, expected).",
+                "\"-\": expired, cancelled, \"ended\", or sold with no sale booked: not known." } },
         { "Deposit", 70, kind = "raw", help = { "Deposit", "The deposit you paid at the post: it comes back with a "
             .. "sale, and the auction house keeps it when the auction expires or is cancelled (red, with its \"-\").",
             "\"not known\": posted another way." } },
         { "Cost total", 84, kind = "calculated",
-            formula = "Avg cost each of the material now (what its known-cost units cost you / those units) x Units; on "
-                .. "the totals the sum of its rows.",
-            help = { "Cost total", "What the units cost you: their share of what you paid for the gear they came "
-                .. "from, at the material's average cost now.", "\"not known\": no unit of it has a recorded cost." } },
-        { "Calculated profit total", 84, kind = "calculated",
-            formula = "Net you get - Cost total; an auction that expired or was cancelled: - its deposit; on the totals "
+            formula = "A sold auction: the sum of the cost booked on its sales. For sale: those, plus the units left x "
+                .. "the material's average cost now (what its known-cost units cost you / those units). On the totals "
                 .. "the sum of its rows.",
-            help = { "Calculated profit total", "Net you get minus Cost total: what the auction makes when every unit "
-                .. "sells at its price.", "An auction not sold yet: grey, what it is expected to make.",
-            "The profit of each sale as it was booked is in the Materials subtab and in the Ledger." } } },
+            help = { "Cost total", "What the units cost you: their share of what you paid for the gear they came "
+                .. "from, as booked on the sales; the units still for sale at the material's average cost now.",
+                "\"not known\": no unit of it has a recorded cost. \"-\": no net either." } },
+        { "Calculated profit total", 84, kind = "calculated",
+            formula = "The sum of the profit booked on its sales (their net of the units with a known cost - their "
+                .. "cost), plus for the units left: their net - their cost; an auction that expired or was cancelled: - "
+                .. "its deposit; on the totals the sum of its rows.",
+            help = { "Calculated profit total", "What the auction made: the actual profit of its booked sales, and "
+                .. "for an auction not sold yet what the units left are expected to make (grey).",
+                "A unit with no known cost has no profit: its net is on the row's hover.",
+                "\"-\": not known (no sale booked, or no cost known)." } } },
     -- Accuracy (SDD 147): every value is the average of one piece of gear of the row; the comparisons at their right.
     -- (The user, 2026-12-02: a band is a group of the gear seen in it, one row per gear; the Item level after the name,
     -- UI.md Tables 30; the loss risk under EL and AL; the total actual profit the last column.)
@@ -1235,7 +1241,8 @@ local BAND_TEXT = { [0] = "under 30 min", [1] = "30 min - 2 h", [2] = "2 h - 12 
 --- were booked), expired or cancelled (its deposit lost), else "ended". While the period runs to now, also every
 --- auction still for sale posted before the period, and the listed ones posted another way (no post time, no
 --- deposit). For sale first (UI.md Tables 4), then sold, then lost; the newest first; the totals first. The money of
---- an auction not sold yet is expected: grey (UI.md Words 2).
+--- an auction not sold yet is expected: grey (UI.md Words 2). Net, cost and profit of a sold one are those booked on
+--- its sales; with none booked, and for one ended, expired or cancelled: "-" (profit: the deposit lost).
 function Reports.AuctionRows()
     local from, _, to = Reports.From(Reports.auctionsRange)
     local l = ns.db.listings or {}
@@ -1244,12 +1251,17 @@ function Reports.AuctionRows()
         if r.sold then soldNow[r.auctionID] = (soldNow[r.auctionID] or 0) + (r.qty or 0)
         elseif not open[r.auctionID] then open[r.auctionID] = r end
     end
-    -- The units of each post the booked sales took (a sale keeps its post's time).
+    -- The booked sales of each post (a sale keeps its post's time): units, net, and the cost and profit of the units
+    -- with a known cost (a unit with no known cost has no profit, SDD 5).
     local booked = {}
     for _, s in ipairs(ns.db.ledger.sales or {}) do
-        if s.postedAt and not s.lost then
+        if s.postedAt and not s.lost and (s.count or 0) > 0 then
             local key = s.id .. ":" .. s.postedAt
-            booked[key] = (booked[key] or 0) + (s.count or 0)
+            local b = booked[key] or { n = 0, net = 0, cost = 0, profit = 0, tracked = 0, netUntracked = 0 }
+            booked[key] = b
+            b.n, b.net, b.cost, b.profit = b.n + s.count, b.net + (s.net or 0), b.cost + (s.cost or 0), b.profit + (s.profit or 0)
+            b.tracked = b.tracked + s.count - (s.untracked or 0)
+            b.netUntracked = b.netUntracked + (s.netUntracked or 0)
         end
     end
     local function grey(t) return GREY .. tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. "|r" end
@@ -1266,30 +1278,60 @@ function Reports.AuctionRows()
         return GREY .. (BAND_TEXT[r.band] or "no time given") .. "|r", nil
     end
     local list, seen = {}, {}
-    local total = { n = 0, units = 0, gross = 0, net = 0, deposit = 0, cost = 0, profit = 0, costKnown = false }
-    -- One auction: rank 1 for sale, 2 sold, 3 lost.
+    local total = { n = 0, units = 0, gross = 0, net = 0, deposit = 0, cost = 0, profit = 0, nNet = 0, nCost = 0,
+        nProfit = 0 }
+    local NONE = GREY .. "-|r"
+    -- One auction: rank 1 for sale, 2 sold, 3 lost. `x.sold`: its booked sales; `x.left`: its units still for sale.
+    -- Net, cost and profit: the booked sales (actual) plus the units still for sale (expected, at the average cost
+    -- now); nil where neither is there (an auction "ended", expired or cancelled, or sold with no sale booked).
     local function add(x)
         local name = (x.link and x.link:match("%[(.-)%]")) or ns.MaterialName(x.itemID)
         if not matches(name) then return end
         local gross = x.qty * x.each
-        local lost = x.rank == 3
-        local net = not lost and math.floor(gross * (1 - ns.Cut()) + 0.5) or nil
-        local avg = Ledger.AvgCost(ns.db.ledger, x.itemID)
-        local cost = avg and math.floor(avg * x.qty + 0.5) or nil
-        local profit = (lost and -(x.deposit or 0)) or (cost and net - cost) or nil
-        local pending = x.rank == 1
+        local lost, pending, b = x.rank == 3, x.rank == 1, x.sold
+        local net, cost, profit
+        local function plus(a, v) return v and ((a or 0) + v) or a end
+        local tips = {}
+        if b then
+            net = b.net
+            if b.tracked > 0 then cost, profit = b.cost, b.profit end
+            tips[#tips + 1] = string.format("Sold: %d of %d units booked, net %s, cost %s, actual profit %s.", b.n, x.qty,
+                ns.Money(b.net, "calculated"), b.tracked > 0 and ns.Money(b.cost, "calculated") or "not known",
+                b.tracked > 0 and ns.Money(b.profit, "calculated") or "not known")
+            if b.tracked < b.n then
+                tips[#tips + 1] = string.format("%d units with no known cost: net %s, in no profit.", b.n - b.tracked,
+                    ns.Money(b.netUntracked, "calculated"))
+            end
+        end
+        if pending and (x.left or 0) > 0 then
+            local expNet = math.floor(x.left * x.each * (1 - ns.Cut()) + 0.5)
+            local avg = Ledger.AvgCost(ns.db.ledger, x.itemID)
+            local expCost = avg and math.floor(avg * x.left + 0.5) or nil
+            net, cost = plus(net, expNet), plus(cost, expCost)
+            if expCost then profit = plus(profit, expNet - expCost) end
+            tips[#tips + 1] = string.format("Not sold yet: %d units, expected net %s, cost %s at the average cost now. "
+                .. "Its money values (grey) are expected.", x.left, ns.Money(expNet, "estimate"),
+                expCost and ns.Money(expCost, "calculated") or "not known")
+        end
+        if lost and x.deposit then profit = plus(profit, -x.deposit) end
+        if x.rank == 2 and not b then
+            tips[#tips + 1] = x.hover or "Sold, but no sale of it is booked: its net, cost and profit are not known."
+        elseif x.hover then tips[#tips + 1] = x.hover end
         local function shown(text) return pending and grey(text) or text end
         total.n, total.units, total.gross = total.n + 1, total.units + x.qty, total.gross + gross
-        total.net, total.deposit = total.net + (net or 0), total.deposit + (x.deposit or 0)
-        if cost then total.cost, total.costKnown = total.cost + cost, true end
-        total.profit = total.profit + (profit or 0)
+        total.deposit = total.deposit + (x.deposit or 0)
+        if net then total.net, total.nNet = total.net + net, total.nNet + 1 end
+        if cost then total.cost, total.nCost = total.cost + cost, total.nCost + 1 end
+        if profit then total.profit, total.nProfit = total.profit + profit, total.nProfit + 1 end
+        -- No cost: "not known" where the auction has units to cost, else (nothing sold or for sale) "-".
+        local costText = cost and shown(money(cost)) or ((net and (GREY .. "not known|r")) or NONE)
         list[#list + 1] = { rank = x.rank, t = x.t or 0, row = { itemID = x.itemID, link = x.link,
-            hover = (pending and "Not sold yet: its money values (grey) are expected." or x.hover),
+            hover = #tips > 0 and table.concat(tips, "\n") or nil,
             sort = { [2] = x.qty, [4] = x.t, [5] = x.endsAt, [9] = x.deposit },
-            cells = { name, tostring(x.qty), x.status, x.t and when(x.t) or (GREY .. "-|r"), x.ends or (GREY .. "-|r"),
-                money(x.each), shown(money(gross)), net and shown(money(net)) or "",
+            cells = { name, tostring(x.qty), x.status, x.t and when(x.t) or NONE, x.ends or NONE,
+                money(x.each), shown(money(gross)), net and shown(money(net)) or NONE,
                 x.deposit and (lost and lostCol(x.deposit) or money(x.deposit)) or (GREY .. "not known|r"),
-                cost and shown(money(cost)) or (GREY .. "not known|r"), profit and shown(signed(profit)) or "" } } }
+                costText, profit and shown(signed(profit)) or NONE } } }
     end
     for _, p in ipairs(ns.db.posted or {}) do
         local r = open[p.auctionID]
@@ -1297,13 +1339,13 @@ function Reports.AuctionRows()
         local t = p.t or 0
         if (t >= (from or 0) and (not to or t <= to)) or (r and not to) then
             local x = { itemID = p.itemID, link = r and r.link, qty = p.qty or 0, each = p.each or 0, t = p.t,
-                deposit = p.deposit }
+                deposit = p.deposit, sold = booked[p.itemID .. ":" .. t] }
             if p.lost then
                 x.rank, x.status = 3, GREY .. (p.lost == "cancelled" and "cancelled" or "expired") .. "|r"
             elseif r then
-                x.rank, x.status = 1, forSale(r, x.qty)
+                x.rank, x.status, x.left = 1, forSale(r, x.qty), r.qty or 0
                 x.ends, x.endsAt = ends(r)
-            elseif (soldNow[p.auctionID] or 0) > 0 or (booked[p.itemID .. ":" .. t] or 0) > 0 then
+            elseif (soldNow[p.auctionID] or 0) > 0 or x.sold then
                 x.rank, x.status = 2, "sold"
             else
                 x.rank, x.status = 2, GREY .. "ended|r"
@@ -1320,7 +1362,7 @@ function Reports.AuctionRows()
                 local x = { itemID = r.itemID, link = r.link, qty = r.qty or 0, each = r.each or 0 }
                 if r.sold then x.rank, x.status = 2, "sold"
                 else
-                    x.rank, x.status = 1, forSale(r)
+                    x.rank, x.status, x.left = 1, forSale(r), r.qty or 0
                     x.ends, x.endsAt = ends(r)
                 end
                 add(x)
@@ -1338,12 +1380,18 @@ function Reports.AuctionRows()
         if a.t ~= b.t then return a.t > b.t end
         return a.index < b.index
     end)
+    local function of(n) return string.format("%d of %d auctions", n, total.n) end
     local rows = { { rule = "under", bold = true, pinned = true,
         cells = { "Total" .. GREY .. "  " .. total.n .. (total.n == 1 and " auction" or " auctions") .. "|r",
-            tostring(total.units), "", "", "", "", money(total.gross), money(total.net), money(total.deposit),
-            total.costKnown and money(total.cost) or (GREY .. "not known|r"), signed(total.profit) },
-        tip = { "Total", "Every auction listed here. The auctions not sold yet count at what they are expected to "
-            .. "make; the ones that expired or were cancelled at their deposit, lost." } } }
+            tostring(total.units), "", "", "", "", money(total.gross),
+            total.nNet > 0 and money(total.net) or NONE, money(total.deposit),
+            total.nCost > 0 and money(total.cost) or NONE, total.nProfit > 0 and signed(total.profit) or NONE },
+        tip = { "Total", "Each column is the sum of the rows that have a value in it (\"-\" and \"not known\" left out).",
+            "Net you get: " .. of(total.nNet) .. ": the sales booked of the sold ones (actual) and the units still for "
+                .. "sale (expected).",
+            "Cost total: " .. of(total.nCost) .. ", the same units where their cost is known.",
+            "Calculated profit total: " .. of(total.nProfit) .. ": the units with a known cost, less the deposits of "
+                .. "the auctions that expired or were cancelled." } } }
     for _, x in ipairs(list) do rows[#rows + 1] = x.row end
     return rows
 end
