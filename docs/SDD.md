@@ -259,6 +259,14 @@ flipping is out of scope for now.
 55. **Conversions are followed** (`Convert.lua`, `Ledger.Convert`): one form down and the other up by the
     matching amount in one bag update = a conversion; the cost moves to the new form. Units with no recorded
     cost count as zero in it.
+    - a. A conversion only moves (the user, 2026-12-02: "they were just transformed so the cost and profit should not
+       be counted as new items"): the new form gets units only for the old units the ledger held (rounded up);
+       old units with no record make none, so no unit, cost or value comes from nothing. The stock's value
+       (`Model.StockUnitValue`: the statement, the Reports' Expected value) counts an essence at the better of its two
+       forms, so a conversion moves no total. On the user's data of 2026-12-01: 65 conversions, of which 3 combines
+       of 9 lesser with no record made 3 Greater Eternal Essence of no known cost (10g 30s 16c of value from nothing);
+       `Ledger.FixConversions` takes such units out once at load (from the conversions the Log still holds, only units
+       of no known cost) and lowers the stock snapshots since by their value.
 56. **Cancel is the last button** of any group of buttons, everywhere (the user's rule).
 57. **Market window** (`MarketWindow.lua`, `Chart.lua`, `History.lua`): every material scan adds a point to
     `SalvagerDB.history` (price, lowest listing, units listed; one point per minute, `History.SLOT`, at most 1000 per

@@ -315,7 +315,9 @@ describe("Disenchants and conversions in a simulated client", function()
         wow.fire(ns, "BAG_UPDATE_DELAYED")
         assert.are.equal(6, stock[lesser].qty)
         wow.tick(ns, 3)
-        env.bags[lesser], env.bags[greater] = 3, 1           -- a split, on its own
+        -- A split, on its own, of a greater the ledger holds (since 2026-12-02 one it has no record of makes no lesser in it).
+        stock[greater] = { qty = 2, cost = 1000, unknown = 0 }
+        env.bags[lesser], env.bags[greater] = 3, 1
         wow.fire(ns, "BAG_UPDATE_DELAYED")
         assert.are.equal(9, stock[lesser].qty)
     end)

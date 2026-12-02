@@ -227,10 +227,13 @@ local COLUMNS = {
         { "Listed", 44, kind = "raw", help = { "Listed", "Units on the auction house now, not sold yet (as of the last "
             .. "time the addon read your auctions)." } },
         { "Expected value", 80, key = "Value", kind = "estimate",
-            formula = "(Held + Listed) x the price now x the sell price ratio x 0.95 (the cut) - the deposits lost per unit sold",
+            formula = "(Held + Listed) x the price now x the sell price ratio x 0.95 (the cut) - the deposits lost per unit "
+                .. "sold; an essence at the better of its two forms (1 greater = 3 lesser)",
             help = { "Expected value", "Held and listed units at what one unit is expected to "
             .. "be worth now: the price times "
-            .. "its sell price ratio, after the cut, less the deposits lost per unit sold (as in the statement's stock)." } } },
+            .. "its sell price ratio, after the cut, less the deposits lost per unit sold (as in the statement's stock).",
+            "An essence counts at the better of its two forms (1 greater = 3 lesser, free both ways), so a conversion "
+                .. "does not change it." } } },
     -- Competition (SDD 109): the summary is a statement; then one table per competitor, one per material.
     compNames = { { "Name", 140, kind = "raw", help = { "Name", "The seller whose listing was under the price of one of your "
             .. "auctions, as the auction house names them (a seller with no name given is left out). Click to "
@@ -775,7 +778,8 @@ function Reports.StatementRows()
                 .. "cost %s.", ns.Money(sk.v1, "estimate"), ns.Money(sk.c1, "calculated"), ns.Money(sk.v0, "estimate"),
                 ns.Money(sk.c0, "calculated")),
             "Materials at their price now times their sell price ratio, after the cut, less the deposits lost per unit "
-                .. "sold; gear at its expected disenchant value (when bought, over many pieces). Grey: it rests on prices, not on "
+                .. "sold (an essence at the better of its two forms, so converting one changes nothing); gear at its "
+                .. "expected disenchant value (when bought, over many pieces). Grey: it rests on prices, not on "
                     .. "gold you have." }
         local label = "Estimated change in your stock's value, at today's prices"
         if not sk.known then
@@ -1012,7 +1016,7 @@ function Reports.MaterialRows()
     local total = { got = 0, sold = 0, net = 0, cost = 0, profit = 0, depositsLost = 0, held = 0, listed = 0, value = 0 }
     for _, m in ipairs(list) do
         local held, listed = heldAndListed(m.id)
-        local value = math.floor((ns.UnitValue(m.id) or 0) * (held + listed))
+        local value = math.floor((ns.StockUnitValue(m.id) or 0) * (held + listed))
         for k, v in pairs({ got = m.got, sold = m.sold, net = m.net, cost = m.cost, profit = m.profit,
             depositsLost = m.depositsLost, held = held, listed = listed, value = value }) do total[k] = total[k] + v end
         rows[#rows + 1] = { itemID = m.id, cells = { ns.MaterialName(m.id) or tostring(m.id), tostring(m.got),

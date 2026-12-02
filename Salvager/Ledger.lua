@@ -80,6 +80,7 @@ function Ledger.Init(state)
     if next(state) == nil then
         state.doubleSalesFixed = Ledger.DOUBLES_REPAIR
         state.jointCost = Ledger.JOINT_COST
+        state.convertFixed = Ledger.CONVERT_REPAIR
         state.other = 0
     end
     state.purchases = state.purchases or {}
@@ -437,14 +438,56 @@ end
 --- became `toQty` of another. Their cost goes with them: out of the band pools, into units of the new form
 --- outside the pools. Units with a known cost go first.
 --- The new units have a known cost in the same share as the old ones (rounded up, so the cost always
---- has units to sit on); the rest stay of unknown cost.
---- @return number cost moved, number units that had no known cost
+--- has units to sit on); the rest stay of unknown cost. A conversion only moves what the stock held (the user,
+--- 2026-12-02: "they were just transformed"): units of the old form the ledger has no record of make no units
+--- of the new form in it either (before the fix of 2026-12-02 they came in as new units of no known cost).
+--- @return number cost moved, number units that had no known cost, number units of the new form booked
 function Ledger.Convert(state, fromID, fromQty, toID, toQty)
+    local before = state.stock[fromID] and state.stock[fromID].qty or 0
     local cost, tracked = withdraw(state, fromID, fromQty)
+    local moved = before - (state.stock[fromID] and state.stock[fromID].qty or 0)
     local knownTo = math.min(toQty, math.ceil(toQty * tracked / fromQty))
+    local allTo = math.max(knownTo, math.min(toQty, math.ceil(toQty * moved / fromQty)))
     if knownTo > 0 then Ledger.AddStock(state, toID, knownTo, cost) end
-    if toQty > knownTo then Ledger.AddStock(state, toID, toQty - knownTo, nil) end
-    return cost, fromQty - tracked
+    if allTo > knownTo then Ledger.AddStock(state, toID, allTo - knownTo, nil) end
+    return cost, fromQty - tracked, allTo
+end
+
+Ledger.CONVERT_REPAIR = 1   -- state.convertFixed is this once Ledger.FixConversions has run
+
+--- Repairs, once, the stock that conversions before the fix of 2026-12-02 made out of nothing: units of the new form of no known cost
+--- for units of the old form the ledger had no record of. `log` is the Log's records (SalvagerDB.log): each
+--- conversion it still holds ("converted ...", kv from, fromQty, to, toQty, unknown) with units of no known cost
+--- added that many units of no known cost to its new form; they come out of that form's units of no known cost
+--- (never a unit with a cost: no cost moves). @return table { [matID] = units removed }, number units, number the
+--- first such conversion's time (nil when none)
+function Ledger.FixConversions(state, log)
+    local out, n, first = {}, 0, nil
+    if state.convertFixed == Ledger.CONVERT_REPAIR then return out, 0, nil end
+    state.convertFixed = Ledger.CONVERT_REPAIR
+    local made = {}
+    for _, e in ipairs(log or {}) do
+        local kv = e.kv
+        if e.cat == "ledger" and type(kv) == "table" and tostring(e.msg):find("^converted")
+            and (tonumber(kv.unknown) or 0) > 0 and (tonumber(kv.fromQty) or 0) > 0 and kv.to then
+            local fromQty, toQty, unknown = kv.fromQty, kv.toQty or 0, kv.unknown
+            local knownTo = math.min(toQty, math.ceil(toQty * (fromQty - unknown) / fromQty))
+            if toQty > knownTo then
+                made[kv.to] = (made[kv.to] or 0) + toQty - knownTo
+                first = math.min(first or e.t or 0, e.t or 0)
+            end
+        end
+    end
+    for id, units in pairs(made) do
+        local s = state.stock[id]
+        local take = s and math.min(units, s.unknown or 0) or 0
+        if take > 0 then
+            s.unknown, s.qty = s.unknown - take, s.qty - take
+            if s.qty <= 0 then state.stock[id] = nil end
+            out[id], n = take, n + take
+        end
+    end
+    return out, n, n > 0 and first or nil
 end
 
 --- A sale seen on the auction house (the listing shows as sold; its money comes by mail later).

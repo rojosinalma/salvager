@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.78
+
+A /reload is enough for this update.
+
+- Fix: splitting or combining essences no longer counts as new materials: only the units the ledger holds change form, with their cost; essences with no record make none, and the stock's value counts an essence at the better of its two forms, so a conversion changes no total. Once at load, the Greater or Lesser essences earlier conversions made out of nothing leave the stock (no cost moves).
+
 ## Salvager 0.4.77
 
 A /reload is enough for this update.

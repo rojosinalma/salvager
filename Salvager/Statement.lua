@@ -27,7 +27,7 @@ function Statement.Init(state)
     return state
 end
 
---- The stock now: unsold materials at what one unit is worth to the forecast (`Model.UnitValue`: price × sell
+--- The stock now: unsold materials at what one unit is worth to the forecast (`Model.StockUnitValue`: price × sell
 --- price ratio, after the cut, less the deposits lost per unit sold; `opts` as Model.Value), and gear not
 --- disenchanted yet at its expected value. Without a price (or an expected value), at its cost: no gain, no loss.
 --- Units with no known cost count at no cost.
@@ -35,7 +35,7 @@ end
 function Statement.StockValue(ledger, priceOf, opts)
     local out = { mv = 0, mc = 0, gv = 0, gc = 0 }
     for id, s in pairs(ledger.stock or {}) do
-        local each = Model.UnitValue(id, priceOf, opts)
+        local each = Model.StockUnitValue(id, priceOf, opts)
         local cost = s.cost or 0
         out.mc = out.mc + cost
         out.mv = out.mv + (each and math.floor(each * (s.qty or 0)) or cost)

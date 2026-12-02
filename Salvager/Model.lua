@@ -272,6 +272,17 @@ function Model.UnitValue(id, priceOf, opts)
     return math.max(0, price * (opts.ratio or one)(id) * keep - (opts.deposit or none)(id))
 end
 
+--- What one unit of stock is worth (Statement.StockValue, the Reports' Expected value): Model.UnitValue, and for an
+--- essence the better of its own and its other form's (3 lesser = 1 greater, free both ways), so a conversion
+--- changes no stock value (the user, 2026-12-02: "they were just transformed").
+function Model.StockUnitValue(id, priceOf, opts)
+    local v = Model.UnitValue(id, priceOf, opts)
+    local pair = Data.ESSENCE_PAIR[id]
+    local o = pair and Model.UnitValue(pair.other, priceOf, opts)
+    if o then v = math.max(v or 0, o * pair.factor) end
+    return v
+end
+
 --- Expected value of one disenchant.
 --- @param outcomes table  from Model.Outcomes
 --- @param priceOf function(id) -> copper each or nil (the material's value, SDD 3)

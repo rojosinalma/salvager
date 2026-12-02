@@ -650,6 +650,8 @@ end
 --- What one unit of a material is worth to the forecast: price × sell price ratio, after the cut, less the
 --- deposits lost per unit sold (Model.UnitValue). The statement's stock and the Reports' Materials value use it.
 function ns.UnitValue(id) return Model.UnitValue(id, ns.PriceOf, ns.ValueOptions()) end
+--- One unit of stock: an essence at the better of its two forms (Model.StockUnitValue).
+function ns.StockUnitValue(id) return Model.StockUnitValue(id, ns.PriceOf, ns.ValueOptions()) end
 
 --- The sell price ratio as text: "99.8%", grey with "*" when it rests on few sales (UI.md Data 2).
 function ns.SellRatioText(id)
@@ -1244,6 +1246,24 @@ ns.On("ADDON_LOADED", function(name)
     if doubles > 0 then
         ns.Log("INFO", "ledger", string.format("removed %d sale(s) that an older version booked twice", doubles),
             { sales = doubles })
+    end
+    -- Conversions before the fix of 2026-12-02 booked units of the new form for old ones the ledger had no record of: those units
+    -- leave the stock once, and the stock's snapshots since the first of them lose their value, so no session's
+    -- change in the stock's value moves.
+    local convFixed, convUnits, convFirst = Ledger.FixConversions(ns.db.ledger, ns.db.log)
+    if convUnits > 0 then
+        local value, parts = 0, {}
+        for id, units in pairs(convFixed) do
+            value = value + math.floor((ns.StockUnitValue(id) or 0) * units)
+            parts[#parts + 1] = units .. "x " .. (ns.MaterialName(id) or tostring(id))
+        end
+        local snaps = type(ns.db.sessions) == "table" and ns.db.sessions.snaps or {}
+        for _, s in ipairs(snaps) do
+            if (s.t or 0) >= convFirst and s.v then s.v = s.v - value end
+        end
+        ns.Log("INFO", "ledger", string.format("conversions booked %s of no known cost out of essences the ledger had "
+            .. "no record of: taken out of the stock (worth %s), no cost moved", table.concat(parts, ", "),
+            ns.Money(value, "estimate")), { units = convUnits, value = value, since = convFirst })
     end
     if Ledger.NeedsRecost(ns.db.ledger) then
         ns.Backup.Save("before sharing the costs per band")
