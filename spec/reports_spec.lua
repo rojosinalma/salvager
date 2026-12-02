@@ -27,7 +27,14 @@ describe("The Ledger's Sales tables (item 12)", function()
     it("say in every money title whether it is one unit's or the row's, each with its help", function()
         local cols = ns.LedgerWindow.COLUMNS
         assert.are.same({ "Material", "Status", "Time left", "Price each", "Price total", "Net you get", "Cost total",
-            "Actual profit total", "Avg actual profit each" }, titles(cols.listed))
+            "Expected profit total", "Avg expected profit each" }, titles(cols.listed))
+        -- Not sold yet: expected, never "actual" (values audit 14); the keys of the Actual ones (saved columns, sort).
+        for i, key in pairs({ [8] = "Profit total", [9] = "Profit each" }) do
+            assert.are.equal("estimate", cols.listed[i].kind)
+            assert.is_truthy(cols.listed[i].formula:find("%S"))
+            assert.are.equal(key, cols.listed[i].key)
+            assert.are.equal(key, cols.paid[i - 1].key)
+        end
         -- The Sold table and the History in the user's order (2026-11-29), no You get / You got.
         assert.are.same({ "Material", "Sold", "Time left", "Cost total", "Price total", "Price each", "Actual profit total",
             "Avg actual profit each" }, titles(cols.paid))

@@ -283,7 +283,8 @@ reply must say so.
     A picked row (the Charts' picked one, the Disenchant panel's next piece) has the gold band but is no heading
     (`picked`, not `group`): it sorts with the other rows, and a click on a row never changes their order.
 22. Money columns that can be one unit's or a row's say which in the title (the Ledger's Sales: "Price each", "Price
-    total", "Actual profit total", "Actual profit each"); "You get" and "Cost total" are the row's, and their help says so. A comparison of
+    total", "Actual profit total", "Avg actual profit each"; its Open auctions, not sold yet: "Expected profit total", "Avg
+    expected profit each"); "You get" and "Cost total" are the row's, and their help says so. A comparison of
     values sits next to the comparison of profits it explains. No record is set apart as "bought under a pricing fault"
     (the user, 2026-11-29, SDD 147a).
 

@@ -602,6 +602,51 @@ describe("Salvager in a simulated client", function()
         W.Refresh()
     end)
 
+    it("sums the batch and the purchases over the pieces that have the values, never a missing one as 0c (values audit 15)",
+        function()
+        local L, W = ns.db.ledger, ns.LedgerWindow
+        local saved = { purchases = L.purchases, disenchants = L.disenchants, bought = L.bought, sales = L.sales,
+            posted = ns.db.posted, bags = env.bags }
+        -- a. Two pieces not disenchanted, one with no EDV: EDV and EP of the other one, marked, the hover counts.
+        L.purchases = { [7001] = { { each = 1000, ev = 1500, t = 50, link = "|Hitem:7001|h[Alpha]|h" } },
+            [7004] = { { each = 300, t = 60, link = "|Hitem:7004|h[Delta]|h" } } }
+        L.bought, L.disenchants, L.sales, ns.db.posted = {}, {}, {}, {}
+        env.bags = { [7001] = 1, [7004] = 1 }
+        local rows = W.BatchRows()
+        local head, total = rows[1], rows[#rows]
+        assert.is_truthy(head.cells[1]:find("^Not disenchanted"))
+        for _, r in ipairs({ head, total }) do
+            assert.are.equal(ns.Money(1300), r.cells[3])                                -- both PPs are known
+            assert.are.equal(ns.Money(1500) .. "|cff808080?|r", r.cells[4])
+            assert.is_truthy(r.cells[5]:find("+" .. ns.Money(500) .. "|r|cff808080?|r", 1, true))   -- not +2s 00c
+            assert.is_truthy(r.tip[#r.tip]:find("1 of 2 pieces with no expected disenchant value", 1, true))
+        end
+        -- b-d. All purchases: a piece not disenchanted has no EMP (a grey "-", not 0c); a day with a piece of no
+        -- recorded price says "+1?" in PP; Bought is the purchase time only.
+        L.purchases = { [7001] = { { each = 100, t = 50 } } }
+        L.disenchants = {
+            { t = 30, itemID = 7002, link = "|Hitem:7002|h[Alpha]|h", costKnown = true, cost = 100, value = 300,
+                boughtAt = 20, got = {} },
+            { t = 40, itemID = 7003, link = "|Hitem:7003|h[Beta]|h", value = 500, got = {} } }   -- no purchase recorded
+        local x = W.PurchaseFilter()
+        x.sort, x.show = nil, "all"
+        for _, id in ipairs({ 7001, 7002, 7003 }) do
+            x.open[ns.Util.FormatDate(20) .. ":" .. (id == 7001 and "waiting" or "done") .. ":" .. id] = true
+        end
+        rows = W.PurchaseRows()
+        local by = {}
+        for _, r in ipairs(rows) do if r.itemID and r.cells[1]:find("x1", 1, true) then by[r.itemID] = r.cells end end
+        assert.is_truthy(rows[1].cells[4]:find(ns.Money(200) .. "|cff808080 +1?|r", 1, true))
+        assert.are.equal("|cff808080-|r", by[7001][7])                                 -- not disenchanted: no EMP
+        assert.are.equal(ns.Util.FormatDateTime(50), by[7001][3])                        -- its purchase time
+        assert.are.equal("|cff808080-|r", by[7003][3])                                 -- not its disenchant's time
+        assert.are.equal("|cff808080-|r", by[7003][7])
+        assert.are.equal(ns.Util.FormatDateTime(20), by[7002][3])
+        assert.is_truthy(W.COLUMNS.purchases[7].formula:find("with a recorded purchase price", 1, true))
+        L.purchases, L.disenchants, L.bought, L.sales = saved.purchases, saved.disenchants, saved.bought, saved.sales
+        ns.db.posted, env.bags = saved.posted, saved.bags
+    end)
+
     it("clears the history after a confirmation, and keeps the stock", function()
         ns.Ledger.AddStock(ns.db.ledger, 11137, 3, 900)
         ns.Ledger.AddPurchase(ns.db.ledger, 11287, 1, 150, 259, 1)   -- a wand: can never be disenchanted
