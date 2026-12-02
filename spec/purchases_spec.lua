@@ -334,3 +334,39 @@ describe("The one-time repair at load", function()
         assert.are.equal(backups, #ns.Backup.List())
     end)
 end)
+
+describe("A purchase with no value saved when bought (SDD 180)", function()
+    it("shows a grey - for its EDV in the Ledger's Purchases and Pending, no value of its disenchant stands in", function()
+        wow.install()
+        local t = time()
+        local function rec(dt, ev)
+            return { t = t - dt, boughtAt = t - dt - 60, itemID = ITEM, link = "[Hillman's Shoulders]", quality = 2,
+                classID = 4, band = 30, ilvl = 28, cost = 1000, costKnown = true, evAtBuy = ev, planned = 1400,
+                value = 1300, got = { [DUST] = 2 }, vals = { [DUST] = 1300 } }
+        end
+        _G.SalvagerDB = { ledger = { disenchants = { rec(60, 1500), rec(120, nil) } } }
+        local ns = wow.loadAddon()
+        wow.fire(ns, "ADDON_LOADED", "Salvager")
+        local LW = ns.LedgerWindow
+        local GREY = "|cff808080-|r"
+        -- All purchases: the day's EDV is the one saved value (1500), not 1500 + the 1400 at the disenchant.
+        local day = LW.PurchaseRows()[1]
+        assert.is_truthy(day.cells[1]:find("2 pieces", 1, true))
+        assert.are.equal(ns.Money(1500, "column"), day.cells[5])
+        assert.is_truthy(table.concat(day.tip, " "):find("1 of 2 pieces had a value saved when bought", 1, true))
+        -- Pending: the piece's EDV, EP and EDV/EMV % are grey dashes; the sums leave it out.
+        local none, saved = LW.BatchDoneRow({ rec = rec(120, nil), left = {}, units = 0 }),
+            LW.BatchDoneRow({ rec = rec(60, 1500), left = {}, units = 0 })
+        assert.are.equal(GREY, none.cells[LW.BATCH.ev])
+        assert.are.equal(GREY, none.cells[LW.BATCH.dvev])
+        assert.are.equal(GREY .. "\n" .. GREY .. "\n" .. GREY, none.cells[LW.BATCH.ep])
+        assert.are.same({ 0, 0, 0 }, { none.valued, none.evPaid, none.evGot })
+        local d = { n = 2, paid = 2000, ev = saved.ev, got = 2600, units = 0, now = 0, valued = 1, evPaid = 1000,
+            evGot = 1300 }
+        local cells = LW.BatchTotals("Pending", { n = 0, paid = 0, ev = 0 }, d)
+        -- (A sum that leaves a piece out carries the grey "?" of the Pending sums, values audit 15a.)
+        assert.are.equal(ns.Money(1500, "column") .. "|cff808080?|r", cells[4])
+        assert.is_truthy(cells[5]:find(ns.Money(500, "column"), 1, true))   -- EP: 1500 - its own 1000
+        assert.is_truthy(cells[8]:find("-13%", 1, true))                     -- (1300 - 1500) / 1500
+    end)
+end)

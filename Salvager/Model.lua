@@ -343,10 +343,14 @@ function Model.ValueBuild(outcomes, priceOf, opts)
     return { rows = rows, total = total }
 end
 
+-- One outcome's value in whole copper, as Model.Results rounds it.
+local function worth(qty, unit) return math.floor(qty * unit + 0.5) end
+
 --- The chance that one disenchant is worth less than `paid`, after the cut (opts as Model.Value).
 --- Each result's quantities are equally likely; with the Salvager, dust and essence get one more
 --- with the given chance. Blended outcomes (Model.Blended) bring each quantity's chance. A material with no
---- price counts as worth nothing.
+--- price counts as worth nothing. Each outcome's value is rounded to whole copper as Model.Results shows it, so the
+--- risk is the sum of the chances of the shown outcomes worth less than `paid`.
 --- @return number  0 to 1
 function Model.LossChance(outcomes, priceOf, opts, paid)
     opts = opts or {}
@@ -360,14 +364,14 @@ function Model.LossChance(outcomes, priceOf, opts, paid)
         if r.dist then
             -- Blended outcomes (Model.Blended): each quantity has its own chance, the Salvager bonus in it.
             for qty, p in pairs(r.dist) do
-                if qty * unit < paid then lose = lose + r.chance * p end
+                if worth(qty, unit) < paid then lose = lose + r.chance * p end
             end
         else
             local each = r.chance / (r.max - r.min + 1)
             local bonus = (opts.salvager and r.bonus) and (opts.salvagerChance or 0.5) or 0
             for qty = r.min, r.max do
-                if qty * unit < paid then lose = lose + each * (1 - bonus) end
-                if bonus > 0 and (qty + 1) * unit < paid then lose = lose + each * bonus end
+                if worth(qty, unit) < paid then lose = lose + each * (1 - bonus) end
+                if bonus > 0 and worth(qty + 1, unit) < paid then lose = lose + each * bonus end
             end
         end
     end
@@ -409,7 +413,7 @@ function Model.Results(outcomes, priceOf, opts)
         for q, p in pairs(r.dist or Model.TableDist(r, bonusChance)) do
             local chance = r.chance * p
             if chance > EPS and q > 0 then
-                list[#list + 1] = { id = r.id, qty = q, chance = chance, value = math.floor(q * unit + 0.5),
+                list[#list + 1] = { id = r.id, qty = q, chance = chance, value = worth(q, unit),
                     seen = ((r.seenQty and r.seenQty[q]) or 0) > 0, missing = price == nil }
             end
         end
@@ -425,8 +429,9 @@ function Model.Results(outcomes, priceOf, opts)
 end
 
 --- The range of one disenchant (SDD 116): every outcome (Model.Results), the pessimistic one (the 10th percentile:
---- the best outcome with at most 10% of the chance below it) and the optimistic one (the 90th: the worst with at most
---- 10% above it), the average (Σ chance × value: Model.Value's net before its rounding), the evidence
+--- the best outcome with at most 10% of the chance below it: 9 in 10 get it or more) and the optimistic one (the 90th:
+--- the best outcome with at most 90% of the chance below it: 1 in 10 get it or more), the average (Σ chance × value:
+--- Model.Value's net before its rounding), the evidence
 --- (Model.Evidence), and `unproven`: the optimistic outcome rests on a rule not measured on Forever and you never got it.
 --- `weight`: the weight of your disenchants it rests on (by age, SDD 118), `few`: under Model.FEW_RESULTS.
 --- @return table  { list, low, high, average, evidence, unproven, weight, few } (low and high are entries of list)
@@ -437,9 +442,10 @@ function Model.Spread(outcomes, priceOf, opts)
     local low, high
     local below = 0
     for _, x in ipairs(list) do
+        -- The outcome is reached by the chance of it and above (total - below): low needs 9 in 10, high 1 in 10.
         if below <= Model.P_LOW * total + EPS then low = x end
+        if below <= Model.P_HIGH * total + EPS then high = x end
         below = below + x.chance
-        if not high and below >= Model.P_HIGH * total - EPS then high = x end
     end
     local evidence = Model.Evidence(outcomes)
     return { list = list, low = low, high = high, average = average, evidence = evidence,

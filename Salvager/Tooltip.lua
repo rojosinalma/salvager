@@ -17,10 +17,9 @@ local function addLines(tooltip, link)
     local id = ns.ItemID(link)
     if not id then return end
     if Data.MATERIAL_BY_ID[id] then
-        local e = ns.db.prices[id]
         local info = ns.PriceInfo(id)
         local price = info and info.p
-        local age = e and e.t and math.floor((time() - e.t) / 60)
+        local age = info and info.t and math.floor((time() - info.t) / 60)   -- (of the price shown)
         local mark = ns.PriceMark(info)
         local when = string.format("%s min ago", age or "?")
         tooltip:AddDoubleLine(COLOR .. "Salvager average price|r",
@@ -29,14 +28,17 @@ local function addLines(tooltip, link)
                 or "not scanned", 1, 1, 1, 1, 1, 1)
         local note = ns.PriceNote(info)
         if note then tooltip:AddLine(note, 0.6, 0.6, 0.6, true) end
-        local r = ns.SellRatio(id)
-        tooltip:AddDoubleLine(COLOR .. "Salvager median sell price ratio|r", string.format("%s, %d %s (weighted %s)%s",
-            string.format("%.1f%%", r.ratio * 100), r.count or 0, r.count == 1 and "sale" or "sales",
-            ns.WeightText(r.n), r.few and " (few sales)" or ""), 1, 1, 1, 1, 1, 1)
-        local tts = ns.TimeToSell(id)
-        tooltip:AddDoubleLine(COLOR .. "Salvager median time to sell|r", tts.seconds and string.format("%s, %d %s (weighted %s)%s",
-            ns.DurationText(tts.seconds), tts.count or 0, tts.count == 1 and "sale" or "sales", ns.WeightText(tts.n),
-            tts.few and " (few sales)" or "") or "no sale yet", 1, 1, 1, 1, 1, 1)
+        -- (The material's own medians, as the Materials show them; the forecast's blend is not shown here.)
+        local function own(value, x)
+            return string.format("%s, %d %s (weighted %s)%s", value, x.count, x.count == 1 and "sale" or "sales",
+                ns.WeightText(x.n), x.few and " (few sales)" or "")
+        end
+        local ratio, r = ns.OwnSellRatio(id)
+        tooltip:AddDoubleLine(COLOR .. "Salvager median sell price ratio|r",
+            ratio and own(string.format("%.1f%%", ratio * 100), r) or "no sale yet", 1, 1, 1, 1, 1, 1)
+        local seconds, tts = ns.OwnTimeToSell(id)
+        tooltip:AddDoubleLine(COLOR .. "Salvager median time to sell|r",
+            seconds and own(ns.DurationText(seconds), tts) or "no sale yet", 1, 1, 1, 1, 1, 1)
         local perUnit = ns.DepositPerUnit(id)
         tooltip:AddDoubleLine(COLOR .. "Salvager calculated deposits lost per unit sold|r",
             string.format("%.2f copper", perUnit), 1, 1, 1, 1, 1, 1)
@@ -66,7 +68,11 @@ local function addLines(tooltip, link)
     tooltip:AddDoubleLine(label, text, 1, 1, 1, 1, 1, 1)
     -- The range of one disenchant: two real outcomes in whole units (SDD 116).
     local sp = outcomes and ns.Spread(outcomes)
-    if sp and sp.low and sp.high then
+    if sp and sp.low and sp.high and sp.low.id == sp.high.id and sp.low.qty == sp.high.qty then
+        -- (One possible outcome, one material in one count: one value, not a range of two equal ones, UI.md Tables 1.)
+        tooltip:AddDoubleLine(COLOR .. "Salvager only outcome|r", string.format("%s %s%s", ns.OutcomeWhat(sp.low),
+            ns.Money(sp.low.value, "estimate"), sp.unproven and (" (" .. ns.NOT_PROVEN .. ")") or ""), 1, 1, 1, 1, 1, 1)
+    elseif sp and sp.low and sp.high then
         tooltip:AddDoubleLine(COLOR .. "Salvager pessimistic - optimistic|r", string.format("%s %s - %s %s%s",
             ns.OutcomeWhat(sp.low), ns.Money(sp.low.value, "estimate"), ns.OutcomeWhat(sp.high),
             ns.Money(sp.high.value, "estimate"),

@@ -111,7 +111,7 @@ describe("The gold journal in a simulated client", function()
         local text = {}
         for _, r in ipairs(statement) do text[#text + 1] = r.cells[1] end
         text = table.concat(text, "\n")
-        for _, want in ipairs({ "Total sales, after the auction house cut", "Net trading profit",
+        for _, want in ipairs({ "Total sales of units with a known cost, after the cut", "Net trading profit",
             "Estimated change in your stock's value", "Total", "Total other sources", "Summary total",
             "Check against your gold", "Total money in the mail" }) do
             assert.is_truthy(text:find(want, 1, true), want)

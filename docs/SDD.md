@@ -3304,7 +3304,9 @@ kind from all bands (118).
        money text drawn, in a cell, a tooltip or the chat, has its copper.
     - d. A range (low, avg, high) stands on three lines, one value per line, no " - " (`ns.StackText`; the user,
        2026-11-30: "the columns with ranges show one value per line"): in the Scan list, Ledger Purchases (and the
-       Disenchant panel, its columns), Reports Accuracy (EDV, EP). Three lines also where the values are equal. A
+       Disenchant panel, its columns), Reports Accuracy (EDV, EP). One line where the three are equal (one possible
+       outcome: the value alone, the user 2026-11-30); three lines with a grey "-" for a low or high that was not
+       saved (SDD 180). A
        column of them (`col.stack`) is as wide as its widest value; its row is as tall as its lines (Widgets.List: rows
        of their own heights, as the Log's; the main window's list: `UI.RowHeights`). The sort reads the middle line.
     - e. Every cell of every table row is as tall as its row and centred in it ("center lines in rows vertically too.
@@ -3597,3 +3599,73 @@ kind from all bands (118).
      `gearShares`. The Average cost each formula and help of each table say whose prices they share.
    - d. `spec/jointcost_spec.lua` (two gear of one band: gear rows on their own prices, band rows and the books on
      the band's share), `spec/breakdowns_spec.lua` (a gear's material costs by value, adding up to its PP).
+179. **Reports, Breakdown Overview: the returns are per piece** (the user, 2026-12-02: "Do a wide pass to
+     check all values are well represented"; measured on his data, 1626 pieces: ER +28%, ER/AR -4%, AR shown +8%).
+     The three returns are per piece: Average expected return, Average actual return (AR %, was "Actual Return",
+     (Average ADV - APP) / APP, which weighs each piece by its price) and their deviation, each the sum of the
+     pieces' own ratios / the pieces with a price (`Ledger.Accuracy`: `er`, `rd`, `rn`; AR = (er + rd) / rn). So
+     ER + deviation = AR in every row (+28 - 4 = +24% on his data). The money columns (APP, EDV, ADV, EP, AP) and
+     their deviations stay averages of gold and ratios of those averages. Purchases, Bands and Gear keep the
+     pooled "Actual Return (AR %)" (AP / PP of the totals they show; here that is the Total actual profit over
+     what the pieces cost); the hover says which one it is. 0.4.NEXT.
+180. **A range is made of saved data only** (the user, 2026-12-02: "If a band that should have multiple values doesnt
+     have enough data, then show dashes to keep row height consistancy"; "Dont estimate, just show dashes as
+     mentioned"; replaces 147c's "counts its average in all three parts"). 776 of his 1626 pieces were bought before
+     0.4.0 and have no `judged.lo`/`hi`: 6 bands showed one value, 3 a range too narrow (Uncommon Armor 26-30: 14s
+     46c / 15s 92c / 20s 29c; its 100 pieces with a range: 4s 49c / 15s 34c / 48s 03c). Now a piece has a range when
+     one was saved, or when its band has one possible outcome (`Ledger.OneOutcome`: one result, one quantity, no
+     Salvager unit: its value is its range). `Ledger.Accuracy` sums `lo` and `hi` over those pieces only (`rangeN`,
+     `rangeOne`, `rangePaid`, `rangeEv`), per band, per gear and in the total. A row's low and high are the
+     averages of its pieces with a range, its expected profit's against what those pieces cost; its average stays
+     the one of all its pieces (the other columns are made from it). No piece with a saved range
+     (`Reports.HasRange`; pieces of one outcome alone do not speak for a row's other pieces): a grey "-" for low
+     and high on their lines (`ns.StackText` with nil, `ns.RangeText(..., due)`), so the row keeps three lines; one
+     possible outcome: one value, as before. The row's hover: "N of M pieces had a saved range", and where N < M
+     the average value of those N (`rangeEv`), since they are not all the row (`Reports.RangeNote`; a gear's row:
+     its `hover` line). The same in the Ledger's Pending and the Disenchant panel (`LedgerWindow.ProfitRange`): a
+     purchase without a saved range shows "-", its average, "-" (the panel: "- / avg / -"), a disenchanted piece
+     its saved range. 0.4.NEXT.
+181. **One actual disenchant value: the traced sales of the pieces sold in full** (the user, 2026-12-02: "Do a wide
+     pass to check all values are well represented"; "Dont estimate, just show dashes as mentioned"; he approved
+     the fix of audit finding 4; replaces 147's "a material not sold yet at its value when you disenchanted" and
+     the two rules of before). Until now Reports > Breakdown > Overview (`Ledger.Accuracy`), Purchases > Bands and
+     Gear and Gear Details' history (`Ledger.Profits`) valued every unit at its material's all-time average net sale,
+     sold or not, and at its value when disenchanted where the material never sold; Sales > Gear (`Ledger.GearSales`)
+     traced the sales first in, first out but counted the units left at their value then. On his data 29 Greater
+     Eternal Essence not sold were 96g 83s 83c of the 1426g 03s 31c ADV. Now one trace, `Ledger.Trace(state)`: the
+     first in, first out trace of SDD 157 (`GearSales`' of before, moved), per disenchant record or rolled-up day:
+     its units (lesser), those sales and crafts took, what they brought (`adv` = the nets - the deposits lost per unit
+     sold + the crafts at the material's average sale), and `full` (every unit taken; a craft unit of a material that
+     never sold has no value, so not full). Only a piece sold in full has an actual value: Accuracy (`an`, `apaid`,
+     `aev`, `adv`, `ael`, `loss`, `losers`, `arn`, `aer`, `rd`), Profits (`an`, `apaid`, `sold`) and GearSales (`an`,
+     `apaid`, `adv`) sum the actual values over those pieces only; units and units taken over all (`units`,
+     `soldUnits`). The rule that invents no value: no share of a piece's price is put on its sold units (a unit is
+     not worth its share of the price), and a partly sold piece waits. ADV, AL, AR %, AP, TAP and every deviation
+     from them are of those pieces, each against those pieces' own price and expected values (so ER + deviation = AR
+     on the same pieces); the price, the expected values and EMV stay of all the row's pieces. A row with none: a grey
+     "-" (AL two of them, to keep its two lines). The row's hover (`Reports.SoldNote`): "K of N pieces had every unit
+     of their materials sold or used in a craft (first in, first out); U of V units sold". Grey with "*" on every
+     value made from the ADV (`Reports.ActualFew`): fewer than 20 pieces sold in full, or less than half of the row's
+     units taken. A rolled-up day (SDD 126) keeps no piece apart: it has an actual value only when all its units
+     sold, so rolling up may move pieces in or out of the actual values (archive_spec checks them apart). On his data,
+     All time: 1602 of 1626 pieces sold in full, ADV 1310g 92s 67c, actual profit +80g 20s 94c (was +111g 07s 67c).
+     A row's hover now shows on a band's row too (Tables: `row.hover` on any row). 0.4.NEXT.
+182. **One rule for units sold with no known cost** (the user, 2026-12-02: "Do a wide pass to check all values are well represented"; he approved the audit's fix of finding 7; 0.4.NEXT). A unit sold with no known cost has no profit (SDD 5) in every view. Reports > Sales > Materials: Net you got is the net of the units with a known cost, so Net you got - Cost total - Deposits lost total = Actual profit total on every row; the net of the others is on the row's hover ("N units sold with no known cost: net X"), and a material with no such unit sold shows "-". Gold > Statement: "Total sales of units with a known cost, after the cut" in the Net trading profit, and the line "Net of units sold with no known cost" in the Total, so the Total and the check against the gold do not change; Net trading profit plus the away line equals the Materials table's Actual profit total. Closed sessions' saved sums carry the rule's number (`Statement.SUMS_RULE`) and are made again when it changes. Rolled-up sale days keep no away part of that net: all of it comes off the sales line.
+183. **Materials: a material's own median sell price ratio and time to sell** (the user, 2026-12-02: "Dont
+     estimate, just show dashes as mentioned"; values audit finding 9, 20b). The Materials tab and window and the item
+     tooltip show the material's own weighted median (`measured` of `Ledger.SellRatios` / `Ledger.TimesToSell`,
+     through `ns.OwnSellRatio` / `ns.OwnTimeToSell`): each sale weighs its units x 0.5^(its age in whole days / 30);
+     the ratio's denominator is the Average Price Each when it was posted. Grey with "*" while its sales weigh under
+     `Ledger.FORECAST_MIN_SALES` (5); no sale of it: a grey "-" (tooltip "no sale yet"). The blend with the median of
+     all materials (SDD 3, 96, 100) stays inside the forecast only (`ns.SellRatio`, `ns.TimeToSell`, `ns.UnitValue`,
+     the EDV, days to sell): unchanged. On his data 11 of 24 rows change; Nexus Crystal 100.4%* / 1 h 52 min* ->
+     102.8%* / 9 h 42 min*; the 3 materials with no sale 99.9%* / 1 min* -> - / -.
+184. **Highest avg at / Lowest avg at: a floor per window, its own count** (the user, 2026-12-02: "Do a wide pass to
+     check all values are well represented"; values audit finding 16; changes SDD 128g). `History.BestTime` counts a
+     3-hour window only with `BEST_MIN_POINTS` = 8 prices on `BEST_MIN_WINDOW_DAYS` = 3 days of its own (was 3 prices
+     from 2 days: one odd scan made Lesser Mystic Essence 05:00-08:00 "47% higher" on 3 prices from 2 days). A window
+     under the floor is never the highest or lowest; with no window over it the cell is the grey "few data"
+     (`thin`). It returns the window's `winPoints` and `winDays`; the row's hover gives them, then the 14 days' count.
+     Charts > Time of day: an hour with fewer than `History.HOUR_MIN_POINTS` = 3 prices is no lowest or highest hour
+     (fewer than 2 such hours: "few data"); each hour's count is a bar under the line, on the hover
+     (`History.ByHour` gives it as the third value).

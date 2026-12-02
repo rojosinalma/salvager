@@ -432,13 +432,18 @@ local function ownPrice(id)
     return p, how, t, raw
 end
 
---- Where a material's price comes from (SDD 3, 67b): { p, src, ours, raw, t, pair } or nil.
+--- Where a material's price comes from (SDD 3, 67b): { p, src, ours, raw, t, pair, capped, thin } or nil.
 --- src: "scan" (a scan's), "last" (the last one seen, `*`), "pair" (the other essence form, `~`; `pair` = the other
---- form's info).
+--- form's info). capped: held at its ceiling (`raw` the price before it, `^`); thin: the scan's median of a thin
+--- market, not the average of its cheapest units (`m`).
 local function priceInfo(id, staleToo)
     local p, how, t, raw = ownPrice(id)
     if p and (staleToo or (t and time() - t <= FRESH_AGE)) then
-        return { p = p, src = how, ours = p, raw = raw, t = t }
+        local e = ns.db.prices[id]
+        local x = Data.SALVAGER_ITEM_BY_ID[id]
+        return { p = p, src = how, ours = p, raw = raw, t = t, capped = raw > p or nil,
+            thin = (how == "scan" and e.thin) and true or nil, units = how == "scan" and e.units or nil,
+            one = not (Data.MATERIAL_BY_ID[id] or (x and x.commodity)) or nil }
     end
     return nil
 end
@@ -461,24 +466,46 @@ function ns.PriceOf(id)
     return info and info.p
 end
 
---- The mark a table puts before a price (UI.md Tables 2): "*" the last one seen, "~" the other essence form. nil for
---- a scan's own price.
+--- The mark a table puts before a price (UI.md Tables 2): "*" the last one seen, "~" the other essence form, "^" held
+--- at its ceiling, "m" a thin market's median. nil for a scan's own average (one mark: the first that applies).
 function ns.PriceMark(info)
     if not info then return nil end
     if info.src == "last" then return "*" end
     if info.src == "pair" then return "~" end
+    if info.capped then return "^" end
+    if info.thin then return "m" end
     return nil
 end
 
---- What a price mark means, for its tooltip; nil for a scan's own price.
+--- What a price mark means, for its tooltip; nil for a scan's own average.
 function ns.PriceNote(info)
     if not info then return nil end
     if info.src == "last" then
-        return "The last price seen: the last scan found none listed"
+        return "* The last price seen: the last scan found none listed"
     elseif info.src == "pair" then
-        return "From the other essence form (3 lesser = 1 greater)"
+        return "~ From the other essence form (3 lesser = 1 greater)"
+    elseif info.capped then
+        return "^ Held at its calculated ceiling: the scan's price " .. ns.Money(info.raw, "raw") .. " was far over "
+            .. "its prices of the last 24 hours"
+    elseif info.thin then
+        return "m A thin market: the median of the cheapest units, not their average (they spread over "
+            .. ns.Prices.THIN_SPAN .. " x the cheapest)"
     end
     return nil
+end
+
+--- Where the price shown comes from, in words, for a line that says it ("avg of the cheapest 20, scanned 5 min ago";
+--- the last price seen, the other essence form, a ceiling or a median say so): nil without a price.
+function ns.PriceSource(info)
+    if not (info and info.p) then return nil end
+    local what
+    if info.src == "last" then what = "the last price seen"
+    elseif info.src == "pair" then what = "from the other essence form"
+    elseif info.capped then what = "held at its calculated ceiling"
+    elseif info.thin then what = "the median of a thin market"
+    elseif info.one then what = "the cheapest buyout"
+    else what = info.units and string.format("avg of the cheapest %d", info.units) or "the scan's average" end
+    return what .. (info.t and (", scanned " .. ns.LastScan.AgoText(math.max(0, time() - info.t))) or "")
 end
 
 function ns.PriceEntry(id) return ns.db.prices[id] end
@@ -586,13 +613,31 @@ function ns.DurationText(seconds)
     return string.format("%d d %d h", math.floor(h / 24), h % 24)
 end
 
---- Time to sell as text, grey with "*" when it rests on few sales (UI.md Data 2; the column's help and the row's hover
---- say what the "*" means, ns.FEW_SALES_NOTE).
+-- (The forecast's "*": a value of few sales that leans on all your sales together, the Gear details' days to sell.)
 ns.FEW_SALES_NOTE = "* few sales: weighing under 5, it leans on all your sales together."
-function ns.TimeToSellText(id)
+-- (The Materials' "*": the material's own median of few sales, nothing blended in, SDD 183.)
+ns.FEW_OWN_NOTE = "* few sales: your sales of it weigh under 5 (a sale counts 0.5^(its age in days / 30)), so its "
+    .. "own median can still move a lot."
+
+--- The material's own median sell price ratio and time to sell, as the Materials and its tooltip show them: its sales
+--- only, never blended with all your sales (that blend is the forecast's, ns.SellRatio, ns.TimeToSell).
+--- @return number|nil median (nil: no sale of it), table the forecast's entry (n, count, few)
+function ns.OwnSellRatio(id)
+    local r = ns.SellRatio(id)
+    return (r.count or 0) > 0 and r.measured or nil, r
+end
+function ns.OwnTimeToSell(id)
     local x = ns.TimeToSell(id)
-    if not x.seconds then return "|cff808080-|r" end
-    local text = ns.DurationText(x.seconds)
+    return (x.count or 0) > 0 and x.measured or nil, x
+end
+
+--- The material's own median time to sell as text (ns.OwnTimeToSell), grey with "*" when its sales weigh under the
+--- floor (UI.md Data 2; the column's help and the row's hover say what the "*" means, ns.FEW_OWN_NOTE); no sale of
+--- it: a grey "-".
+function ns.TimeToSellText(id)
+    local seconds, x = ns.OwnTimeToSell(id)
+    if not seconds then return "|cff808080-|r" end
+    local text = ns.DurationText(seconds)
     if x.few then return "|cff808080" .. text .. "*|r" end
     return text
 end
@@ -653,10 +698,12 @@ function ns.UnitValue(id) return Model.UnitValue(id, ns.PriceOf, ns.ValueOptions
 --- One unit of stock: an essence at the better of its two forms (Model.StockUnitValue).
 function ns.StockUnitValue(id) return Model.StockUnitValue(id, ns.PriceOf, ns.ValueOptions()) end
 
---- The sell price ratio as text: "99.8%", grey with "*" when it rests on few sales (UI.md Data 2).
+--- The material's own median sell price ratio as text (ns.OwnSellRatio): "99.8%", grey with "*" when its sales weigh
+--- under the floor (UI.md Data 2); no sale of it: a grey "-".
 function ns.SellRatioText(id)
-    local r = ns.SellRatio(id)
-    local text = string.format("%.1f%%", r.ratio * 100)
+    local ratio, r = ns.OwnSellRatio(id)
+    if not ratio then return "|cff808080-|r" end
+    local text = string.format("%.1f%%", ratio * 100)
     if r.few then return "|cff808080" .. text .. "*|r" end
     return text
 end
@@ -1052,17 +1099,25 @@ end
 --- lines. Where the three texts are equal (one possible outcome: one material, one quantity) the value alone, on one
 --- line (the user, 2026-11-30: "Items that can only give one material as a result of a disenchant don't need a
 --- range"). The table makes the row as tall as its lines (Widgets.List, `col.stack`).
+--- A part that is due and was not saved (`low` or `high` nil: a purchase from before 0.4.0 has no range) is a grey "-"
+--- on its line: no estimate stands in, and the row keeps its three lines (the user, 2026-12-02; SDD 180).
+ns.NO_PART = SIGN_GREY .. "-|r"
 function ns.StackText(low, avg, high)
-    if low == avg and avg == high then return avg end
-    return low .. "\n" .. avg .. "\n" .. high
+    if low ~= nil and low == avg and avg == high then return avg end
+    return (low or ns.NO_PART) .. "\n" .. avg .. "\n" .. (high or ns.NO_PART)
 end
 
 --- The profit range cell (Scan list, Ledger Purchases, Bands Breakdown): pessimistic, average and optimistic profit on three
 --- lines (ns.StackText), each green or red by its sign; a grey "?" after the optimistic one when it is not proven on
---- Forever. Without a range, or where the three are equal: the average alone (with its "?").
-function ns.RangeText(low, avg, high, unproven)
+--- Forever. Where the three are equal: the average alone (with its "?"). Without a low and a high: the average alone
+--- too, but with `due` (a range is due and was not saved: SDD 180) the average between two dashes, on three lines;
+--- `avg` nil with `due`: three dashes.
+function ns.RangeText(low, avg, high, unproven, due)
     local mark = unproven and (SIGN_GREY .. "?|r") or ""
-    if not (low and high) then return ns.SignedProfit(avg) end
+    if not (low and high) then
+        if not due then return ns.SignedProfit(avg) end
+        return ns.StackText(nil, avg and ns.SignedProfit(avg) or ns.NO_PART, nil)
+    end
     local lo, mid, hi = ns.SignedProfit(low), ns.SignedProfit(avg), ns.SignedProfit(high)
     if lo == mid and mid == hi then return mid .. mark end
     return ns.StackText(lo, mid, hi .. mark)

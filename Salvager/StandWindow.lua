@@ -41,11 +41,15 @@ function Stand.Facts(row, market)
     local low = market.rows[1] and market.rows[1].price
     if low and low < row.each then
         local gap = row.each - low
-        local cost = ns.Listings.RepostCost(row)
+        local cost, lost, again = ns.Listings.RepostCost(row)
         local gain = gap * row.qty
-        out[#out + 1] = string.format("%sTo be first again|r post at a calculated %s: a total of %s less, and a total "
-            .. "of %s in deposits (the one you lose and the new one)", GOLD, ns.Money(low - 1, "calculated"),
-            ns.Money(gain, "calculated"), ns.Money(cost, "calculated"))
+        -- (A deposit the game does not name is not known: never 0c, UI.md Tables 7.)
+        local deposits = (lost and again) and ("a total of " .. ns.Money(cost, "calculated") .. " in deposits")
+            or (lost or again) and ("at least " .. ns.Money(cost, "calculated") .. " in deposits (one not known)")
+            or ("deposits " .. GREY .. "not known|r")
+        out[#out + 1] = string.format("%sTo be first again|r post at a calculated %s: a total of %s less, and %s "
+            .. "(the one you lose and the new one)", GOLD, ns.Money(low - 1, "calculated"), ns.Money(gain, "calculated"),
+            deposits)
         if breakEven and low - 1 < breakEven then
             out[#out + 1] = RED .. "That price is under your calculated break-even: waiting loses nothing, a repost loses on each "
                 .. "unit.|r"

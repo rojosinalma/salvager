@@ -1489,13 +1489,17 @@ end
 
 --- What the trading made from `from` on (nil = all of it), to report it by quality and gear type, by band,
 --- by item and by material. Only disenchants with a known cost count in the first three.
----   sold value of a disenchant = its materials at what one unit really sold for on average (after the cut),
----   or at their disenchant value when that material has not sold yet.
+---   sold value of a disenchant = its actual disenchant value (ADV, SDD 181): what the sales and crafts that took its
+---   units brought (Ledger.Trace, first in, first out); only a piece whose every unit was taken has one.
 --- @return table {
 ---   total = sums, groups = { { quality, classID, bands = { sums with band }, sums... } },
 ---   items = { sums with itemID, link, ilvl (nil where none was kept) },
----   mats = { id, got, sold, net, cost, profit, untracked, depositsLost } }
----   sums = { n, paid, value (disenchant value), sold (sold value), salvager (disenchants with it) }
+---   mats = { id, got, sold, net, cost, profit, untracked, netUntracked, depositsLost } }
+---   (net: of every unit sold; netUntracked: its part of the units with no known cost, which have no profit, so
+---   net - netUntracked - cost - depositsLost = profit)
+---   sums = { n, paid, value (disenchant value), salvager (disenchants with it), units, soldUnits (lesser units of
+---   the materials, and those sales or crafts took), an (the pieces with an actual value), apaid (what those cost),
+---   sold (their actual value) }
 --- `keep(record)` (optional): only the disenchants it says yes to count (filters by gear type, quality, ...).
 --- `to` (optional): the end of the time (included); nil = up to now.
 --- `dayOf(t)` (optional): the day of a time ("YYYY-MM-DD"); with it `items` and `mats` are per day and gear or
@@ -1504,26 +1508,13 @@ end
 function Ledger.Profits(state, from, keep, to, dayOf)
     from = from or 0
     local function inTime(t) t = t or 0 return t >= from and (not to or t <= to) end
-    local each = {}
-    for _, s in ipairs(state.sales) do
-        if not s.lost and s.count > 0 then
-            local e = each[s.id] or { units = 0, net = 0 }
-            each[s.id] = e
-            e.units, e.net = e.units + s.count, e.net + s.net
-        end
-    end
-    for _, s in ipairs(archived(state, "s")) do
-        if not s.lost and (s.count or 0) > 0 then
-            local e = each[s.id] or { units = 0, net = 0 }
-            each[s.id] = e
-            e.units, e.net = e.units + s.count, e.net + s.net
-        end
-    end
     local function sums(extra)
         extra = extra or {}
         extra.n, extra.paid, extra.value, extra.sold, extra.salvager = 0, 0, 0, 0, 0
+        extra.units, extra.soldUnits, extra.an, extra.apaid = 0, 0, 0, 0
         return extra
     end
+    local trace = Ledger.Trace(state)
     local out = { total = sums(), groups = {}, items = {}, mats = {} }
     local groups, bands, items, mats = {}, {}, {}, {}
     local function mat(id, t)
@@ -1531,7 +1522,8 @@ function Ledger.Profits(state, from, keep, to, dayOf)
         local key = day and (day .. "|" .. id) or id
         local m = mats[key]
         if not m then
-            m = { id = id, day = day, got = 0, sold = 0, net = 0, cost = 0, profit = 0, untracked = 0, depositsLost = 0 }
+            m = { id = id, day = day, got = 0, sold = 0, net = 0, cost = 0, profit = 0, untracked = 0, netUntracked = 0,
+                depositsLost = 0 }
             mats[key] = m
             out.mats[#out.mats + 1] = m
         end
@@ -1546,18 +1538,7 @@ function Ledger.Profits(state, from, keep, to, dayOf)
             for id, qty in pairs(r.got or {}) do mat(id, t).got = mat(id, t).got + qty end
         end
         if (a and a.known > 0) or (not a and r.costKnown) then
-            local soldValue = 0
-            if a then
-                for id, m in pairs(a.mats) do
-                    local e = each[id]
-                    soldValue = soldValue + ((e and e.units > 0) and (m.ku * e.net / e.units) or m.kv)
-                end
-            else
-                for id, qty in pairs(r.got or {}) do
-                    local e = each[id]
-                    soldValue = soldValue + ((e and e.units > 0) and (qty * e.net / e.units) or (r.vals and r.vals[id] or 0))
-                end
-            end
+            local tr = trace[r] or { units = 0, sold = 0, used = 0 }
             local n, paid, value = 1, r.cost or 0, r.value or 0
             if a then n, paid, value = a.known, a.paid, a.kvalue end
             local quality, classID = r.quality, r.classID
@@ -1588,7 +1569,8 @@ function Ledger.Profits(state, from, keep, to, dayOf)
                 x.n = x.n + n
                 x.paid = x.paid + paid
                 x.value = x.value + value
-                x.sold = x.sold + soldValue
+                x.units, x.soldUnits = x.units + tr.units, x.soldUnits + tr.sold + tr.used
+                if tr.full then x.an, x.apaid, x.sold = x.an + n, x.apaid + paid, x.sold + tr.adv end
                 if r.salvager then x.salvager = x.salvager + n end
             end
         end
@@ -1609,6 +1591,7 @@ function Ledger.Profits(state, from, keep, to, dayOf)
                 m.net = m.net + (s.net or 0)
                 m.cost = m.cost + (s.cost or 0)
                 m.untracked = m.untracked + (s.untracked or 0)
+                m.netUntracked = m.netUntracked + (s.netUntracked or 0)
             end
             m.profit = m.profit + (s.profit or 0)
         end
@@ -1621,6 +1604,7 @@ function Ledger.Profits(state, from, keep, to, dayOf)
             else
                 m.sold, m.net, m.cost = m.sold + s.count, m.net + s.net, m.cost + s.cost
                 m.untracked = m.untracked + s.untracked
+                m.netUntracked = m.netUntracked + (s.netUntracked or 0)
             end
             m.profit = m.profit + s.profit
         end
@@ -1630,27 +1614,28 @@ function Ledger.Profits(state, from, keep, to, dayOf)
         return (a.classID or 0) > (c.classID or 0)
     end)
     for _, g in ipairs(out.groups) do table.sort(g.bands, function(a, c) return (a.band or 0) < (c.band or 0) end) end
-    table.sort(out.items, function(a, c) return (a.sold - a.paid) > (c.sold - c.paid) end)
+    table.sort(out.items, function(a, c)
+        if (a.an > 0) ~= (c.an > 0) then return a.an > 0 end   -- (no actual value yet: last)
+        if (a.sold - a.apaid) ~= (c.sold - c.apaid) then return (a.sold - a.apaid) > (c.sold - c.apaid) end
+        if a.n ~= c.n then return a.n > c.n end
+        return (a.itemID or 0) < (c.itemID or 0)
+    end)
     table.sort(out.mats, function(a, c) return a.net > c.net end)
     return out
 end
 
---- What each gear's disenchants really brought (Reports > Sales > Gear): which sales took the materials of each
---- disenchant. A material's sales, in time order, take its units of the disenchants first in, first out (the units
---- carry no tag of the piece they came from, so the trace is an estimate); an essence and its other form are one
---- queue, a greater counting three lesser (conversions keep no record). Each sale's tracked units carry its net each;
---- the Arcane Salvager crafts take units the same way, at the average net of that material's sales (reinvested);
---- deposits lost are charged per unit sold, the material's lost deposits over its units sold. Units no sale took yet
---- count at their value at the disenchant. The cost of a piece is its own price paid (not the band's share: that
---- would give every gear of a band one return). Rolled-up days (SDD 126) count with their known part, at their
---- average time. Only disenchants with a known cost, made from `from` to `to` (nil: all, now), that `keep` takes.
---- @return table { { itemID, link, ilvl, quality, classID, n, paid, units, sold, used, left (lesser units),
----   leftQty (units not sold), net, deposits, reinvested, unsold, adv }, ... }, adv = net - deposits + reinvested
----   + unsold; in no order
---- `dayOf(t)` (optional): the day of a time ("YYYY-MM-DD"); with it one entry per day and gear, `day` the day of its
---- disenchants (the tables grouped by date).
-function Ledger.GearSales(state, from, to, keep, dayOf)
-    from = from or 0
+--- The first in, first out trace of the materials (SDD 157, SDD 181): which sales took the units of each disenchant. A
+--- material's sales, in time order, take its units of the disenchants first in, first out (the units carry no tag of
+--- the piece they came from, so the trace is an estimate); an essence and its other form are one queue, a greater
+--- counting three lesser (conversions keep no record). Each sale's tracked units carry its net each; the Arcane Salvager
+--- crafts take units the same way, at the average net of that material's sales (reinvested); deposits lost are charged
+--- per unit sold, the material's lost deposits over its units sold. Rolled-up days (SDD 126) count with their known
+--- part, at their average time. One trace for every view of the actual disenchant value (ADV).
+--- @return table { [record or rolled-up day] = { t, n (pieces with a known cost), paid, units (lesser units), sold,
+---   used (by crafts), left (no sale took yet), leftQty (units not sold), net, deposits, reinvested, unsold (the value
+---   at the disenchant of the units left), full (every unit sold or used), adv (net - deposits + reinvested: the
+---   actual disenchant value of the units taken; the whole ADV where `full`) } }
+function Ledger.Trace(state)
     local function fam(id)
         local p = Data.ESSENCE_PAIR[id]
         if not p then return id, 1 end
@@ -1727,38 +1712,66 @@ function Ledger.GearSales(state, from, to, keep, dayOf)
         end
         head[e.key] = i
     end
-    -- Per gear, the disenchants of the period.
-    local items, out = {}, {}
+    -- Per disenchant: its units, what took them, and what they brought.
+    local out = {}
     for _, d in ipairs(list) do
-        local r = d.r
+        local o = { t = d.t, n = d.n, paid = d.paid, units = 0, sold = 0, used = 0, left = 0, leftQty = 0, net = 0,
+            deposits = 0, reinvested = 0, unsold = 0 }
+        for key, x in pairs(d.slots) do
+            local a = avg[key]
+            local sold = a and a.units > 0
+            o.units, o.sold, o.used, o.left = o.units + x.units, o.sold + x.sold, o.used + x.used, o.left + x.left
+            o.net = o.net + x.net
+            o.deposits = o.deposits + (sold and x.sold * (lost[key] or 0) / a.units or 0)
+            o.reinvested = o.reinvested + (sold and x.used * a.net / a.units or 0)
+            if x.used > 0 and not sold then o.unvalued = true end
+            if x.units > 0 then
+                o.unsold = o.unsold + x.value * x.left / x.units
+                o.leftQty = o.leftQty + x.qty * x.left / x.units
+            end
+        end
+        -- (Units a craft took of a material that never sold have no actual value: the piece is not done.)
+        o.full = o.left <= 0 and not o.unvalued
+        o.adv = o.net - o.deposits + o.reinvested
+        out[d.r] = o
+    end
+    return out
+end
+
+--- What each gear's disenchants really brought (Reports > Sales > Gear), from the trace (Ledger.Trace). The cost of a
+--- piece is its own price paid (not the band's share: that would give every gear of a band one return). Only
+--- disenchants with a known cost, made from `from` to `to` (nil: all, now), that `keep` takes.
+--- The actual values (SDD 181): only the pieces whose every unit sold (or went into a craft) have an actual disenchant
+--- value; a unit not sold yet has none, so the others are left out (`an` of the `n` pieces, `apaid` what they cost,
+--- `adv` the sum of their ADV). No unit is valued at its value when disenchanted.
+--- @return table { { itemID, link, ilvl, quality, classID, n, paid, units, sold, used, left (lesser units), leftQty
+---   (units not sold), an, apaid, adv }, ... }; in no order
+--- `dayOf(t)` (optional): the day of a time ("YYYY-MM-DD"); with it one entry per day and gear, `day` the day of its
+--- disenchants (the tables grouped by date). `trace` (optional): a Ledger.Trace of `state` already made.
+function Ledger.GearSales(state, from, to, keep, dayOf, trace)
+    from = from or 0
+    trace = trace or Ledger.Trace(state)
+    local items, out = {}, {}
+    local function add(r, d)
         if d.n > 0 and d.t >= from and (not to or d.t <= to) and (not keep or keep(r)) then
             local day = dayOf and dayOf(d.t) or nil
             local ikey = day and (day .. "|" .. (r.itemID or 0)) or (r.itemID or 0)
             local it = items[ikey]
             if not it then
                 it = { itemID = r.itemID, link = r.link, quality = r.quality, classID = r.classID, n = 0, paid = 0,
-                    units = 0, sold = 0, used = 0, left = 0, leftQty = 0, net = 0, deposits = 0, reinvested = 0,
-                    unsold = 0, day = day }
+                    units = 0, sold = 0, used = 0, left = 0, leftQty = 0, an = 0, apaid = 0, adv = 0, t = d.t, day = day }
                 items[ikey] = it
                 out[#out + 1] = it
             end
             it.ilvl, it.link = it.ilvl or r.ilvl, it.link or r.link
             it.n, it.paid = it.n + d.n, it.paid + d.paid
-            for key, x in pairs(d.slots) do
-                local a = avg[key]
-                local sold = a and a.units > 0
-                it.units, it.sold, it.used, it.left = it.units + x.units, it.sold + x.sold, it.used + x.used, it.left + x.left
-                it.net = it.net + x.net
-                it.deposits = it.deposits + (sold and x.sold * (lost[key] or 0) / a.units or 0)
-                it.reinvested = it.reinvested + (sold and x.used * a.net / a.units or 0)
-                if x.units > 0 then
-                    it.unsold = it.unsold + x.value * x.left / x.units
-                    it.leftQty = it.leftQty + x.qty * x.left / x.units
-                end
-            end
+            it.units, it.sold, it.used, it.left = it.units + d.units, it.sold + d.sold, it.used + d.used, it.left + d.left
+            it.leftQty = it.leftQty + d.leftQty
+            if d.full then it.an, it.apaid, it.adv = it.an + d.n, it.apaid + d.paid, it.adv + d.adv end
         end
     end
-    for _, it in ipairs(out) do it.adv = it.net - it.deposits + it.reinvested + it.unsold end
+    for _, r in ipairs(state.disenchants) do add(r, trace[r]) end
+    for _, a in ipairs(archived(state, "d")) do add(a, trace[a]) end
     return out
 end
 
@@ -1984,7 +1997,7 @@ function Ledger.History(state)
         local paid = r.costKnown and r.cost or nil
         out[#out + 1] = {
             t = r.t or 0, boughtAt = r.boughtAt, itemID = r.itemID, link = r.link, paid = paid,
-            expected = r.evAtBuy or r.planned, done = true, got = r.value, result = paid and ((r.value or 0) - paid) or nil,
+            expected = r.evAtBuy, done = true, got = r.value, result = paid and ((r.value or 0) - paid) or nil,
             salvager = r.salvager, mats = mats, quality = r.quality, classID = r.classID, ilvl = r.ilvl, band = r.band,
         }
     end
@@ -2144,29 +2157,50 @@ function Ledger.GearBreakdown(state, itemID)
     return out
 end
 
+--- Has one disenchant of this band one possible outcome (one material in one quantity: Rare gear's one shard)? Its
+--- value is then its whole range. With the Arcane Salvager a result it adds to (dust, essence) has more than one.
+function Ledger.OneOutcome(quality, classID, band, salvager)
+    local o = band and Model.Outcomes(quality, classID, band)
+    if not o or #o.results ~= 1 then return false end
+    local r = o.results[1]
+    return r.min == r.max and not (salvager and r.bonus) and true or false
+end
+
 --- How well the promise held, in three steps: what the Gear list promised at the purchase, what the
 --- materials were worth at the disenchant, and what materials really sold for.
 --- Only disenchants with a recorded purchase count.
 --- @return table {
 ---   bands = { { quality, classID, band, n, paid, promised (value shown when bought), got (value of the
----               materials at the disenchant, after the cut), sold (the same materials at the average price
----               each material really sold for, after the cut; at the disenchant's price where none sold yet),
----               units, soldUnits (units of materials that have a real sale price) }, ... },
+---               materials at the disenchant, after the cut), units, soldUnits (lesser units of the materials, and
+---               those a sale or a craft took: Ledger.Trace) }, ... },
 ---   total = the same fields over all bands,
 ---   mats = { { id, units (from these disenchants), valued (their value at the disenchants, after the cut),
 ---              soldUnits, soldNet (all your sales of it) }, ... } }
 --- Every money field is a sum over the row's pieces (n): divide by n for the average of one piece (SDD 147b).
 --- Each band and the total also have (SDD 147c, d): `lo`, `hi` (the pessimistic and optimistic value of one
---- disenchant when bought, `judged.lo`/`hi`; the Average value where the record has none: before 0.3.152, rolled up),
---- `loss` (what the pieces whose sold value was under their price lost: paid - sold where sold < paid; a rolled-up day
---- by its sums, all its pieces when they lost together), `losers` (those pieces), `el` (the expected loss: `opts.lossOf(record, paid each,
---- average value each)` per piece, 0 without it), `rn` (the pieces with a price over 0), `er` (the sum of their expected
---- returns, (EDV - PP) / PP each), `rd` (the sum of their actual return minus the expected one, (ADV - EDV) / PP each;
---- a rolled-up day counts as `n` pieces of its average), `risk` (the sum of the pieces' expected loss risks, the
---- second value of `opts.lossOf`: the chance one piece is worth less than its price; 0 without it).
+--- disenchant when bought, `judged.lo`/`hi`, summed over the pieces that have a range: see `rangeN` below),
+--- `el` (the expected loss: `opts.lossOf(record, paid each, average value each)` per piece, 0 without it), `rn` (the
+--- pieces with a price over 0), `er` (the sum of their expected returns, (EDV - PP) / PP each), `risk` (the sum of the
+--- pieces' expected loss risks, the second value of `opts.lossOf`: the chance one piece is worth less than its price;
+--- 0 without it). A rolled-up day counts as `n` pieces of its average.
+--- The expected values (SDD 180) are of the pieces with a value saved when bought (`evAtBuy`; a rolled-up day: its
+--- `promised`): `en` of the `n`, `epaid` what they cost; `promised`, `el`, `risk`, `rn`, `er` and the range are
+--- summed over those only. `planned` (the value at the disenchant) stands in for none.
+--- The actual values (SDD 181) are of the pieces whose every unit a sale or a craft took (Ledger.Trace: first in,
+--- first out); a unit not sold yet has no actual value, so the other pieces are left out of them: `an` of the `n`
+--- pieces, `apaid` what they cost, `adv` their actual disenchant value, `loss` (what those whose ADV was under their
+--- price lost: paid - ADV; a rolled-up day by its sums, all its pieces when they lost together), `losers` (those
+--- pieces), `arn` (those with a price over 0), `aar` (the sum of their actual returns, (ADV - PP) / PP each).
+--- The deviations compare the pieces that have both (sold in full, a value saved): `aen` of them, `aepaid`, `aeadv`,
+--- `aev` (their value when bought), `ael` (their expected loss), `aeloss` (their actual loss), `aern` (with a price),
+--- `aer` (their expected returns), `rd` (the sum of their actual return minus the expected one, (ADV - EDV) / PP).
 --- Each band has `items` too (the user, 2026-12-02: "they should contain the items of their respective bands that we
 --- have seen ... just one row per item"): { { itemID, link, ilvl, the same fields }, ... }, the most pieces first;
 --- itemID 0 = the pieces rolled up past Ledger.DAY_DAYS, which keep no item (last).
+--- The range (SDD 180): `lo` and `hi` are sums over the pieces that have a range only, `rangeN` of the row's `n`
+--- (`rangePaid`: what those cost, `rangeEv`: their value when bought): a range saved when bought (`judged.lo`/`hi`,
+--- since 0.4.0), or a band with one possible outcome, whose value is its range (`rangeOne` of them,
+--- Ledger.OneOutcome). No stand-in for the others.
 --- `keep(record)` (optional): only the disenchants it says yes to count.
 function Ledger.Accuracy(state, keep, opts)
     opts = opts or {}
@@ -2183,14 +2217,18 @@ function Ledger.Accuracy(state, keep, opts)
     end
     local function blank(extra)
         local b = extra or {}
-        b.n, b.paid, b.promised, b.got, b.sold, b.units, b.soldUnits = 0, 0, 0, 0, 0, 0, 0
+        b.n, b.paid, b.promised, b.got, b.units, b.soldUnits = 0, 0, 0, 0, 0, 0
         b.lo, b.hi, b.loss, b.losers, b.el = 0, 0, 0, 0, 0
+        b.an, b.apaid, b.aev, b.adv, b.ael, b.arn, b.aer = 0, 0, 0, 0, 0, 0, 0
+        b.en, b.epaid, b.aen, b.aepaid, b.aeadv, b.aeloss, b.aern, b.aar = 0, 0, 0, 0, 0, 0, 0, 0
+        b.rangeN, b.rangeOne, b.rangePaid, b.rangeEv = 0, 0, 0, 0
         b.rn, b.er, b.rd, b.risk = 0, 0, 0, 0
         return b
     end
     local out = { bands = {}, total = blank(), mats = {} }
     local byBand, byMat, byItem = {}, {}, {}
     -- (A disenchant with a known cost, or the known part of a rolled-up day: its materials as { [id] = { qty, at } }.)
+    local trace = Ledger.Trace(state)
     local function add(r, n, paid, promised, got, gave, lo, hi)
         local key = Ledger.BandKey(r.quality, r.classID, r.band)
         local b = byBand[key]
@@ -2208,7 +2246,6 @@ function Ledger.Accuracy(state, keep, opts)
         end
         item.link = item.link or r.link
         item.ilvl = item.ilvl or r.ilvl or (type(r.judged) == "table" and r.judged.ilvl) or nil
-        local soldValue, units, soldUnits = 0, 0, 0
         for id, g in pairs(gave) do
             local qty, at = g[1], g[2]
             local m = byMat[id]
@@ -2219,42 +2256,64 @@ function Ledger.Accuracy(state, keep, opts)
                 out.mats[#out.mats + 1] = m
             end
             m.units, m.valued = m.units + qty, m.valued + at
-            units = units + qty
-            if sold[id] and sold[id].units > 0 then
-                soldValue = soldValue + qty * sold[id].net / sold[id].units
-                soldUnits = soldUnits + qty
-            else
-                soldValue = soldValue + at
-            end
         end
-        local short = paid - soldValue
+        -- What the trace says of its units: all taken by sales or crafts (`full`), and what they brought.
+        local tr = trace[r] or { units = 0, sold = 0, used = 0 }
+        local units, soldUnits, full, adv = tr.units, tr.sold + tr.used, tr.full, tr.adv
+        local short = full and paid - adv or 0
+        -- The value when bought (`promised`): nil where none was saved (SDD 180): no stand-in, the piece is left out
+        -- of every value made from it (`en` of the `n` have one).
+        local has = promised ~= nil
         local el, risk = 0, 0
-        if opts.lossOf and n > 0 then
+        if has and opts.lossOf and n > 0 then
             local lose, chance = opts.lossOf(r, paid / n, promised / n)
             el, risk = n * (lose or 0), n * (chance or 0)
         end
-        -- The returns per piece (a rolled-up day: n pieces of its average): expected EP / PP, and the actual one
-        -- minus it, (ADV - EDV) / PP; only pieces with a price (`rn`).
-        local rn, er, rd = 0, 0, 0
-        if n > 0 and paid > 0 then rn, er, rd = n, n * (promised - paid) / paid, n * (soldValue - promised) / paid end
+        -- The returns per piece (a rolled-up day: n pieces of its average): expected EP / PP (`rn` pieces with a price
+        -- and a value), the actual one AP / PP (`arn`: with a price, sold in full), and the actual minus the expected,
+        -- (ADV - EDV) / PP (`aern`: both).
+        local rn, er, arn, ar, rd = 0, 0, 0, 0, 0
+        if has and n > 0 and paid > 0 then rn, er = n, n * (promised - paid) / paid end
+        if full and n > 0 and paid > 0 then arn, ar = n, n * (adv - paid) / paid end
+        if rn > 0 and arn > 0 then rd = n * (adv - promised) / paid end
+        -- The range when bought: saved, or the value itself where the band has one possible outcome; else none.
+        local ranged, one = has and lo ~= nil and hi ~= nil, 0
+        if has and not ranged and n > 0 and Ledger.OneOutcome(r.quality, r.classID, r.band, r.salvager) then
+            ranged, one, lo, hi = true, n, promised, promised
+        end
         for _, x in ipairs({ b, item, out.total }) do
             x.n = x.n + n
             x.paid = x.paid + paid
-            x.promised = x.promised + promised
             x.got = x.got + got
-            x.sold = x.sold + soldValue
             x.units, x.soldUnits = x.units + units, x.soldUnits + soldUnits
-            x.lo, x.hi, x.el = x.lo + (lo or promised), x.hi + (hi or promised), x.el + el
-            if short > 0 then x.loss, x.losers = x.loss + short, x.losers + n end
-            x.rn, x.er, x.rd, x.risk = x.rn + rn, x.er + er, x.rd + rd, x.risk + risk
+            if has then
+                x.en, x.epaid, x.promised, x.el, x.risk = x.en + n, x.epaid + paid, x.promised + promised, x.el + el,
+                    x.risk + risk
+                x.rn, x.er = x.rn + rn, x.er + er
+            end
+            if full then
+                x.an, x.apaid, x.adv, x.arn, x.aar = x.an + n, x.apaid + paid, x.adv + adv, x.arn + arn, x.aar + ar
+                if short > 0 then x.loss, x.losers = x.loss + short, x.losers + n end
+            end
+            if full and has then
+                x.aen, x.aepaid, x.aeadv, x.aev, x.ael = x.aen + n, x.aepaid + paid, x.aeadv + adv, x.aev + promised,
+                    x.ael + el
+                x.aeloss = x.aeloss + math.max(0, short)
+                x.aern, x.aer, x.rd = x.aern + (arn > 0 and rn or 0), x.aer + (arn > 0 and er or 0), x.rd + rd
+            end
+            if ranged then
+                x.rangeN, x.rangeOne, x.rangePaid = x.rangeN + n, x.rangeOne + one, x.rangePaid + paid
+                x.lo, x.hi, x.rangeEv = x.lo + lo, x.hi + hi, x.rangeEv + promised
+            end
         end
     end
     for _, r in ipairs(state.disenchants) do
         if r.costKnown and (not keep or keep(r)) then
             local gave = {}
             for id, qty in pairs(r.got or {}) do gave[id] = { qty, r.vals and r.vals[id] or 0 } end
-            local j, ev = r.judged, r.evAtBuy or r.planned or 0
-            add(r, 1, r.cost or 0, ev, r.value or 0, gave, j and j.lo and j.hi and j.lo, j and j.lo and j.hi and j.hi)
+            -- (The value when bought only: `planned`, the value at the disenchant, stands in for none, SDD 180.)
+            local j = r.judged
+            add(r, 1, r.cost or 0, r.evAtBuy, r.value or 0, gave, j and j.lo and j.hi and j.lo, j and j.lo and j.hi and j.hi)
         end
     end
     for _, a in ipairs(archived(state, "d")) do

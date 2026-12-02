@@ -175,3 +175,127 @@ describe("The Odds' Disenchants (SDD 152)", function()
         assert.is_truthy(table.concat(ns.Odds.HELP.disenchants, " "):find("total / without / with", 1, true))
     end)
 end)
+
+describe("The Reports' Gold > Sessions (values audit 11)", function()
+    it("shows each session's sums as its statement does: from the records, no sum kept from before", function()
+        local DUST = 11083
+        local env = wow.install()
+        env.items[DUST] = { name = "Soul Dust", quality = 1, ilvl = 1, classID = 7 }
+        local ns = wow.loadAddon()
+        wow.fire(ns, "ADDON_LOADED", "Salvager")
+        wow.fire(ns, "PLAYER_ENTERING_WORLD", true, false)
+        wow.tick(ns, 5)
+        local char, now = ns.Gold.Char(true), time()
+        -- A closed session saved by an older version with its sum then: a trading profit of 1s 00c, gone stale.
+        local s = { c = char, start = now - 7200, last = now - 3600, stop = now - 3600, sum = { trading = 100, total = 100 } }
+        table.insert(ns.db.sessions.list, s)
+        table.insert(ns.db.ledger.sales, { id = DUST, count = 1, gross = 500, net = 475, cost = 100, untracked = 0,
+            profit = 375, each = 500, t = now - 5000, unpaid = 0, paidAt = now - 4900 })
+        ns.Statement.Init(ns.db.sessions)                                  -- (as at load)
+        assert.is_nil(s.sum)                                               -- the old saved sum is dropped
+        ns.Reports.range = "all"
+        ns.GroupAll(ns.GroupState("reports.sessions.date"), "open")       -- (the days start closed)
+        local rows = ns.Reports.SessionRows()
+        local st = ns.Gold.Statement(s.start, s.stop)
+        assert.are.equal(375, st.trading)
+        local row
+        for _, r in ipairs(rows) do if r.sort and r.sort[1] == s.start then row = r end end
+        assert.are.same({ st.trading, st.total }, { row.sort[2], row.sort[3] })
+    end)
+end)
+
+describe("The Reports' Gold > Sessions grouped by date (the user, 2026-12-02)", function()
+    local DUST, DAY = 11083, 86400
+    local ns, char, now
+    before_each(function()
+        local env = wow.install()
+        env.items[DUST] = { name = "Soul Dust", quality = 1, ilvl = 1, classID = 7 }
+        ns = wow.loadAddon()
+        wow.fire(ns, "ADDON_LOADED", "Salvager")
+        wow.fire(ns, "PLAYER_ENTERING_WORLD", true, false)
+        wow.tick(ns, 5)
+        char, now = ns.Gold.Char(true), time()
+        -- Four closed sessions: two on one day, one two days before, one 40 days before (another month), each with a
+        -- sale of its own.
+        for i, ago in ipairs({ 3 * DAY, 3 * DAY + 7200, 5 * DAY, 40 * DAY }) do
+            local start = ns.Util.DayStart(ns.Util.FormatDate(now - ago)) + 3600 * (i + 1)
+            table.insert(ns.db.sessions.list, 1, { c = char, start = start, last = start + 1800, stop = start + 1800 })
+            table.insert(ns.db.ledger.sales, { id = DUST, count = 1, gross = 500, net = 100 * i, cost = 10 * i,
+                untracked = 0, profit = 90 * i, each = 500, t = start + 60, unpaid = 0, paidAt = start + 120 })
+        end
+        table.sort(ns.db.sessions.list, function(a, b) return a.start < b.start end)
+        ns.Reports.range = "all"
+    end)
+    local function money(cell) return (ns.Util.SortValue(cell)) end
+
+    it("heads each year, month and day with the sums of its sessions; the totals row sums them all", function()
+        ns.GroupAll(ns.GroupState("reports.sessions.date"), "open")
+        local rows = ns.Reports.SessionRows()
+        assert.are.equal("Total", rows[1].cells[1])
+        local all = ns.Statement.Sessions(ns.db.sessions, char)
+        local t, x = 0, 0
+        for _, s in ipairs(all) do
+            local st = ns.Gold.Statement(s.start, s.stop)
+            t, x = t + st.trading, x + st.total
+        end
+        assert.are.same({ t, x }, { money(rows[1].cells[2]), money(rows[1].cells[3]) })
+        -- Each heading: the sum of the session rows under it (deeper rows, until the next heading of its level or
+        -- higher); a session row: its own statement's (values audit 11).
+        local heads, sessionsSeen = 0, 0
+        for i = 2, #rows do
+            local r = rows[i]
+            if r.group then
+                heads = heads + 1
+                local level = (r.depth or 0)
+                local a, b = 0, 0
+                for j = i + 1, #rows do
+                    local k = rows[j]
+                    if k.group and (k.depth or 0) <= level then break end
+                    if k.showsView then a, b = a + k.sort[2], b + k.sort[3] end
+                end
+                assert.are.same({ a, b }, { money(r.cells[2]), money(r.cells[3]) }, r.cells[1])
+            elseif r.showsView then
+                sessionsSeen = sessionsSeen + 1
+                local st = ns.Gold.Statement(r.sort[1], r.sort[1] + 1800)
+                assert.are.same({ st.trading, st.total }, { r.sort[2], r.sort[3] })
+                assert.are.same({ st.trading, st.total }, { money(r.cells[2]), money(r.cells[3]) })
+                assert.are.equal(3, r.depth)                                -- one step right of its day
+            end
+        end
+        assert.are.equal(#all, sessionsSeen)
+        assert.is_true(heads >= 3 + 2)                                      -- a year, two months or more, three days
+    end)
+
+    it("opens and closes the headings, remembered; the days start closed; a session row still opens its statement",
+        function()
+        local rows = ns.Reports.SessionRows()
+        local days, shown = 0, 0
+        for _, r in ipairs(rows) do
+            if r.group and r.depth == 2 then days = days + 1 assert.is_false(r.open) end
+            if r.showsView then shown = shown + 1 end
+        end
+        assert.are.equal(4, days)                                           -- (today's: the session on now)
+        assert.are.equal(0, shown)                                          -- closed days keep their sums only
+        -- Open the second newest day: its sessions show; the state is in the saved group state.
+        local list = {}
+        for _, r in ipairs(rows) do if r.group and r.depth == 2 then list[#list + 1] = r end end
+        list[2].onClick()
+        rows = ns.Reports.SessionRows()
+        shown = 0
+        for _, r in ipairs(rows) do if r.showsView then shown = shown + 1 end end
+        assert.are.equal(2, shown)                                          -- the day with two sessions
+        assert.is_truthy(next(ns.db.groups["reports.sessions.date"]))
+        -- Close the year: nothing under it.
+        rows[2].onClick()
+        rows = ns.Reports.SessionRows()
+        assert.are.equal(2, #rows)
+        assert.is_false(rows[2].open)
+        rows[2].onClick()
+        rows = ns.Reports.SessionRows()
+        local s
+        for _, r in ipairs(rows) do if r.showsView then s = r break end end
+        s.onClick()
+        assert.are.equal("statement", ns.Reports.goldTab)
+        assert.is_truthy(tostring(ns.Reports.range):match("^s:%d+$"))
+    end)
+end)

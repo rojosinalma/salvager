@@ -50,7 +50,7 @@ describe("Accounting invariants", function()
         -- Accuracy's total is the sum of its bands, field by field.
         local function accuracyAddsUp()
             local acc = Ledger.Accuracy(L)
-            for _, field in ipairs({ "n", "paid", "promised", "got", "sold", "units", "soldUnits" }) do
+            for _, field in ipairs({ "n", "paid", "promised", "got", "adv", "an", "units", "soldUnits" }) do
                 local sum = 0
                 for _, b in ipairs(acc.bands) do sum = sum + b[field] end
                 assert.is_true(math.abs(sum - acc.total[field]) < 1e-6, field .. ": " .. sum .. " ~= " .. acc.total[field])
@@ -149,9 +149,10 @@ describe("Accounting invariants", function()
             snaps = r.S.snaps, stockNow = r.stockNow })
     end
 
-    -- Trading profit + sold while you were away + stock change = Total; every change of gold is explained.
+    -- Trading profit + sold while you were away + the net of units with no known cost + stock change = Total; every
+    -- change of gold is explained.
     local function holds(st)
-        assert.are.equal(st.trading + st.away.profit + (st.stock and st.stock.change or 0), st.total)
+        assert.are.equal(st.trading + st.away.profit + st.noCost.net + (st.stock and st.stock.change or 0), st.total)
         assert.are.equal(st.sales - st.cost - st.depositsLost + st.cancel, st.trading)
         assert.are.equal(0, st.check.missing)
         assert.is_true(st.check.ok)

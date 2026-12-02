@@ -70,6 +70,18 @@ describe("Whole-unit outcomes and the range of one disenchant", function()
         assert.is_true(below <= 0.1 + 1e-9 and above <= 0.1 + 1e-9)
     end)
 
+    it("takes as optimistic the best outcome 1 in 10 reach, also when an outcome ends exactly at 90%", function()
+        -- 90% get 1 dust, exactly 10% 1 essence: the essence is reached by 1 in 10, so it is the optimistic one.
+        local o = { band = 99, results = { { id = 11083, chance = 0.9, min = 1, max = 1, bonus = false },
+            { id = 11082, chance = 0.1, min = 1, max = 1, bonus = false } } }
+        local sp = Model.Spread(o, price, opts)
+        assert.are.same({ 11083, 11082 }, { sp.low.id, sp.high.id })
+        -- The mirror at 10%: exactly 10% get the dust, 90% the essence: 9 in 10 reach the essence.
+        local m = Model.Spread({ band = 99, results = { { id = 11083, chance = 0.1, min = 1, max = 1, bonus = false },
+            { id = 11082, chance = 0.9, min = 1, max = 1, bonus = false } } }, price, opts)
+        assert.are.same({ 11082, 11082 }, { m.low.id, m.high.id })
+    end)
+
     it("marks Epic 56+ as inferred, its optimistic outcome not proven until you got it, and observed from 50 of yours", function()
         local o = Model.Outcomes(4, Data.CLASS_ARMOR, 61)
         assert.is_true(o.inferred)
@@ -178,6 +190,21 @@ describe("The range in the Gear list, the inferred buy limit and the highlight (
         for _, r in ipairs(ns.Limits(true)) do if r.quality == 2 and r.up == 30 then row = r end end
         assert.is_false(row.armor.fromLow)
         assert.are.equal(row.armor.value, row.armor.recommended)
+        -- The Limits table marks the price set by the pessimistic value, says why on the row's hover, and its
+        -- formula says what the code does (audit 17).
+        ns.GroupAll(ns.GroupState("limits"), "open")
+        local marked, plain
+        for _, r in ipairs(ns.LimitsWindow.Rows()) do
+            if r.bandRef and r.bandRef.quality == 4 and r.bandRef.band == 999 then marked = r end
+            if r.bandRef and r.bandRef.quality == 2 and r.bandRef.band == 30 then plain = r end
+        end
+        assert.is_truthy(marked.cells[2]:find(ns.LimitsWindow.LOW_MARK, 1, true))
+        assert.is_truthy(marked.hover:find("not measured on Forever", 1, true))
+        assert.is_falsy(plain.cells[2]:find(ns.LimitsWindow.LOW_MARK, 1, true))
+        assert.is_nil(plain.hover)
+        local formula = ns.LimitsWindow.Formula("armor's")
+        assert.is_truthy(formula:find("pessimistic value", 1, true))
+        assert.is_truthy(formula:find("never below 0c", 1, true))
         -- The leggings at 50g are under the 57g limit: a deal, shown with its range.
         local d = deal(701)
         assert.is_table(d)
@@ -325,6 +352,18 @@ describe("A range of one outcome: one value on one line (UI.md Words 1)", functi
         assert.are.equal(ns.SignedProfit(500) .. "|cff808080?|r", ns.RangeText(500, 500, 500, true))
         assert.are.equal(ns.SignedProfit(400) .. "\n" .. ns.SignedProfit(500) .. "\n" .. ns.SignedProfit(500),
             ns.RangeText(400, 500, 500))
+    end)
+
+    it("shows a grey dash for a part that is due and was not saved, on three lines; no estimate (SDD 180)", function()
+        local dash = "|cff808080-|r"
+        assert.are.equal(dash, ns.NO_PART)
+        assert.are.equal(dash .. "\nb\n" .. dash, ns.StackText(nil, "b", nil))
+        assert.are.equal("a\nb\n" .. dash, ns.StackText("a", "b", nil))
+        -- A profit range: the average alone as before, unless a range is due.
+        assert.are.equal(ns.SignedProfit(500), ns.RangeText(nil, 500, nil))
+        assert.are.equal(dash .. "\n" .. ns.SignedProfit(500) .. "\n" .. dash, ns.RangeText(nil, 500, nil, nil, true))
+        assert.are.equal(dash .. "\n" .. dash .. "\n" .. dash, ns.RangeText(nil, nil, nil, nil, true))
+        assert.are.equal(ns.SignedProfit(500), ns.RangeText(500, 500, 500, nil, true))   -- one outcome: one value
     end)
 
     it("gives Rare gear one outcome (one shard): low = avg = high; 1-2 dust keeps low < high", function()

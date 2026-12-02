@@ -142,7 +142,8 @@ end
 local Material = { title = "Materials", columns = { { "Material", 150, kind = "raw" },
     { "Average price now", 70, key = "Now", kind = "average", formula = "the stored price of the material: the "
         .. "average price each of its cheapest units at its last scan", help = { "Average price now", "The "
-        .. "material's price now: the average of its cheapest units at its last scan." } },
+        .. "material's price now: the average of its cheapest units at its last scan.\n\nA mark before it (* the last "
+        .. "price seen, ~ the other essence form, ^ held at its ceiling, m a thin market's median): hover the row." } },
     { "Calculated price change", 54, key = "Change", kind = "calculated", formula = "(the last average price in the "
         .. "time picked - the first one) / the first one", help = { "Calculated price change", "How much the "
         .. "average price moved over the time picked (Time)." } } } }
@@ -155,10 +156,12 @@ function Material.Rows()
         local listed = hasHistory(m.id) and matches(ns.MaterialName(m.id))
         if listed and not ns.MinDe.Passes(gave[m.id] or 0, min) then listed, hidden = false, hidden + 1 end
         if listed then
-            local price = ns.PriceOf(m.id)
-            rows[#rows + 1] = pickRow(m.id, { ns.MaterialName(m.id), price and ns.Money(price, "column") or (GREY .. "-|r"),
+            -- (The price's one mark before it, its meaning on the row's hover: UI.md Tables 2.)
+            local info = ns.PriceInfo(m.id)
+            local price = info and info.p
+            rows[#rows + 1] = pickRow(m.id, { ns.MaterialName(m.id), ns.Materials.PriceCell(info),
                 percent((History.Change(History.Points(ns.db.history, m.id, from, to)))) }, m.id)
-            rows[#rows].key = m.id
+            rows[#rows].key, rows[#rows].notes = m.id, { ns.PriceNote(info) }
             -- (The Material column sorts in the materials' order, as every material list: Data.MaterialRank.)
             rows[#rows].sort = { Data.MaterialRank(m.id), price or -1,
                 (History.Change(History.Points(ns.db.history, m.id, from, to))) or -math.huge }
@@ -175,7 +178,7 @@ function Material.Chart(matID)
     for _, pt in ipairs(points) do
         price[#price + 1] = { pt.t, pt.p }
         lowest[#lowest + 1] = { pt.t, pt.lo }
-        units[#units + 1] = { pt.t, pt.n or 0 }
+        units[#units + 1] = { pt.t, pt.n }   -- (a point with no count stays without one: no "Units listed 0")
     end
     local data = widen({
         from = points[1] and (from and math.max(from, points[1].t) or points[1].t), to = to or time(),
@@ -210,11 +213,13 @@ end
 
 local Value = { title = "Bands", columns = { { "Band", 190, kind = "raw" }, { "Expected disenchant value now (EDV)", 76,
     key = "Avg value now", kind = "estimate", formula = "every outcome of one disenchant of the band: its chance x its "
-        .. "avg units x each material's average price now, added up, after the cut (an average over many pieces)",
+        .. "avg units x the material's average price now x its median sell price ratio x 0.95 (the cut), less the "
+        .. "deposits lost per unit sold, added up (an average over many pieces)",
     help = { "Expected disenchant value now (EDV)",
     "Expected disenchant value (EDV) now: what one disenchant of the band is worth on average over many pieces at today's prices, "
-        .. "after the cut. One "
-        .. "disenchant gives one of its outcomes (the Scan List's profit shows them)." } },
+        .. "times the sell price ratio, after the cut, less the deposits lost. One "
+        .. "disenchant gives one of its outcomes (the Scan List's profit shows them).\n\n? = a material has no price: "
+        .. "left out of the sum. *, ~, ^ or m = a material's price has that mark: hover the row." } },
     { "Calculated value change", 54, key = "Change", kind = "calculated", formula = "(the last EDV in the time "
         .. "picked - the first one) / the first one", help = { "Calculated value change", "How much the Expected "
         .. "disenchant value (EDV) of one disenchant moved over the time picked (Time)." } } } }
@@ -238,6 +243,28 @@ function Market.ValueSeries(quality, classID, up, from, to)
     return out
 end
 
+--- The one mark of an EDV now (UI.md Tables 2) and its row's notes: "?" when a material has no price (left out of the
+--- sum: "N of M"), else the mark of the first of its materials whose price has one (ns.PriceMark), each named.
+function Market.ValueMark(outcomes, v)
+    local notes, mark, ids, seen = {}, nil, {}, {}
+    for _, r in ipairs(outcomes and outcomes.results or {}) do
+        if not seen[r.id] then seen[r.id], ids[#ids + 1] = true, r.id end
+    end
+    if #v.missing > 0 then
+        mark = "?"
+        notes[1] = string.format("? %d of %d materials have no price: left out of the sum", #v.missing, #ids)
+    end
+    for _, id in ipairs(ids) do
+        local info = ns.PriceInfo(id)
+        local m = ns.PriceMark(info)
+        if m then
+            mark = mark or m
+            notes[#notes + 1] = ns.MaterialName(id) .. ": " .. ns.PriceNote(info)
+        end
+    end
+    return mark, notes
+end
+
 --- By gear type, quality under it, and each band by its range (ns.GroupedRows).
 function Value.Rows()
     local entries, from, to = {}, since()
@@ -248,9 +275,11 @@ function Value.Rows()
                 local series = matches(ns.BandShort(q[1], classID, band.up))
                     and Market.ValueSeries(q[1], classID, band.up, from, to) or {}
                 if #series > 0 then
-                    local v = Model.Value(ns.Outcomes(q[1], classID, band.up, opts.salvager), ns.PriceOf, opts)
+                    local outcomes = ns.Outcomes(q[1], classID, band.up, opts.salvager)
+                    local v = Model.Value(outcomes, ns.PriceOf, opts)
+                    local mark, notes = Market.ValueMark(outcomes, v)
                     entries[#entries + 1] = { quality = q[1], classID = classID, band = band.up, net = v.net,
-                        change = (History.Change(series)) }
+                        change = (History.Change(series)), mark = mark, notes = notes }
                 end
             end
         end
@@ -264,8 +293,8 @@ function Value.Rows()
     ns.MinDe.SetHidden("market.value", hidden)
     return ns.GroupedRows(entries, function(e)
         local key = Ledger.BandKey(e.quality, e.classID, e.band)
-        local r = pickRow(key, { "", ns.Money(e.net, "column"), percent(e.change) })
-        r.key = key
+        local r = pickRow(key, { "", (e.mark or "") .. ns.Money(e.net, "column"), percent(e.change) })
+        r.key, r.notes = key, e.notes
         r.sort = { e.band, e.net, e.change or -math.huge }
         return r
     end, function(_, label) return { cells = { label, "", "" } } end, nil,
@@ -294,24 +323,26 @@ end
 
 local Profit = { title = "Profit", columns = { { "Day", 110, kind = "raw", help = ns.TimeHelp("Day", "The day of the "
     .. "sales.") },
-    { "Sales", 50, kind = "raw" }, { "Total actual profit", 90, key = "Profit", kind = "calculated", formula = "the "
+    { "Sales", 50, kind = "raw", help = { "Sales", "The day's sales. A deposit lost is not a sale: it counts only "
+        .. "as a loss in the profit." } }, { "Total actual profit", 90, key = "Profit", kind = "calculated", formula = "the "
         .. "day's sales added up: each sale's amount after the cut - its units' avg cost; deposits lost count as a loss",
         help = { "Total actual profit", "What the day's sales made: what you got after the cut minus what the "
         .. "materials cost you." } } } }
 
---- The sales with a known cost, and the deposits lost, from `from` on (up to `to`), oldest first. A sale's profit
---- counts only its units with a known cost.
+--- The sales with a known cost, and the deposits lost, from `from` on (up to `to`), oldest first: { t, profit,
+--- n (the sales it holds: 1 for a sale, 0 for a deposit lost, a rolled-up day's count) }. A sale's profit counts only
+--- its units with a known cost; a deposit lost counts only as a loss, never as a sale (the user, 2026-12-02).
 local function sales(from, to)
     local out = {}
     for _, s in ipairs(ns.db.ledger.sales) do
         if (s.lost or (s.count - (s.untracked or 0)) > 0) and s.t and (not from or s.t >= from) and (not to or s.t <= to)
-        then out[#out + 1] = s end
+        then out[#out + 1] = { t = s.t, profit = s.profit, n = s.lost and 0 or 1, lost = s.lost and 1 or 0 } end
     end
-    -- A rolled-up day of sales (Ledger.Archive): at its average time, `n` sales.
+    -- A rolled-up day of sales (Ledger.Archive): at its average time, `n` sales (or `n` deposits lost).
     for _, b in ipairs(ns.db.ledger.archive and ns.db.ledger.archive.s or {}) do
         local t = math.floor(b.ts / b.n)
         if (b.lost or b.count - b.untracked > 0) and (not from or t >= from) and (not to or t <= to) then
-            out[#out + 1] = { t = t, profit = b.profit, n = b.n }
+            out[#out + 1] = { t = t, profit = b.profit, n = b.lost and 0 or b.n, lost = b.lost and b.n or 0 }
         end
     end
     table.sort(out, function(a, b) return a.t < b.t end)
@@ -326,7 +357,7 @@ function Profit.Rows()
             days[day] = { n = 0, profit = 0 }
             order[#order + 1] = day
         end
-        days[day].n, days[day].profit = days[day].n + (s.n or 1), days[day].profit + s.profit
+        days[day].n, days[day].profit = days[day].n + s.n, days[day].profit + s.profit
     end
     local rows = {}
     for i = #order, 1, -1 do
@@ -339,9 +370,9 @@ end
 
 function Profit.Chart()
     local from, to = since()
-    local list_, line, total = sales(from, to), {}, 0
+    local list_, line, total, n, lost = sales(from, to), {}, 0, 0, 0
     for _, s in ipairs(list_) do
-        total = total + s.profit
+        total, n, lost = total + s.profit, n + s.n, lost + s.lost
         line[#line + 1] = { s.t, total }
     end
     if list_[1] then table.insert(line, 1, { list_[1].t - 1, 0 }) end
@@ -352,8 +383,8 @@ function Profit.Chart()
         levels = { { value = 0, color = { 0.6, 0.6, 0.6 }, label = "Zero" } },
         empty = "No sale with a known cost in this time.",
     }), "Total actual profit of your sales", string.format(
-        "%sSales|r %d    %sTotal actual profit|r %s    %s(units with no recorded cost are left out; deposits lost count)|r", GOLD, #list_,
-        GOLD, signed(total), GREY)
+        "%sSales|r %d    %sTotal actual profit|r %s    %s(units with no recorded cost left out; %d %s lost "
+        .. "count as a loss)|r", GOLD, n, GOLD, signed(total), GREY, lost, lost == 1 and "deposit" or "deposits")
 end
 
 ------------------------------------------------------------------ By hour
@@ -365,16 +396,25 @@ function Hour.Chart(matID)
     local hourText = ns.Util.FormatHour
     local points = History.Points(ns.db.history, matID, since())
     local byHour = History.ByHour(points, function(t) return tonumber(ns.Date("%H", t)) end)
-    local low, high
+    -- (Only an hour with History.HOUR_MIN_POINTS prices or more can be the lowest or the highest; each hour's count
+    -- is a bar under the line, so the hover shows it.)
+    local low, high, counted, counts = nil, nil, 0, {}
     for _, p in ipairs(byHour) do
-        if not low or p[2] < low[2] then low = p end
-        if not high or p[2] > high[2] then high = p end
+        counts[#counts + 1] = { p[1], p[3] }
+        if p[3] >= History.HOUR_MIN_POINTS then
+            counted = counted + 1
+            if not low or p[2] < low[2] then low = p end
+            if not high or p[2] > high[2] then high = p end
+        end
     end
+    local function at(p) return string.format("%s (%s, %d prices)", hourText(p[1]), ns.Money(p[2], "average"), p[3]) end
+    local hours = string.format("%sHours with a price|r %d of 24, %d with %d or more", GOLD, #byHour, counted,
+        History.HOUR_MIN_POINTS)
     local text = #byHour < 2 and (GREY .. "Prices from one hour of the day only so far. This chart needs scans at "
         .. "different hours, best over several days.|r")
-        or string.format("%sLowest avg at|r %s (%s)    %sHighest avg at|r %s (%s)    %sHours with a price|r %d of 24",
-            GOLD, hourText(low[1]), ns.Money(low[2], "average"), GOLD, hourText(high[1]), ns.Money(high[2], "average"),
-            GOLD, #byHour)
+        or counted < 2 and string.format("%sLowest avg at|r %sfew data|r    %sHighest avg at|r %sfew data|r    %s",
+            GOLD, GREY, GOLD, GREY, hours)
+        or string.format("%sLowest avg at|r %s    %sHighest avg at|r %s    %s", GOLD, at(low), GOLD, at(high), hours)
     return {
         -- (The hours on the Times option's clock, as it shows them: "04:00", or "4 AM" on a 12-hour clock.)
         from = 0, to = 23, xFormat = hourText,
@@ -385,6 +425,7 @@ function Hour.Chart(matID)
             return ticks
         end)(),
         lines = { { points = byHour, color = { 1, 0.82, 0 }, label = "Average price at each hour of the day" } },
+        bars = { points = counts, label = "Prices seen at this hour" },
         empty = "No price seen for this material in this time.",
     }, ns.MaterialName(matID) .. ": average price by time of day", text
 end

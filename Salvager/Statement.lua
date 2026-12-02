@@ -6,7 +6,8 @@
 --   list  = { session, ... },               closed sessions, oldest first
 --   snaps = { { t, v, c }, ... },           the stock's value and cost at each session start and end, oldest first
 -- }
--- session = { c = character, start, last (last time seen), stop (when closed), sum = { trading, total } (closed) }
+-- session = { c = character, start, last (last time seen), stop (when closed) }
+--   (Older versions kept sum = { trading, total } on a closed session: it went stale, it is dropped at load.)
 local _, ns = ...
 ns = ns or {}
 
@@ -24,6 +25,7 @@ Statement.TRADING = { buy = true, sale = true, deposit = true, cancel = true, au
 function Statement.Init(state)
     state.list = state.list or {}
     state.snaps = state.snaps or {}
+    for _, s in ipairs(state.list) do s.sum = nil end
     return state
 end
 
@@ -31,19 +33,22 @@ end
 --- price ratio, after the cut, less the deposits lost per unit sold; `opts` as Model.Value), and gear not
 --- disenchanted yet at its expected value. Without a price (or an expected value), at its cost: no gain, no loss.
 --- Units with no known cost count at no cost.
---- @return table { v = value, c = cost, mv, mc (materials), gv, gc (gear) }
+--- @return table { v = value, c = cost, mv, mc (materials), gv, gc (gear), atCost (the materials and pieces of gear
+---   counted at their cost: no price or no expected value) }
 function Statement.StockValue(ledger, priceOf, opts)
-    local out = { mv = 0, mc = 0, gv = 0, gc = 0 }
+    local out = { mv = 0, mc = 0, gv = 0, gc = 0, atCost = 0 }
     for id, s in pairs(ledger.stock or {}) do
         local each = Model.StockUnitValue(id, priceOf, opts)
         local cost = s.cost or 0
         out.mc = out.mc + cost
         out.mv = out.mv + (each and math.floor(each * (s.qty or 0)) or cost)
+        if not each and (s.qty or 0) > 0 then out.atCost = out.atCost + 1 end
     end
     for _, list in pairs(ledger.purchases or {}) do
         for _, p in ipairs(list) do
             out.gc = out.gc + (p.each or 0)
             out.gv = out.gv + (p.ev or p.each or 0)
+            if not p.ev then out.atCost = out.atCost + 1 end
         end
     end
     out.v, out.c = out.mv + out.gv, out.mc + out.gc
@@ -144,15 +149,16 @@ local function endSnap(snaps, t)
 end
 
 --- The crafts of the Arcane Salvager after `after` and up to `upTo` (SDD 157): how many, what their reagents were
---- worth at the craft (`value`; a record with none counts at its cost) and what they cost.
---- @return table { n, value, cost }
+--- worth at the craft (`value`; a record with none counts at its cost, `atCost` of them) and what they cost.
+--- @return table { n, value, cost, atCost }
 function Statement.Reinvested(ledger, after, upTo)
-    local r = { n = 0, value = 0, cost = 0 }
+    local r = { n = 0, value = 0, cost = 0, atCost = 0 }
     for _, c in ipairs(ledger.crafts or {}) do
         local t = c.t or 0
         if t > after and t <= upTo then
             r.n, r.cost = r.n + 1, r.cost + (c.cost or 0)
             r.value = r.value + (c.value or c.cost or 0)
+            if not c.value then r.atCost = r.atCost + 1 end
         end
     end
     return r
@@ -162,35 +168,56 @@ end
 --- args = { ledger, journal (SalvagerDB.money), char, from, to, now, snaps, stockNow (StockValue now) }
 --- @return table {
 ---   sales, salesN, cost, depositsLost, cancel (<= 0), trading,                          the trading
----   away = { net, cost, profit, n },                                                     sold while you were away
+---   away = { net, cost, netUntracked, profit, n },                                       sold while you were away
+---   noCost = { net, units },                    the units sold with no known cost: no profit (SDD 5), in the Total
 ---   stock = { known, since, v0, c0, v1, c1, change } or nil (no snapshot),              stock change
 ---   reinvest = { n, value, cost } or nil (no craft in the stock change),                 crafts at value = cost
 ---   total,
 ---   other = { { k, name, amount, n }, ... }, otherSum,                                   gold not from trading
----   check = { g0, m0, g1, m1, change, sales, back, buy, deposit, cancel, auction, other, explained, missing, ok }
----           (g0 nil: no gold recorded) }
+---   check = { g0, m0, g1, m1, change, sales, back, buy, deposit, cancel, auction, other, explained, missing, ok,
+---           since (the first record of the gold, when this time starts before it: the check starts there) }
+---           (g0 nil: no gold recorded up to `to`) }
 function Statement.Compute(a)
     local from, to = a.from or 0, a.to or a.now
     local L = a.ledger
     local st = { from = from, to = to, sales = 0, salesN = 0, cost = 0, depositsLost = 0, cancel = 0,
-        away = { net = 0, cost = 0, profit = 0, n = 0 } }
-    local salesAll, back = 0, 0
+        away = { net = 0, cost = 0, netUntracked = 0, profit = 0, n = 0 }, noCost = { net = 0, units = 0 } }
+    -- (Audit finding 7: a unit sold with no known cost has no profit, as in Reports > Sales > Materials: its net is
+    -- out of the Net trading profit and of the away line, on a line of its own in the Total.)
+    local function noCost(net, units)
+        st.noCost.net, st.noCost.units = st.noCost.net + (net or 0), st.noCost.units + (units or 0)
+    end
+    -- The check compares sales with gold from the same start: when this time starts before the first record of the
+    -- gold, its sales, deposits given back and mail count from that record (check.since).
+    local first
+    for _, e in ipairs(a.journal and a.journal.entries or {}) do
+        if e.c == a.char then first = e.t break end
+    end
+    local cfrom = (first and first > from) and first or from
+    local salesAll, back, moved = 0, 0, false
     for _, s in ipairs(L.sales or {}) do
         local t = s.t or 0
+        if t >= from and t <= to and not s.lost and (s.count or 0) > 0 then
+            if t >= cfrom then salesAll = salesAll + (s.net or 0) else moved = true end
+        end
         if t >= from and t <= to then
             if s.lost then
                 st.depositsLost = st.depositsLost - (s.net or 0)
             elseif (s.count or 0) > 0 then
-                salesAll = salesAll + (s.net or 0)
+                local nu = s.netUntracked or 0
+                noCost(nu, s.untracked)
                 if s.away then
                     st.away.net, st.away.cost, st.away.n = st.away.net + (s.net or 0), st.away.cost + (s.cost or 0),
                         st.away.n + 1
+                    st.away.netUntracked = st.away.netUntracked + nu
                 else
-                    st.sales, st.cost, st.salesN = st.sales + (s.net or 0), st.cost + (s.cost or 0), st.salesN + 1
+                    st.sales, st.cost, st.salesN = st.sales + (s.net or 0) - nu, st.cost + (s.cost or 0), st.salesN + 1
                 end
             end
         end
-        if s.back and s.backAt and s.backAt >= from and s.backAt <= to then back = back + s.back end
+        if s.back and s.backAt and s.backAt >= from and s.backAt <= to then
+            if s.backAt >= cfrom then back = back + s.back else moved = true end
+        end
     end
     -- The rolled-up sales (Ledger.Archive): each day of them at its average time.
     for _, b in ipairs(L.archive and L.archive.s or {}) do
@@ -199,16 +226,18 @@ function Statement.Compute(a)
             if b.lost then
                 st.depositsLost = st.depositsLost - b.net
             elseif b.count > 0 then
-                salesAll = salesAll + b.net
+                if t >= cfrom then salesAll = salesAll + b.net else moved = true end
                 st.away.net, st.away.cost, st.away.n = st.away.net + b.awayNet, st.away.cost + b.awayCost,
                     st.away.n + b.awayN
-                st.sales, st.cost = st.sales + b.net - b.awayNet, st.cost + b.cost - b.awayCost
+                -- (A bucket keeps no away part of its net with no known cost: all of it comes off the sales.)
+                noCost(b.netUntracked, b.untracked)
+                st.sales, st.cost = st.sales + b.net - b.awayNet - (b.netUntracked or 0), st.cost + b.cost - b.awayCost
                 st.salesN = st.salesN + b.n - b.awayN
             end
-            back = back + b.back
+            if t >= cfrom then back = back + b.back elseif b.back ~= 0 then moved = true end
         end
     end
-    st.away.profit = st.away.net - st.away.cost
+    st.away.profit = st.away.net - st.away.netUntracked - st.away.cost
     local sum = Journal.Summary(a.journal, a.char, from, to)
     local kinds = sum.kinds
     local function k(name) local x = kinds[name] return x and (x.gain + x.loss) or 0 end
@@ -220,12 +249,12 @@ function Statement.Compute(a)
     local s0, known = startSnap(a.snaps, from, to)
     local s1 = to >= a.now and a.stockNow or endSnap(a.snaps, to)
     if s0 and s1 then
-        st.stock = { known = known, since = s0.t, v0 = s0.v, c0 = s0.c, v1 = s1.v, c1 = s1.c }
+        st.stock = { known = known, since = s0.t, v0 = s0.v, c0 = s0.c, v1 = s1.v, c1 = s1.c, atCost = s1.atCost }
         local r = Statement.Reinvested(L, s0.t, s1.t or a.now)
         st.stock.change = (s1.v - s1.c) - (s0.v - s0.c) + (r.value - r.cost)
         if r.n > 0 then st.reinvest = r end
     end
-    st.total = st.trading + st.away.profit + (st.stock and st.stock.change or 0)
+    st.total = st.trading + st.away.profit + st.noCost.net + (st.stock and st.stock.change or 0)
 
     st.other, st.otherSum = {}, 0
     for _, kind in ipairs(Journal.KINDS) do
@@ -239,9 +268,11 @@ function Statement.Compute(a)
     local c = { sales = salesAll, back = back, buy = k("buy"), deposit = k("deposit"), cancel = st.cancel,
         auction = k("auction"), other = st.otherSum }
     st.check = c
-    if sum.start ~= nil then
+    if sum.start ~= nil and cfrom <= to then
         c.g0, c.g1 = sum.start, sum.finish
-        c.m0, c.m1 = Statement.MailAt(L.sales, from), Statement.MailAt(L.sales, to + 1)
+        c.m0, c.m1 = Statement.MailAt(L.sales, cfrom), Statement.MailAt(L.sales, to + 1)
+        -- (Named only when it changes the check: a login's first record comes seconds after the session starts.)
+        if cfrom > from and (moved or c.m0 ~= Statement.MailAt(L.sales, from)) then c.since = cfrom end
         c.change = (c.g1 + c.m1) - (c.g0 + c.m0)
         c.explained = c.sales + c.back + c.buy + c.deposit + c.cancel + c.auction + c.other
         c.missing = c.change - c.explained

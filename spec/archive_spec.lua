@@ -49,10 +49,16 @@ local function valueAt(s) return s.val or prices[s.id] end
 local function totals(ns, state, from)
     local Ledger = ns.Ledger
     local out = {}
+    -- (The actual values are of the pieces sold in full, SDD 181: a rolled-up day keeps no piece apart, so it has
+    -- one only when all its units sold, and the trace takes its units at its average time.)
+    local ACTUAL = { an = true, apaid = true, aev = true, adv = true, ael = true, arn = true, aer = true, rd = true,
+        loss = true, losers = true, soldUnits = true,
+        aen = true, aepaid = true, aeadv = true, aeloss = true, aern = true, aar = true }
     local function put(prefix, t)
         for k, v in pairs(t) do
             -- (Sold values are averages: their sums to a millionth of a copper, whatever the order they were added.)
-            if type(v) == "number" then out[prefix .. "." .. k] = math.floor(v * 1e6 + 0.5) / 1e6 end
+            local actual = ACTUAL[k] or (k == "sold" and t.apaid ~= nil)
+            if type(v) == "number" and not actual then out[prefix .. "." .. k] = math.floor(v * 1e6 + 0.5) / 1e6 end
         end
     end
     for _, range in ipairs({ { "all" }, { "from", from }, { "to", nil, from - 1 } }) do

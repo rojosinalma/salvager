@@ -119,7 +119,11 @@ reply must say so.
    its range (title "Expected
    profit" with "EP: low - avg - high" on a grey line under it, Tables 12; its help in full), each part green or red by its
    sign; the column sorts by the average, and the cell's hover lists every outcome. A range is never a single number in
-   disguise: its parts are real outcomes and the average, each named.
+   disguise: its parts are real outcomes and the average, each named. A low or high that is due and was not saved (a
+   purchase from before 0.4.0 has no range) is a grey "-" on its line, the average between them: no estimate stands
+   in, and the row keeps its three lines (the user, 2026-12-02: "show dashes to keep row height consistancy", "Dont
+   estimate"; SDD 180). A row of several pieces makes its low and high from the pieces that have a range, and its
+   hover says how many ("N of M pieces had a saved range").
 2. Tight, measured, never a constant (the user, 2026-11-28; SDD 120). A column is as wide as the widest text it shows
    now: its title (with its sort arrow) and its rows (on show and in the data), plus 2 px; an empty table is as wide as
    its titles (or its note, Tables 6). Only a live column (a countdown, an age) keeps the width of its widest possible
@@ -153,8 +157,12 @@ reply must say so.
    names the ones left out (no note at the titles: it took room, the user 2026-11-28). Money shows in full everywhere: gold, silver and copper (SDD 162); a value that
    rests on few results or sales is grey with "*", the column's help and the row's hover say what it means.
    A material price has one mark before it, and its hover says what it means (SDD 139a, 166): "*" the last price seen
-   (the last scan found none), "~" from the other essence form (3 lesser = 1 greater). The mark is the one of
-   `ns.PriceMark` in every table (Materials tab and window, Arcane Salvager tab); a statement line that uses such a
+   (the last scan found none), "~" from the other essence form (3 lesser = 1 greater), "^" held at its calculated
+   ceiling, "m" a thin market's median (values audit 21, 2026-12-02). The mark is the one of
+   `ns.PriceMark` in every table (Materials tab and window, Arcane Salvager tab, Materials Breakdown, Charts; an EDV
+   now: "?" when a material has no price, else its materials' first mark); a line that names the price's source says
+   it with `ns.PriceSource` (the Auction window's Buy, the Breakdown's heading); an age is the age of the price
+   shown, and "Cheapest at" is a grey "-" when the price is not from the material's own scan; a statement line that uses such a
    price says it in its label ("at the price now (from the other essence form)"), its amount has no mark. A price is
    no signed number: white, never red (the Profit next to it is red with its "-"); an age is white, orange only when
    older than twice the rescan setting, grey "-" when not known. Every cell carries its own colour code (SDD 139c): a
@@ -260,8 +268,11 @@ reply must say so.
     only for the units the stock holds and the price now for the rest; their labels say how many units come from the
     stock ("6 of 60 from your stock"), their hovers how many of each reagent.
 20. Highest at / Lowest at (Materials tab and window, Arcane Salvager tab): the window's hours ("18:00-21:00") on the
-    Times option's clock, sorted by the start hour, grey "few data" or "no clear time" (sorted last); the row's hover
-    says how much higher or lower than the day's average, on how many prices; the titles' help names the clock.
+    Times option's clock, sorted by the start hour, grey "few data" or "no clear time" (sorted last); only 3 hours
+    with 8 prices on 3 days or more of their own can be the window (SDD 184); the row's hover says how much higher or
+    lower than the day's average, on how many prices and days in the window, then in the 14 days; the titles' help
+    names the clock. Charts > Time of day: an hour with fewer than 3 prices is no lowest or highest hour; each hour's
+    count of prices is a bar, on the hover.
 21. A group heading row is a dark strip (the user, 2026-11-30, "Dim headings"), every level and every table, darker
     than any row under it and lighter than the totals, each level a little lighter (Armor or a year, Uncommon or a
     month, a day). No heading has a line under it or around it (the user, 2026-12-01, SDD 168: "Remove the bottom
@@ -276,7 +287,8 @@ reply must say so.
     A picked row (the Charts' picked one, the Disenchant panel's next piece) has the gold band but is no heading
     (`picked`, not `group`): it sorts with the other rows, and a click on a row never changes their order.
 22. Money columns that can be one unit's or a row's say which in the title (the Ledger's Sales: "Price each", "Price
-    total", "Actual profit total", "Actual profit each"); "You get" and "Cost total" are the row's, and their help says so. A comparison of
+    total", "Actual profit total", "Avg actual profit each"; its Open auctions, not sold yet: "Expected profit total", "Avg
+    expected profit each"); "You get" and "Cost total" are the row's, and their help says so. A comparison of
     values sits next to the comparison of profits it explains. No record is set apart as "bought under a pricing fault"
     (the user, 2026-11-29, SDD 147a).
 
@@ -361,8 +373,12 @@ reply must say so.
 2. Trading terms, the same everywhere (the user, 2026-11-30, SDD 159). "Expected" = not realized yet (a forecast,
    materials not sold); "Actual" = realized (sold); prices paid, costs and counts have no prefix. Purchase price (PP:
    the buyout or what you paid), Expected disenchant value (EDV: what one disenchant is worth on average when you
-   buy), Expected materials value (EMV: the materials you got, at their prices then), Actual disenchant value (ADV:
-   what they really sold for), Expected profit (EP = EDV - PP), Expected materials profit (EMP = EMV - PP), Actual
+   buy; only the value saved with the purchase: none saved is a grey "-", the piece left out of the sums and
+   averages made from it, never the value at the disenchant in its place), Expected materials value (EMV: the materials you got, at their prices then), Actual disenchant value (ADV:
+   what they really sold for: each unit at the net of the sale that took it, first in, first out, less its part of
+   the deposits lost; only a piece whose every unit sold or went into a craft has one, a unit not sold has no actual
+   value and no stand-in: the other pieces are left out, the row's hover says "N of M pieces", a row with none a grey
+   "-", SDD 181), Expected profit (EP = EDV - PP), Expected materials profit (EMP = EMV - PP), Actual
    profit (AP = ADV - PP), Expected return (ER % = EP / PP), Actual return (AR % = AP / PP), Expected return per day
    (ER/day %), Expected loss and Actual loss (EL, AL), Loss risk (the chance one disenchant is worth less than its
    price), Break-even, Result rate, Avg units (the average units when a material came), Pessimistic and Optimistic (the outcomes 9 in 10 and 1 in 10 disenchants reach), Sell
@@ -396,7 +412,9 @@ reply must say so.
    "Rename \"Calculated actual return\" to \"Actual Return\"": "return" is a word of the calculated kind), Expected materials
    deviation (EDV/EMV %), and in the Reports' Bands Breakdown (SDD 147c) Average purchase price (APP), Average expected
    disenchant value (EDV), Average actual disenchant value (ADV), Average disenchant value deviation (EDV/ADV %),
-   Average loss deviation (EL/AL %), Average profit deviation (EP/AP %). Never "Diff" or a nickname. Where the
+   Average loss deviation (EL/AL %), Average profit deviation (EP/AP %), and its three returns, each the average of
+   the pieces' own returns so that ER + deviation = AR (SDD 179): Average expected return (ER %), Average actual
+   return (AR %), Average return deviation (ER/AR %). Never "Diff" or a nickname. Where the
    title wraps, the abbreviation is its grey line (Tables 12). The help's first line is the full name; a percent's
    help gives the formula ("Expected return (ER %)": "EP / PP: ...").
 3. A title says what the column holds ("Price now", not "Price"). No verbs as titles ("Got",

@@ -129,8 +129,8 @@ function Tracker.Rows(d, built)
             for _, x in ipairs(g.sales) do
                 local s = x.s
                 local row = { itemID = s.id, indent = INDENT, tip = { ns.MaterialName(s.id) or tostring(s.id),
-                    string.format("Sold %s: %s at %s each.", ns.Util.FormatDateTime(s.t or 0), units(s.count or x.units),
-                        ns.Money(s.each or 0, "raw")),
+                    string.format("Sold %s: %s%s.", ns.Util.FormatDateTime(s.t or 0), units(s.count or x.units),
+                        s.each and (" at " .. ns.Money(s.each, "raw") .. " each") or ", the price each not known"),
                     x.units < (s.count or x.units) and (units(x.units) .. " of them still to collect.") or nil } }
                 row.cells = { ns.Util.FormatDateTime(s.t or 0), tostring(x.units), ns.Money(x.gold, "column"),
                     timeCell(row, 4, x.left, built) }

@@ -294,7 +294,12 @@ end
 function Prices.Salvager()
     local L = ns.db.ledger
     return ns.Craft.Summary({
-        priceOf = ns.PriceOf,
+        -- (The Blueprint's line is its cheapest buyout as listed: the price before any ceiling.)
+        priceOf = function(id)
+            local info = ns.PriceInfo(id)
+            if id == Data.SALVAGER_BLUEPRINT then return info and (info.raw or info.p) end
+            return info and info.p
+        end,
         avgCostOf = function(id) return ns.Ledger.AvgCost(L, id) end,
         knownOf = function(id) return ns.Ledger.KnownQty(L, id) end,
         cut = ns.Cut(),

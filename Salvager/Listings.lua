@@ -206,7 +206,8 @@ local function cancelCost(auctionID)
 end
 
 --- What a cancel and a new post of a row cost: the deposit the auction house keeps (the cancel cost the
---- game names, else the deposit recorded at the post) and the deposit of the new post.
+--- game names, else the deposit recorded at the post) and the deposit of the new post. Also both parts (nil: not
+--- known; the sum counts a part not known as 0).
 function Listings.RepostCost(row)
     local lost = cancelCost(row.auctionID) or rowDeposit(row)
     local again
@@ -214,7 +215,7 @@ function Listings.RepostCost(row)
         local ok, d = pcall(AH.CalculateCommodityDeposit, row.itemID, ns.db.settings.postDuration, row.qty)
         if ok then again = tonumber(d) end
     end
-    return (lost or 0) + (again or 0)
+    return (lost or 0) + (again or 0), lost, again
 end
 
 --- How far a row is undercut: copper each below your price, or nil (not undercut, not checked in the last

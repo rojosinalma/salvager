@@ -21,19 +21,23 @@ describe("Ledger", function()
         de(400, 3835, nil, { [11083] = 1 }, 2, 35, false)               -- no price known: only in the materials
         de(10, 7048, 1000, { [11083] = 1 }, 2, 30, false)                -- before the time asked for
         Ledger.Sell(state, 11083, 2, 1000, 50, 500)                      -- 2 dust sold: 475 each after the cut
+        Ledger.Sell(state, 11083, 2, 1000, 50, 600)                      -- 2 more
         local p = Ledger.Profits(state, 50)
         assert.are.equal(3, p.total.n)
         assert.are.equal(20000, p.total.paid)
         local green = p.groups[1]
         assert.are.same({ 2, 4, 2, 1 }, { green.quality, green.classID, green.n, green.salvager })
         assert.are.equal(30, green.bands[1].band)
-        -- The dust at what one sold for (475), the shard at its disenchant value (no shard sold yet).
-        assert.are.equal(3 * 475 + math.floor(5000 * 0.95 + 0.5), math.floor(green.sold + 0.5))
+        -- The sales take the oldest dust first (Ledger.Trace): the piece of t 10, then the 3 of t 100, sold in full at
+        -- 475 each. The shard has not sold: its piece has no actual value yet (SDD 181), left out, no stand-in.
+        assert.are.same({ 1, 1000, 3 * 475 }, { green.an, green.apaid, math.floor(green.sold + 0.5) })
+        assert.are.same({ 4, 3 }, { green.units, green.soldUnits })
         assert.are.equal(3, p.groups[2].quality)
-        assert.are.equal(2, p.items[1].n)                                -- the hoods paid best
+        assert.are.same({ 0, 0 }, { p.groups[2].an, p.groups[2].sold })
+        assert.are.same({ 2, 1 }, { p.items[1].n, p.items[1].an })       -- the hoods: the only one with an actual value
         local dust
         for _, m in ipairs(p.mats) do if m.id == 11083 then dust = m end end
-        assert.are.same({ 4, 2, 950 }, { dust.got, dust.sold, dust.net })
+        assert.are.same({ 4, 4, 1900 }, { dust.got, dust.sold, dust.net })
         assert.are.equal(4, Ledger.Profits(state).total.n)               -- all of it
         local rare = Ledger.Profits(state, nil, function(r) return r.quality == 3 end)
         assert.are.same({ 1, 18000 }, { rare.total.n, rare.total.paid })
@@ -348,14 +352,14 @@ describe("Ledger", function()
     it("compares what was promised with what the disenchants gave and what the sales brought", function()
         local prices = { [1] = 400, [2] = 1600 }
         local priceOf = function(id) return prices[id] end
-        local function de(itemID, band, paid, ev, got)
+        local function de(itemID, band, paid, ev, got, t)
             Ledger.AddPurchase(state, itemID, 1, paid, ev, 1)
-            Ledger.Disenchant(state, { t = 2, itemID = itemID, quality = 2, classID = 4, band = band, got = got },
+            Ledger.Disenchant(state, { t = t or 2, itemID = itemID, quality = 2, classID = 4, band = band, got = got },
                 Ledger.TakePurchase(state, itemID), priceOf, 0.05)
         end
         de(77, 30, 1000, 1200, { [1] = 2 })                         -- promised 12s, gave 2 dust: 7s 60c
         de(77, 30, 1000, 1200, { [2] = 1 })                         -- promised 12s, gave an essence: 15s 20c
-        de(88, 35, 500, 600, { [1] = 1 })
+        de(88, 35, 500, 600, { [1] = 1 }, 2.5)
         Ledger.Disenchant(state, { t = 3, itemID = 99, quality = 2, classID = 4, band = 30, got = { [1] = 5 } },
             nil, priceOf, 0.05)                                     -- no recorded purchase: not counted
         Ledger.Sell(state, 1, 2, 600, 30, 5)                        -- dust really sold for 2s 85c each after the cut
@@ -367,7 +371,10 @@ describe("Ledger", function()
         assert.are.equal(2000, b.paid)
         assert.are.equal(2400, b.promised)
         assert.are.equal(760 + 1520, b.got)
-        assert.are.equal(2 * 285 + 1520, b.sold)                    -- dust at its real price, the essence as valued
+        -- The 2 dust sold were the first piece's (first in, first out): it alone has an actual value; the essence has
+        -- not sold, so its piece has none yet (SDD 181).
+        assert.are.same({ 1, 1000, 1200, 2 * 285 }, { b.an, b.apaid, b.aev, b.adv })
+        assert.is_nil(b.sold)
         assert.are.equal(3, b.units)
         assert.are.equal(2, b.soldUnits)
         assert.are.equal(3, acc.total.n)

@@ -33,12 +33,13 @@ describe("Materials price marks (SDD 139a)", function()
         ns.db.prices[DUST] = { last = 437, lastT = env.clock - 3600, t = env.clock - 3600 }
     end)
 
-    it("marks each source: the ceiling's price plain, no price '-', ~ the other essence form, * the last seen",
+    it("marks each source: ^ the ceiling's price, no price '-', ~ the other essence form, * the last seen",
         function()
         local lgs = rowOf(LGS)
-        assert.are.equal(plain(ns.Money(6239)), plain(lgs.cells[3]))
+        assert.are.equal("^" .. plain(ns.Money(6239)), plain(lgs.cells[3]))
         assert.are.equal(WHITE, colourOf(lgs.cells[3]))
         assert.is_false(hasNote(lgs, "price seen") or hasNote(lgs, "essence form"))
+        assert.is_true(hasNote(lgs, "Held at its calculated ceiling"))
         assert.are.equal(6239, lgs.sort[3])
         assert.are.equal(600, lgs.sort[4])
         local srs = rowOf(SRS)
@@ -51,6 +52,49 @@ describe("Materials price marks (SDD 139a)", function()
         local dust = rowOf(DUST)
         assert.are.equal("*" .. plain(ns.Money(437)), plain(dust.cells[3]))
         assert.is_true(hasNote(dust, "The last price seen"))
+    end)
+
+    it("marks a thin market's median, ages the price shown, and marks it in the Breakdown, Charts and Buy note "
+        .. "(values audit 21)", function()
+        ns.db.prices[SRS] = { p = 800, lo = 500, units = 20, thin = true, t = env.clock - 600 }
+        local srs = rowOf(SRS)
+        assert.are.equal("m" .. plain(ns.Money(800)), plain(srs.cells[3]))
+        assert.is_true(hasNote(srs, "thin market"))
+        -- The other form's price: its own scan's age; Cheapest at "-" (the stale own scan's 4.80s is not that price).
+        ns.db.prices[LASTRAL] = { p = 500, lo = 480, units = 20, t = env.clock - 2 * 86400 }
+        local lastral = rowOf(LASTRAL)
+        assert.are.same({ "-", "10m" }, { plain(lastral.cells[2]), plain(lastral.cells[4]) })
+        -- The last price seen: the age of that price, not of the scan that found none.
+        ns.db.prices[DUST] = { last = 437, lastT = env.clock - 7200, t = env.clock - 600 }
+        assert.are.equal("2h", plain(rowOf(DUST).cells[4]))
+        assert.are.equal("the last price seen, scanned 2 h ago", ns.PriceSource(ns.PriceInfo(DUST)))
+        assert.are.equal("avg of the cheapest 20, scanned 10 min ago", ns.PriceSource(ns.PriceInfo(GASTRAL)))
+        -- Materials Breakdown: the column's cell and the heading's price carry the mark; the row's hover its meaning.
+        local src = { all = 1, gave = 1, units = 1, knownUnits = 1, cost = 100, known = 1, got = 0, paid = 0 }
+        local row = ns.Breakdown.Rows({ src }, LGS, function() return "x" end)[1]
+        assert.are.equal("^", plain(row.cells[6]):sub(1, 1))
+        assert.is_true(hasNote(row, "Held at its calculated ceiling"))
+        local _, line2 = ns.Breakdown.Summary(DUST)
+        assert.is_truthy(plain(line2):find("*" .. plain(ns.Money(437)), 1, true), plain(line2))
+        assert.is_truthy(plain(line2):find("the last price seen", 1, true), plain(line2))
+        -- Charts: the material's price marked; an EDV with a material without a price "?", N of M on the hover.
+        ns.History.Add(ns.db.history, DUST, env.clock - 60, 437, 437, 10)
+        ns.Market.view = "material"
+        local chartRow
+        for _, r in ipairs(ns.Market.VIEWS.material.Rows()) do if r.key == DUST then chartRow = r end end
+        assert.are.equal("*" .. plain(ns.Money(437)), plain(chartRow.cells[2]))
+        assert.is_true(hasNote(chartRow, "The last price seen"))
+        local mark, notes = ns.Market.ValueMark({ results = { { id = DUST }, { id = 99999 } } }, { missing = { 99999 } })
+        assert.are.equal("?", mark)
+        assert.is_truthy(notes[1]:find("1 of 2 materials have no price", 1, true))
+        assert.is_truthy(notes[2]:find("The last price seen", 1, true))
+        -- The Blueprint's "Cheapest buyout now": its cheapest buyout as listed, never held at the ceiling.
+        local BP = ns.Data.SALVAGER_BLUEPRINT
+        ns.db.prices[BP] = { p = 50000, lo = 50000, units = 1, cap = 30000, t = env.clock - 600 }
+        assert.are.equal(50000, ns.Prices.Salvager().blueprint)
+        assert.are.equal("the cheapest buyout, scanned 10 min ago", ns.PriceSource({ p = 1, src = "scan", one = true,
+            t = env.clock - 600 }))
+        ns.db.prices[BP] = nil
     end)
 
     it("draws a price below the break-even white: the Profit says the loss (SDD 139c)", function()

@@ -89,7 +89,9 @@ describe("Material price sanity", function()
             assert.are.same({ 9833, 6248 }, { ns.db.prices[LGS].p, ns.db.prices[LGS].cap })
             local info = ns.PriceInfo(LGS)
             assert.are.same({ 6248, "scan", 9833 }, { info.p, info.src, info.raw })
-            assert.is_nil(ns.PriceMark(info))
+            -- (Marked "^" since the values audit 21: held at its ceiling, the scan's price on the hover.)
+            assert.are.equal("^", ns.PriceMark(info))
+            assert.is_truthy(ns.PriceNote(info):find(ns.Money(9833, "raw"), 1, true))
             env.ah.commodities[LGS] = nil
         end)
 

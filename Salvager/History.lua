@@ -140,8 +140,12 @@ function History.Ceiling(state, matID, now, units, thinUnits)
     return math.floor(median * History.CEILING_RISE + 0.5)
 end
 
+-- Charts > Time of day: an hour with fewer prices than this is never its lowest or highest hour (SDD 184: one
+-- price at 06:00 was "Lowest avg at"); 3 is the fewest that can show a time, not one scan.
+History.HOUR_MIN_POINTS = 3
+
 --- The average price per hour of the day (0 to 23) of a list of points.
---- @return table { { hour, average }, ... } for the hours that have a price, in order
+--- @return table { { hour, average, prices }, ... } for the hours that have a price, in order
 function History.ByHour(points, hourOf)
     local sum, n = {}, {}
     for _, pt in ipairs(points) do
@@ -152,7 +156,7 @@ function History.ByHour(points, hourOf)
     end
     local out = {}
     for h = 0, 23 do
-        if n[h] then out[#out + 1] = { h, math.floor(sum[h] / n[h] + 0.5) } end
+        if n[h] then out[#out + 1] = { h, math.floor(sum[h] / n[h] + 0.5), n[h] } end
     end
     return out
 end
@@ -177,15 +181,22 @@ History.BEST_DAYS = 14         -- days of history looked at
 History.BEST_WINDOW = 3        -- hours in the window
 History.BEST_MIN_DAYS = 3      -- fewer days with points: "few data"
 History.BEST_MIN_HOURS = 12    -- fewer hours of the day with points: "few data"
-History.BEST_MIN_POINTS = 3    -- a window needs this many points, from 2 days or more, to count
+-- A window counts only with this many points from this many days of its own (SDD 184): 3
+-- prices from 2 days, the floor before, let one odd scan make a window 47% higher. 8 prices on 3 days is about 3 days
+-- with one scan or more in that window: no single scan or day makes it, and a window scanned daily passes in 3 days.
+History.BEST_MIN_POINTS = 8
+History.BEST_MIN_WINDOW_DAYS = 3
 History.BEST_CLEAR = 0.03      -- the window must be this far over (or under) the day's average: else "no clear time"
 
 --- The best time of day to sell (`mode` "high": when the price is highest) or to buy ("low": lowest).
 --- `hourOf(t)` = the hour (0-23) of a moment on the clock the player picked (the Times option, SDD 110); `dayOf(t)` =
 --- its day (any number per day, the same clock; default: the UTC day).
 --- @return table { status = "ok" | "few" | "none", from = first hour, to = the hour it ends (from + 3, past midnight
----   wrapped), diff = the window's average against the day's average as a share (+0.08 = 8 % higher), points, days }
----   "few" = not enough history to say; "none" = no window stands out ("no clear time").
+---   wrapped), diff = the window's average against the day's average as a share (+0.08 = 8 % higher), points, days
+---   (all the 14 days' prices), winPoints, winDays (the window's own) }
+---   "few" = not enough history to say (`thin` = true: the history is enough, but no window has BEST_MIN_POINTS
+---   prices on BEST_MIN_WINDOW_DAYS days); "none" = no window stands out ("no clear time"). A window under that
+---   floor is never the highest or the lowest.
 function History.BestTime(state, matID, now, hourOf, mode, dayOf)
     dayOf = dayOf or function(t) return math.floor(t / 86400) end
     local since = now - History.BEST_DAYS * 86400
@@ -227,15 +238,19 @@ function History.BestTime(state, matID, now, hourOf, mode, dayOf)
                 end
             end
         end
-        if n >= History.BEST_MIN_POINTS and nd >= 2 then
+        if n >= History.BEST_MIN_POINTS and nd >= History.BEST_MIN_WINDOW_DAYS then
             local share = sum / n - 1
             if not best or (mode == "low" and share < best.diff) or (mode ~= "low" and share > best.diff) then
-                best = { from = from, diff = share }
+                best = { from = from, diff = share, n = n, nd = nd }
             end
         end
     end
-    if not best then return out end
+    if not best then
+        out.thin = true
+        return out
+    end
     out.from, out.to, out.diff = best.from, (best.from + History.BEST_WINDOW) % 24, best.diff
+    out.winPoints, out.winDays = best.n, best.nd
     local clear = mode == "low" and best.diff <= -History.BEST_CLEAR or mode ~= "low" and best.diff >= History.BEST_CLEAR
     out.status = clear and "ok" or "none"
     return out

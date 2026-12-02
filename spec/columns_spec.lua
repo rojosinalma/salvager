@@ -139,7 +139,7 @@ describe("The tables' columns (SDD 153)", function()
         assert.are.same({ "Band", "Item level", "Disenchanted", "Average purchase price (APP)", "Average expected disenchant value (EDV)",
             "Average actual disenchant value (ADV)", "Average disenchant value deviation (EDV/ADV %)", "Average expected loss (EL)",
             "Average actual loss (AL)", "Average loss deviation (EL/AL %)", "Average expected return (ER %)",
-            "Actual Return (AR %)", "Average return deviation (ER/AR %)", "Average expected profit (EP)",
+            "Average actual return (AR %)", "Average return deviation (ER/AR %)", "Average expected profit (EP)",
             "Average actual profit (AP)", "Average profit deviation (EP/AP %)",
             "Total actual profit (TAP)" }, keys)
     end)

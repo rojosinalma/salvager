@@ -145,6 +145,31 @@ describe("Competition: Group by competitor, material or date", function()
         assert.are.equal("all", LW.CompetitionPeriod())
     end)
 
+    it("shows a grey - for the coin gap and the lowest price of a row over more than one material (audit 18c, d)",
+        function()
+        local GREY_DASH = "|cff808080-|r"
+        -- By name: Bob and Ann each undercut Soul Dust and Vision Dust.
+        for _, h in ipairs(heads(LW.CompetitionRows())) do
+            assert.are.same({ GREY_DASH, GREY_DASH }, { h.cells[5], h.cells[7] }, h.cells[1])
+            assert.is_truthy(plain(h.cells[6]):find("%d%%$"))                    -- the % stays
+        end
+        -- By date: the year over both materials; the day two days ago has Soul Dust alone and keeps its coins.
+        LW.SetCompetitionGroup("date")
+        local h = heads(LW.CompetitionRows())
+        assert.are.same({ GREY_DASH, GREY_DASH }, { h[1].cells[5], h[1].cells[7] })
+        local before
+        for _, x in ipairs(h) do if x.tip[1] == ns.Util.FormatDate(day2) then before = x end end
+        assert.are.equal("-" .. ns.Money(70, "column"), plain(before.cells[5]))
+        assert.are.equal(ns.Money(430, "column"), plain(before.cells[7]))
+        -- By material: one material each, its coins stay.
+        LW.SetCompetitionGroup("material")
+        for _, x in ipairs(heads(LW.CompetitionRows())) do assert.are_not.equal(GREY_DASH, x.cells[5]) end
+        LW.SetCompetitionGroup(nil)
+        -- A gap under 0.05%: "0.0%", never "-0.0%".
+        assert.are.same({ "0.0%", "0.0%" }, { LW.GapPct(0.01), LW.GapPct(-0.01) })
+        assert.are.equal("-1.0%", plain(LW.GapPct(1)))
+    end)
+
     it("shows the Group by row on the Competition subtab", function()
         LW.ShowView("sales")
         ns.db.windows.ledger.salesTab = "competition"

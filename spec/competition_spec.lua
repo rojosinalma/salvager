@@ -186,9 +186,18 @@ describe("Competition in a simulated client", function()
         assert.is_truthy(text:find("Total profit lost to competitors", 1, true))
         local comp = ns.Reports.CompetitorRows()
         -- The totals first: Bob's part (the unknown seller's half is left out with the seller, 2026-11-29).
-        assert.are.same({ "Total", true }, { comp[1].cells[1], comp[1].pinned })
+        assert.are.same({ "Total, named sellers", true }, { comp[1].cells[1], comp[1].pinned })
         assert.is_truthy(comp[1].cells[12]:find(ns.MoneyColumn(lost.by.Bob.total), 1, true))
         for _, r in ipairs(comp) do assert.are_not.equal(ns.Competition.UNKNOWN, r.cells[1]) end
+        -- Its hover gives the part left out, which the summary counts (audit 18a); a material row under a seller
+        -- has no Share of its own (18b).
+        local unknown = lost.by[ns.Competition.UNKNOWN].total
+        assert.is_truthy(table.concat(comp[1].tip, " "):find(ns.MoneyColumn(unknown, "column"), 1, true))
+        assert.are.equal(lost.total, lost.by.Bob.total + unknown)
+        if comp[2].open == false then comp[2].onClick() end
+        comp = ns.Reports.CompetitorRows()
+        assert.are.equal(ns.MaterialName(DUST), comp[3].cells[1])
+        assert.are.equal("", comp[3].cells[3])
     end)
 
     it("clears with Clear history", function()

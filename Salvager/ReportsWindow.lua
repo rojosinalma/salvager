@@ -81,12 +81,57 @@ end
 Reports.Pct = pct   -- (the specs read it)
 local function note(text) return { cells = { GREY .. text .. "|r" }, span = true } end
 local function count(n) return (n < FEW and GREY or "") .. n .. (n < FEW and "|r" or "") end
+
+-- The actual values (SDD 181): made from the actual disenchant value (ADV) of the pieces whose every unit a sale or a
+-- craft took (Ledger.Trace). Nil (no such piece) is a grey "-"; `few` (Reports.ActualFew) is grey with "*".
+local DASH = GREY .. "-|r"
+local function actualMoney(c, few)
+    if c == nil then return DASH end
+    if few then return GREY .. ns.MoneyColumn(math.floor(c + 0.5), "column") .. "*|r" end
+    return money(math.floor(c + 0.5))
+end
+local function actualSigned(c, few)
+    if c == nil then return DASH end
+    if not few then return signed(c) end
+    c = math.floor(c + 0.5)
+    return GREY .. (c > 0 and "+" or "") .. ns.MoneyColumn(c, "column") .. "*|r"
+end
+local function actualPct(part, whole, few)
+    if not whole or whole == 0 then return DASH end
+    if not few then return pct(part, whole) end
+    local p = math.floor(part / whole * 100 + 0.5)
+    return GREY .. (p > 0 and "+" or "") .. p .. "%*|r"
+end
+
+--- Too few to judge the actual values of a row (SDD 181): fewer than 20 pieces with an actual value (`an`), or less
+--- than half of the row's units sold or used in crafts (`soldUnits` of `units`, Ledger.Trace).
+function Reports.ActualFew(x)
+    return (x.an or 0) < FEW or ((x.units or 0) > 0 and (x.soldUnits or 0) < x.units / 2)
+end
+
+--- What a row's hover says of its actual values (SDD 181): how many of its `n` pieces have one (`an`: every unit of
+--- their materials sold or used in a craft), and how many of its units sold (`soldUnits` of `units`, lesser units).
+function Reports.SoldNote(x)
+    local n, an = x.n or 0, x.an or 0
+    local text = string.format("Actual values: %d of %d %s had every unit of their materials sold or used in a craft "
+        .. "(first in, first out); %d of %d units sold (a greater essence as three lesser).", an, n,
+        n == 1 and "piece" or "pieces", math.floor((x.soldUnits or 0) + 0.5), math.floor((x.units or 0) + 0.5))
+    if an == n then return text end
+    if an == 0 then return text .. " No actual value yet: \"-\" until the materials sell; no estimate stands in." end
+    return text .. string.format(" The actual values are of those %d; the other %d are left out until their materials "
+        .. "sell (a unit not sold has no actual value).", an, n - an)
+end
 local function lostCol(c)   -- money lost: red with its "-" (UI.md Tables 7)
     c = math.floor((c or 0) + 0.5)
     return c > 0 and (RED .. "-" .. ns.MoneyColumn(c, "column") .. "|r") or ns.MoneyColumn(0, "column")
 end
 local function gapCol(g) return g and (RED .. "-" .. ns.MoneyColumn(math.floor(g + 0.5), "column") .. "|r") or "-" end
-local function gapPctCol(p) return p and string.format("%s-%.1f%%|r", RED, p) or "-" end
+local function gapPctCol(p)
+    if not p then return "-" end
+    local t = string.format("%.1f", p)
+    if tonumber(t) == 0 then return "0.0%" end   -- (a gap under 0.05%: no sign, no "-0.0%")
+    return RED .. "-" .. t .. "%|r"
+end
 
 local function sessions() return ns.db.sessions end
 
@@ -164,6 +209,11 @@ function Reports.PeriodOptions()
     return out
 end
 
+-- The help line of every actual value (SDD 181): which pieces have one.
+local ACTUAL_ONLY = "Only the pieces sold in full count: every unit of their materials sold or went into a craft. A "
+    .. "unit not sold yet has no actual value, so its piece is left out until it sells (the row's hover says how many; "
+    .. "\"-\": none). Grey with * = fewer than 20 pieces sold in full, or less than half of the row's units sold."
+
 local COLUMNS = {
     -- A statement: the labels take the free width, the amounts end at the right edge (UI.md Tables 8). Each line's
     -- label says what its amount is (a total, an estimate, a difference), so the column itself is raw.
@@ -198,27 +248,34 @@ local COLUMNS = {
             help = { "Expected materials value (EMV)",
             "What the materials were worth when you disenchanted, after the cut." } },
         { "Calculated actual disenchant value (ADV)", 90, key = "Sold value", kind = "calculated",
-            formula = "the sum over the row's materials of units x the average net price one unit sold for (the value "
-                .. "when disenchanted while the material has not sold)",
-            help = { "Calculated actual disenchant value (ADV)", "The materials at "
-            .. "what one unit really sold for on "
-            .. "average, after the cut (at their disenchant value while that material has not sold yet).",
-            "Units you crafted Arcane Salvagers with count at that value too: reinvested, not lost." } },
-        { "Calculated actual profit (AP)", 80, key = "Profit", kind = "calculated", formula = "ADV - PP",
+            formula = "the sum over the units of the pieces sold in full of the net of the sale that took each (first "
+                .. "in, first out) - its part of the deposits lost",
+            help = { "Calculated actual disenchant value (ADV)", "What the materials of the pieces sold in full really "
+            .. "brought, after the cut: each unit at the net of the sale that took it (first in, first out: an "
+            .. "estimate), less its part of the deposits lost.",
+            "Units you crafted Arcane Salvagers with count at that material's average sale: reinvested, not lost.",
+            ACTUAL_ONLY } },
+        { "Calculated actual profit (AP)", 80, key = "Profit", kind = "calculated",
+            formula = "ADV - the PP of the pieces sold in full",
             help = { "Calculated actual profit (AP)", "ADV - PP: the actual "
-            .. "disenchant value minus the purchase price." } },
-        { "Actual Return (AR %)", 50, key = "Return", kind = "calculated", formula = "AP / PP x 100",
+            .. "disenchant value minus what the pieces sold in full cost (not the Total purchase price of all)." } },
+        { "Actual Return (AR %)", 50, key = "Return", kind = "calculated",
+            formula = "AP / the PP of the pieces sold in full x 100",
             help = { "Actual Return (AR %)", "AP / PP: the actual "
-            .. "profit as a share of the purchase price." } },
-        { "Average actual profit each", 70, key = "Profit each", kind = "average", formula = "AP / Disenchanted",
+            .. "profit as a share of what the pieces sold in full cost." } },
+        { "Average actual profit each", 70, key = "Profit each", kind = "average",
+            formula = "AP / the pieces sold in full",
             help = { "Average actual profit each", "The actual profit (AP) "
-            .. "divided by the pieces disenchanted." } } },
+            .. "divided by the pieces sold in full." } } },
     materials = { { "Material", 170, kind = "raw" },
         { "Got", 44, kind = "raw", help = { "Got", "Units your disenchants gave in this time." } },
         { "Sold", 44, kind = "raw" },
         { "Net you got", 80, key = "Sold for", kind = "calculated",
-            formula = "the sum of the material's sales in this time, each after the auction house cut",
-            help = { "Net you got", "What the sales brought, after the cut." } },
+            formula = "the sum of the material's sales in this time, each after the auction house cut, of the units "
+                .. "with a known cost",
+            help = { "Net you got", "What the sales of the units with a known cost brought, after the cut.",
+                "A unit sold with no known cost has no profit: its net is on the row's hover, in no column. \"-\": "
+                    .. "no unit sold had a known cost." } },
         { "Cost total", 80, key = "Cost of sold", kind = "calculated",
             formula = "the sum over the units sold of each unit's share of the purchase price of the gear it came from",
             help = { "Cost total", "The part of what you paid for the gear that went to "
@@ -227,10 +284,9 @@ local COLUMNS = {
             formula = "the sum of the deposits of the material's auctions that were cancelled or ran out",
             help = { "Deposits lost total", "Deposits of auctions that were cancelled or ran out." } },
         { "Actual profit total", 80, key = "Profit", kind = "calculated",
-            formula = "Net you got (units with a known cost) - Cost total - Deposits lost total",
-            help = { "Actual profit total", "You got, minus the cost of the units with a "
-            .. "known cost, minus "
-            .. "the deposits lost." } },
+            formula = "Net you got - Cost total - Deposits lost total",
+            help = { "Actual profit total", "What the units with a known cost brought, minus their cost, minus the "
+                .. "deposits lost." } },
         { "Held", 44, kind = "raw", help = { "Held", "Units in your bags and your bank now.",
             "A material's hover says how many you used in Arcane Salvager crafts." } },
         { "Listed", 44, kind = "raw", help = { "Listed", "Units on the auction house now, not sold yet (as of the last "
@@ -250,16 +306,19 @@ local COLUMNS = {
         { "Undercuts", 54, kind = "raw", help = { "Undercuts", "Price lines of theirs seen under one of your auctions in "
             .. "this period: once per line, not again while the line stays the same." } },
         { "Share", 44, kind = "calculated", formula = "their undercuts / all undercuts in this period x 100",
-            help = { "Share", "Their part of all undercuts in this period." } },
+            help = { "Share", "Their part of all undercuts in this period. Empty on a material row under a seller "
+                .. "(its count is in Undercuts)." } },
         { "Materials", 120, kind = "raw", help = { "Materials", "Which of your materials they undercut, the most often first." } },
         { "Median gap", 70, key = "Typical gap", kind = "average",
             formula = "the median of (your price each - their price each) over their undercuts",
-            help = { "Median gap", "How far under your price each: the median, in coins." } },
+            help = { "Median gap", "How far under your price each: the median, in coins.", "- on a seller of more "
+                .. "than one material: coins of different materials do not compare (Median gap % does)." } },
         { "Median gap %", 50, key = "Typical gap %", kind = "average",
             formula = "the median of (your price each - their price each) / your price each x 100 over their undercuts",
             help = { "Median gap %", "The same in percent of your price each." } },
         { "Lowest price each", 70, key = "Lowest price", kind = "raw",
-            help = { "Lowest price each", "Their lowest price each seen under yours." } },
+            help = { "Lowest price each", "Their lowest price each seen under yours.", "- on a seller of more than one "
+                .. "material: prices of different materials do not compare (the row's tooltip names it)." } },
         { "First seen", 76, kind = "raw", help = ns.TimeHelp("First seen", "Their first undercut in this period.") },
         { "Last seen", 76, kind = "raw", help = ns.TimeHelp("Last seen", "Their last undercut in this period.") },
         { "Active hours (total)", 70, key = "Active hours", kind = "calculated",
@@ -296,15 +355,18 @@ local COLUMNS = {
             formula = "the sum of the purchase prices / Disenchanted",
             help = { "Average purchase price each (PP)", "What you paid for one piece, on average." } },
         { "Average actual disenchant value each (ADV)", 80, key = "Sold value each", kind = "average",
-            formula = "the actual disenchant value of all the pieces / Disenchanted",
+            formula = "the actual disenchant value of the pieces sold in full / those pieces",
             help = { "Average actual disenchant value each (ADV)",
-            "What one piece's materials really sold for on average, after the cut." } },
+            "What one piece's materials really brought, after the cut: each unit at the net of the sale that took it "
+                .. "(first in, first out: an estimate), less its part of the deposits lost; units used in Arcane "
+                .. "Salvager crafts at that material's average sale.", ACTUAL_ONLY } },
         { "Calculated actual profit (AP)", 80, key = "Profit", kind = "calculated",
-            formula = "ADV - PP, over all the pieces", help = { "Calculated actual profit (AP)", "ADV - PP, over all the "
-            .. "pieces." } },
-        { "Actual Return (AR %)", 50, key = "Return", kind = "calculated", formula = "AP / PP x 100",
+            formula = "the sum over the pieces sold in full of (ADV - PP)", help = { "Calculated actual profit (AP)",
+            "ADV - PP, over the pieces sold in full: their actual value minus what they cost.", ACTUAL_ONLY } },
+        { "Actual Return (AR %)", 50, key = "Return", kind = "calculated",
+            formula = "AP / the PP of the pieces sold in full x 100",
             help = { "Actual Return (AR %)", "AP / PP: the actual "
-            .. "profit as a share of the purchase price." } } },
+            .. "profit as a share of what the pieces sold in full cost.", ACTUAL_ONLY } } },
     -- Sales > Gear: each gear, what its materials really sold for, traced from the sales (Ledger.GearSales).
     gearSales = { { "Gear", 220, kind = "raw" },
         W.ItemLevelColumn("The gear's item level, as it was when you disenchanted it."),
@@ -321,26 +383,30 @@ local COLUMNS = {
         { "Total units not sold", 50, key = "Units not sold", kind = "calculated",
             formula = "the units of these pieces' materials - the units sales or crafts took (first in, first out)",
             help = { "Total units not sold", "Materials of these pieces no sale took yet: in your "
-            .. "bags, the bank, or on the auction house. They count at their value when you disenchanted." } },
+            .. "bags, the bank, or on the auction house. They have no actual value yet: their pieces are left out of "
+            .. "the ADV, AP and AR until they sell." } },
         { "Average purchase price (APP)", 70, kind = "average", formula = "the sum of the purchase prices / Disenchanted",
             help = { "Average purchase price (APP)",
             "What you paid for one piece, on average: each piece at its own price, not its band's share." } },
         { "Average actual disenchant value (ADV)", 70, kind = "average",
-            formula = "the sum over every unit of the net of the sale that took it (first in, first out) - its part of "
-                .. "the deposits lost, / Disenchanted",
+            formula = "the sum over every unit of the pieces sold in full of the net of the sale that took it (first "
+                .. "in, first out) - its part of the deposits lost, / those pieces",
             help = { "Average actual disenchant value (ADV)",
             "What one piece's materials brought, on average: each unit at the net (after the cut) of the sale that "
                 .. "took it, less its part of the deposits lost (that material's lost deposits per unit sold).",
             "Which sale took which unit is an estimate: each material's sales take the units of your disenchants in "
                 .. "their order, first in, first out (the game does not tell the units apart).",
-            "Units used in Arcane Salvager crafts count at that material's average sale: reinvested, not lost. Units "
-                .. "not sold yet count at their value when you disenchanted (grey with * where less than half sold)." } },
-        { "Average actual profit (AP)", 70, kind = "average", formula = "ADV - APP",
-            help = { "Average actual profit (AP)", "ADV - APP: what one piece "
-            .. "really made, on average. The best payers first." } },
-        { "Actual Return (AR %)", 50, key = "Actual return (AR %)", kind = "calculated", formula = "AP / APP x 100",
-            help = { "Actual Return (AR %)", "AP / APP: the actual profit as a share "
-            .. "of the price paid." } } },
+            "Units used in Arcane Salvager crafts count at that material's average sale: reinvested, not lost.",
+            ACTUAL_ONLY } },
+        { "Average actual profit (AP)", 70, kind = "average",
+            formula = "the sum over the pieces sold in full of (ADV - PP) / those pieces",
+            help = { "Average actual profit (AP)", "ADV - PP: what one piece "
+            .. "really made, on average, over the pieces sold in full (their own price, not the APP of all). The best "
+            .. "payers first.", ACTUAL_ONLY } },
+        { "Actual Return (AR %)", 50, key = "Actual return (AR %)", kind = "calculated",
+            formula = "AP x the pieces sold in full / what they cost x 100",
+            help = { "Actual Return (AR %)", "AP / PP: the actual profit of the pieces sold in full as a share "
+            .. "of the price paid for them.", ACTUAL_ONLY } } },
     -- Sales > Auctions (the user, 2026-12-01): your auctions, one row each, for sale first.
     auctions = { { "Auction", 170, kind = "raw", help = { "Auction", "What the auction sells. The auctions still for "
             .. "sale first, then the sold ones, then the ones that expired or were cancelled; in each the newest first." } },
@@ -360,24 +426,30 @@ local COLUMNS = {
             .. "the price it was posted at." } },
         { "Price total", 76, kind = "calculated", formula = "Price each x Units; on the totals the sum of its rows.",
             help = { "Price total", "Price each times the units, before the cut: what the buyers pay." } },
-        { "Net you get", 76, kind = "calculated", formula = "Price total x (1 - the auction house cut); on the totals "
-            .. "the sum of the auctions for sale and sold.",
-            help = { "Net you get", "Price total after the auction house cut: the money that comes by mail when every "
-                .. "unit sells. Empty for an auction that expired or was cancelled." } },
+        { "Net you get", 76, kind = "calculated", formula = "A sold auction: the sum of the net of the sales booked "
+                .. "from it. For sale: those, plus the units left x Price each x (1 - the auction house cut). On the totals "
+                .. "the sum of its rows.",
+            help = { "Net you get", "The money after the auction house cut: of a sold auction what its booked sales "
+                .. "brought; of one for sale, also what the units left bring when they sell (grey, expected).",
+                "\"-\": expired, cancelled, \"ended\", or sold with no sale booked: not known." } },
         { "Deposit", 70, kind = "raw", help = { "Deposit", "The deposit you paid at the post: it comes back with a "
             .. "sale, and the auction house keeps it when the auction expires or is cancelled (red, with its \"-\").",
             "\"not known\": posted another way." } },
         { "Cost total", 84, kind = "calculated",
-            formula = "Avg cost each of the material now (what its known-cost units cost you / those units) x Units; on "
-                .. "the totals the sum of its rows.",
-            help = { "Cost total", "What the units cost you: their share of what you paid for the gear they came "
-                .. "from, at the material's average cost now.", "\"not known\": no unit of it has a recorded cost." } },
-        { "Calculated profit total", 84, kind = "calculated",
-            formula = "Net you get - Cost total; an auction that expired or was cancelled: - its deposit; on the totals "
+            formula = "A sold auction: the sum of the cost booked on its sales. For sale: those, plus the units left x "
+                .. "the material's average cost now (what its known-cost units cost you / those units). On the totals "
                 .. "the sum of its rows.",
-            help = { "Calculated profit total", "Net you get minus Cost total: what the auction makes when every unit "
-                .. "sells at its price.", "An auction not sold yet: grey, what it is expected to make.",
-            "The profit of each sale as it was booked is in the Materials subtab and in the Ledger." } } },
+            help = { "Cost total", "What the units cost you: their share of what you paid for the gear they came "
+                .. "from, as booked on the sales; the units still for sale at the material's average cost now.",
+                "\"not known\": no unit of it has a recorded cost. \"-\": no net either." } },
+        { "Calculated profit total", 84, kind = "calculated",
+            formula = "The sum of the profit booked on its sales (their net of the units with a known cost - their "
+                .. "cost), plus for the units left: their net - their cost; an auction that expired or was cancelled: - "
+                .. "its deposit; on the totals the sum of its rows.",
+            help = { "Calculated profit total", "What the auction made: the actual profit of its booked sales, and "
+                .. "for an auction not sold yet what the units left are expected to make (grey).",
+                "A unit with no known cost has no profit: its net is on the row's hover.",
+                "\"-\": not known (no sale booked, or no cost known)." } } },
     -- Accuracy (SDD 147): every value is the average of one piece of gear of the row; the comparisons at their right.
     -- (The user, 2026-12-02: a band is a group of the gear seen in it, one row per gear; the Item level after the name,
     -- UI.md Tables 30; the loss risk under EL and AL; the total actual profit the last column.)
@@ -394,92 +466,120 @@ local COLUMNS = {
         { "Average purchase price (APP)", 70, kind = "average", formula = "the sum of the purchase prices / Disenchanted",
             help = { "Average purchase price (APP)", "What you paid for one piece, on average." } },
         { "Average expected disenchant value (EDV)", 120, sub = "low - avg - high", stack = true, kind = "average",
-            formula = "each part (pessimistic, average, optimistic EDV when bought) summed over the pieces / Disenchanted",
+            formula = "the average: the sum of the pieces' EDV saved when bought / those pieces; low and high: the sums of "
+                .. "the pessimistic and the optimistic EDV of the pieces with a saved range / those pieces",
             help = { "Average expected disenchant value (EDV)",
             "What one piece's materials were worth at the material prices when you bought it, after the auction house "
                 .. "cut, the sell price ratio and the deposits lost (the Scan tab's value). The materials were not known "
                 .. "then, so it is a range: pessimistic (9 in 10 disenchants give this or more), the average over many "
                 .. "pieces, optimistic (1 in 10 gives this or more).",
-            "Each part is averaged over the pieces of the row. A piece bought before 0.3.152, or rolled up after "
-                .. "the days kept in full, has only its average: it counts as that in all three parts.",
+            "The average is of the pieces of the row that had a value saved when you bought them (the value at the "
+                .. "disenchant does not stand in; the row's hover says how many, \"-\" where none). Low and high are of "
+                .. "the pieces that had a range saved "
+                .. "when you bought them (since 0.4.0; gear with one possible outcome needs none: its value is its "
+                .. "range); the row's hover says how many. Where none had one they show \"-\": no estimate stands in.",
             "Sorted by the average." } },
         { "Average actual disenchant value (ADV)", 70, key = "Average disenchant value (DV)", kind = "average",
-            formula = "the sum over the pieces of their materials x the average net price their units sold for / Disenchanted",
-            help = { "Average actual disenchant value (ADV)", "What one piece's materials really sold for, "
-            .. "after the auction house cut: each material at the average price its units sold for; a material "
-            .. "not sold yet at its value when you disenchanted. Averaged over the pieces of the row.",
-            "Units you crafted Arcane Salvagers with count at that value too: reinvested, not lost." } },
+            formula = "the sum over the pieces sold in full of (each unit at the net of the sale that took it, first in, "
+                .. "first out - its part of the deposits lost) / those pieces",
+            help = { "Average actual disenchant value (ADV)", "What one piece's materials really brought: each unit at "
+            .. "the net (after the cut) of the sale that took it, less its part of the deposits lost. Which sale took "
+            .. "which unit is an estimate: each material's sales take the units of your disenchants in their order, "
+            .. "first in, first out.",
+            "Only the pieces whose every unit sold count (sold in full); a unit not sold yet has no actual value, so "
+                .. "its piece is left out until it sells. The row's hover says how many. \"-\": none sold in full.",
+            "Units used in Arcane Salvager crafts count at that material's average sale: reinvested, not lost. Grey "
+                .. "with * = fewer than 20 pieces sold in full, or less than half of the row's units sold." } },
         { "Average disenchant value deviation (EDV/ADV %)", 50, key = "EDV/DV %", kind = "average",
-            formula = "(Average ADV - Average EDV) / Average EDV x 100",
+            formula = "(Average ADV - their Average EDV) / their Average EDV x 100, over the pieces sold in full with "
+                .. "a saved EDV",
             help = { "Average disenchant value deviation (EDV/ADV %)",
             "(ADV - EDV) / EDV: the difference between the average actual disenchant value (ADV) and "
-            .. "the average expected disenchant value (EDV), in percent of the EDV. + = the materials "
-            .. "sold for more than the value shown when you bought.", "Grey with * = fewer than 20 pieces, or more than "
-            .. "half of the row's materials not sold yet: too few to judge." } },
+            .. "the average expected disenchant value (EDV) of the same pieces, the ones sold in full, in percent of "
+            .. "their EDV. + = the materials sold for more than the value shown when you bought.", "Grey with * = fewer "
+            .. "than 20 pieces sold in full, or less than half of the row's units sold: too few to judge." } },
         { "Average expected loss (EL)", 70, kind = "average", stack = true, lines = 2,
-            formula = "EL = the sum over the pieces of (each outcome's shortfall under the price x its chance) / "
-                .. "Disenchanted. Risk = the sum over the pieces of (the chances of its outcomes under its price) / "
-                .. "Disenchanted x 100",
+            formula = "EL = the sum over the pieces with a saved EDV of (each outcome's shortfall under the price x its "
+                .. "chance) / those pieces. Risk = the sum over them of (the chances of its outcomes under its price) / "
+                .. "those pieces x 100",
             help = { "Average expected loss (EL)", "What one piece was expected to lose when you "
             .. "bought it: every outcome of its disenchant that is worth less than its price, its shortfall (price "
             .. "minus value) times its chance, added up. Outcomes and chances: the band's disenchants as the forecast "
             .. "counts them now (with the Salvager where the piece had it), their values scaled to the piece's "
-            .. "expected disenchant value (EDV) when bought. Averaged over the pieces of the row.",
+            .. "expected disenchant value (EDV) when bought. Averaged over the pieces with a value saved when bought "
+            .. "(\"-\" where none had one).",
             "Second line, in parentheses: the average expected loss risk. The chance that one piece of the row would "
                 .. "be worth less than its price, from the same outcomes (green under 30%, yellow from 30%, red from "
                 .. "60%)." } },
         { "Average actual loss (AL)", 70, kind = "average", stack = true, lines = 2,
-            formula = "AL = the sum over the pieces of max(0, price - ADV) / Disenchanted. Share = the pieces with ADV "
-                .. "under their price / Disenchanted x 100",
+            formula = "AL = the sum over the pieces sold in full of max(0, price - ADV) / those pieces. Share = those "
+                .. "with ADV under their price / those pieces x 100",
             help = { "Average actual loss (AL)", "What the pieces really lost: for each piece whose "
             .. "actual disenchant value (ADV) is under its price, the price minus the ADV; 0 for every other piece. Averaged "
-            .. "over all the pieces of the row, so it compares with the average expected loss.",
-            "Second line, in parentheses: the actual loss share. How many of the row's pieces were worth less than "
+            .. "over the pieces sold in full (as the ADV), so it compares with their expected loss.",
+            "Second line, in parentheses: the actual loss share. How many of those pieces were worth less than "
                 .. "their price (green under 30%, yellow from 30%, red from 60%).",
-            "A day rolled up after the days kept in full counts by its sums." } },
-        { "Average loss deviation (EL/AL %)", 50, key = "EL/AL %", kind = "average", formula = "(AL - EL) / EL x 100",
+            "\"-\": no piece sold in full. A day rolled up after the days kept in full counts by its sums." } },
+        { "Average loss deviation (EL/AL %)", 50, key = "EL/AL %", kind = "average",
+            formula = "(AL - their EL) / their EL x 100, over the pieces sold in full with a saved EDV",
             help = { "Average loss deviation (EL/AL %)", "(AL - EL) / EL: "
             .. "the difference between the "
-            .. "average actual loss (AL) and the average expected loss (EL), in percent of the EL. + (red) = more lost than "
-            .. "expected; - (green) = less.", "Grey with * = fewer than 20 pieces: too few to judge." } },
+            .. "average actual loss (AL) and the average expected loss (EL) of the same pieces, the ones sold in full, in "
+            .. "percent of their EL. + (red) = more lost than expected; - (green) = less.", "Grey with * = fewer than 20 "
+            .. "pieces sold in full, or less than half of the row's units sold: too few to judge." } },
         { "Average expected return (ER %)", 50, kind = "average",
-            formula = "the sum over the pieces of EP / PP x 100 / the pieces with a price",
+            formula = "the sum over the pieces with a saved EDV of EP / PP x 100 / those pieces with a price",
             help = { "Average expected return (ER %)", "EP / PP: the expected "
-            .. "profit when you bought as a share of the purchase price, for each piece, averaged over the pieces of the "
-            .. "row.", "A piece bought for nothing has no return and is left out. A day rolled up after the days kept in "
-            .. "full counts as its average piece." } },
-        { "Actual Return (AR %)", 50, key = "Actual return (AR %)", kind = "calculated",
-            formula = "(Average ADV - APP) / APP x 100",
-            help = { "Actual Return (AR %)", "AP / APP: the average actual profit as a "
-            .. "share of the average purchase price, so the actual profit of all the row's pieces over all they cost.",
-            "Materials not sold yet count at their value when you disenchanted, as in the ADV." } },
+            .. "profit when you bought as a share of the purchase price, for each piece, averaged over the pieces with a "
+            .. "value saved when bought.", "A piece bought for nothing has no return and is left out. A day rolled up "
+            .. "after the days kept in full counts as its average piece." } },
+        -- (Per piece, as the ER % and the deviation next to it, so ER + deviation = AR: the user, 2026-12-02. Until
+        -- then it was (Average ADV - APP) / APP, which weighs each piece by its price.)
+        { "Average actual return (AR %)", 50, key = "Actual return (AR %)", kind = "average",
+            formula = "the sum over the pieces sold in full of AP / PP x 100 / those pieces with a price",
+            help = { "Average actual return (AR %)", "AP / PP: the actual profit as a share of the purchase price, "
+            .. "for each piece, averaged over the pieces sold in full (as the ADV). Where they all had a value saved "
+            .. "when bought, their expected return + Average return deviation = this.",
+            "A cheap piece counts as much as a costly one. All the pieces' profit over all they cost is another "
+            .. "number: Actual Return in Purchases, Bands (the Total actual profit here over what the pieces cost).",
+            "A piece bought for nothing has no return and is left out. Grey with * = fewer than 20 pieces sold in "
+            .. "full, or less than half of the row's units sold." } },
         { "Average return deviation (ER/AR %)", 50, kind = "average",
-            formula = "the sum over the pieces of (AR - ER) / the pieces with a price",
+            formula = "the sum over the pieces sold in full with a saved EDV of (AR - ER) / those pieces with a price",
             help = { "Average return deviation (ER/AR %)", "AR - ER: the "
             .. "actual return of each piece minus its expected return, in percentage points, averaged over the pieces "
-            .. "of the row. + = the gear returned more than the Scan tab said when you bought it.",
-            "Materials not sold yet count at their value when you disenchanted. Grey with * = fewer than 20 pieces, or "
-            .. "more than half of the row's materials not sold yet." } },
+            .. "sold in full that had a value saved when bought. + = the gear returned more than the Scan tab said when "
+            .. "you bought it.",
+            "Grey with * = fewer than 20 pieces sold in full, or less than half of the row's units sold." } },
         { "Average expected profit (EP)", 120, sub = "low - avg - high", stack = true, kind = "average",
-            formula = "each part of the Average EDV - APP (pessimistic, average, optimistic)",
+            formula = "the average: the sum over the pieces with a saved EDV of (EDV - PP) / those pieces; low and "
+                .. "high: the sums of (pessimistic or optimistic EDV - "
+                .. "price) of the pieces with a saved range / those pieces",
             help = { "Average expected profit (EP)", "The average expected "
             .. "disenchant value minus the price, part by part: pessimistic, average, optimistic, as the Scan tab "
-            .. "showed it when you bought. Averaged over the pieces of the row.", "Sorted by the average." } },
-        { "Average actual profit (AP)", 70, kind = "average", formula = "Average ADV - APP",
-            help = { "Average actual profit (AP)", "The average actual disenchant value (ADV) minus the "
-            .. "average purchase price (APP): what one piece really made." } },
+            .. "showed it when you bought. The average is of the pieces with a saved value, as the EDV.",
+            "Low and high are of the pieces that had a range saved when you bought them, as in the EDV; \"-\" where "
+            .. "none had one.", "Sorted by the average." } },
+        { "Average actual profit (AP)", 70, kind = "average",
+            formula = "the sum over the pieces sold in full of (ADV - PP) / those pieces",
+            help = { "Average actual profit (AP)", "The actual disenchant value (ADV) minus the purchase price, "
+            .. "averaged over the pieces sold in full (as the ADV): what one piece really made. Their price, not the "
+            .. "APP of all the row's pieces.", "Grey with * = fewer than 20 pieces sold in full, or less than half of "
+            .. "the row's units sold." } },
         { "Average profit deviation (EP/AP %)", 50, key = "EP/AP %", kind = "average",
-            formula = "(Average AP - Average EP) / |Average EP| x 100",
+            formula = "(Average AP - their Average EP) / |their Average EP| x 100, over the pieces sold in full with a "
+                .. "saved EDV",
             help = { "Average profit deviation (EP/AP %)", "(AP - EP) / "
             .. "|EP|: the difference between the "
-            .. "average actual profit (AP) and the average expected profit (EP, its average), in percent of the EP's size. + = the gear "
+            .. "average actual profit (AP) and the average expected profit (EP, its average) of the same pieces, the "
+            .. "ones sold in full, in percent of the EP's size. + = the gear "
             .. "made more than the Scan tab said when you bought it. - = no average expected profit to compare with.",
-            "Grey with * = fewer than 20 pieces, or more than half of the row's materials not sold yet." } },
+            "Grey with * = fewer than 20 pieces sold in full, or less than half of the row's units sold." } },
         { "Total actual profit (TAP)", 84, kind = "calculated",
-            formula = "the sum over the pieces of (ADV - PP) = Disenchanted x Average actual profit (AP)",
-            help = { "Total actual profit (TAP)", "What all the pieces of the row really made together: what their "
-            .. "materials sold for, minus what the pieces cost.", "Materials not sold yet count at their value when "
-            .. "you disenchanted, as in the ADV. A heading and the totals: the sum of their rows." } } },
+            formula = "the sum over the pieces sold in full of (ADV - PP)",
+            help = { "Total actual profit (TAP)", "What the pieces of the row sold in full really made together: "
+            .. "what their materials sold for, minus what those pieces cost. The pieces not sold in full are left out "
+            .. "(the row's hover says how many).", "A heading and the totals: the sum of their rows." } } },
 }
 
 Reports.COLUMNS = COLUMNS   -- (the specs read the titles)
@@ -525,7 +625,11 @@ local function atLeast(view, list, countOf)
     return kept, hidden
 end
 local function shownOnly(row, label, view)
-    return MinDe.NoteRow(row, label, ns.MinDisenchants(), MinDe.Hidden(view))
+    local had = row.tip
+    row = MinDe.NoteRow(row, label, ns.MinDisenchants(), MinDe.Hidden(view))
+    -- (A row's own lines stay in the help that takes the place of its hover.)
+    if row.tip and not had and row.hover then table.insert(row.tip, 2, row.hover) end
+    return row
 end
 local function totalLabel(label) return MinDe.TotalLabel(ns.MinDisenchants(), label) end
 
@@ -699,20 +803,34 @@ function Reports.SpanText(from, name, to)
 end
 
 --- The Sessions subtab (SDD 152): one row per session of the period, newest first, with its trading profit and its
---- Total (how much richer it made you); the totals first (UI.md Tables 13). A click shows its statement.
+--- Total (how much richer it made you), under a heading per year, month and day of its start, each with the sums of
+--- its sessions (UI.md Tables 27; always on, as Gold > All); the totals first (UI.md Tables 13). A click on a session
+--- shows its statement.
 function Reports.SessionRows()
     local from, _, to = Reports.From()
     local list = sessionsIn(from, to)
     if #list == 0 then
         return { note("No session recorded in this time: a session runs from login to logout.") }
     end
-    local rows, trading, total = { false }, 0, 0
+    local entries, trading, total = {}, 0, 0
     for _, s in ipairs(list) do
         local sum = ns.Gold.SessionSums(s)
+        trading, total = trading + sum.trading, total + sum.total
+        entries[#entries + 1] = { s = s, sum = sum, day = dayOf(s.start) }
+    end
+    local rows = { { rule = "under", bold = true, pinned = true, cells = { "Total", real(trading), real(total) },
+        tip = { "Total", string.format("The %d sessions of this period.", #list) } } }
+    dateRows(rows, entries, "reports.sessions.date", function(of, label)
+        local t, x = 0, 0
+        for _, e in ipairs(of) do t, x = t + e.sum.trading, x + e.sum.total end
+        return { cells = { label, real(t), real(x) } }
+    end, function(e)
+        local s, sum = e.s, e.sum
         local open = not s.stop
         local name = Reports.SessionName(s)
-        trading, total = trading + sum.trading, total + sum.total
-        rows[#rows + 1] = { cells = { name .. (open and (GREY .. " (now)|r") or ""), real(sum.trading), real(sum.total) },
+        -- (Under its day: the time of day and the length; the full name on hover.)
+        local short = ns.Clock(s.start) .. ", " .. Reports.Length((s.stop or time()) - s.start)
+        return { cells = { short .. (open and (GREY .. " (now)|r") or ""), real(sum.trading), real(sum.total) },
             sort = { s.start, sum.trading, sum.total }, showsView = true,
             tip = { name, "Net trading profit: " .. real(sum.trading), "Total: " .. real(sum.total),
                 "Click: show its statement." },
@@ -722,9 +840,7 @@ function Reports.SessionRows()
                 Reports.Save()
                 Reports.Refresh()
             end }
-    end
-    rows[1] = { rule = "under", bold = true, pinned = true, cells = { "Total", real(trading), real(total) },
-        tip = { "Total", string.format("The %d sessions of this period.", #list) } }
+    end)
     return rows
 end
 
@@ -740,10 +856,12 @@ function Reports.StatementRows()
     section(rows, state, "trading", "Net trading profit", real(st.trading), { "Net trading profit", "What your sales "
         .. "brought, minus what the things sold cost you: the sales, minus the cost of what you sold, minus the "
         .. "deposits lost, minus the cancel fees.", Reports.SpanText(from, name, to) }, {
-        line("Total sales, after the auction house cut", flow(st.sales), { "Total sales, after the auction house cut",
-            string.format("What your materials sold for in this time, after the auction house cut: %d sales, each "
-                .. "counted when it showed as sold (or when its mail was taken, if the addon did not see it sold).",
-                st.salesN) }),
+        line("Total sales of units with a known cost, after the cut", flow(st.sales), {
+            "Total sales of units with a known cost, after the cut",
+            string.format("What your materials with a known cost sold for in this time, after the auction house cut: "
+                .. "%d sales, each counted when it showed as sold (or when its mail was taken, if the addon did not see "
+                .. "it sold).", st.salesN),
+            "A unit sold with no known cost has no profit: its net is in the Total below, on its own line." }),
         line("Total cost of what you sold", flow(-st.cost), { "Total cost of what you sold", "What the sold units cost "
             .. "you: their part of what you paid for the gear they came from (shared per band by value). Units with no "
             .. "recorded cost count at no cost." }),
@@ -754,11 +872,15 @@ function Reports.StatementRows()
     -- What the records explain of the change of gold and mail (a part of the check below; with no gold recorded in
     -- this time, nothing to explain).
     local c = st.check
+    -- (When this time starts before the first record of your gold, the check starts at that record: values audit 12.)
+    local SINCE = c.since and ("From " .. when(c.since) .. ", when your gold was first recorded: before it there is no "
+        .. "gold to check against.") or nil
     if c.g0 then
         rows[#rows + 1] = GAP_ROW
         local parts = {
-            { "Total sales, after the cut", c.sales, "Every sale in this time (also those made while you were away): its money "
-                .. "went into your gold or your mail." },
+            { c.since and ("Total sales, after the cut, since " .. when(c.since)) or "Total sales, after the cut", c.sales,
+                "Every sale in this time (also those made while you were away): its money went into your gold or your "
+                    .. "mail." },
             { "Total deposits given back with sales", c.back, "The deposit the auction house gave back in the mail of a sale." },
             { "Total gear bought", c.buy, "What you paid for gear, from the record of your gold." },
             { "Total deposits paid", c.deposit, "Deposits paid when you posted, from the record of your gold." },
@@ -770,12 +892,12 @@ function Reports.StatementRows()
         lines = {}
         for i, x in ipairs(parts) do
             if x[2] ~= 0 or i == 1 or i == 3 or i == 7 then
-                lines[#lines + 1] = line(x[1], flow(x[2]), { x[1], x[3] })
+                lines[#lines + 1] = line(x[1], flow(x[2]), { x[1], x[3], SINCE })
             end
         end
-        section(rows, state, "explained", "Summary total", flow(c.explained), { "Summary total",
-            "Each change of gold and mail that has its record: sales, purchases, deposits, fees and other sources. The "
-                .. "sum of the lines under it." }, lines)
+        section(rows, state, "explained", c.since and ("Summary total since " .. when(c.since)) or "Summary total",
+            flow(c.explained), { "Summary total", "Each change of gold and mail that has its record: sales, purchases, "
+                .. "deposits, fees and other sources. The sum of the lines under it.", SINCE }, lines)
     end
     -- Other sources: gold not from trading.
     rows[#rows + 1] = GAP_ROW
@@ -797,7 +919,16 @@ function Reports.StatementRows()
             "Net from sales while you were away", string.format("%d sales made before this session started and found "
                 .. "now (their mail, or your auctions): total %s after the cut, minus their total cost %s. Not counted "
                 .. "as this session's trading.", st.away.n, ns.Money(st.away.net, "calculated"),
-                ns.Money(st.away.cost, "calculated")) })
+                ns.Money(st.away.cost, "calculated")),
+            st.away.netUntracked > 0 and string.format("Less their net of units with no known cost, %s: on its own "
+                .. "line.", ns.Money(st.away.netUntracked, "calculated")) or nil })
+    end
+    if st.noCost.units > 0 then
+        lines[#lines + 1] = line("Net of units sold with no known cost", flow(st.noCost.net), {
+            "Net of units sold with no known cost", string.format("%d units sold in this time had no recorded cost "
+                .. "(not bought through the addon, or more than its records hold): their total net after the cut. "
+                .. "Without a cost they have no profit, so they are not in the Net trading profit; their gold is "
+                .. "yours, so it is in the Total.", st.noCost.units) })
     end
     local sk = st.stock
     if sk then
@@ -819,11 +950,18 @@ function Reports.StatementRows()
         tip[#tip + 1] = "The Vision Dust and Lesser Nether Essence your Arcane Salvager crafts used count at what they "
             .. "cost: reinvested, not lost. Crafts older than the newest " .. ns.Crafted.MAX .. " kept are not known: "
             .. "for them the stock's value drops by their materials' worth over their cost."
+        -- (Where the cost stands in for a value not known, the label says so: never a stand-in without a word.)
+        if (sk.atCost or 0) > 0 then
+            label = label .. string.format(" (%d at cost: no price)", sk.atCost)
+            tip[#tip + 1] = string.format("At cost: %d of the materials and pieces of gear in your stock have no price "
+                .. "or expected value now; they count at what they cost (no gain, no loss).", sk.atCost)
+        end
         lines[#lines + 1] = line(label, est(sk.change), tip)
         local r = st.reinvest
         if r then
-            local text = string.format("Reinvested in %d Arcane Salvager craft%s: estimated worth %s, total cost %s",
-                r.n, r.n == 1 and "" or "s", ns.Money(r.value, "estimate"), ns.Money(r.cost, "calculated"))
+            local text = string.format("Reinvested in %d Arcane Salvager craft%s: estimated worth %s%s, total cost %s",
+                r.n, r.n == 1 and "" or "s", ns.Money(r.value, "estimate"),
+                (r.atCost or 0) > 0 and string.format(" (%d at cost)", r.atCost) or "", ns.Money(r.cost, "calculated"))
             lines[#lines + 1] = line(GREY .. text .. "|r", "", { "Reinvested in Arcane Salvager crafts",
                 "The materials your crafts used in this time: what they were worth at each craft (as the stock counts "
                     .. "them) and what they cost. They left your stock at their cost, so the change above does not drop "
@@ -836,6 +974,7 @@ function Reports.StatementRows()
     end
     section(rows, state, "richer", "Total", real(st.total), { "Total", "How much richer your trading made you: "
         .. "Net trading profit" .. (st.away.n > 0 and ", plus Net from sales while you were away" or "")
+        .. (st.noCost.units > 0 and ", plus the net of units sold with no known cost" or "")
         .. ", plus the change in your stock's value. Other sources are not in it." }, lines)
     -- The check against the gold: what the gold and the mail did, against what the records explain, and the gap.
     rows[#rows + 1] = GAP_ROW
@@ -850,14 +989,16 @@ function Reports.StatementRows()
         for _, x in ipairs({
             { live and "Gold now" or "Gold at the end", c.g1, "Your gold at the end of this time." },
             { live and "Total money in the mail now" or "Total money in the mail at the end", c.m1, MAIL },
-            { "Less gold at the start", -c.g0, "Your gold when this time started, taken off." },
-            { "Less total money in the mail at the start", -c.m0, MAIL .. " At the start of this time, taken off." },
+            { c.since and ("Less gold at its first record, " .. when(c.since)) or "Less gold at the start", -c.g0,
+                c.since and "Your gold when it was first recorded, taken off." or "Your gold when this time started, taken off." },
+            { c.since and ("Less total money in the mail at " .. when(c.since)) or "Less total money in the mail at the start",
+                -c.m0, MAIL .. (c.since and " When your gold was first recorded, taken off." or " At the start of this time, taken off.") },
         }) do
             lines[#lines + 1] = line(x[1], flow(x[2]), { x[1], x[3] })
         end
         section(rows, state, "check", "Check against your gold: net change in gold and mail", real(c.change), {
             "Check against your gold", "Your gold and the money in your mail must change by what the records explain. "
-                .. "This total: gold and mail at the end, minus gold and mail at the start." }, lines)
+                .. "This total: gold and mail at the end, minus gold and mail at the start.", SINCE }, lines)
         rows[#rows + 1] = GAP_ROW
         lines = {
             line("Net change in gold and mail, from above", flow(c.change), { "Net change in gold and mail",
@@ -867,13 +1008,13 @@ function Reports.StatementRows()
         if c.ok then
             section(rows, state, "missing", "Not explained (difference): none", GREY .. flow(c.missing) .. "|r", {
                 "Not explained (difference)", "Net change in gold and mail, minus the Summary total. Near 0 (1s 00c "
-                    .. "or less): every change of your gold has its record." }, lines)
+                    .. "or less): every change of your gold has its record.", SINCE }, lines)
         else
             section(rows, state, "missing", WARN .. "Not explained (difference): a record is missing|r",
                 WARN .. flow(c.missing) .. " !|r", { "Not explained (difference)", string.format("Net change in gold and "
                     .. "mail, minus the Summary total, is %s: a record is probably missing. A sale or a purchase the "
                     .. "addon did not see (another addon, another character), or money taken from the mail that was "
-                    .. "not booked.", flow(c.missing)) }, lines)
+                    .. "not booked.", flow(c.missing)), SINCE }, lines)
         end
     end
     -- The books' check (SDD 125): over every record, whatever the time picked.
@@ -964,10 +1105,16 @@ function Reports.ChangeRows()
     return log
 end
 
+-- (The actual values, SDD 181: of the `an` pieces sold in full, against what those cost; "-" where none.)
 local function profitCells(x, name)
-    local profit = math.floor(x.sold + 0.5) - x.paid
-    return { name, count(x.n), tostring(x.salvager), money(x.paid), money(x.value), money(math.floor(x.sold + 0.5)),
-        signed(profit), pct(profit, x.paid), x.n > 0 and signed(profit / x.n) or "-" }
+    local few, an = Reports.ActualFew(x), x.an or 0
+    local profit = an > 0 and (math.floor(x.sold + 0.5) - x.apaid) or nil
+    return { name, count(x.n), tostring(x.salvager), money(x.paid), money(x.value),
+        actualMoney(an > 0 and x.sold or nil, few), actualSigned(profit, few), actualPct(profit or 0, an > 0 and x.apaid,
+        few), actualSigned(profit and profit / an, few) }
+end
+local function profitRow(x, name)
+    return { cells = profitCells(x, name), hover = x.n > 0 and Reports.SoldNote(x) or nil }
 end
 
 --- By gear type (a heading with its totals), by quality under it (with its totals), and by item level band
@@ -987,17 +1134,20 @@ function Reports.ProfitRows()
     bands = atLeast("reports.gear.bands", bands, function(b) return b.n end)
     if #bands == 0 then return { note(MinDe.Empty("band", ns.MinDisenchants())) } end
     local function sum(of)
-        local t = { n = 0, paid = 0, value = 0, sold = 0, salvager = 0 }
+        local t = { n = 0, paid = 0, value = 0, sold = 0, salvager = 0, units = 0, soldUnits = 0, an = 0, apaid = 0 }
         for _, b in ipairs(of) do for k in pairs(t) do t[k] = t[k] + b[k] end end
         return t
     end
     -- The totals row is the first one, under the titles, with a line under it (UI.md Tables 13): the bands shown.
     local total = ns.MinDisenchants() > 0 and sum(bands) or p.total
-    rows[1] = shownOnly({ rule = "under", bold = true, pinned = true, cells = profitCells(total, totalLabel()) },
-        "Total", "reports.gear.bands")
-    for _, r in ipairs(ns.GroupedRows(bands, function(b) return { cells = profitCells(b, "") } end,
+    local first = profitRow(total, totalLabel())
+    first.rule, first.bold, first.pinned = "under", true, true
+    rows[1] = shownOnly(first, "Total", "reports.gear.bands")
+    for _, r in ipairs(ns.GroupedRows(bands, function(b) return profitRow(b, "") end,
         function(of, label)
-            return shownOnly({ group = true, cells = profitCells(sum(of), label) }, label, "reports.gear.bands")
+            local h = profitRow(sum(of), label)
+            h.group = true
+            return shownOnly(h, label, "reports.gear.bands")
         end, INDENT,
         { collapsed = ns.GroupState("reports.bands"), changed = function() Reports.Refresh() end })) do
         rows[#rows + 1] = r
@@ -1017,6 +1167,23 @@ local function heldAndListed(id)
 end
 Reports.HeldAndListed = heldAndListed
 
+-- Audit finding 7 (SDD 5): a unit sold with no known cost has no profit. Net you got, Cost total, Deposits lost
+-- total and Actual profit total of a material's sales: Net is of the units with a known cost, so Net - Cost - Deposits
+-- = Profit; with no such unit sold, "-" (the profit too, unless deposits were lost).
+local function salesCells(m)
+    local known = (m.sold or 0) - (m.untracked or 0)
+    local none = m.sold > 0 and known <= 0
+    return { none and (GREY .. "-|r") or money(m.net - (m.netUntracked or 0)), none and (GREY .. "-|r") or money(m.cost),
+        m.depositsLost > 0 and signed(-m.depositsLost) or "-",
+        (none and m.depositsLost <= 0) and (GREY .. "-|r") or signed(m.profit) }
+end
+-- The units sold with no known cost, for the hover: their net is in no column.
+local function noCostLine(m)
+    if (m.untracked or 0) <= 0 then return nil end
+    return string.format("%d unit%s sold with no known cost: net %s, not in Net you got and in no profit.", m.untracked,
+        m.untracked == 1 and "" or "s", ns.Money(m.netUntracked or 0, "calculated"))
+end
+
 function Reports.MaterialRows()
     local from, _, to = Reports.From()
     local p = Ledger.Profits(ns.db.ledger, from, nil, to)
@@ -1029,7 +1196,7 @@ function Reports.MaterialRows()
         local held, listed = heldAndListed(mat.id)
         if not seen[mat.id] and held + listed > 0 and matches(ns.MaterialName(mat.id)) then
             list[#list + 1] = { id = mat.id, got = 0, sold = 0, net = 0, cost = 0, profit = 0, untracked = 0,
-                depositsLost = 0 }
+                netUntracked = 0, depositsLost = 0 }
         end
     end
     if #list == 0 then MinDe.SetHidden("reports.sales.materials", 0) end
@@ -1042,24 +1209,44 @@ function Reports.MaterialRows()
     ns.Data.SortMaterials(list, function(m) return m.id end)   -- (the materials' order, as every material list)
     local rows = { false }   -- (the totals first, filled in below)
     local crafted = ns.Crafted.UnitsUsed(ns.db.ledger, from, to)   -- (SDD 157: on the material's hover, no column)
-    local total = { got = 0, sold = 0, net = 0, cost = 0, profit = 0, depositsLost = 0, held = 0, listed = 0, value = 0 }
+    local total = { got = 0, sold = 0, net = 0, cost = 0, profit = 0, untracked = 0, netUntracked = 0, depositsLost = 0,
+        held = 0, listed = 0, value = 0 }
+    local priced, unpriced = 0, 0   -- (the materials held or listed, with and without a price: the total's hover)
     for _, m in ipairs(list) do
         local held, listed = heldAndListed(m.id)
-        local value = math.floor((ns.StockUnitValue(m.id) or 0) * (held + listed))
+        -- (No price: no Expected value, a grey "-", never 0c; the total leaves it out and says so.)
+        local unit = ns.StockUnitValue(m.id)
+        local value = unit and math.floor(unit * (held + listed)) or (held + listed == 0 and 0) or nil
+        if held + listed > 0 then
+            if value then priced = priced + 1 else unpriced = unpriced + 1 end
+        end
         for k, v in pairs({ got = m.got, sold = m.sold, net = m.net, cost = m.cost, profit = m.profit,
-            depositsLost = m.depositsLost, held = held, listed = listed, value = value }) do total[k] = total[k] + v end
+            untracked = m.untracked, netUntracked = m.netUntracked, depositsLost = m.depositsLost, held = held,
+            listed = listed, value = value or 0 }) do total[k] = total[k] + v end
+        local lines = {}
+        if (crafted[m.id] or 0) > 0 then
+            lines[#lines + 1] = string.format("%d used in Arcane Salvager crafts%s: reinvested, not lost.", crafted[m.id],
+                from and " in this time" or "")
+        end
+        lines[#lines + 1] = noCostLine(m)
+        local c = salesCells(m)
         rows[#rows + 1] = { itemID = m.id, cells = { ns.MaterialName(m.id) or tostring(m.id), tostring(m.got),
-            tostring(m.sold), money(m.net), money(m.cost), m.depositsLost > 0 and signed(-m.depositsLost) or "-",
-            signed(m.profit), tostring(held), tostring(listed), money(value) },
-            hover = (crafted[m.id] or 0) > 0 and string.format("%d used in Arcane Salvager crafts%s: reinvested, not "
-                .. "lost.", crafted[m.id], from and " in this time" or "") or nil }
+            tostring(m.sold), c[1], c[2], c[3], c[4], tostring(held), tostring(listed),
+            value and money(value) or (GREY .. "-|r") },
+            hover = #lines > 0 and table.concat(lines, "\n") or nil }
     end
     -- The totals row is the first one, under the titles, with a line under it (UI.md Tables 13).
+    local tc = salesCells(total)
+    -- (The total's hover: the units with no known cost (values audit 7), and the materials with no price, left out.)
+    local totalTip = { "Total" }
+    totalTip[#totalTip + 1] = noCostLine(total)
+    if unpriced > 0 then
+        totalTip[#totalTip + 1] = string.format("Expected value: %d of %d materials you hold or list have a price; "
+            .. "the others are left out.", priced, priced + unpriced)
+    end
     rows[1] = shownOnly({ rule = "under", bold = true, pinned = true, cells = { totalLabel(), tostring(total.got),
-        tostring(total.sold),
-        money(total.net), money(total.cost), total.depositsLost > 0 and signed(-total.depositsLost) or "-",
-        signed(total.profit), tostring(total.held), tostring(total.listed), money(total.value) } }, "Total",
-        "reports.sales.materials")
+        tostring(total.sold), tc[1], tc[2], tc[3], tc[4], tostring(total.held), tostring(total.listed), money(total.value) },
+        tip = #totalTip > 1 and totalTip or nil }, "Total", "reports.sales.materials")
     if Reports.Group("materials") ~= "date" then return rows end
     -- By date: the same totals; under them each day's materials, got at the day of their disenchant, sold at the day
     -- of the sale. Held, Listed and Expected value are of now, so only the totals have them. Only the materials the
@@ -1071,15 +1258,17 @@ function Reports.MaterialRows()
     end
     ns.Data.SortMaterials(days, function(m) return m.id end)
     local function cells(name, m)
-        return { name, tostring(m.got), tostring(m.sold), money(m.net), money(m.cost),
-            m.depositsLost > 0 and signed(-m.depositsLost) or "-", signed(m.profit), "", "", "" }
+        local c = salesCells(m)
+        return { name, tostring(m.got), tostring(m.sold), c[1], c[2], c[3], c[4], "", "", "" }
     end
     rows = { rows[1] }
     dateRows(rows, days, GROUPED.materials, function(of, label)
-        local t = { got = 0, sold = 0, net = 0, cost = 0, profit = 0, depositsLost = 0 }
+        local t = { got = 0, sold = 0, net = 0, cost = 0, profit = 0, untracked = 0, netUntracked = 0, depositsLost = 0 }
         for _, m in ipairs(of) do for k in pairs(t) do t[k] = t[k] + m[k] end end
         return { cells = cells(label, t) }
-    end, function(m) return { itemID = m.id, cells = cells(ns.MaterialName(m.id) or tostring(m.id), m) } end)
+    end, function(m)
+        return { itemID = m.id, cells = cells(ns.MaterialName(m.id) or tostring(m.id), m), hover = noCostLine(m) }
+    end)
     if #rows == 1 then rows[2] = note("Nothing got or sold in this time: only what you hold or have listed now.") end
     return rows
 end
@@ -1094,19 +1283,29 @@ function Reports.ItemRows()
     if #p.items == 0 then return { note("No disenchant of gear with a known price in this time and these filters.") } end
     local items = atLeast("reports.gear.history", p.items, function(it) return it.n end)
     if #items == 0 then return { note(MinDe.Empty("gear", ns.MinDisenchants())) } end
-    -- The totals row first, under the titles (UI.md Tables 13): every piece shown, "each" its average.
-    local t = { n = 0, paid = 0, sold = 0 }
-    for _, it in ipairs(items) do t.n, t.paid, t.sold = t.n + it.n, t.paid + it.paid, t.sold + it.sold end
-    local tp = math.floor(t.sold + 0.5) - t.paid
-    local rows = { shownOnly({ rule = "under", bold = true, pinned = true, cells = { totalLabel(), "", count(t.n),
-        money(t.paid / t.n), money(t.sold / t.n), signed(tp), pct(tp, t.paid) } }, "Total", "reports.gear.history") }
+    -- The totals row first, under the titles (UI.md Tables 13): every piece shown, "each" its average. The actual
+    -- values are of the pieces sold in full (SDD 181): their ADV each, and their profit against what they cost.
+    local SUMS = { "n", "paid", "sold", "an", "apaid", "units", "soldUnits" }
+    local function sumOf(of)
+        local t = {}
+        for _, k in ipairs(SUMS) do t[k] = 0 end
+        for _, it in ipairs(of) do for _, k in ipairs(SUMS) do t[k] = t[k] + it[k] end end
+        return t
+    end
+    local function cells(name, ilvlText, x)
+        local few, an = Reports.ActualFew(x), x.an
+        local profit = an > 0 and (math.floor(x.sold + 0.5) - x.apaid) or nil
+        return { name, ilvlText, count(x.n), money(x.paid / x.n), actualMoney(an > 0 and x.sold / an or nil, few),
+            actualSigned(profit, few), actualPct(profit or 0, an > 0 and x.apaid, few) }
+    end
+    local t = sumOf(items)
+    local rows = { shownOnly({ rule = "under", bold = true, pinned = true, cells = cells(totalLabel(), "", t),
+        hover = Reports.SoldNote(t) }, "Total", "reports.gear.history") }
     local function row(it)
-        local profit = math.floor(it.sold + 0.5) - it.paid
         -- The item level: the disenchant's record, else the link's, else the one the Scan learned (as the Ledger's).
         local ilvl = it.ilvl or (it.link and ns.ItemLevelOf(it.link)) or (it.itemID and ns.db.ilvl[it.itemID])
-        return { itemID = it.itemID, link = it.link, cells = { it.link or tostring(it.itemID),
-            ilvl and tostring(ilvl) or (GREY .. "-|r"), count(it.n),
-            money(it.paid / it.n), money(it.sold / it.n), signed(profit), pct(profit, it.paid) } }
+        return { itemID = it.itemID, link = it.link, cells = cells(it.link or tostring(it.itemID),
+            ilvl and tostring(ilvl) or (GREY .. "-|r"), it), hover = Reports.SoldNote(it) }
     end
     if byDate then
         -- By date (the day of the disenchant, as the Period counts): each heading the sums of its pieces. Only the
@@ -1117,11 +1316,8 @@ function Reports.ItemRows()
             if shown[it.itemID or 0] then days[#days + 1] = it end
         end
         dateRows(rows, days, GROUPED["gear.history"], function(of, label)
-            local h = { n = 0, paid = 0, sold = 0 }
-            for _, it in ipairs(of) do h.n, h.paid, h.sold = h.n + it.n, h.paid + it.paid, h.sold + it.sold end
-            local hp = math.floor(h.sold + 0.5) - h.paid
-            return { cells = { label, "", count(h.n), money(h.paid / h.n), money(h.sold / h.n), signed(hp),
-                pct(hp, h.paid) } }
+            local h = sumOf(of)
+            return { cells = cells(label, "", h), hover = Reports.SoldNote(h) }
         end, row)
         return rows
     end
@@ -1132,18 +1328,21 @@ end
 --- Sales > Gear: each gear, what its materials really brought (Ledger.GearSales), under gear type and quality
 --- headings (each with the sums of its section), the best average actual profit first; the totals first. The
 --- Purchases filters (gear type, quality, bands, Salvager) and the search apply (Reports.Keep).
+-- (The actual values, SDD 181: of the `an` pieces sold in full, their ADV against their own price; "-" where none.)
 local function gearSalesRow(x, name, ilvl)
-    local n = x.n
-    local app, adv = x.paid / n, x.adv / n
-    local ap = adv - app
+    local n, an = x.n, x.an or 0
+    local app = x.paid / n
+    local adv = an > 0 and x.adv / an or nil
+    local ap = adv and adv - x.apaid / an
     local share = x.units > 0 and (x.sold + x.used) / x.units or 0
-    local advText = money(math.floor(adv + 0.5))
-    if share < 0.5 then advText = GREY .. ns.MoneyColumn(math.floor(adv + 0.5), "column") .. "*|r" end
+    local few = Reports.ActualFew({ an = an, units = x.units, soldUnits = x.sold + x.used })
     local left = math.floor((x.leftQty or 0) + 0.5)
     return { cells = { name, ilvl and tostring(ilvl) or "", count(n), math.floor(share * 100 + 0.5) .. "%",
-        tostring(left), money(math.floor(app + 0.5)), advText, signed(ap), pct(ap * n, x.paid) },
+        tostring(left), money(math.floor(app + 0.5)), actualMoney(adv, few), actualSigned(ap, few),
+        actualPct(ap and ap * an or 0, an > 0 and x.apaid, few) },
         sort = { [2] = ilvl, [4] = share, [5] = left, [6] = app, [7] = adv, [8] = ap,
-            [9] = x.paid > 0 and ap * n / x.paid or nil } }
+            [9] = an > 0 and x.apaid > 0 and ap * an / x.apaid or nil },
+        hover = Reports.SoldNote({ n = n, an = an, units = x.units, soldUnits = x.sold + x.used }) }
 end
 
 function Reports.GearSalesRows()
@@ -1158,14 +1357,15 @@ function Reports.GearSalesRows()
     end
     list = atLeast("reports.sales.gear", list, function(x) return x.n end)
     if #list == 0 then return { note(MinDe.Empty("gear", ns.MinDisenchants())) } end
-    local FIELDS = { "n", "paid", "units", "sold", "used", "leftQty", "adv" }
+    local FIELDS = { "n", "paid", "units", "sold", "used", "leftQty", "an", "apaid", "adv" }
     local function sum(of)
         local t = {}
         for _, k in ipairs(FIELDS) do t[k] = 0 end
         for _, x in ipairs(of) do for _, k in ipairs(FIELDS) do t[k] = t[k] + (x[k] or 0) end end
         return t
     end
-    local function ap(x) return (x.adv - x.paid) / x.n end
+    -- (The best average actual profit first; the gear with none yet last.)
+    local function ap(x) return x.an > 0 and (x.adv - x.apaid) / x.an or -math.huge end
     local state, changed = ns.GroupState("reports.gearSales"), function() Reports.Refresh() end
     local total = shownOnly(gearSalesRow(sum(list), totalLabel()), "Total", "reports.sales.gear")
     total.rule, total.bold, total.pinned = "under", true, true
@@ -1235,7 +1435,8 @@ local BAND_TEXT = { [0] = "under 30 min", [1] = "30 min - 2 h", [2] = "2 h - 12 
 --- were booked), expired or cancelled (its deposit lost), else "ended". While the period runs to now, also every
 --- auction still for sale posted before the period, and the listed ones posted another way (no post time, no
 --- deposit). For sale first (UI.md Tables 4), then sold, then lost; the newest first; the totals first. The money of
---- an auction not sold yet is expected: grey (UI.md Words 2).
+--- an auction not sold yet is expected: grey (UI.md Words 2). Net, cost and profit of a sold one are those booked on
+--- its sales; with none booked, and for one ended, expired or cancelled: "-" (profit: the deposit lost).
 function Reports.AuctionRows()
     local from, _, to = Reports.From(Reports.auctionsRange)
     local l = ns.db.listings or {}
@@ -1244,12 +1445,17 @@ function Reports.AuctionRows()
         if r.sold then soldNow[r.auctionID] = (soldNow[r.auctionID] or 0) + (r.qty or 0)
         elseif not open[r.auctionID] then open[r.auctionID] = r end
     end
-    -- The units of each post the booked sales took (a sale keeps its post's time).
+    -- The booked sales of each post (a sale keeps its post's time): units, net, and the cost and profit of the units
+    -- with a known cost (a unit with no known cost has no profit, SDD 5).
     local booked = {}
     for _, s in ipairs(ns.db.ledger.sales or {}) do
-        if s.postedAt and not s.lost then
+        if s.postedAt and not s.lost and (s.count or 0) > 0 then
             local key = s.id .. ":" .. s.postedAt
-            booked[key] = (booked[key] or 0) + (s.count or 0)
+            local b = booked[key] or { n = 0, net = 0, cost = 0, profit = 0, tracked = 0, netUntracked = 0 }
+            booked[key] = b
+            b.n, b.net, b.cost, b.profit = b.n + s.count, b.net + (s.net or 0), b.cost + (s.cost or 0), b.profit + (s.profit or 0)
+            b.tracked = b.tracked + s.count - (s.untracked or 0)
+            b.netUntracked = b.netUntracked + (s.netUntracked or 0)
         end
     end
     local function grey(t) return GREY .. tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. "|r" end
@@ -1266,30 +1472,60 @@ function Reports.AuctionRows()
         return GREY .. (BAND_TEXT[r.band] or "no time given") .. "|r", nil
     end
     local list, seen = {}, {}
-    local total = { n = 0, units = 0, gross = 0, net = 0, deposit = 0, cost = 0, profit = 0, costKnown = false }
-    -- One auction: rank 1 for sale, 2 sold, 3 lost.
+    local total = { n = 0, units = 0, gross = 0, net = 0, deposit = 0, cost = 0, profit = 0, nNet = 0, nCost = 0,
+        nProfit = 0 }
+    local NONE = GREY .. "-|r"
+    -- One auction: rank 1 for sale, 2 sold, 3 lost. `x.sold`: its booked sales; `x.left`: its units still for sale.
+    -- Net, cost and profit: the booked sales (actual) plus the units still for sale (expected, at the average cost
+    -- now); nil where neither is there (an auction "ended", expired or cancelled, or sold with no sale booked).
     local function add(x)
         local name = (x.link and x.link:match("%[(.-)%]")) or ns.MaterialName(x.itemID)
         if not matches(name) then return end
         local gross = x.qty * x.each
-        local lost = x.rank == 3
-        local net = not lost and math.floor(gross * (1 - ns.Cut()) + 0.5) or nil
-        local avg = Ledger.AvgCost(ns.db.ledger, x.itemID)
-        local cost = avg and math.floor(avg * x.qty + 0.5) or nil
-        local profit = (lost and -(x.deposit or 0)) or (cost and net - cost) or nil
-        local pending = x.rank == 1
+        local lost, pending, b = x.rank == 3, x.rank == 1, x.sold
+        local net, cost, profit
+        local function plus(a, v) return v and ((a or 0) + v) or a end
+        local tips = {}
+        if b then
+            net = b.net
+            if b.tracked > 0 then cost, profit = b.cost, b.profit end
+            tips[#tips + 1] = string.format("Sold: %d of %d units booked, net %s, cost %s, actual profit %s.", b.n, x.qty,
+                ns.Money(b.net, "calculated"), b.tracked > 0 and ns.Money(b.cost, "calculated") or "not known",
+                b.tracked > 0 and ns.Money(b.profit, "calculated") or "not known")
+            if b.tracked < b.n then
+                tips[#tips + 1] = string.format("%d units with no known cost: net %s, in no profit.", b.n - b.tracked,
+                    ns.Money(b.netUntracked, "calculated"))
+            end
+        end
+        if pending and (x.left or 0) > 0 then
+            local expNet = math.floor(x.left * x.each * (1 - ns.Cut()) + 0.5)
+            local avg = Ledger.AvgCost(ns.db.ledger, x.itemID)
+            local expCost = avg and math.floor(avg * x.left + 0.5) or nil
+            net, cost = plus(net, expNet), plus(cost, expCost)
+            if expCost then profit = plus(profit, expNet - expCost) end
+            tips[#tips + 1] = string.format("Not sold yet: %d units, expected net %s, cost %s at the average cost now. "
+                .. "Its money values (grey) are expected.", x.left, ns.Money(expNet, "estimate"),
+                expCost and ns.Money(expCost, "calculated") or "not known")
+        end
+        if lost and x.deposit then profit = plus(profit, -x.deposit) end
+        if x.rank == 2 and not b then
+            tips[#tips + 1] = x.hover or "Sold, but no sale of it is booked: its net, cost and profit are not known."
+        elseif x.hover then tips[#tips + 1] = x.hover end
         local function shown(text) return pending and grey(text) or text end
         total.n, total.units, total.gross = total.n + 1, total.units + x.qty, total.gross + gross
-        total.net, total.deposit = total.net + (net or 0), total.deposit + (x.deposit or 0)
-        if cost then total.cost, total.costKnown = total.cost + cost, true end
-        total.profit = total.profit + (profit or 0)
+        total.deposit = total.deposit + (x.deposit or 0)
+        if net then total.net, total.nNet = total.net + net, total.nNet + 1 end
+        if cost then total.cost, total.nCost = total.cost + cost, total.nCost + 1 end
+        if profit then total.profit, total.nProfit = total.profit + profit, total.nProfit + 1 end
+        -- No cost: "not known" where the auction has units to cost, else (nothing sold or for sale) "-".
+        local costText = cost and shown(money(cost)) or ((net and (GREY .. "not known|r")) or NONE)
         list[#list + 1] = { rank = x.rank, t = x.t or 0, row = { itemID = x.itemID, link = x.link,
-            hover = (pending and "Not sold yet: its money values (grey) are expected." or x.hover),
+            hover = #tips > 0 and table.concat(tips, "\n") or nil,
             sort = { [2] = x.qty, [4] = x.t, [5] = x.endsAt, [9] = x.deposit },
-            cells = { name, tostring(x.qty), x.status, x.t and when(x.t) or (GREY .. "-|r"), x.ends or (GREY .. "-|r"),
-                money(x.each), shown(money(gross)), net and shown(money(net)) or "",
+            cells = { name, tostring(x.qty), x.status, x.t and when(x.t) or NONE, x.ends or NONE,
+                money(x.each), shown(money(gross)), net and shown(money(net)) or NONE,
                 x.deposit and (lost and lostCol(x.deposit) or money(x.deposit)) or (GREY .. "not known|r"),
-                cost and shown(money(cost)) or (GREY .. "not known|r"), profit and shown(signed(profit)) or "" } } }
+                costText, profit and shown(signed(profit)) or NONE } } }
     end
     for _, p in ipairs(ns.db.posted or {}) do
         local r = open[p.auctionID]
@@ -1297,13 +1533,13 @@ function Reports.AuctionRows()
         local t = p.t or 0
         if (t >= (from or 0) and (not to or t <= to)) or (r and not to) then
             local x = { itemID = p.itemID, link = r and r.link, qty = p.qty or 0, each = p.each or 0, t = p.t,
-                deposit = p.deposit }
+                deposit = p.deposit, sold = booked[p.itemID .. ":" .. t] }
             if p.lost then
                 x.rank, x.status = 3, GREY .. (p.lost == "cancelled" and "cancelled" or "expired") .. "|r"
             elseif r then
-                x.rank, x.status = 1, forSale(r, x.qty)
+                x.rank, x.status, x.left = 1, forSale(r, x.qty), r.qty or 0
                 x.ends, x.endsAt = ends(r)
-            elseif (soldNow[p.auctionID] or 0) > 0 or (booked[p.itemID .. ":" .. t] or 0) > 0 then
+            elseif (soldNow[p.auctionID] or 0) > 0 or x.sold then
                 x.rank, x.status = 2, "sold"
             else
                 x.rank, x.status = 2, GREY .. "ended|r"
@@ -1320,7 +1556,7 @@ function Reports.AuctionRows()
                 local x = { itemID = r.itemID, link = r.link, qty = r.qty or 0, each = r.each or 0 }
                 if r.sold then x.rank, x.status = 2, "sold"
                 else
-                    x.rank, x.status = 1, forSale(r)
+                    x.rank, x.status, x.left = 1, forSale(r), r.qty or 0
                     x.ends, x.endsAt = ends(r)
                 end
                 add(x)
@@ -1338,12 +1574,18 @@ function Reports.AuctionRows()
         if a.t ~= b.t then return a.t > b.t end
         return a.index < b.index
     end)
+    local function of(n) return string.format("%d of %d auctions", n, total.n) end
     local rows = { { rule = "under", bold = true, pinned = true,
         cells = { "Total" .. GREY .. "  " .. total.n .. (total.n == 1 and " auction" or " auctions") .. "|r",
-            tostring(total.units), "", "", "", "", money(total.gross), money(total.net), money(total.deposit),
-            total.costKnown and money(total.cost) or (GREY .. "not known|r"), signed(total.profit) },
-        tip = { "Total", "Every auction listed here. The auctions not sold yet count at what they are expected to "
-            .. "make; the ones that expired or were cancelled at their deposit, lost." } } }
+            tostring(total.units), "", "", "", "", money(total.gross),
+            total.nNet > 0 and money(total.net) or NONE, money(total.deposit),
+            total.nCost > 0 and money(total.cost) or NONE, total.nProfit > 0 and signed(total.profit) or NONE },
+        tip = { "Total", "Each column is the sum of the rows that have a value in it (\"-\" and \"not known\" left out).",
+            "Net you get: " .. of(total.nNet) .. ": the sales booked of the sold ones (actual) and the units still for "
+                .. "sale (expected).",
+            "Cost total: " .. of(total.nCost) .. ", the same units where their cost is known.",
+            "Calculated profit total: " .. of(total.nProfit) .. ": the units with a known cost, less the deposits of "
+                .. "the auctions that expired or were cancelled." } } }
     for _, x in ipairs(list) do rows[#rows + 1] = x.row end
     return rows
 end
@@ -1363,9 +1605,10 @@ local function diffPct(actual, expected, upGood, few)
 end
 Reports.DiffPct = diffPct   -- (the specs read it)
 
--- A range of values (no sign: a value, not a gain), "low - avg - high", in full as the Gear list's range.
+-- A range of values (no sign: a value, not a gain), "low - avg - high", in full as the Gear list's range. A part
+-- not known (nil: no piece of the row had a range saved) is a grey "-" on its line (ns.StackText, SDD 180).
 local function valueRange(lo, avg, hi)
-    local function v(c) return "|cffffffff" .. ns.Money(c, "column") .. "|r" end
+    local function v(c) return c and ("|cffffffff" .. ns.Money(c, "column") .. "|r") or nil end
     return ns.StackText(v(lo), v(avg), v(hi))
 end
 
@@ -1427,30 +1670,111 @@ local function riskLine(share)
 end
 Reports.RiskLine = riskLine   -- (the specs read it)
 
+--- Does a row show a low and a high (SDD 180)? When every piece of it has a range, or some had one saved; the
+--- pieces of one possible outcome alone do not speak for the others.
+function Reports.HasRange(b)
+    local ranged = b.rangeN or 0
+    return ranged > 0 and (ranged == (b.en or b.n) or ranged > (b.rangeOne or 0))
+end
+
+--- What a row's hover says about its ranges (SDD 180): how many of its `n` pieces had a range saved when bought
+--- (`ranged` have one in all, `one` of them by their one possible outcome); `own`: the average value of those pieces
+--- (copper), said where the row's low and high are theirs and not of all its pieces.
+function Reports.RangeNote(ranged, one, n, own, valued)
+    valued = valued or n
+    local saved = ranged - one
+    local text = string.format("Low and high of the expected value and profit: %d of %d %s had a saved range", saved, n,
+        n == 1 and "piece" or "pieces")
+    if one > 0 then
+        text = text .. string.format("; %d more %s", one, one == 1 and "has one possible outcome, so its value is "
+            .. "its range" or "have one possible outcome, so their value is their range")
+    end
+    if ranged == valued then return text .. "." end
+    if saved == 0 then
+        return text .. ". No range for the row: low and high show \"-\" (a range is saved with a purchase since 0.4.0; "
+            .. "no estimate stands in)."
+    end
+    return text .. string.format(". Low and high are the average of those %d, whose own average value is %s; the "
+        .. "average in the middle is of %s.", ranged, ns.Money(math.floor((own or 0) + 0.5), "average"),
+        valued == n and ("all " .. n) or ("the " .. valued .. " with a saved value"))
+end
+
+--- What a row's hover says of its expected values (SDD 180), where not all its `n` pieces had a value saved when
+--- bought (`en` had); nil where all had one.
+function Reports.SavedNote(en, n)
+    if en >= n then return nil end
+    local text = string.format("Expected values (EDV, EL, ER, EP and the deviations): %d of %d %s had a saved value "
+        .. "when bought; the others are left out (the value at the disenchant does not stand in).", en, n,
+        n == 1 and "piece" or "pieces")
+    if en == 0 then text = text .. " None had one: \"-\"." end
+    return text
+end
+
 -- The cells of one row: every value the average of one piece (SDD 147b), and its sort values. `ilvl`: the gear's
 -- item level (a gear's row), nil on a band or a heading.
 local function accuracyRow(b, name, ilvl)
     local n = b.n
-    local few = n < FEW
-    local unsold = b.units > 0 and b.soldUnits < b.units / 2
-    local function avg(x) return n > 0 and x / n or 0 end
-    local paid, ev, lo, hi, dv = avg(b.paid), avg(b.promised), avg(b.lo), avg(b.hi), avg(b.sold)
-    local el, al = avg(b.el), avg(b.loss)
-    -- (Each line its own colour: a white one around both kept the risk white in the sim, 0.4.72.)
-    local function lossLines(c, part)
-        return "|cffffffff" .. money(math.floor(c + 0.5)) .. "|r\n" .. riskLine(avg(part or 0))
+    local paid = n > 0 and b.paid / n or 0
+    -- The expected values (SDD 180): of the `en` pieces with a value saved when bought, against what those cost; nil
+    -- (a grey "-") where none had one: the value at the disenchant does not stand in.
+    local en = b.en or 0
+    local function eavg(x) return en > 0 and x / en or nil end
+    local ev, epaid, el, risk = eavg(b.promised), eavg(b.epaid), eavg(b.el), eavg(b.risk or 0)
+    -- The actual values (SDD 180): of the `an` pieces whose every unit sold or went into a craft; nil where none;
+    -- grey with "*" where too few. The deviations compare the `aen` pieces that have both, with their own values.
+    local an, arn, aen = b.an or 0, b.arn or 0, b.aen or 0
+    local few = Reports.ActualFew(b)
+    local dv, apaid, al = an > 0 and b.adv / an or nil, an > 0 and b.apaid / an or nil, an > 0 and b.loss / an or nil
+    local ap = dv and dv - apaid
+    local function both(x) return aen > 0 and x / aen or nil end
+    local bdv, bev, bpaid, bel, bal = both(b.aeadv), both(b.aev), both(b.aepaid), both(b.ael), both(b.aeloss)
+    local soldNote = n > 0 and Reports.SoldNote(b) or nil
+    local savedNote = n > 0 and Reports.SavedNote(en, n) or nil
+    -- The range (SDD 180): its low and high are the averages of the pieces that have a range (`rangeN` of them:
+    -- saved when bought, or one possible outcome), their profit against what those pieces cost. No piece had one
+    -- saved (Reports.HasRange): no value, a dash on its line. The average is of the pieces with a saved value.
+    local rangeN = b.rangeN or 0
+    local lo, hi, loEP, hiEP
+    if Reports.HasRange(b) then
+        lo, hi = b.lo / rangeN, b.hi / rangeN
+        loEP, hiEP = math.floor(lo - b.rangePaid / rangeN + 0.5), math.floor(hi - b.rangePaid / rangeN + 0.5)
     end
-    return { cells = { name, ilvl and tostring(ilvl) or "", count(n), money(math.floor(paid + 0.5)), valueRange(lo, ev, hi),
-        money(math.floor(dv + 0.5)), diffPct(dv, ev, true, few or unsold),
-        lossLines(el, b.risk), lossLines(al, b.losers), diffPct(al, el, false, few),
-        pct(b.rn > 0 and b.er or 0, b.rn), pct(dv - paid, paid), points(b.rn > 0 and b.rd / b.rn or nil, few or unsold),
-        ns.RangeText(math.floor(lo - paid + 0.5), math.floor(ev - paid + 0.5), math.floor(hi - paid + 0.5)),
-        signed(dv - paid), diffPct(dv - paid, ev - paid, true, few or unsold), signed(b.sold - b.paid) },
-        sort = { [2] = ilvl, [5] = ev, [8] = el, [9] = al, [11] = b.rn > 0 and b.er / b.rn or nil,
-            [12] = paid > 0 and (dv - paid) / paid or nil, [13] = b.rn > 0 and b.rd / b.rn or nil, [14] = ev - paid,
-            [17] = b.sold - b.paid },
-        tip = n > 0 and { "Pieces that lost", string.format("%d of %d pieces lost: their actual disenchant value (ADV) was "
-            .. "under their price. Average actual loss (AL) is what they lost, spread over all %d.", b.losers, n, n) } or nil }
+    local rangeNote = n > 0 and Reports.RangeNote(rangeN, b.rangeOne or 0, n, rangeN > 0 and (b.rangeEv or 0) / rangeN
+        or nil, en) or nil
+    -- (Each line its own colour: a white one around both kept the risk white in the sim, 0.4.72.)
+    local function lossLines(c, share)
+        return "|cffffffff" .. money(math.floor(c + 0.5)) .. "|r\n" .. riskLine(share)
+    end
+    -- (EL and AL keep their two lines: a dash on each where no piece has the value, so the row keeps its height.)
+    local elText = el and lossLines(el, risk) or (DASH .. "\n" .. DASH)
+    local alText = DASH .. "\n" .. DASH
+    if al then
+        alText = few and (actualMoney(al, true) .. "\n" .. GREY .. "(" .. math.floor(b.losers / an * 100 + 0.5) .. "%)*|r")
+            or lossLines(al, b.losers / an)
+    end
+    local lost = an > 0 and string.format("%d of the %d pieces with an actual value lost: their actual disenchant value "
+        .. "(ADV) was under their price. Average actual loss (AL) is what they lost, spread over all %d.", b.losers, an,
+        an) or nil
+    local edvText = ev and valueRange(lo, ev, hi) or ns.StackText(nil, DASH, nil)
+    local tip
+    if n > 0 then
+        tip = { "Actual values" }
+        for _, text in ipairs({ soldNote, lost or false, savedNote or false, rangeNote }) do
+            if text then tip[#tip + 1] = text end
+        end
+    end
+    return { cells = { name, ilvl and tostring(ilvl) or "", count(n), money(math.floor(paid + 0.5)), edvText,
+        actualMoney(dv, few), bdv and diffPct(bdv, bev, true, few) or DASH,
+        elText, alText, bal and diffPct(bal, bel, false, few) or DASH,
+        pct(b.rn > 0 and b.er or 0, b.rn), actualPct(arn > 0 and b.aar or 0, arn, few),
+        points((b.aern or 0) > 0 and b.rd / b.aern or nil, few),
+        ns.RangeText(loEP, ev and math.floor(ev - epaid + 0.5), hiEP, nil, true),
+        actualSigned(ap, few), bdv and diffPct(bdv - bpaid, bev - bpaid, true, few) or DASH,
+        actualSigned(dv and (b.adv - b.apaid), few) },
+        sort = { [2] = ilvl, [5] = ev, [6] = dv, [8] = el, [9] = al, [11] = b.rn > 0 and b.er / b.rn or nil,
+            [12] = arn > 0 and b.aar / arn or nil, [13] = (b.aern or 0) > 0 and b.rd / b.aern or nil,
+            [14] = ev and ev - epaid, [15] = ap, [17] = dv and (b.adv - b.apaid) },
+        tip = tip, rangeNote = rangeNote, soldNote = soldNote, savedNote = savedNote }
 end
 
 --- The Accuracy view (SDD 147): its totals first (UI.md Tables 13), then gear type, quality and item level band
@@ -1466,8 +1790,9 @@ function Reports.AccuracyRows()
         return { note("Nothing to compare in this period: it needs gear you bought and then disenchanted"
             .. (Reports.filter.accSalvager == false and ", without the Arcane Salvager." or ".")) }
     end
-    local FIELDS = { "n", "paid", "promised", "lo", "hi", "sold", "units", "soldUnits", "el", "loss", "losers", "rn",
-        "er", "rd", "risk" }
+    local FIELDS = { "n", "paid", "promised", "lo", "hi", "units", "soldUnits", "el", "loss", "losers", "rn",
+        "er", "rd", "risk", "rangeN", "rangeOne", "rangePaid", "rangeEv", "an", "apaid", "aev", "adv", "ael", "arn", "aer",
+        "en", "epaid", "aen", "aepaid", "aeadv", "aeloss", "aern", "aar" }
     local function sum(of)
         local t = {}
         for _, k in ipairs(FIELDS) do t[k] = 0 end
@@ -1510,7 +1835,10 @@ function Reports.AccuracyRows()
                 if it.itemID == 0 then
                     row = accuracyRow(it, GREY .. "older gear, not kept by name|r")
                     row.tip = { "Older gear, not kept by name", "The pieces of this band rolled up after "
-                        .. Ledger.DAY_DAYS .. " days: their records keep the band, not the gear." }
+                        .. Ledger.DAY_DAYS .. " days: their records keep the band, not the gear.", row.soldNote }
+                    for _, text in ipairs({ row.savedNote or false, row.rangeNote }) do
+                        if text then row.tip[#row.tip + 1] = text end
+                    end
                 else
                     local gname, glink = ns.GetItemInfo(it.itemID)
                     local name = it.link or glink or gname or ("gear " .. it.itemID)
@@ -1519,6 +1847,8 @@ function Reports.AccuracyRows()
                     if not ilvl then row.cells[2] = GREY .. "-|r" end   -- (not known: UI.md Tables 30)
                     -- (A click: its Gear Breakdown, ns.RowClick; the item's tooltip on its name.)
                     row.itemID, row.link, row.tip = it.itemID, it.link, nil
+                    -- (How many of its pieces have an actual value, and had a saved range: SDD 181.)
+                    row.hover = row.soldNote .. (row.savedNote and ("\n" .. row.savedNote) or "") .. "\n" .. row.rangeNote
                 end
                 row.indent, row.depth, row.section = 3 * INDENT, 3, r.section
                 rows[#rows + 1] = row
@@ -1575,7 +1905,10 @@ function Reports.CompetitionSummaryRows()
             live[#live + 1] = { auctionID = r.auctionID, id = r.itemID, qty = r.qty, each = r.each }
         end
     end
-    local stake, undercut, lowered = ns.Competition.AtStake(state, live, time())
+    local stake, undercut, lowered, unknown = ns.Competition.AtStake(state, live, time())
+    -- (An auction with no search of its material in the last 30 minutes is not known: never 0c, "N of M" on hover.)
+    local unknownNote = unknown > 0 and string.format("%d of your %d auctions have no search of their material in the "
+        .. "last 30 minutes: not known, left out.", unknown, #live) or nil
     -- (No title rows, the user 2026-11-29: for whom and for which time is on the first heading's hover.)
     local rows = {}
     local heads = ns.GroupState("reports.compSummary")
@@ -1607,9 +1940,10 @@ function Reports.CompetitionSummaryRows()
     section(rows, heads, "stake", "Estimated gold at stake now (not sold yet)", real(-stake), { "Estimated gold at stake now", "Not lost "
         .. "yet: what your auctions on the auction house now stand to lose to the listings under them: the sum of the "
         .. "two lines under it." }, {
-        line("Undercut auctions, estimated: your units × the gap", flow(-undercut), { "Undercut auctions, estimated",
+        line("Undercut auctions, estimated: your units × the gap", (unknown > 0 and unknown == #live)
+            and (GREY .. "not known|r") or flow(-undercut), { "Undercut auctions, estimated",
             "Your auctions with a cheaper listing of others in the last search of their material (30 minutes at "
-                .. "most): units times the gap to the cheapest." }),
+                .. "most): units times the gap to the cheapest.", unknownNote }),
         line("Reposted units under their first price, estimated", flow(-lowered), { "Reposted units, estimated",
             "Units you reposted lower after an undercut: units times your first price minus the price now." }) })
     rows[#rows + 1] = GAP_ROW
@@ -1649,9 +1983,11 @@ function Reports.CompetitorRows()
             local d = g.n - (before[g.key] or 0)
             trend = d == 0 and "0" or ((d < 0 and GREEN or RED) .. (d > 0 and "+" or "") .. d .. "|r")
         end
+        -- (Over more than one material the coins do not compare: a grey "-", the % stays; audit 18c.)
+        local one, mixed = #g.matOrder <= 1, GREY .. "-|r"
         local head = { group = true, item = true, cells = { g.key, tostring(g.n), share(g.n, total), matNames(g.matOrder),
-            gapCol(g.gap), gapPctCol(g.pct), money(g.lowest), when(g.first), when(g.last), hoursText(g.hourOrder), trend,
-            lostCol(by.total) },
+            one and gapCol(g.gap) or mixed, gapPctCol(g.pct), one and money(g.lowest) or mixed, when(g.first),
+            when(g.last), hoursText(g.hourOrder), trend, lostCol(by.total) },
             tip = { g.key, "Total profit lost to them: cancel fees and deposits " .. lostCol(by.cancel) .. ", deposits of the "
                 .. "reposts " .. lostCol(by.repost) .. ", lower sale prices " .. lostCol(by.price) .. ".",
                 string.format("Lowest price: %s each, on %s.", ns.Money(g.lowest, "raw"), ns.MaterialName(g.lowestId) or "?"),
@@ -1663,7 +1999,7 @@ function Reports.CompetitorRows()
             for _, m in ipairs(ns.Data.SortMaterials(order, function(x) return x.id end)) do
                 local x = g.byMat[m.id]
                 rows[#rows + 1] = { indent = INDENT, itemID = m.id, cells = { ns.MaterialName(m.id) or tostring(m.id),
-                    tostring(x.n), share(x.n, g.n), "", gapCol(x.gap), gapPctCol(x.pct), money(x.lowest), when(x.first),
+                    tostring(x.n), "", "", gapCol(x.gap), gapPctCol(x.pct), money(x.lowest), when(x.first),
                     when(x.last), hoursText(x.hourOrder), "", lostCol(by.mats[m.id]) } }
             end
         end
@@ -1672,8 +2008,17 @@ function Reports.CompetitorRows()
         return { note(Reports.SearchText() ~= "" and W.NoMatch(Reports.SearchText())
             or "No named seller under you in this period.") }
     end
-    rows[1] = { rule = "under", bold = true, pinned = true, cells = { "Total", tostring(shownN), share(shownN, total), "",
-        "", "", "", "", "", "", "", lostCol(shownLost) } }
+    -- The Total sums the named sellers' rows shown; the hover gives the part of the sellers with no name, which the
+    -- summary's Total profit lost to competitors counts (audit 18a).
+    local unknownN = 0
+    for _, g in ipairs(list) do if g.key == ns.Competition.UNKNOWN then unknownN = g.n end end
+    local unknownLost = (lost.by[ns.Competition.UNKNOWN] or { total = 0 }).total
+    rows[1] = { rule = "under", bold = true, pinned = true, cells = { "Total, named sellers", tostring(shownN),
+        share(shownN, total), "", "", "", "", "", "", "", "", lostCol(shownLost) },
+        tip = { "Total, named sellers", "The sum of the named sellers' rows shown: their undercuts, their share of all "
+            .. "undercuts, and the profit lost to them.", string.format("Left out: sellers the client gave no name for, "
+            .. "%d undercuts, %s lost. The summary's Total profit lost to competitors counts them.", unknownN,
+            lostCol(unknownLost)) } }
     return rows
 end
 
@@ -1726,7 +2071,8 @@ local GOLD_TABS = {
     { "statement", "Statement", "What the trading made, what the records explain, other sources and the Total, then "
         .. "the check against your gold." },
     { "sessions", "Sessions", "Each session of the period, from login to logout, newest first, with its trading profit "
-        .. "and its Total: how much richer it made you. Click one: its statement." },
+        .. "and its Total: how much richer it made you; under a heading per year, month and day with their sums. Click "
+        .. "one: its statement." },
     { "changes", "All", "Every change of your gold, newest first, with its kind." },
 }
 -- The Sales view's subtabs (the user, 2026-12-01): Gear, Materials, Auctions, Competition (a tab of its own before
@@ -1957,7 +2303,8 @@ function draw()
     for _, x in ipairs(bars.groupControls) do x:SetShown(groupKey ~= nil) end
     if groupKey then bars.groupDrop:Update() end
     local groupId = (byDate and GROUPED[groupKey])
-        or (gold and ({ changes = "reports.goldLog", statement = "reports.statement" })[Reports.goldTab])
+        or (gold and ({ changes = "reports.goldLog", statement = "reports.statement",
+            sessions = "reports.sessions.date" })[Reports.goldTab])
         or (gear and Reports.gearTab ~= "history" and "reports.bands") or (accuracy and "reports.accuracy")
         or (sales and Reports.salesTab == "gear" and "reports.gearSales") or nil
     if not competition and not odds then list:SetGroupAll(bars.groupAll, groups(groupId), Reports.Refresh) end

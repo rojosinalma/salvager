@@ -15,7 +15,7 @@ describe("The Auction window after the picture review (SDD 132i)", function()
         ns = wow.loadAddon()
         wow.fire(ns, "ADDON_LOADED", "Salvager")
         -- A price stored by an older scan (as the user's data has), no search of the client at hand.
-        ns.db.prices[DUST] = { p = 1832, lo = 1832, t = env.clock - 2 * 3600 }
+        ns.db.prices[DUST] = { p = 1832, lo = 1832, units = 20, t = env.clock - 2 * 3600 }
         ns.Auction.Open(DUST, "sell")           -- (the auction house is closed)
         sell = _G.SalvagerPostFrame
         buy = _G.SalvagerBuyPanel
@@ -87,7 +87,7 @@ describe("The Auction window after the picture review (SDD 132i)", function()
         assert.is_truthy(tostring(rawget(sell.toLowest, "reason")):find("nothing to undercut", 1, true))
         assert.is_false(sell.toEven:IsEnabled())
         assert.is_truthy(tostring(rawget(sell.toEven, "reason")):find("no break-even", 1, true))
-        ns.db.prices[DUST] = { p = 1832, lo = 1832, t = env.clock - 2 * 3600 }
+        ns.db.prices[DUST] = { p = 1832, lo = 1832, units = 20, t = env.clock - 2 * 3600 }
     end)
 
     it("16: fills the Sell tab when it is picked after Buy (no empty form): its heading, the reason Post is off", function()
@@ -105,7 +105,7 @@ describe("The Auction window after the picture review (SDD 132i)", function()
         ns.Auction.Open(DUST, "buy")
         assert.are.equal("1", buy.qty:GetText())                -- (it opens with 1, 0.4.14)
         assert.is_truthy(plain(buy.lines[2]:GetText()):find("Avg price each of these 1:", 1, true))
-        -- The stored price stays the market's average of the cheapest 20, and says so.
+        -- The stored price stays the market's average of the cheapest 20 (the units its scan took), and says so.
         assert.is_truthy(plain(buy.lines[3]:GetText()):find("avg of the cheapest 20", 1, true), plain(buy.lines[3]:GetText()))
         buy.qty:SetText("20")
         buy.qty.scripts.OnTextChanged(buy.qty, true)

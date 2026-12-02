@@ -39,13 +39,29 @@ describe("Statement", function()
         -- One dust left: worth 433 x 0.95 = 411, cost 167. At the start: nothing.
         assert.are.same({ true, 0, 0, 411, 167, 244 }, { st.stock.known, st.stock.v0, st.stock.c0, st.stock.v1,
             st.stock.c1, st.stock.change })
-        assert.are.equal(st.trading + st.away.profit + st.stock.change, st.total)
+        assert.are.equal(st.trading + st.away.profit + st.noCost.net + st.stock.change, st.total)
         assert.are.same({ { k = "repair", name = "Repairs", amount = -100, n = 1 } }, st.other)
         local c = st.check
         assert.are.same({ 10000, 0, 10540, 0, 540 }, { c.g0, c.m0, c.g1, c.m1, c.change })
         assert.are.same({ 1140, 6, -500, -6, -100 }, { c.sales, c.back, c.buy, c.deposit, c.other })
         assert.are.equal(0, c.missing)
         assert.is_true(c.ok)
+    end)
+
+    it("starts the check at the first record of the gold when the time starts before it (values audit 12)", function()
+        Ledger.SetStock(L, DUST, 3, 300)
+        Ledger.SalePaid(L, DUST, 1, 600, 30, 50)                          -- 570, sold and paid before any gold record
+        session()
+        local st = compute(0, 200)
+        local c = st.check
+        assert.are.equal(100, c.since)
+        assert.are.same({ 1140, 0, 0 }, { c.sales, c.m0, c.missing })   -- the sale at 50 is not in the check
+        assert.are.equal(c.sales + c.back + c.buy + c.deposit + c.cancel + c.auction + c.other, c.explained)
+        assert.are.equal(1140 + 570, st.sales)                            -- the trading still counts it
+        assert.is_nil(compute(100, 200).check.since)                      -- from the first record on: as before
+        assert.is_nil(compute(90, 200).check.since)                       -- nothing before the record: not named
+        assert.are.equal(compute(100, 200).check.explained, c.explained)
+        assert.is_nil(compute(0, 90, 200).check.g0)                       -- before any gold record: no check
     end)
 
     it("counts the money in the mail: a sale seen sold and not collected yet", function()
@@ -114,6 +130,27 @@ describe("Statement", function()
         assert.are.equal(-(411 - 300), st.stock.change)
         assert.are.equal(270 - 111, st.total)
         assert.are.equal(0, st.check.missing)                             -- its money is explained
+    end)
+
+    -- Audit finding 7 (the user, 2026-12-02): one rule with Reports > Sales > Materials: a unit sold with no known
+    -- cost has no profit; its net is on a line of its own in the Total, and the check still explains its money.
+    it("keeps the net of units sold with no known cost out of the trading profit, in the Total", function()
+        session()
+        local before = compute(100, 200)
+        Ledger.Sell(L, DUST, 3, 900, 0, 170)    -- 1 dust left with its cost (167), 2 units with none
+        Journal.Seen(J, "A", 11440, 170, "sale")
+        local st = compute(100, 200)
+        assert.are.same({ 600, 2 }, { st.noCost.net, st.noCost.units })
+        assert.are.same({ 1140 + 300, 333 + 167 }, { st.sales, st.cost })
+        assert.are.equal(st.sales - st.cost - st.depositsLost + st.cancel, st.trading)
+        assert.are.equal(st.trading + st.away.profit + st.noCost.net + st.stock.change, st.total)
+        -- The trading profit = the profit booked on the sales (as the Materials table sums it).
+        local booked = 0
+        for _, s in ipairs(L.sales) do booked = booked + s.profit end
+        assert.are.equal(booked, st.trading)
+        assert.are.equal(before.trading + 300 - 167, st.trading)
+        assert.are.equal(1140 + 900, st.check.sales)
+        assert.are.equal(0, st.check.missing)
     end)
 
     it("keeps a session over a reload, closes it at the next login, and at its last time when logout was not seen", function()
