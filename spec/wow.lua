@@ -35,6 +35,9 @@ local function newMethods()
         end,
         SetShown = function(self, v) if v then self:Show() else self:Hide() end end,
         IsShown = function(self) return self.shown end,
+        -- (A toplevel frame comes to the front of its strata when clicked: spec/toplevel_spec.lua reads it.)
+        SetToplevel = function(self, on) rawset(self, "_toplevel", on and true or false) end,
+        IsToplevel = function(self) return rawget(self, "_toplevel") == true end,
         SetText = function(self, t) self.text = t end,
         GetText = function(self) return self.text end,
         SetChecked = function(self, v) self.checked = v end,
@@ -608,6 +611,7 @@ function M.install(opts)
             end
         end
         f.parent = parent
+        f._template = template
         if type(parent) == "table" and rawget(parent, "_children") then table.insert(parent._children, f) end
         table.insert(env.frames, f)
         if name then _G[name] = f f._name = name end

@@ -1399,6 +1399,9 @@ local function placeMain()
     local saved = ns.db.window
     f:SetSize(WIDTH, math.max(MIN_H, saved.h or HEIGHT))   -- (the width follows the view: Refresh)
     f:SetFrameStrata("HIGH")
+    -- A click on it brings it to the front, as every other window (Widgets.Window; the user, 2026-12-02: "The main
+    -- window should come on top when clicked, just like the others").
+    f:SetToplevel(true)
     f:SetClampedToScreen(true)
     W.ClampToTitle(f)
     f:SetMovable(true)
