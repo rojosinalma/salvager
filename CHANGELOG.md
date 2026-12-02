@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.73
+
+A /reload is enough for this update.
+
+- Scan tab: the "?" button (what the Scan List's columns and marks mean) is right of the "Scan settings" heading, no longer on the row of column titles.
+
 ## Salvager 0.4.72
 
 A /reload is enough for this update.

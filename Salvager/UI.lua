@@ -645,7 +645,14 @@ local function layout(view, data)
     xs[#view.cols + 1] = x
     if helpButton then
         helpButton:ClearAllPoints()
-        helpButton:SetPoint("TOPLEFT", UI.list, "TOPLEFT", 3, -top - 2)
+        if UI.view == "deals" and P.settingsHeading then
+            -- The Scan tab: right of the "Scan settings" heading (the user, 2026-12-02).
+            helpButton:SetParent(P.settingsBox)
+            helpButton:SetPoint("LEFT", P.settingsHeading, "RIGHT", 6, 0)
+        else
+            helpButton:SetParent(UI.list)
+            helpButton:SetPoint("TOPLEFT", UI.list, "TOPLEFT", 3, -top - 2)
+        end
     end
     -- Titles over groups of columns (Limits: Armor, Weapons), and vertical lines between groups.
     for i, gh in ipairs(view.groupHeader or {}) do
@@ -1500,6 +1507,7 @@ local function buildSettings()
     P.settingsBox = box
     local heading = W.Label(box, "Scan settings", "GameFontNormal")
     heading:SetPoint("TOPLEFT", box, "TOPLEFT", 10, -6)
+    P.settingsHeading = heading
     W.HelpArea(box, heading, "Scan settings", "What the scan looks at and what counts as a deal. They apply to Play and "
         .. "to every scan, and set the buy limits (the Limits window).")
     -- The search and buy filters of each gear type, set on its own, on two subtabs (Armor, Weapons) under the shared
