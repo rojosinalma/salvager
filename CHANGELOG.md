@@ -1,5 +1,39 @@
 # Changelog
 
+## Salvager 0.4.82
+
+Restart the game for this update: it adds a file (a /reload does not load it).
+
+- Charts: Materials and Time of day have a Disenchanted column after the material. The Bands tab is now Gear: gear type, quality, band, and under each band the gear you disenchanted in it, with Item level, Disenchanted, and each gear's average materials value now and average expected materials value (EMV) per disenchant; new Item type, Quality and Bands filters.
+- Charts, Profit: a click on a day opens "Salvager Day Details": what sold on that day, in two subtabs, Materials and Gear (the gear the units sold came from, whenever you bought it), each adding up to the day's profit. Only real sales count; a deposit lost only lowers the profit. A click on a material or a gear opens its breakdown. Also /salv day.
+- Every table of materials starts in one new order: by the item level band a material first comes from, then dust, lesser essence, greater essence, small shard, large shard, crystal. A click on the Material column sorts by name, a second click the other way round, a third click brings the order back.
+- Every table: rows under a heading are indented one step from that heading, each level further (the bands under Uncommon, Rare, Epic; the Scan List's auctions under their gear; the Disenchant Odds' cards under their headings).
+- Fix: the rows of every table stay inside its border: their stripes and dark heading strips no longer cover its left and bottom edge, which made rows look outside the table (Ledger Sales, Reports, Charts and the other tables). The layout self-check now fails on any row over a table's border.
+- Fix: when a settings change hides deals, its Log line says why, with a count per reason ("1 over Max loss risk 30%", "2 over their buy limit now"); before, it said "over their buy limit now" for every hidden deal.
+- Fix: Ledger, Purchases, Pending: the last row (the batch's totals) is gone, because it repeated the group heading's numbers. Each heading keeps its group's totals, and its hover says what they mean.
+- Reports, Breakdown, Overview: Average actual return (AR %) is now the average of each piece's own return, so Average expected return + Average return deviation = Average actual return. The profit of all pieces over all they cost stays in Purchases, Bands as Actual Return.
+- Breakdown Overview, Ledger Pending and the Disenchant panel: the low and high of an expected value or profit come only from gear bought with a saved range (since 0.4.0). Where none was saved they show "-" with the average between them, so rows keep their height; gear with one possible outcome keeps its one value; the hover says how many pieces had a saved range.
+- Reports, Sales > Auctions: a sold auction shows the net, cost and profit of its booked sales, not today's average cost; ended, expired and cancelled auctions show "-", and the Total adds the same rows.
+- Reports and Gear Details: the actual disenchant value counts only gear whose materials all sold; gear with unsold materials is left out (a grey - where none sold), and the hover says how many pieces count.
+- Reports: units sold with no known cost no longer count as profit anywhere; Sales > Materials shows their net on the hover, so Net - Cost - Deposits = Profit, and the Gold statement shows them on their own line in the Total.
+- Ledger, Reports and the Disenchant panel: gear with no expected value saved when bought shows - instead of the value at its disenchant, and is left out of the sums and averages.
+- Materials and the item tooltip: Median sell price ratio and Median time to sell show the material's own sales only: grey with * when it has few sales, a grey - when it has none.
+- Disenchant Odds and Scan: the Estimated loss risk of gear with one possible outcome no longer jumps to 100% when the price equals its value.
+- Reports, Gold > Sessions: a session's Total is always the same as its statement's, also after its records change.
+- Reports, Gold > Statement: the check against your gold starts at the first record of your gold, so sales from before it no longer show as Not explained.
+- Reports, Gold > Sessions: the sessions are grouped by year, month and day, each heading with the sums of its sessions.
+- Charts, Profit: Sales counts only real sales; a lost deposit counts only as a loss in the profit, and the summary says how many.
+- Ledger, Sales > Auctions: the Open auctions table shows Expected profit total and Avg expected profit each, not Actual: those auctions have not sold yet.
+- Ledger, Purchases: Pending adds up only the pieces that have a value and marks a total that leaves some out with a grey ?; All purchases shows a dash, not 0c, for the profit of gear not disenchanted, marks pieces with no recorded price with +1?, and shows only the purchase time under Bought.
+- Highest avg at / Lowest avg at: 3 hours count only with 8 prices on 3 days, and the hover gives their own prices and days; Charts > Time of day: an hour with fewer than 3 prices is not the lowest or highest, and each hour's prices show as a bar.
+- Limits: the recommended price's help says that a band whose rule is not measured on Forever uses its pessimistic value, marked (low), and that 0c means no price pays.
+- Competition: the Reports Total is "Total, named sellers", with the unnamed sellers' part on hover; a row over more than one material shows "-" for the gap in coins and the lowest price; a tiny gap shows 0.0%, not -0.0%.
+- The optimistic value is the best outcome that 1 in 10 disenchants get, also when an outcome ends exactly at 90%.
+- The EDV formulas name the sell price ratio and the deposits lost; Avg cost each no longer claims to cover sold units.
+- A price held at its ceiling shows "^" and a thin market's median shows "m", in every window that shows a material price; the Age is the age of the price shown; the Blueprint line shows its real cheapest buyout.
+- Small value fixes: both weights on the Odds card, one tooltip value for one-outcome gear, "not known" in place of a 0c stand-in, and the time of the Breakdown's price.
+- Dev: make quick creates .ratchet/ before its lint starts, so its first run in a fresh worktree no longer fails.
+
 ## Salvager 0.4.81
 
 A /reload is enough for this update.
