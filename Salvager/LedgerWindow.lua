@@ -766,11 +766,10 @@ function Window.BatchRows()
         rows[1] = note("Nothing pending: every purchase you made is picked up and disenchanted, and its materials are posted.")
         return rows
     end
-    local mRows, wRows, dRows, allRows = {}, {}, {}, {}
+    local mRows, wRows, dRows = {}, {}, {}
     for _, p in ipairs(b.mail) do mRows[#mRows + 1] = Window.BatchMailRow(p) end
     for _, p in ipairs(b.waiting) do wRows[#wRows + 1] = Window.BatchWaitingRow(p) end
     for _, x in ipairs(b.done) do dRows[#dRows + 1] = Window.BatchDoneRow(x) end
-    for _, group in ipairs({ mRows, wRows, dRows }) do for _, r in ipairs(group) do allRows[#allRows + 1] = r end end
     local state = ns.GroupState("ledger.batch")
     local function refresh() Window.Refresh() end
     --- A heading's hover: its lines, then what its sums leave out (values audit 15a); none when there is nothing.
@@ -783,34 +782,27 @@ function Window.BatchRows()
     local groups = {
         { mRows, "In the mail", "mail", "Gear you bought with Buy whose \"Auction won\" mail you have not taken yet. "
             .. "PP, EDV and EP (sums of averages: averages too)." },
-        { wRows, "Not disenchanted", "waiting" },
-        { dRows, "Disenchanted, not posted", "done" },
+        { wRows, "Not disenchanted", "waiting", "Gear you bought and picked up, not disenchanted yet. PP, EDV and EP "
+            .. "(sums of averages: averages too)." },
+        { dRows, "Disenchanted, not posted", "done", "Gear you disenchanted whose materials are not all posted yet. PP, "
+            .. "EDV and EP: sums of averages (averages too). EMV, EDV/EMV % and EMP: what the disenchants gave, against "
+            .. "their EDV.", "Not posted yet and Expected value: their materials still to post, at what they are "
+            .. "worth now. Post them from the Materials window (the main window's Materials tab)." },
     }
     for _, g in ipairs(groups) do
         if #g[1] > 0 then
             local t = batchSum(g[1])
             local h = { group = true, cells = batchCells(g[2] .. GREY .. "  " .. pieces(t.n) .. "|r", t),
-                tip = tipOf(t, g[2], g[4]) }
+                tip = tipOf(t, g[2], g[4], g[5]) }
             rows[#rows + 1] = h
             if ns.HeadingToggle(h, state, g[3], refresh) then
                 for _, r in ipairs(g[1]) do rows[#rows + 1] = r end
             end
         end
     end
-    -- The batch's totals, the last row (UI.md Tables 13).
-    local all = batchSum(allRows)
-    -- (Its label as short as the headings' (the count, grey): what is where is in its hover. The whole split in the
-    -- label made the Gear column 371 px wide for names of 110, 0.4.0.)
-    local split = pieces(all.n) .. ": " .. #mRows .. " in the mail, " .. #wRows .. " waiting, " .. #dRows .. " disenchanted."
-    rows[#rows + 1] = { bold = true, rule = "total",
-        cells = batchCells("Pending" .. GREY .. "  " .. pieces(all.n) .. "|r", all, true),
-        tip = tipOf(all, "Pending", split, "Purchase price (PP), expected disenchant value (EDV) and expected profit (EP): every piece of "
-            .. "the batch, the ones in the mail "
-            .. "too (sums of averages: "
-            .. "averages too), each sum of the pieces that have its values. EMV, EDV/EMV % and EMP: the pieces "
-            .. "disenchanted so far, against their EDV. "
-            .. "Not posted yet and Expected value: their materials still to post, at what they are worth now. Post them "
-            .. "from the Materials window (the main window's Materials tab).") }
+    -- (No totals row: each heading has its group's totals, UI.md Tables 13. The batch's totals as a last row repeated
+    -- the heading's where one group was there, the user 2026-12-02: "The last row of the pending subtab is repeating
+    -- the info of the group header. Remove the last row.")
     return rows
 end
 

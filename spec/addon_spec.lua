@@ -534,16 +534,15 @@ describe("Salvager in a simulated client", function()
         -- The purchase in the mail: under "In the mail" first, counted, in the totals (0.3.153).
         assert.are.equal("Pending (3)", W.purchaseTabs.batch:GetText())
         local rows = W.BatchRows()
-        assert.are.equal(7, #rows)
+        assert.are.equal(6, #rows)                -- three headings, a piece each, no totals row (the user, 2026-12-02)
         assert.is_truthy(rows[1].cells[1]:find("^In the mail"))
         assert.is_truthy(rows[1].cells[1]:find("1 piece", 1, true))
         assert.are.same({ ns.Money(300), ns.Money(400) }, { rows[1].cells[3], rows[1].cells[4] })
         assert.are.same({ 7004, ns.Money(300) }, { rows[2].itemID, rows[2].cells[3] })
         assert.is_truthy(rows[2].cells[6]:find("in the mail", 1, true))
         assert.is_truthy(rows[3].cells[1]:find("^Not disenchanted"))
-        assert.is_truthy(rows[7].cells[1]:find("^Pending.-3 pieces"))
-        assert.is_truthy(rows[7].tip[2]:find("3 pieces: 1 in the mail, 1 waiting, 1 disenchanted", 1, true))
-        assert.are.same({ ns.Money(2300), ns.Money(3100) }, { rows[7].cells[3], rows[7].cells[4] })   -- all three
+        assert.is_truthy(rows[5].cells[1]:find("^Disenchanted, not posted"))
+        for _, r in ipairs(rows) do assert.is_nil(r.cells[1]:find("^Pending")) end
         -- Picked up: it moves to Not disenchanted (the Disenchant panel never listed it while it was in the mail).
         assert.are.equal(0, #ns.DisenchantPanel.Pieces())
         L.bought[1].mail = true
@@ -551,12 +550,12 @@ describe("Salvager in a simulated client", function()
         rows = W.BatchRows()
         assert.is_truthy(rows[1].cells[1]:find("^Not disenchanted"))
         assert.is_truthy(rows[1].cells[1]:find("2 pieces", 1, true))
-        assert.is_truthy(rows[#rows].tip[2]:find("3 pieces: 0 in the mail, 2 waiting, 1 disenchanted", 1, true))
+        assert.is_truthy(rows[#rows - 1].cells[1]:find("^Disenchanted, not posted"))   -- the last row: its piece
         env.bags[7004] = 0
         W.Refresh()
         assert.are.equal("Pending (2)", W.purchaseTabs.batch:GetText())
         rows = W.BatchRows()
-        assert.are.equal(5, #rows)                -- Not disenchanted first, its piece, the disenchanted, its piece, totals
+        assert.are.equal(4, #rows)                -- Not disenchanted first, its piece, the disenchanted, its piece
         assert.is_truthy(rows[1].cells[1]:find("^Not disenchanted"))
         assert.are.same({ 7001, ns.Money(1000), ns.Money(1500) }, { rows[2].itemID, rows[2].cells[3], rows[2].cells[4] })
         assert.is_truthy(rows[2].cells[5]:find(ns.Money(500), 1, true))          -- Expected profit, before the disenchant
@@ -569,22 +568,23 @@ describe("Salvager in a simulated client", function()
         assert.is_truthy(de[9]:find(ns.Money(600), 1, true))                    -- Profit so far
         local now = ns.Money(math.floor(2 * (ns.UnitValue(11083) or 0) + 0.5))
         assert.are.equal(now, de[11])
-        local total = rows[5]
-        assert.is_true(total.bold and total.rule == "total")
-        assert.is_truthy(total.tip[2]:find("2 pieces: 0 in the mail, 1 waiting, 1 disenchanted", 1, true))
-        assert.are.same({ ns.Money(2000), ns.Money(2700), ns.Money(1600), "2 units", now },
-            { total.cells[3], total.cells[4], total.cells[7], total.cells[10], total.cells[11] })
-        assert.is_truthy(total.cells[5]:find(ns.Money(700), 1, true))           -- Expected profit of the batch
-        assert.is_truthy(total.cells[9]:find(ns.Money(600), 1, true))           -- Profit so far: the disenchanted part
+        -- The heading carries its group's totals; no row repeats them under the table (the user, 2026-12-02).
+        local head = rows[3]
+        assert.are.same({ ns.Money(1000), ns.Money(1200), ns.Money(1600), "2 units", now },
+            { head.cells[3], head.cells[4], head.cells[7], head.cells[10], head.cells[11] })
+        assert.is_truthy(head.cells[9]:find(ns.Money(600), 1, true))            -- Profit so far
+        assert.is_truthy(head.tip[3]:find("Not posted yet and Expected value", 1, true))
+        for _, r in ipairs(rows) do assert.is_nil(r.rule) end
         ns.db.posted[1] = { itemID = 11083, qty = 1, each = 500, t = 100 }      -- partly posted: it stays
         env.bags[11083] = 1
         assert.are.equal("1x Soul Dust", W.BatchRows()[4].cells[10])
         ns.db.posted[2] = { itemID = 11083, qty = 1, each = 500, t = 110 }      -- all posted: it leaves
         env.bags[11083] = 0
         rows = W.BatchRows()
-        assert.are.same({ 3, 7001 }, { #rows, rows[2].itemID })
+        -- One group: its heading and its piece, no last row that repeats the heading (the user, 2026-12-02).
+        assert.are.same({ 2, 7001 }, { #rows, rows[2].itemID })
         rows[1].onClick()                                                       -- the heading closes, remembered
-        assert.are.equal(2, #W.BatchRows())
+        assert.are.equal(1, #W.BatchRows())
         assert.is_true(ns.db.groups["ledger.batch"].waiting)
         rows[1].onClick()
         env.bags[7001] = 0                                                      -- worn, not in the bags: not in it
@@ -613,9 +613,9 @@ describe("Salvager in a simulated client", function()
         L.bought, L.disenchants, L.sales, ns.db.posted = {}, {}, {}, {}
         env.bags = { [7001] = 1, [7004] = 1 }
         local rows = W.BatchRows()
-        local head, total = rows[1], rows[#rows]
+        local head = rows[1]   -- (no totals row: the heading has the group's totals)
         assert.is_truthy(head.cells[1]:find("^Not disenchanted"))
-        for _, r in ipairs({ head, total }) do
+        for _, r in ipairs({ head }) do
             assert.are.equal(ns.Money(1300), r.cells[3])                                -- both PPs are known
             assert.are.equal(ns.Money(1500) .. "|cff808080?|r", r.cells[4])
             assert.is_truthy(r.cells[5]:find("+" .. ns.Money(500) .. "|r|cff808080?|r", 1, true))   -- not +2s 00c

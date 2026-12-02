@@ -980,7 +980,9 @@ flipping is out of scope for now.
        (those units at `ns.UnitValue`). Before the disenchant, Materials got says "not disenchanted yet" in grey
        and the other cells after it "-" (not known). Status headings "Not disenchanted" (first) and
        "Disenchanted, not posted" (newest first) with their count and totals, open and close
-       (`ns.GroupState("ledger.batch")`); the last row is the batch's totals (bold, a line above): pieces and how
+       (`ns.GroupState("ledger.batch")`); no totals row since 2026-12-02 (the user: "The last row of the pending
+       subtab is repeating the info of the group header. Remove the last row."; each heading has its group's totals,
+       UI.md Tables 13). Until then the last row was the batch's totals (bold, a line above): pieces and how
        many disenchanted, Paid, EV, Expected profit of all; DV, DV/EV % and Profit so far of the disenchanted part
        against its own EV; the units not posted and their value now. Empty: "No batch: every purchase you made is
        picked up and disenchanted, and its materials are posted." (0.3.153) No new action: the totals' help says to post from the
