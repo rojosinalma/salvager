@@ -321,7 +321,10 @@ reply must say so.
     none is, and its tooltip says what it costs. Rows that cannot take the action are not selectable.
 27. One left edge for the first column (the user, 2026-11-30, SDD 159): its title, its top-level rows and its totals
     row start at one x, after the icon and the open/close arrow of the top-level rows; a row under a heading (and a
-    heading under a heading) is one step (22 px) right of it, never deeper; a table without headings has no indent.
+    heading under a heading) is one step (22 px) right of that heading's text, each level one step further (the
+    user, 2026-12-02: "Expanded items should always be indented from their parent header. Check everywhere this is
+    true."; it replaced "never deeper"): `Widgets.IndentLevels`, and the self-check `Widgets.IndentProblem` logs a
+    row that is not right of its heading's text; a table without headings has no indent.
     One place decides it: `Widgets.List` (`list.textX`, `list.titleLead`), the cards and the main window alike.
     One exception (the user, 2026-11-30): in a table grouped by date each level is one step right of its parent
     heading's text (year, month, day, the rows of the day; `row.depth`), and a heading shows only its own part of the

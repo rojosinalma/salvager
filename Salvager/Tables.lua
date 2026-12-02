@@ -636,6 +636,56 @@ function Widgets.NameArea(row, cell, show)
     return a
 end
 
+--- Is a row a heading (one that rows sit under)?
+local function isHead(d) return d.open ~= nil or d.group or d.head or d.dayHead end
+
+--- The heading a row sits under, as the rows come (`count`, `getRow(r)`): a row more indented than an open heading
+--- before it, or as indented as one that is indented itself and is no heading, is under it (UI.md Tables 27).
+--- Returns { [row] = its level: how many headings it is under } (weak keys).
+function Widgets.IndentLevels(count, getRow)
+    local levels = setmetatable({}, { __mode = "k" })
+    local stack = {}
+    for r = 1, count do
+        local d = getRow(r)
+        if d and not d.span then
+            local ind, head = d.indent or 0, isHead(d)
+            while #stack > 0 and (stack[#stack] > ind or (stack[#stack] == ind and (head or ind <= 0))) do
+                stack[#stack] = nil
+            end
+            levels[d] = #stack
+            if head then stack[#stack + 1] = ind end
+        end
+    end
+    return levels
+end
+
+--- The self-check of the indents (the user, 2026-12-02: "Expanded items should always be indented from their parent
+--- header"): every row under a heading has its text right of that heading's text. `textX(row)`: where a row's text
+--- starts. Returns a problem text, or nil.
+function Widgets.IndentProblem(count, getRow, textX)
+    local stack = {}
+    for r = 1, count do
+        local d = getRow(r)
+        if d and not d.span then
+            local ind, head = d.indent or 0, isHead(d)
+            while #stack > 0 and (stack[#stack].ind > ind or (stack[#stack].ind == ind and (head or ind <= 0))) do
+                stack[#stack] = nil
+            end
+            local parent = stack[#stack]
+            local x = textX(d)
+            if parent and x and parent.x and x <= parent.x then
+                local name = tostring(d.cells and d.cells[1] or "?"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+                local pname = tostring(parent.d.cells and parent.d.cells[1] or "?"):gsub("|c%x%x%x%x%x%x%x%x", "")
+                    :gsub("|r", "")
+                return string.format("\"%s\" (x %d) is not indented from its heading \"%s\" (x %d)", name:sub(1, 30),
+                    x, pname:sub(1, 30), parent.x)
+            end
+            if head then stack[#stack + 1] = { ind = ind, x = x, d = d } end
+        end
+    end
+    return nil
+end
+
 function Widgets.List(parent, opts)
     opts = opts or {}
     local ROW_H = opts.rowHeight or 22
@@ -1045,9 +1095,8 @@ function Widgets.List(parent, opts)
         local need, textNeed, lines = nil, nil, 1
         -- One left edge for the first column (the user, 2026-11-30): its title, its top-level rows and its totals start
         -- at one x, after the icon and the open/close arrow of the top-level rows (`lead`); a row under a heading is one
-        -- step (STEP) right of it, never deeper; a table without headings has no indent at all. One exception: a row
-        -- with `depth` (the date groups, the user 2026-11-30) is that many steps right of it, each level one step
-        -- right of its parent heading's text.
+        -- step (STEP) right of that heading's text, each level one step further (2026-12-02); a table without headings
+        -- has no indent at all.
         local STEP = TOGGLE + 4
         local hasHeads, lead = false, 0
         for r = 1, math.min(self.count, Widgets.MEASURE_ROWS) do
@@ -1076,9 +1125,14 @@ function Widgets.List(parent, opts)
         if bandOpen then lead = math.max(lead, slot and 2 * STEP or STEP) end
         if gAll and hasHeads then lead = math.max(lead, STEP) end
         self.bandArrowX = (bandOpen and slot) and 4 + STEP or 4
+        -- Every row under a heading one step right of that heading's text, each level further (the user, 2026-12-02:
+        -- "Expanded items should always be indented from their parent header"): its level is the number of headings
+        -- it is under (Widgets.IndentLevels), never less than its own `depth`.
+        local levels = hasHeads and Widgets.IndentLevels(self.count, self.getRow) or {}
         local function textX(data)
-            local depth = (hasHeads and (data.indent or 0) > 0) and STEP * (data.depth or 1) or 0
-            return math.max(lead + depth, ownLead(data))
+            local level = (hasHeads and (data.indent or 0) > 0)
+                and math.max(1, levels[data] or 1, tonumber(data.depth) or 0) or 0
+            return math.max(lead + STEP * level, ownLead(data))
         end
         self.textX, self.titleLead, self.askRoom = textX, lead, ASK_ROOM
         -- (Where the + / - goes: the arrow of the topmost heading in the rows, else the band's left end.)
