@@ -64,7 +64,7 @@ local COUNTDOWN_MAX = "00:00:00"
 
 local EDV_FORMULA = "As the Scan tab computed it when you bought: the sum over the materials the gear can give of "
     .. "(Result rate × Avg units × price each × sell price ratio × (1 - the auction house cut) - deposits lost), at the "
-    .. "prices of that moment. A heading or the totals: the sum of its pieces."
+    .. "prices of that moment. A heading or the totals: the sum of its pieces that have one."
 local EMV_FORMULA = "The sum over the materials the disenchant gave of (units × price each at the moment you "
     .. "disenchanted × (1 - the auction house cut)). A heading or the totals: the sum of its pieces."
 local PP_SUM = "On a heading or the totals: the total of its pieces."
@@ -75,7 +75,8 @@ local COLUMNS = {
             .. "pieces: theirs when they all have the same)."),
         { "Bought", 82, kind = "raw", help = ns.TimeHelp("Bought", "When you "
         .. "bought it.") }, { "Purchase price (PP)", 84, key = "Paid", kind = "raw", help = { "Purchase price (PP)",
-            "What you paid for it: its buyout.", PP_SUM } },
+            "What you paid for it: its buyout.", PP_SUM, "\"+1?\" on a heading: 1 piece with no recorded purchase price, "
+            .. "left out of PP and EMP." } },
         { "Expected disenchant value (EDV)", 84, key = "Avg value", kind = "estimate", formula = EDV_FORMULA,
             help = { "Expected disenchant value (EDV)", "The "
             .. "expected disenchant value the Scan tab showed when you bought: the average over many pieces at the "
@@ -85,7 +86,8 @@ local COLUMNS = {
             .. "market value of the materials you got, at the prices of the moment you disenchanted, after the auction "
             .. "house cut: expected, they are not sold yet." } },
         { "Expected materials profit (EMP)", 84, key = "Profit", kind = "estimate",
-            formula = "EMV - PP. A heading: the sum, of its disenchanted pieces.",
+            formula = "EMV - PP. A heading: the sum, of its disenchanted pieces with a recorded purchase price (\"+1?\" "
+                .. "in PP: 1 piece with none, left out of PP and EMP).",
             help = { "Expected materials profit (EMP)", "EMV - PP: the "
             .. "expected materials value minus the purchase price." } } },
     -- The Purchases view's second subtab: what waits in the mail.
@@ -110,7 +112,8 @@ local COLUMNS = {
             .. "auction house cut. On a heading or the totals: the sum of averages, an average too." } },
         { "Expected profit (EP)", 84, key = "Profit", sub = "low - avg - high", stack = true, kind = "estimate",
             formula = "EDV - PP; low and high: the pessimistic and optimistic outcome the Scan tab showed (what 9 in 10 "
-                .. "and 1 in 10 disenchants reach) - PP. A heading or the totals: the sum of EDV - PP.",
+                .. "and 1 in 10 disenchants reach) - PP. A heading or the totals: the sum of EDV - PP, of the pieces that "
+                .. "have both (a grey ?: some left out, its hover says how many).",
             help = { "Expected profit (EP): pessimistic - "
             .. "average - optimistic",
             "Before the disenchant: what one disenchant is expected to make against the purchase price (PP), as the Scan tab "
@@ -127,14 +130,15 @@ local COLUMNS = {
             .. "house cut: expected, they are not sold yet." } },
         { "Expected materials deviation (EDV/EMV %)", 46, key = "DV/EV %", kind = "estimate",
             formula = "(EMV - EDV) / EDV × 100. A heading or the totals: (the sum of EMV - the sum of EDV) / the sum of "
-                .. "EDV, of the disenchanted pieces only.",
+                .. "EDV, of the disenchanted pieces with an EDV.",
             help = { "Expected materials deviation (EDV/EMV "
             .. "%)", "(EMV - EDV) / EDV: the "
             .. "difference between the expected materials value (EMV) and the expected disenchant value (EDV), in "
             .. "percent of the EDV: the luck of the disenchant (or material rates that are not what the addon assumes). On the "
                 .. "totals: of the disenchanted pieces only." } },
         { "Expected materials profit (EMP)", 84, key = "Profit so far", kind = "estimate",
-            formula = "EMV - PP. A heading or the totals: the sum, of the disenchanted pieces only.",
+            formula = "EMV - PP. A heading or the totals: the sum, of the disenchanted pieces with a recorded purchase "
+                .. "price.",
             help = { "Expected materials profit (EMP)", "EMV - PP: "
             .. "what the disenchant "
             .. "is expected to make, before the materials sell. On the totals: of the disenchanted pieces only." } },
@@ -401,6 +405,8 @@ local function totalsOf(entries)
 end
 
 local function pieces(n) return n .. (n == 1 and " piece" or " pieces") end
+--- A heading's PP that leaves out pieces with no recorded purchase price: " +1?" (grey, as the Sales tables' Cost).
+local function unrecorded(n) return n > 0 and (GREY .. " +" .. n .. "?|r") or "" end
 
 --- Is a filter of the Purchases view narrowing the list (the search, Gear, Quality, Bands)?
 local function narrowed(x, search)
@@ -418,7 +424,7 @@ local function itemRows(rows, entries, x, scope, indent)
         local g = groups[key]
         if not g then
             g = { itemID = e.itemID, link = e.link, entries = {}, paid = 0, known = 0, expected = 0, got = 0, done = 0,
-                result = 0, salvager = 0, last = e.boughtAt or e.t }
+                result = 0, resultN = 0, salvager = 0, at = e.boughtAt or e.t }
             groups[key] = g
             order[#order + 1] = g
         end
@@ -426,7 +432,10 @@ local function itemRows(rows, entries, x, scope, indent)
         if e.paid then g.paid, g.known = g.paid + e.paid, g.known + 1 end
         g.expected = g.expected + (e.expected or 0)
         if e.done then g.got, g.done = g.got + (e.got or 0), g.done + 1 end
-        if e.result then g.result = g.result + e.result end
+        if e.result then g.result, g.resultN = g.result + e.result, g.resultN + 1 end
+        -- Bought: the newest purchase time (a disenchant's own time is not one, values audit 15d).
+        local at = e.boughtAt or (not e.done and e.t) or nil
+        if at and at > 0 and at > (g.last or 0) then g.last = at end
         if e.salvager then g.salvager = g.salvager + 1 end
         -- (The item's level on its heading: its pieces' when they all have the same.)
         local lvl = ns.GearLevel(e)
@@ -438,11 +447,11 @@ local function itemRows(rows, entries, x, scope, indent)
     local keyOf = {
         function(g) return (itemName(g.itemID, g.link):match("%[(.-)%]") or itemName(g.itemID, g.link)):lower() end,
         function(g) return g.ilvl or -math.huge end,
-        function(g) return g.last or 0 end,
+        function(g) return g.last or g.at or 0 end,   -- (no purchase time: its disenchant's, for the order only)
         function(g) return g.known > 0 and g.paid or -math.huge end,
         function(g) return g.expected end,
         function(g) return g.done > 0 and g.got or -math.huge end,
-        function(g) return g.known > 0 and g.result or -math.huge end,
+        function(g) return g.resultN > 0 and g.result or -math.huge end,
     }
     local key = keyOf[sort.col] or keyOf[7]
     for i, g in ipairs(order) do g.index = i end
@@ -459,9 +468,10 @@ local function itemRows(rows, entries, x, scope, indent)
             cells = {
                 itemName(g.itemID, g.link) .. GREY .. "  x" .. n .. "|r"
                     .. (g.salvager > 0 and ("  |cff9370db[Salvager " .. g.salvager .. "]|r") or ""),
-                g.ilvl and tostring(g.ilvl) or "", when(g.last),
-                g.known > 0 and ns.Money(g.paid, "column") or (GREY .. "not recorded|r"), money(g.expected),
-                g.done > 0 and money(g.got) or (GREY .. "not disenchanted|r"), g.known > 0 and signed(g.result) or "",
+                g.ilvl and tostring(g.ilvl) or "", g.last and when(g.last) or (GREY .. "-|r"),
+                g.known > 0 and (ns.Money(g.paid, "column") .. unrecorded(n - g.known)) or (GREY .. "not recorded|r"),
+                money(g.expected), g.done > 0 and money(g.got) or (GREY .. "not disenchanted|r"),
+                g.resultN > 0 and signed(g.result) or (GREY .. "-|r"),
             },
         }
         rows[#rows + 1] = head
@@ -521,11 +531,13 @@ function Window.PurchaseRows()
     for _, d in ipairs(order) do
         local t = totalsOf(d.all)
         local head = { group = true, cells = { GOLD .. ns.Util.FormatDate(d.t) .. "|r" .. GREY .. "  " .. pieces(t.n) .. "|r",
-            "", "", t.known > 0 and ns.Money(t.paid, "column") or (GREY .. "not recorded|r"), money(t.expected),
+            "", "", t.known > 0 and (ns.Money(t.paid, "column") .. unrecorded(t.n - t.known)) or (GREY .. "not recorded|r"),
+            money(t.expected),
             t.done > 0 and money(t.got) or "", t.resultKnown > 0 and signed(t.result) or "" },
             tip = { ns.Util.FormatDate(d.t), "The gear you bought this day: how many pieces, their purchase price (PP) and expected "
                 .. "disenchant value (EDV); the expected materials value (EMV) and profit (EMP) for the pieces disenchanted so "
-                    .. "far. Click to open or close. Days in "
+                    .. "far (EMP: of those with a recorded purchase price; \"+1?\" in PP: 1 piece with none). Click to "
+                .. "open or close. Days in "
                 .. ns.TimesName() .. "." } }
         ns.MinDe.NoteRow(head, nil, min, hidden)
         rows[#rows + 1] = head
@@ -535,7 +547,8 @@ function Window.PurchaseRows()
                 if #group > 0 then
                     local s = totalsOf(group)
                     local sh = { group = true, indent = INDENT, cells = { st[2] .. GREY .. "  " .. pieces(s.n) .. "|r",
-                        "", "", s.known > 0 and ns.Money(s.paid, "column") or (GREY .. "not recorded|r"), money(s.expected),
+                        "", "", s.known > 0 and (ns.Money(s.paid, "column") .. unrecorded(s.n - s.known)) or (GREY .. "not recorded|r"),
+                        money(s.expected),
                         st[1] == "done" and money(s.got) or "", (st[1] == "done" and s.resultKnown > 0) and signed(s.result)
                         or "" } }
                     ns.MinDe.NoteRow(sh, st[2], min, hidden)
@@ -623,6 +636,7 @@ end
 function Window.BatchWaitingRow(p)
     local ilvl = (p.j and p.j.ilvl) or (p.link and ns.ItemLevelOf(p.link)) or ns.db.ilvl[p.itemID]
     return { itemID = p.itemID, link = p.link, indent = INDENT, paid = p.each or 0, ev = p.ev or 0,
+        hasPaid = p.each ~= nil, hasEv = p.ev ~= nil,
         cells = { itemName(p.itemID, p.link), ilvlText(ilvl), money(p.each), money(p.ev), profitRange(p),
             NOT_YET, NONE, NONE, NONE, NONE, NONE } }
 end
@@ -644,20 +658,68 @@ function Window.BatchDoneRow(x)
     for id, n in pairs(x.left) do now = now + n * (ns.UnitValue(id) or 0) end
     now = math.floor(now + 0.5)
     return { itemID = r.itemID, link = r.link, indent = INDENT, paid = paid, ev = ev, got = r.value or 0,
-        units = x.units, now = now,
+        units = x.units, now = now, hasPaid = r.costKnown and r.cost ~= nil, hasEv = (r.evAtBuy or r.planned) ~= nil,
         cells = { itemName(r.itemID, r.link) .. (r.salvager and "  |cff9370db[Salvager]|r" or ""),
             ilvlText(r.ilvl or r.band), money(paid), money(ev), gap(ev - paid), matsText(r.got or {}),
             money(r.value or 0), share(r.value or 0, ev), signed((r.value or 0) - paid), matsText(x.left),
             ns.Money(now, "column") } }
 end
 
---- The cells of a batch total in COLUMNS.batch's order (Paid, EV, EP; DV, DV/EV %, Profit so far where `d.n` > 0).
-function Window.BatchTotals(label, w, d)
+--- The sums of a group of the Current batch's rows (values audit 15a): each sum over the pieces that have its
+--- values (a missing PP or EDV is left out, never 0c): PP, EDV, EP (EDV - PP, both known); of the disenchanted ones
+--- EMV, EDV/EMV % (EDV known), EMP (PP known), units not posted and their value now. `*N` = how many are in it.
+local function batchSum(rows)
+    local t = { n = 0, paid = 0, paidN = 0, ev = 0, evN = 0, ep = 0, epN = 0, d = 0, got = 0, dEv = 0, dGot = 0, dEvN = 0,
+        emp = 0, empN = 0, units = 0, now = 0 }
+    for _, r in ipairs(rows) do
+        t.n = t.n + 1
+        if r.hasPaid ~= false then t.paid, t.paidN = t.paid + r.paid, t.paidN + 1 end
+        if r.hasEv ~= false then t.ev, t.evN = t.ev + r.ev, t.evN + 1 end
+        if r.hasPaid ~= false and r.hasEv ~= false then t.ep, t.epN = t.ep + r.ev - r.paid, t.epN + 1 end
+        if r.got then
+            t.d, t.got, t.units, t.now = t.d + 1, t.got + r.got, t.units + (r.units or 0), t.now + (r.now or 0)
+            if r.hasEv ~= false then t.dEv, t.dGot, t.dEvN = t.dEv + r.ev, t.dGot + r.got, t.dEvN + 1 end
+            if r.hasPaid ~= false then t.emp, t.empN = t.emp + r.got - r.paid, t.empN + 1 end
+        end
+    end
+    return t
+end
+--- A sum that leaves pieces out: its text with a grey "?" (as the Mail heading's EDV); none in it: a grey "-".
+local function partial(text, inIt, of)
+    if inIt == 0 then return NONE end
+    return inIt < of and (text .. GREY .. "?|r") or text
+end
+--- The hover lines of a batch sum that leaves pieces out: how many, and of what (values audit 15a).
+local function leftOutLines(t)
+    local out = {}
+    local function line(n, of, what, cols)
+        if n < of then out[#out + 1] = GREY .. "?|r " .. (of - n) .. " of " .. pieces(of) .. " " .. what .. ": left out "
+            .. "of " .. cols .. "." end
+    end
+    line(t.paidN, t.n, "with no recorded purchase price (PP)", "PP, EP and EMP")
+    line(t.evN, t.n, "with no expected disenchant value (EDV)", "EDV, EP and EDV/EMV %")
+    return out
+end
+--- The cells of a batch heading or total in COLUMNS.batch's order, from batchSum; the disenchanted part where `t.d` > 0
+--- (`total`: the batch's totals, its units and Expected value always shown).
+local function batchCells(label, t, total)
     local function units(n) return n .. (n == 1 and " unit" or " units") end
-    local paid, ev = w.paid + d.paid, w.ev + d.ev
-    return { label, "", ns.Money(paid, "column"), ns.Money(ev, "column"), gap(ev - paid), "", d.n > 0 and ns.Money(d.got, "column") or NONE,
-        d.n > 0 and share(d.got, d.ev) or NONE, d.n > 0 and signed(d.got - d.paid) or NONE, units(d.units or 0),
-        ns.Money(d.now or 0, "column") }
+    local d = t.d > 0
+    local dash = total and NONE or ""
+    return { label, "", partial(ns.Money(t.paid, "column"), t.paidN, t.n), partial(ns.Money(t.ev, "column"), t.evN, t.n),
+        partial(gap(t.ep), t.epN, t.n), "", d and ns.Money(t.got, "column") or dash,
+        d and partial(share(t.dGot, t.dEv), t.dEvN, t.d) or dash, d and partial(signed(t.emp), t.empN, t.d) or dash,
+        (d or total) and units(t.units) or "", (d or total) and ns.Money(t.now, "column") or "" }
+end
+
+--- The cells of a batch total in COLUMNS.batch's order (Paid, EV, EP; DV, DV/EV %, Profit so far where `d.n` > 0),
+--- every value known (the Disenchant panel's totals).
+function Window.BatchTotals(label, w, d)
+    local n = (w.n or 0) + d.n
+    local t = { n = n, paid = w.paid + d.paid, paidN = n, ev = w.ev + d.ev, evN = n, ep = (w.ev + d.ev) - (w.paid + d.paid),
+        epN = n, d = d.n, got = d.got, dEv = d.ev, dGot = d.got, dEvN = d.n, emp = d.got - d.paid, empN = d.n,
+        units = d.units or 0, now = d.now or 0 }
+    return batchCells(label, t, true)
 end
 
 function Window.BatchRows()
@@ -667,73 +729,51 @@ function Window.BatchRows()
         rows[1] = note("Nothing pending: every purchase you made is picked up and disenchanted, and its materials are posted.")
         return rows
     end
-    local m = { n = #b.mail, paid = 0, ev = 0 }
-    local mRows = {}
-    for _, p in ipairs(b.mail) do
-        local row = Window.BatchMailRow(p)
-        m.paid, m.ev = m.paid + row.paid, m.ev + row.ev
-        mRows[#mRows + 1] = row
-    end
-    local w = { n = #b.waiting, paid = 0, ev = 0 }
-    local wRows = {}
-    for _, p in ipairs(b.waiting) do
-        local row = Window.BatchWaitingRow(p)
-        w.paid, w.ev = w.paid + row.paid, w.ev + row.ev
-        wRows[#wRows + 1] = row
-    end
-    local d = { n = #b.done, paid = 0, ev = 0, got = 0, units = 0, now = 0 }
-    local dRows = {}
-    for _, x in ipairs(b.done) do
-        local row = Window.BatchDoneRow(x)
-        d.paid, d.ev, d.got, d.units, d.now = d.paid + row.paid, d.ev + row.ev, d.got + row.got, d.units + row.units,
-            d.now + row.now
-        dRows[#dRows + 1] = row
-    end
+    local mRows, wRows, dRows, allRows = {}, {}, {}, {}
+    for _, p in ipairs(b.mail) do mRows[#mRows + 1] = Window.BatchMailRow(p) end
+    for _, p in ipairs(b.waiting) do wRows[#wRows + 1] = Window.BatchWaitingRow(p) end
+    for _, x in ipairs(b.done) do dRows[#dRows + 1] = Window.BatchDoneRow(x) end
+    for _, group in ipairs({ mRows, wRows, dRows }) do for _, r in ipairs(group) do allRows[#allRows + 1] = r end end
     local state = ns.GroupState("ledger.batch")
     local function refresh() Window.Refresh() end
-    local function units(n) return n .. (n == 1 and " unit" or " units") end
+    --- A heading's hover: its lines, then what its sums leave out (values audit 15a); none when there is nothing.
+    local function tipOf(t, title, ...)
+        local tip, left = { title, ... }, leftOutLines(t)
+        for _, l in ipairs(left) do tip[#tip + 1] = l end
+        return (#tip > 1) and tip or nil
+    end
     -- In the mail first (still to pick up), then not disenchanted, then disenchanted and not posted.
-    if m.n > 0 then
-        local h = { group = true, cells = { "In the mail" .. GREY .. "  " .. pieces(m.n) .. "|r", "",
-            ns.Money(m.paid, "column"), ns.Money(m.ev, "column"), gap(m.ev - m.paid), "", "", "", "", "", "" },
-            tip = { "In the mail", "Gear you bought with Buy whose \"Auction won\" mail you have not taken yet. PP, "
-                .. "EDV and EP (sums of averages: averages too)." } }
-        rows[#rows + 1] = h
-        if ns.HeadingToggle(h, state, "mail", refresh) then
-            for _, r in ipairs(mRows) do rows[#rows + 1] = r end
-        end
-    end
-    if w.n > 0 then
-        local h = { group = true, cells = { "Not disenchanted" .. GREY .. "  " .. pieces(w.n) .. "|r", "",
-            ns.Money(w.paid, "column"), ns.Money(w.ev, "column"), gap(w.ev - w.paid), "", "", "", "", "", "" } }
-        rows[#rows + 1] = h
-        if ns.HeadingToggle(h, state, "waiting", refresh) then
-            for _, r in ipairs(wRows) do rows[#rows + 1] = r end
-        end
-    end
-    if d.n > 0 then
-        local h = { group = true, cells = { "Disenchanted, not posted" .. GREY .. "  " .. pieces(d.n) .. "|r", "",
-            ns.Money(d.paid, "column"), ns.Money(d.ev, "column"), gap(d.ev - d.paid), "", ns.Money(d.got, "column"), share(d.got, d.ev),
-            signed(d.got - d.paid), units(d.units), ns.Money(d.now, "column") } }
-        rows[#rows + 1] = h
-        if ns.HeadingToggle(h, state, "done", refresh) then
-            for _, r in ipairs(dRows) do rows[#rows + 1] = r end
+    local groups = {
+        { mRows, "In the mail", "mail", "Gear you bought with Buy whose \"Auction won\" mail you have not taken yet. "
+            .. "PP, EDV and EP (sums of averages: averages too)." },
+        { wRows, "Not disenchanted", "waiting" },
+        { dRows, "Disenchanted, not posted", "done" },
+    }
+    for _, g in ipairs(groups) do
+        if #g[1] > 0 then
+            local t = batchSum(g[1])
+            local h = { group = true, cells = batchCells(g[2] .. GREY .. "  " .. pieces(t.n) .. "|r", t),
+                tip = tipOf(t, g[2], g[4]) }
+            rows[#rows + 1] = h
+            if ns.HeadingToggle(h, state, g[3], refresh) then
+                for _, r in ipairs(g[1]) do rows[#rows + 1] = r end
+            end
         end
     end
     -- The batch's totals, the last row (UI.md Tables 13).
-    local all = { n = m.n + w.n, paid = m.paid + w.paid, ev = m.ev + w.ev }
+    local all = batchSum(allRows)
     -- (Its label as short as the headings' (the count, grey): what is where is in its hover. The whole split in the
     -- label made the Gear column 371 px wide for names of 110, 0.4.0.)
-    local split = pieces(all.n + d.n) .. ": " .. m.n .. " in the mail, " .. w.n .. " waiting, " .. d.n .. " disenchanted."
+    local split = pieces(all.n) .. ": " .. #mRows .. " in the mail, " .. #wRows .. " waiting, " .. #dRows .. " disenchanted."
     rows[#rows + 1] = { bold = true, rule = "total",
-        cells = Window.BatchTotals("Pending" .. GREY .. "  " .. pieces(all.n + d.n) .. "|r", all, d),
-        tip = { "Pending", split, "Purchase price (PP), expected disenchant value (EDV) and expected profit (EP): every piece of "
+        cells = batchCells("Pending" .. GREY .. "  " .. pieces(all.n) .. "|r", all, true),
+        tip = tipOf(all, "Pending", split, "Purchase price (PP), expected disenchant value (EDV) and expected profit (EP): every piece of "
             .. "the batch, the ones in the mail "
             .. "too (sums of averages: "
-            .. "averages too). EMV, EDV/EMV % and EMP: the pieces disenchanted so far, against their "
-            .. "EDV. "
+            .. "averages too), each sum of the pieces that have its values. EMV, EDV/EMV % and EMP: the pieces "
+            .. "disenchanted so far, against their EDV. "
             .. "Not posted yet and Expected value: their materials still to post, at what they are worth now. Post them "
-            .. "from the Materials window (the main window's Materials tab)." } }
+            .. "from the Materials window (the main window's Materials tab).") }
     return rows
 end
 
