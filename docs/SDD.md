@@ -1259,7 +1259,7 @@ flipping is out of scope for now.
        Odds too). `/salv reports`.
     - b. No search and no Period on the Odds tab: the rates rest on every disenchant, all time (the tab's tooltip says
        so). Its filter rows: Gear, Quality, Bands, Salvager, the pop-out button at the right; under them (the row of
-       1065 px did not fit the Reports' 1050) "Only bands with my data" and "Show with and without the Salvager". The
+       1065 px did not fit the Reports' 1050) "Only bands with my data" and "Show salvager columns". The
        filters are kept with the Odds window (`windows.odds.filter`; from `windows.ledger.oddsFilter` and the older
        keys once).
     - c. A heading per gear type (Armor, Weapons), a heading per quality under it (Uncommon, Rare, Epic), both open
@@ -1278,13 +1278,13 @@ flipping is out of scope for now.
        (`facts` as parts). A "?" at the card's top right shows the rest on hover: Value now, Buy below, Your average
        (your average value per disenchant, all of the band's disenchants), Rates used from (99), and Price now per
        material (a tooltip, not the help panel: the cards scroll in a clipped frame).
-    - f. "Show with and without the Salvager" (`filter.both`): the observed columns show the disenchants without the
+    - f. "Show salvager columns" (`filter.both`; named "Show with and without the Salvager" and its Salvager filter "Salvager" until the user renamed them, 2026-12-02): the observed columns show the disenchants without the
        Salvager, and two columns follow, Rate with Salvager and Quantity with Salvager ("Avg quantity with Salvager"
        since 0.3.152), for the materials the
        Salvager adds to (the table's dust and essence, `bonus`; empty for shards and for what the table does not
        have; since 0.4.46 every material, shards too: the user's shards were nearly all with the Salvager, 106 of
        112 on 2026-12-01, and showed in no column). Observed only: the game has no table of it. Disenchants then says "n without, m with the Salvager".
-       The Salvager filter is off meanwhile, with the reason (UI.md Actions 3); off, the observed columns follow it
+       "Filter salvager results" (the Salvager filter) is off meanwhile, with the reason (UI.md Actions 3); off, the observed columns follow it
        as before. Its own column set (`odds.salvager`).
     - g. (Since 0.4.0 four rows, Limits and Options added, always on: 127c.) The mini panel: two columns of buttons in three rows, Salvager, Ledger, Materials at the left, Reports,
        Market, Log at the right, and "Disenchant" across both under them (92 px each, the panel 216 × 162). Materials
@@ -1331,7 +1331,7 @@ flipping is out of scope for now.
        both ways (each step the size asked for, bounds unchanged, the tables share the height, monotonic, no
        overlap, no rows built during the drag, one or two cards per row exactly where two fit, two switches), and
        the bar's grab moves nothing.
-    - c. The Odds' Salvager columns (the user): with "Show with and without the Salvager" on, Rate with Salvager and
+    - c. The Odds' Salvager columns (the user): with "Show salvager columns" on, Rate with Salvager and
        Quantity with Salvager have a line before them, like Results, and their titles and values are in the
        Salvager's color, `ns.SALVAGER_COLOR` light blue (#66e0ff, about 12:1 on the panels; not the green of a gain,
        not the Rare blue); grey ("-", none) stays grey; their help says what the color means. Their chooser keys stay
@@ -1825,14 +1825,14 @@ kind from all bands (118).
 127. **One change of 2026-11-28 (0.4.0, the user): Odds groups, the Salvager box, the mini panel always on, no window
     buttons in the main footer, full-width tables, sorting everywhere, one help layout, macros, no cut text.**
     - a. The Odds cards (114d, e): per group Rate, then the quantity: Material | Game rates: Rate, Qty | Your rates:
-       Rate, Avg qty | (with "Show with and without the Salvager") Salvager rates: Rate, Avg qty, light blue. A line
+       Rate, Avg qty | (with "Show salvager columns") Salvager rates: Rate, Avg qty, light blue. A line
        after Material and before each group (`sep`); a heading row over the titles (`col.group` on a group's first
        column, `Widgets.CardList`: centred over its columns; a group too narrow for its heading widens, its columns
        share the room, `stack.groupWide`, and the gap checks allow those gaps). Results left the table: each row's
        hover says how many of your disenchants gave it; the facts row reads "Results N · Disenchants a/b · Weighted W
        · Loss chance", each with its help: Results = the results those disenchants gave (one per material a disenchant
-       gave), Disenchants a/b = without / with the Salvager (b light blue), both as the Salvager filter says (both
-       while "Show with and without" is on); Weighted red with "(few)" under `Model.FEW_RESULTS`, green at it or more
+       gave), Disenchants a/b = without / with the Salvager (b light blue), both as "Filter salvager results" says (both
+       while "Show salvager columns" is on); Weighted red with "(few)" under `Model.FEW_RESULTS`, green at it or more
        (UI.md Tables 7), the help names the floor and the 30-day half-life. Every gear-type and quality heading sums
        up its bands ("Results N · Disenchants a/b", hover: what they are). A card is as wide as its facts in a row
        (`factsNeed`): they are never cut.

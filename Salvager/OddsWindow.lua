@@ -11,8 +11,8 @@ ns.Odds = Odds
 local GREY, RED = "|cff808080", "|cffff4040"
 local INDENT = 12   -- each level of the cards (gear type, quality, band) sits in this much
 
---- The filters (saved with the Odds window: Gear, Quality, Bands, Salvager, "Only bands with my data", "Show with and
---- without the Salvager", the closed headings). Before 0.3.148 they were kept with the Ledger window.
+--- The filters (saved with the Odds window: Gear, Quality, Bands, "Filter salvager results", "Only bands with my
+--- data", "Show salvager columns", the closed headings). Before 0.3.148 they were kept with the Ledger window.
 function Odds.Filter()
     ns.db.windows.odds = ns.db.windows.odds or {}
     local saved = ns.db.windows.odds
@@ -70,7 +70,7 @@ local function shapeLine(r)
 end
 
 --- Every item level band of every quality and gear type that the filters show: the game's table and what your
---- disenchants gave. With "Show with and without the Salvager" on, the observed columns are the disenchants
+--- disenchants gave. With "Show salvager columns" on, the observed columns are the disenchants
 --- without it, and the materials it adds to (dust, essence) have the rate and quantity with it too.
 --- @return table bands  { quality, classID, band, n, nWith, both, value, limit, lose, average, outcomes, rows }
 --- `x`: another filter than the Reports' Odds tab's (Odds.BandFilter: one band, for the Band Odds window).
@@ -81,8 +81,8 @@ function Odds.Bands(x)
     -- (Four passes made the view twice as slow, 0.4.0.)
     local without = Ledger.Report(ns.db.ledger, nil, function(r) return not r.salvager end)
     local with = Ledger.Report(ns.db.ledger, nil, function(r) return r.salvager and true or false end)
-    -- The disenchants the facts count (Results, Disenchants without / with): as the Salvager filter says; both while
-    -- "Show with and without the Salvager" is on.
+    -- The disenchants the facts count (Results, Disenchants without / with): as "Filter salvager results" says; both while
+    -- "Show salvager columns" is on.
     local passWithout = ns.LedgerWindow.FilterPasses(x, nil, nil, nil, false)
     local passWith = ns.LedgerWindow.FilterPasses(x, nil, nil, nil, true)
     local countWithout, countWith = both or passWithout, both or passWith
@@ -202,7 +202,7 @@ local function note()
 end
 
 --- The columns, in groups, each after a line and under a heading of its own (UI.md Tables 17): the game's table
---- ("Game rates": Rate, Qty), yours ("Your rates": Rate, Avg qty), and with "Show with and without the Salvager" on the
+--- ("Game rates": Rate, Qty), yours ("Your rates": Rate, Avg qty), and with "Show salvager columns" on the
 --- Salvager's ("Salvager rates", light blue). Each group is Rate, then the quantity. The three "Rate" titles have keys
 --- of their own for the column chooser. How many of your disenchants gave a material (its results) is on the row's
 --- hover; the band's total is the card's first fact.
@@ -221,7 +221,7 @@ local COLUMNS = {
     { "Rate", 60, sep = true, group = "Your rates", key = "Result rate (yours)", kind = "calculated",
         formula = "your disenchants of the band that gave it / your disenchants of the band x 100", help = {
         "Rate: result rate (Your rates)", "How often it came in your disenchants in this band: the disenchants that gave it ÷ "
-        .. "Disenchants (as the Salvager filter says; without the Salvager while \"Show with and without the Salvager\" "
+        .. "Disenchants (as \"Filter salvager results\" says; without the Salvager while \"Show salvager columns\" "
         .. "is on).", FEW_HELP } },
     { "Avg units", 70, key = "Avg quantity", kind = "average",
         formula = "the units it gave in your disenchants / the disenchants that gave it",
@@ -255,13 +255,13 @@ end
 local RESULTS_HELP = { "Materials",
     "How many materials those disenchants gave: one per material a disenchant gave (dust and an essence from one "
         .. "disenchant count two).",
-    "As the Salvager filter says (both while \"Show with and without the Salvager\" is on).",
+    "As \"Filter salvager results\" says (both while \"Show salvager columns\" is on).",
     "Hover a material's row: its own count." }
 local DISENCHANTS_HELP = { "Disenchants: total / without / with the Arcane Salvager",
     "How many of your disenchants are in this band, three numbers: all of them, then those without the Salvager's "
         .. "bonus, then those with it (light blue). The first is the sum of the other two.",
     "With the Salvager: the disenchant had the Arcane Salvager's bonus, as recorded with each disenchant.",
-    "As the Salvager filter says (both while \"Show with and without the Salvager\" is on)." }
+    "As \"Filter salvager results\" says (both while \"Show salvager columns\" is on)." }
 local WEIGHT_HELP = { "Weighted results",
     "The weight of your disenchants of this band that the rates, the range and Estimated loss risk rest on (with or without the "
         .. "Salvager as buying counts it, SDD 118).",
@@ -272,7 +272,7 @@ local HEADING_HELP = { "All the bands under this heading",
     "Materials: how many materials the disenchants of these bands gave (one per material a disenchant gave).",
     "Disenchants total / without / with the Arcane Salvager: all the disenchants of these bands, then those without "
         .. "it, then those with it (light blue).",
-    "As the Salvager filter says. Click the heading: open or close it." }
+    "As \"Filter salvager results\" says. Click the heading: open or close it." }
 local LABEL = "|cffc0c0c0"   -- (the facts' labels on the gold title band: see Odds.ResultsText)
 local DOT = LABEL .. "· |r"
 Odds.HELP = { results = RESULTS_HELP, disenchants = DISENCHANTS_HELP, weighted = WEIGHT_HELP, heading = HEADING_HELP }
@@ -442,7 +442,7 @@ function Odds.NewView(parent, bar, checkBar)
         view.stack.offset = 0
         Odds.Refresh()
     end
-    -- The filter row, as everywhere: Gear, Quality, Bands, Salvager; then the two checks. (The pop-out is in the
+    -- The filter row, as everywhere: Gear, Quality, Bands, "Filter salvager results"; then the two checks. (The pop-out is in the
     -- window's title bar, SDD 138.)
     view.controls = ns.LedgerWindow.FilterRow(bar, x, changed, true)
     view.salvagerDrop = view.controls[#view.controls]
@@ -459,16 +459,16 @@ function Odds.NewView(parent, bar, checkBar)
             changed()
         end)
     row:AddCheck(view.dataOnly)
-    view.both = W.Check(row, "Show with and without the Salvager",
+    view.both = W.Check(row, "Show salvager columns",
         "Your results without the Arcane Salvager in the usual columns, and two columns more for every material "
-            .. "with it: Rate with Salvager and Avg quantity with Salvager. The Salvager filter has no effect meanwhile.",
+            .. "with it: Rate with Salvager and Avg quantity with Salvager. \"Filter salvager results\" has no effect meanwhile.",
         function(on)
             Odds.Filter().both = on or nil
             changed()
         end)
     row:AddCheck(view.both)
     view.minDe = ns.MinDeBox(row, { view = "odds", count = "the band card's Disenchants, its first number (all of "
-        .. "them; with or without the Salvager as the Salvager filter says)." })
+        .. "them; with or without the Salvager as \"Filter salvager results\" says)." })
     view.stack = W.CardList(parent)
     -- The cards' column chooser once, at the right end of the second filter row: the cards share their columns (the
     -- user, 2026-12-02).
@@ -488,9 +488,9 @@ function Odds.NewView(parent, bar, checkBar)
         self.dataOnly:SetChecked(f0.dataOnly and true or false)
         self.both:SetChecked(f0.both and true or false)
         for _, c in ipairs(self.controls) do if c.Update then c:Update() end end
-        -- (While both show, the Salvager filter does nothing: off, with the reason, UI.md Actions 3.)
+        -- (While both show, "Filter salvager results" does nothing: off, with the reason, UI.md Actions 3.)
         self.salvagerDrop:SetEnabled(not f0.both)
-        self.salvagerDrop.reason = f0.both and "\"Show with and without the Salvager\" is on: the columns show both."
+        self.salvagerDrop.reason = f0.both and "\"Show salvager columns\" is on: the columns show both."
             or nil
         self.stack:SetColumns(Odds.Columns(), f0.both and "odds.salvager" or "odds")
         local cards = Odds.Cards()

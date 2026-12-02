@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.75
+
+A /reload is enough for this update.
+
+- Reports, Disenchant Odds: the check box "Show with and without the Salvager" is now "Show salvager columns", and the Salvager filter is now "Filter salvager results" (their hovers say the new names).
+
 ## Salvager 0.4.74
 
 A /reload is enough for this update.

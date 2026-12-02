@@ -40,7 +40,7 @@ reply must say so.
    "Cautious", "Arcane Salvager", the Options' check boxes). Picking one of several values is a one-choice dropdown
    (`Widgets.Dropdown` with `single`; every list opens inside its window, leftwards from the field's right end where
    the right has no room, SDD 142b): a plain list, the current value tinted with a gold marker, a click picks it
-   and closes the list (Period, Show, Lines, Time, Times shown in, Salvager all/with/without, Material). The Sell
+   and closes the list (Period, Show, Lines, Time, Times shown in, Filter salvager results (all/with/without), Material). The Sell
    tab's Duration is a row of radio buttons as in the game's auction house (`Widgets.Radio`, the user, 2026-11-29).
    Never a row of check boxes where one is on, never an on/off setting as a dropdown of two. A spec opens every
    dropdown and checks both.

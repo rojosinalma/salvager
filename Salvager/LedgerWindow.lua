@@ -293,8 +293,8 @@ local function filterRow(bar, x, changed, salvager)
                 x.salvager = key
                 drop:Close()
                 changed()
-                        end, "Disenchants with the Arcane Salvager's bonus, without it, or all.", "Salvager", nil, true)
-        add("Salvager", 100, drop, "Disenchants with the Arcane Salvager's bonus, without it, or all.")
+                        end, "Disenchants with the Arcane Salvager's bonus, without it, or all.", "Filter salvager results", nil, true)
+        add("Filter salvager results", 100, drop, "Disenchants with the Arcane Salvager's bonus, without it, or all.")
     end
     return controls
 end
