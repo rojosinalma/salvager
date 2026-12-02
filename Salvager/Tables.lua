@@ -1945,6 +1945,14 @@ function Widgets.CardList(parent)
         self.columns, self.columnSet = cols, setId
     end
     function stack:SetCards(cards) self.data = cards end
+    -- (Its cards for the indent check, Widgets.IndentProblem: a card under a heading card right of its title; the
+    -- title's x as drawCard places it.)
+    function stack.indentRows()
+        local cards = rawget(stack, "data") or {}
+        return #cards, function(r) return cards[r] end, function(d)
+            return (d.indent or 0) + (d.open ~= nil and (6 + TOGGLE + 4) or 8)
+        end
+    end
     -- Sorting (Widgets.SortRows): the rows inside each card, by one order for every card of the stack, saved under
     -- `stack.sortId` (else the column set's id).
     function stack:SortState(create) return Widgets.SortState(rawget(self, "sortId") or rawget(self, "columnSet"), create) end

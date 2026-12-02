@@ -220,7 +220,7 @@ local function dealRows()
             out[#out + 1] = head
             if ns.HeadingToggle(head, ns.GroupState("main.gear"), g.name, function() UI.Refresh() end, true) then
                 for _, d in ipairs(g.deals) do
-                    out[#out + 1] = { cells = dealCells(d, "   " .. (d.link or g.name)), link = d.link, itemID = d.itemID,
+                    out[#out + 1] = { cells = dealCells(d, d.link or g.name), link = d.link, itemID = d.itemID, indent = 22,
                         deal = d, child = true, high = UI.HighReturn(d), sort = dealSort(d) }
                 end
             end
@@ -596,8 +596,12 @@ end
 UI.HeadExtra = subOf   -- (the title band's room over one line: the Arcane Salvager tab sizes its items' table by it)
 
 
+-- The indent of a row under a heading in the main window's table: one step, the arrow's 14 px and 4 (UI.md Tables 27).
+UI.CHILD_STEP = 18
+
 local function layout(view, data)
     local x = view.indent or (view.icon and 30 or 4)
+    UI.cellX1 = x   -- (where the first column's text starts: a row under a heading one step right of it)
     local w = widths(view, data)
     local top, sub = topOf(view), subOf(view)
     local xs = {}
@@ -1171,6 +1175,7 @@ function draw()
     local anyGroup = false   -- (a list with headings draws its other rows on the light stripes, UI.md Tables 21)
     for _, it in ipairs(data) do if it.group then anyGroup = true break end end
     local plain = view.plainHeads == true   -- (headings drawn as the other rows: the Scan's, VIEWS.deals)
+    UI.shownData = data   -- (the self-check reads the rows: UI.mainTable.indentRows)
     for r = 1, ROWS do
         local row, item = rows[r], data[r + UI.offset]
         row.item = item
@@ -1180,7 +1185,14 @@ function draw()
             local col = view.cols[i]
             if col and item and colShown(view, i) then
                 local text = (dim and i > 1) and W.GreyText(item.cells[i]) or W.CellText(item.cells[i])
-                fs:SetWidth(w[i]) fs:SetJustifyH(W.ColumnJustify(i)) fs:SetText(text) fs:Show()
+                -- (A row under a heading, the Scan List's auctions: its name one step right of the heading's, the
+                -- user 2026-12-02: "Expanded items should always be indented from their parent header".)
+                local step = (i == 1 and item.child) and UI.CHILD_STEP or 0
+                if i == 1 then
+                    fs:ClearAllPoints()
+                    fs:SetPoint("LEFT", row, "LEFT", (UI.cellX1 or 4) + step, 0)
+                end
+                fs:SetWidth(math.max(10, w[i] - step)) fs:SetJustifyH(W.ColumnJustify(i)) fs:SetText(text) fs:Show()
             else
                 fs:Hide()
             end
@@ -1213,7 +1225,7 @@ function draw()
         row.nameArea:SetShown(W.RowLink(item) ~= nil)
         local icon = item and view.icon and W.IconOf(item.itemID)
         row.icon:ClearAllPoints()
-        row.icon:SetPoint("LEFT", row, "LEFT", (view.indent and 22 or 4) + (item and item.child and 10 or 0), 0)
+        row.icon:SetPoint("LEFT", row, "LEFT", (view.indent and 22 or 4) + (item and item.child and UI.CHILD_STEP or 0), 0)
         if icon then row.icon:SetTexture(icon) row.icon:Show() else row.icon:Hide() end
         if item and item.group then
             W.GroupArrow(row.toggle, item.open)
@@ -1297,6 +1309,12 @@ end
 --- The main window's own table as the self-check reads it (Widgets.CheckLayout): its columns on screen, its need.
 UI.mainTable = {
     IsShown = function() return f ~= nil and f:IsShown() end,
+    -- (Its rows for the indent check, Widgets.IndentProblem: a row under a heading one step right of it.)
+    indentRows = function()
+        local data = UI.shownData or {}
+        return #data, function(r) return data[r] end,
+            function(item) return (UI.cellX1 or 4) + (item.child and UI.CHILD_STEP or 0) end
+    end,
     defsOf = function() return VIEWS[UI.view] and UI.ViewDefs(VIEWS[UI.view]) or {} end,
     columnsOf = function()
         local view, cols, need = VIEWS[UI.view], {}, UI.textNeed or {}

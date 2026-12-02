@@ -2033,10 +2033,14 @@ function Widgets.CheckLayout(f, lists, view)
             local onEdge = Widgets.RowsOverEdge(l)
             if onEdge then problems[#problems + 1] = "rows over the table's border: " .. onEdge end
             -- Every row under a heading is indented from it (the user, 2026-12-02; Widgets.IndentProblem).
-            local textX, getRow = rawget(l, "textX"), rawget(l, "getRow")
+            -- (`indentRows()` -> count, getRow, textX: the main window's table and the Odds' cards; a Widgets.List its
+            -- own.)
+            local count, getRow, textX
+            local ir = rawget(l, "indentRows")
+            if type(ir) == "function" then count, getRow, textX = ir()
+            else count, getRow, textX = rawget(l, "count"), rawget(l, "getRow"), rawget(l, "textX") end
             if type(textX) == "function" and type(getRow) == "function" then
-                local bad = Widgets.IndentProblem(math.min(tonumber(rawget(l, "count")) or 0, 2000),
-                    getRow, textX)
+                local bad = Widgets.IndentProblem(math.min(tonumber(count) or 0, 2000), getRow, textX)
                 if bad then problems[#problems + 1] = "indent: " .. plainText(bad) end
             end
         end

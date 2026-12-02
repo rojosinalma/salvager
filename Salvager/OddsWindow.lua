@@ -9,7 +9,11 @@ local Odds = {}
 ns.Odds = Odds
 
 local GREY, RED = "|cff808080", "|cffff4040"
-local INDENT = 12   -- each level of the cards (gear type, quality, band) sits in this much
+-- Each level of the cards (gear type, quality, band) sits one step (22 px) right of its heading card's title: a heading
+-- card's title is 28 px in (its arrow first), a band card's 8 (the user, 2026-12-02: "Expanded items should always be
+-- indented from their parent header"; Widgets.IndentProblem checks it).
+local INDENT = 22
+local BAND_SHIFT = 20   -- (a band card's title 8 px in, a heading card's 28: the band card that much further in)
 
 --- The filters (saved with the Odds window: Gear, Quality, Bands, "Filter salvager results", "Only bands with my
 --- data", "Show salvager columns", the closed headings). Before 0.3.148 they were kept with the Ledger window.
@@ -424,7 +428,7 @@ function Odds.Cards()
             cards[#cards + 1] = { heading = true, title = r.cells[1], open = r.open, onClick = r.onClick, indent = r.indent,
                 summary = r.summary, help = headingHelp, results = r.results, dWithout = r.dWithout, dWith = r.dWith }
         else
-            cards[#cards + 1] = Odds.BandCard(byKey[r.key], r.cells[1], r.indent)
+            cards[#cards + 1] = Odds.BandCard(byKey[r.key], r.cells[1], (r.indent or 0) + BAND_SHIFT)
         end
     end
     if #cards == 0 then
