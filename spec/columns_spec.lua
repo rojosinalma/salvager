@@ -136,11 +136,12 @@ describe("The tables' columns (SDD 153)", function()
     it("the Accuracy's titles: the full names with their abbreviations (SDD 159)", function()
         local keys = {}
         for i, col in ipairs(ns.Reports.COLUMNS.accuracy) do keys[i] = col[1] end
-        assert.are.same({ "Band", "Disenchanted", "Average purchase price (APP)", "Average expected disenchant value (EDV)",
+        assert.are.same({ "Band", "Item level", "Disenchanted", "Average purchase price (APP)", "Average expected disenchant value (EDV)",
             "Average actual disenchant value (ADV)", "Average disenchant value deviation (EDV/ADV %)", "Average expected loss (EL)",
             "Average actual loss (AL)", "Average loss deviation (EL/AL %)", "Average expected return (ER %)",
             "Actual Return (AR %)", "Average return deviation (ER/AR %)", "Average expected profit (EP)",
-            "Average actual profit (AP)", "Average profit deviation (EP/AP %)" }, keys)
+            "Average actual profit (AP)", "Average profit deviation (EP/AP %)",
+            "Total actual profit (TAP)" }, keys)
     end)
 end)
 

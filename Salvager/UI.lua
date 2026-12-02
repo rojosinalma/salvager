@@ -1676,7 +1676,7 @@ local function buildSettings()
                 ns.Fire("SALVAGER_SETTINGS")
             end,
             "Which item level bands of " .. kind .. " the scan looks at. A band is a range of item levels that "
-                .. "disenchants into the same materials. The Limits tab and the Reports' Disenchant Odds tab list them.",
+                .. "disenchants into the same materials. The Limits tab and the Reports' Breakdown, Odds list them.",
             name .. " bands",
             function(names, total)
                 if #names == total then return "All" end

@@ -1384,7 +1384,7 @@ local HELP = {
     "/salv report - disenchant results by band",
     "/salv gold 24 - what happened to your gold in the last 24 hours (or any number of hours)",
     "/salv reports - the reports window (gold; sales and competition; purchases by band and piece by piece; "
-        .. "bands breakdown; disenchant odds)",
+        .. "breakdown: overview and odds)",
     "/salv auras - list your buffs (to find the Salvager's)",
     "/salv materials - the materials list in its own window (again: put it back)",
     "/salv popout <window> <tab> - a tab in its own window (again: back); main, ledger, reports, charts",

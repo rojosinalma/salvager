@@ -7,8 +7,9 @@
 --   Sales      (key "materials") Gear: what each gear's materials really sold for against its price
 --              (Ledger.GearSales); Materials: what each material gave, sold for and cost, and what is left; Auctions:
 --              your auctions, for sale and ended; Competition: who undercut you, what it cost you and how you answered
---   Bands Breakdown (key "accuracy") per item level band, the values when bought against what the disenchants really made (SDD 147)
---   Odds       per band, the game's disenchant table against your disenchants (OddsWindow.lua; it pops out)
+--   Breakdown  Overview (key "accuracy"): per item level band and its gear, the values when bought against what the
+--              disenchants really made (SDD 147); Odds (key "odds"): per band, the game's disenchant table against your
+--              disenchants (OddsWindow.lua). Each subtab pops out on its own (the saved places of before).
 local _, ns = ...
 
 local Ledger, W = ns.Ledger, ns.Widgets
@@ -33,11 +34,16 @@ local RANGES = {
     { "30d", "Last 30 days", 30 * 86400 },
 }
 Reports.PERIOD_W = 250   -- the Period field at most: a session on a 12-hour clock ("2026-11-26 10:49 PM, 12 h 10 min")
--- The tabs (SDD 152; the order and the name the user's of 2026-11-30): Gold, Sales, Purchases, Bands Breakdown,
--- Disenchant Odds. The keys stay those of before (the saved tab, the pop-outs' names and places): "gear" is
--- Purchases, "materials" Sales, "accuracy" Bands Breakdown (was Accuracy, the user 2026-11-30), "odds" Disenchant Odds.
-local ORDER = { "gold", "materials", "gear", "accuracy", "odds" }
-local TITLES = { gold = "Gold", gear = "Purchases", materials = "Sales", odds = "Disenchant Odds", accuracy = "Bands Breakdown" }
+-- The tabs (SDD 152; the order and the name the user's of 2026-11-30): Gold, Sales, Purchases, Breakdown. The keys
+-- stay those of before (the saved tab, the pop-outs' names and places): "gear" is Purchases, "materials" Sales,
+-- "accuracy" the Breakdown's Overview (Accuracy, then Bands Breakdown), "odds" its Odds (Disenchant Odds, a tab until
+-- the user's of 2026-12-02: "Move the disenchant odds as a subtab of Bands Breakdown. Rename bands breakdown to just
+-- Breakdown, the first subtab called Overview, the second subtab called Odds").
+local ORDER = { "gold", "materials", "gear", "accuracy" }
+local BREAKDOWN = { accuracy = true, odds = true }   -- the views of the Breakdown tab (its subtabs)
+-- The views: a tab's title, or the Breakdown's subtab's (its pop-out says "Breakdown Odds").
+local TITLES = { gold = "Gold", gear = "Purchases", materials = "Sales", accuracy = "Breakdown", odds = "Odds" }
+local POP_TITLES = { accuracy = "Breakdown Overview", odds = "Breakdown Odds" }
 local HELP = {
     gold = "What the trading made, what the records explain, other sources and the total, checked against your gold; "
         .. "each session; every change of your gold.",
@@ -48,10 +54,13 @@ local HELP = {
     odds = "Every item level band of every quality and gear type: how often each material comes and how many, by the "
         .. "game's table, against your own disenchants (with and without the Arcane Salvager), and the chance to lose "
         .. "at the buy limit. All your disenchants count: the period does not apply. Point at a column title for more.",
-    accuracy = "How good the values shown when you bought were: per item level band, the average price paid, the "
-        .. "disenchant value, loss and profit expected when you bought, against what the disenchants really made, each "
-        .. "averaged per piece of gear.",
+    accuracy = "How good the values shown when you bought were: per item level band and the gear in it, the average "
+        .. "price paid, the disenchant value, loss and profit expected when you bought, against what the disenchants "
+        .. "really made, each averaged per piece of gear.",
 }
+-- The Breakdown tab: what both subtabs hold.
+local BREAKDOWN_HELP = "Overview: how good the values shown when you bought were, per item level band and its gear. "
+    .. "Odds: how often each material comes in every band, by the game's table and by your own disenchants."
 -- The views before 0.3.129: the Gear tab ("profit") and the Items tab are the Gear view's two subtabs now. Before
 -- 0.4.22 Competition was a tab: it is the Sales tab's second subtab now.
 local OLD_VIEW = { profit = { "gear", "bands" }, items = { "gear", "history" }, competition = { "materials", "competition" } }
@@ -370,7 +379,14 @@ local COLUMNS = {
                 .. "sells at its price.", "An auction not sold yet: grey, what it is expected to make.",
             "The profit of each sale as it was booked is in the Materials subtab and in the Ledger." } } },
     -- Accuracy (SDD 147): every value is the average of one piece of gear of the row; the comparisons at their right.
-    accuracy = { { "Band", 150, kind = "raw" },
+    -- (The user, 2026-12-02: a band is a group of the gear seen in it, one row per gear; the Item level after the name,
+    -- UI.md Tables 30; the loss risk under EL and AL; the total actual profit the last column.)
+    accuracy = { { "Band", 150, kind = "raw", gear = true, help = { "Band", "Gear type, quality, item level band, then "
+            .. "the gear you disenchanted in the band, one row per gear. Gear rolled up after "
+            .. Ledger.DAY_DAYS .. " days keeps no name: one row \"older gear, not kept by name\".",
+            "Click a heading or a band: it opens or closes (a band starts closed). The \"?\" after a band: the "
+            .. "disenchant odds of that band. Click a gear: its Salvager Gear Breakdown." } },
+        W.ItemLevelColumn("The gear's item level, as recorded with its disenchants. Empty on a band or a heading."),
         { "Disenchanted", 70, kind = "raw", help = { "Disenchanted", "Pieces of gear you bought and disenchanted in the "
             .. "row (with a recorded price). Grey: fewer than 20, too few to judge: one lucky shard moves the averages "
             .. "a lot.", "On a heading and the totals: the pieces of its section; every value there is the average of "
@@ -400,18 +416,26 @@ local COLUMNS = {
             .. "the average expected disenchant value (EDV), in percent of the EDV. + = the materials "
             .. "sold for more than the value shown when you bought.", "Grey with * = fewer than 20 pieces, or more than "
             .. "half of the row's materials not sold yet: too few to judge." } },
-        { "Average expected loss (EL)", 70, kind = "average",
-            formula = "the sum over the pieces of (each outcome's shortfall under the price x its chance) / Disenchanted",
+        { "Average expected loss (EL)", 70, kind = "average", stack = true, lines = 2,
+            formula = "EL = the sum over the pieces of (each outcome's shortfall under the price x its chance) / "
+                .. "Disenchanted. Risk = the sum over the pieces of (the chances of its outcomes under its price) / "
+                .. "Disenchanted x 100",
             help = { "Average expected loss (EL)", "What one piece was expected to lose when you "
             .. "bought it: every outcome of its disenchant that is worth less than its price, its shortfall (price "
             .. "minus value) times its chance, added up. Outcomes and chances: the band's disenchants as the forecast "
             .. "counts them now (with the Salvager where the piece had it), their values scaled to the piece's "
-            .. "expected disenchant value (EDV) when bought. Averaged over the pieces of the row." } },
-        { "Average actual loss (AL)", 70, kind = "average",
-            formula = "the sum over the pieces of max(0, price - ADV) / Disenchanted",
+            .. "expected disenchant value (EDV) when bought. Averaged over the pieces of the row.",
+            "Second line, in parentheses: the average expected loss risk. The chance that one piece of the row would "
+                .. "be worth less than its price, from the same outcomes (green under 30%, yellow from 30%, red from "
+                .. "60%)." } },
+        { "Average actual loss (AL)", 70, kind = "average", stack = true, lines = 2,
+            formula = "AL = the sum over the pieces of max(0, price - ADV) / Disenchanted. Share = the pieces with ADV "
+                .. "under their price / Disenchanted x 100",
             help = { "Average actual loss (AL)", "What the pieces really lost: for each piece whose "
             .. "actual disenchant value (ADV) is under its price, the price minus the ADV; 0 for every other piece. Averaged "
             .. "over all the pieces of the row, so it compares with the average expected loss.",
+            "Second line, in parentheses: the actual loss share. How many of the row's pieces were worth less than "
+                .. "their price (green under 30%, yellow from 30%, red from 60%).",
             "A day rolled up after the days kept in full counts by its sums." } },
         { "Average loss deviation (EL/AL %)", 50, key = "EL/AL %", kind = "average", formula = "(AL - EL) / EL x 100",
             help = { "Average loss deviation (EL/AL %)", "(AL - EL) / EL: "
@@ -450,7 +474,12 @@ local COLUMNS = {
             .. "|EP|: the difference between the "
             .. "average actual profit (AP) and the average expected profit (EP, its average), in percent of the EP's size. + = the gear "
             .. "made more than the Scan tab said when you bought it. - = no average expected profit to compare with.",
-            "Grey with * = fewer than 20 pieces, or more than half of the row's materials not sold yet." } } },
+            "Grey with * = fewer than 20 pieces, or more than half of the row's materials not sold yet." } },
+        { "Total actual profit (TAP)", 84, kind = "calculated",
+            formula = "the sum over the pieces of (ADV - PP) = Disenchanted x Average actual profit (AP)",
+            help = { "Total actual profit (TAP)", "What all the pieces of the row really made together: what their "
+            .. "materials sold for, minus what the pieces cost.", "Materials not sold yet count at their value when "
+            .. "you disenchanted, as in the ADV. A heading and the totals: the sum of their rows." } } },
 }
 
 Reports.COLUMNS = COLUMNS   -- (the specs read the titles)
@@ -1343,10 +1372,12 @@ end
 --- The expected loss of one piece (SDD 147d): the band's outcomes as the forecast counts them now (ns.Outcomes, with
 --- the Salvager where the piece had it), their values scaled so their average is the piece's average value when
 --- bought; then each outcome worth less than the price: its shortfall times its chance. Cached per band and Salvager.
+--- Its second value: the expected loss risk of the piece, the chances of those outcomes added up (the user,
+--- 2026-12-02: the percentage of the estimated loss risk under EL).
 local function lossFunction()
     local spreads = {}
     return function(r, paid, ev)
-        if not (ev and ev > 0) then return paid end
+        if not (ev and ev > 0) then return paid, paid > 0 and 1 or 0 end
         local key = tostring(r.quality) .. ":" .. tostring(r.classID) .. ":" .. tostring(r.band) .. ":"
             .. tostring(r.salvager and true or false)
         local sp = spreads[key]
@@ -1355,13 +1386,13 @@ local function lossFunction()
             sp = o and ns.Spread(o) or false
             spreads[key] = sp
         end
-        if not (sp and sp.average and sp.average > 0) then return math.max(0, paid - ev) end
-        local scale, lose = ev / sp.average, 0
+        if not (sp and sp.average and sp.average > 0) then return math.max(0, paid - ev), paid > ev and 1 or 0 end
+        local scale, lose, risk = ev / sp.average, 0, 0
         for _, x in ipairs(sp.list) do
             local short = paid - x.value * scale
-            if short > 0 then lose = lose + x.chance * short end
+            if short > 0 then lose, risk = lose + x.chance * short, risk + x.chance end
         end
-        return lose
+        return lose, risk
     end
 end
 
@@ -1389,28 +1420,45 @@ local function points(share, few)
 end
 Reports.Points = points   -- (the specs read it)
 
--- The cells of one row: every value the average of one piece (SDD 147b), and its sort values.
-local function accuracyRow(b, name)
+--- A loss risk (0 to 1) as the line under a loss, "(NN%)", in the loss-risk colours (ns.LoseText).
+local function riskLine(share)
+    local text = ns.LoseText(share or 0)
+    return text:sub(1, 10) .. "(" .. ns.LosePercent(share or 0) .. "%)|r"
+end
+Reports.RiskLine = riskLine   -- (the specs read it)
+
+-- The cells of one row: every value the average of one piece (SDD 147b), and its sort values. `ilvl`: the gear's
+-- item level (a gear's row), nil on a band or a heading.
+local function accuracyRow(b, name, ilvl)
     local n = b.n
     local few = n < FEW
     local unsold = b.units > 0 and b.soldUnits < b.units / 2
     local function avg(x) return n > 0 and x / n or 0 end
     local paid, ev, lo, hi, dv = avg(b.paid), avg(b.promised), avg(b.lo), avg(b.hi), avg(b.sold)
     local el, al = avg(b.el), avg(b.loss)
-    return { cells = { name, count(n), money(math.floor(paid + 0.5)), valueRange(lo, ev, hi),
-        money(math.floor(dv + 0.5)), diffPct(dv, ev, true, few or unsold), money(math.floor(el + 0.5)),
-        money(math.floor(al + 0.5)), diffPct(al, el, false, few), pct(b.rn > 0 and b.er or 0, b.rn),
-        pct(dv - paid, paid), points(b.rn > 0 and b.rd / b.rn or nil, few or unsold), ns.RangeText(math.floor(lo - paid + 0.5),
-            math.floor(ev - paid + 0.5), math.floor(hi - paid + 0.5)), signed(dv - paid),
-        diffPct(dv - paid, ev - paid, true, few or unsold) },
-        sort = { [4] = ev, [10] = b.rn > 0 and b.er / b.rn or nil, [11] = paid > 0 and (dv - paid) / paid or nil,
-            [12] = b.rn > 0 and b.rd / b.rn or nil, [13] = ev - paid },
+    -- (Each line its own colour: a white one around both kept the risk white in the sim, 0.4.72.)
+    local function lossLines(c, part)
+        return "|cffffffff" .. money(math.floor(c + 0.5)) .. "|r\n" .. riskLine(avg(part or 0))
+    end
+    return { cells = { name, ilvl and tostring(ilvl) or "", count(n), money(math.floor(paid + 0.5)), valueRange(lo, ev, hi),
+        money(math.floor(dv + 0.5)), diffPct(dv, ev, true, few or unsold),
+        lossLines(el, b.risk), lossLines(al, b.losers), diffPct(al, el, false, few),
+        pct(b.rn > 0 and b.er or 0, b.rn), pct(dv - paid, paid), points(b.rn > 0 and b.rd / b.rn or nil, few or unsold),
+        ns.RangeText(math.floor(lo - paid + 0.5), math.floor(ev - paid + 0.5), math.floor(hi - paid + 0.5)),
+        signed(dv - paid), diffPct(dv - paid, ev - paid, true, few or unsold), signed(b.sold - b.paid) },
+        sort = { [2] = ilvl, [5] = ev, [8] = el, [9] = al, [11] = b.rn > 0 and b.er / b.rn or nil,
+            [12] = paid > 0 and (dv - paid) / paid or nil, [13] = b.rn > 0 and b.rd / b.rn or nil, [14] = ev - paid,
+            [17] = b.sold - b.paid },
         tip = n > 0 and { "Pieces that lost", string.format("%d of %d pieces lost: their actual disenchant value (ADV) was "
             .. "under their price. Average actual loss (AL) is what they lost, spread over all %d.", b.losers, n, n) } or nil }
 end
 
 --- The Accuracy view (SDD 147): its totals first (UI.md Tables 13), then gear type, quality and item level band
---- (ns.GroupedRows), each heading with the averages of its section, opening and closing.
+--- (ns.GroupedRows), each heading with the averages of its section, opening and closing. A band opens and closes
+--- too, closed at first, over one row per gear seen in it (the user, 2026-12-02: "Start collapsed by default, when
+--- expanded they show the item breakdowns of that band, without repeating the item, just one row per item"); its
+--- "?" opens its odds (ns.Odds.OpenBand). Each level one step right of its parent ("Expanded items should always be
+--- indented from their parent header": gear type, quality, band, gear; `depth`).
 function Reports.AccuracyRows()
     local acc = Ledger.Accuracy(ns.db.ledger, accuracyKeep(), { lossOf = lossFunction() })
     if acc.total.n == 0 then
@@ -1419,11 +1467,11 @@ function Reports.AccuracyRows()
             .. (Reports.filter.accSalvager == false and ", without the Arcane Salvager." or ".")) }
     end
     local FIELDS = { "n", "paid", "promised", "lo", "hi", "sold", "units", "soldUnits", "el", "loss", "losers", "rn",
-        "er", "rd" }
+        "er", "rd", "risk" }
     local function sum(of)
         local t = {}
         for _, k in ipairs(FIELDS) do t[k] = 0 end
-        for _, b in ipairs(of) do for _, k in ipairs(FIELDS) do t[k] = t[k] + b[k] end end
+        for _, b in ipairs(of) do for _, k in ipairs(FIELDS) do t[k] = t[k] + (b[k] or 0) end end
         return t
     end
     local bands = atLeast("reports.accuracy", acc.bands, function(b) return b.n end)
@@ -1432,14 +1480,50 @@ function Reports.AccuracyRows()
         "All bands", "reports.accuracy")
     total.bold, total.rule, total.pinned = true, "under", true
     local rows = { total }
-    for _, r in ipairs(ns.GroupedRows(bands, function(b) return accuracyRow(b, "") end,
+    local state = ns.GroupState("reports.accuracy")
+    local function changed() Reports.Refresh() end
+    for _, r in ipairs(ns.GroupedRows(bands, function(b)
+            local row = accuracyRow(b, "")
+            row.entry = b
+            return row
+        end,
         function(of, label)
             local h = shownOnly(accuracyRow(sum(of), label), label, "reports.accuracy")
             h.group = true
             return h
-        end, INDENT,
-        { collapsed = ns.GroupState("reports.accuracy"), changed = function() Reports.Refresh() end })) do
+        end, INDENT, { collapsed = state, changed = changed })) do
         rows[#rows + 1] = r
+        if r.head then
+            r.depth = r.indent and 1 or nil
+        else
+            local b = r.entry
+            r.entry, r.depth = nil, 2
+            local ref = r.bandRef
+            -- (The band's key apart from the headings' "<classID>" and "<classID>:<quality>": it starts closed.)
+            local open = ns.HeadingToggle(r, state, "band:" .. Ledger.BandKey(b.quality, b.classID, b.band), changed, true)
+            r.ask = { tip = { "Disenchant odds of " .. ns.QualityText(b.quality) .. " " .. ns.CLASS_LABEL[b.classID]
+                .. " " .. ns.BandRange(b.quality, b.band), "Opens the Salvager Disenchant Odds window of this band: "
+                .. "how often each material comes, by the game's table and by your disenchants." },
+                onClick = function() ns.Odds.OpenBand(ref) end }
+            for _, it in ipairs(open and b.items or {}) do
+                local row
+                if it.itemID == 0 then
+                    row = accuracyRow(it, GREY .. "older gear, not kept by name|r")
+                    row.tip = { "Older gear, not kept by name", "The pieces of this band rolled up after "
+                        .. Ledger.DAY_DAYS .. " days: their records keep the band, not the gear." }
+                else
+                    local gname, glink = ns.GetItemInfo(it.itemID)
+                    local name = it.link or glink or gname or ("gear " .. it.itemID)
+                    local ilvl = ns.GearLevel(it)
+                    row = accuracyRow(it, name, ilvl)
+                    if not ilvl then row.cells[2] = GREY .. "-|r" end   -- (not known: UI.md Tables 30)
+                    -- (A click: its Gear Breakdown, ns.RowClick; the item's tooltip on its name.)
+                    row.itemID, row.link, row.tip = it.itemID, it.link, nil
+                end
+                row.indent, row.depth, row.section = 3 * INDENT, 3, r.section
+                rows[#rows + 1] = row
+            end
+        end
     end
     return rows
 end
@@ -1634,7 +1718,7 @@ local f, list, filterRow, rangeDrop, oddsView
 local ODDS_TWO_ROWS = true    -- the Odds view's checks on a second filter row (one row needs 1065 of 1050)
 local searchBox, searchParts, periodLabel = nil, {}, nil   -- the filter row's search, and the Period label after it
 local SEARCH_W = 110
-local tabs, filters, goldTabs, gearTabs, salesTabs = {}, {}, {}, {}, {}
+local tabs, filters, goldTabs, gearTabs, salesTabs, breakdownTabs = {}, {}, {}, {}, {}, {}
 local comp = {}   -- the Competition view: its Material filter (label, help, dropdown), titles and its three tables
 local accCheck    -- the Accuracy view's Salvager check box
 -- (SDD 152: Sessions left the statement for a subtab of its own; "All gold changes" is "All", its key "changes".)
@@ -1676,11 +1760,13 @@ local inst = W.Instances(function(t)
     t.f, t.list, t.filterRow, t.rangeDrop, t.oddsView = f, list, filterRow, rangeDrop, oddsView
     t.searchBox, t.searchParts, t.periodLabel, t.tabs, t.filters = searchBox, searchParts, periodLabel, tabs, filters
     t.goldTabs, t.gearTabs, t.salesTabs, t.comp, t.accCheck, t.bars = goldTabs, gearTabs, salesTabs, comp, accCheck, bars
+    t.breakdownTabs = breakdownTabs
     if not t.tab then ownView = Reports.view end
 end, function(t)
     f, list, filterRow, rangeDrop, oddsView = t.f, t.list, t.filterRow, t.rangeDrop, t.oddsView
     searchBox, searchParts, periodLabel, tabs, filters = t.searchBox, t.searchParts, t.periodLabel, t.tabs, t.filters
     goldTabs, gearTabs, salesTabs, comp, accCheck, bars = t.goldTabs, t.gearTabs, t.salesTabs, t.comp, t.accCheck, t.bars
+    breakdownTabs = t.breakdownTabs
     popTab = t.tab
     Reports.view = t.tab or ownView or Reports.view
 end)
@@ -1713,7 +1799,7 @@ function Reports.Save()
     local s = saved()
     s.range, s.goldTab, s.gearTab, s.salesTab = Reports.range, Reports.goldTab, Reports.gearTab, Reports.salesTab
     s.auctionsRange = Reports.auctionsRange ~= "session" and Reports.auctionsRange or nil
-    s.compMaterial = Reports.compMaterial
+    s.compMaterial, s.breakdownTab = Reports.compMaterial, Reports.breakdownTab
 end
 local FILTERED = { gear = true }
 --- Does the view on show have the Purchases filters (gear type, quality, bands, Salvager)? Purchases, and the Sales
@@ -1799,19 +1885,22 @@ function draw()
     if Reports.view == "competition" then Reports.view, Reports.salesTab = "materials", "competition" end
     -- A tab in its own window: the window shows the first tab still in it (not remembered), the tab dims.
     if not popTab then
-        Reports.view = Reports.pops.FirstIn(Reports.view)
-        Reports.pops.Dim(tabs)
+        Reports.view = Reports.FirstIn(Reports.view)
+        Reports.DimTabs()
     end
     restore()
     local odds = Reports.view == "odds"
     local gold, gear, sales = Reports.view == "gold", Reports.view == "gear", Reports.view == "materials"
-    -- The filter row: under the view's subtabs (Gold, Purchases, Sales), else right under the tabs; the content
-    -- under it.
+    -- (The Breakdown's subtabs in the window; a pop-out holds one of them, Overview or Odds, without the others.)
+    local breakdown = BREAKDOWN[Reports.view] and not popTab
+    -- The filter row: under the view's subtabs (Gold, Purchases, Sales, Breakdown), else right under the tabs; the
+    -- content under it.
     local top = top0()
     bars.gold:SetShown(gold)
     bars.gear:SetShown(gear)
     bars.sales:SetShown(sales)
-    if gold or gear or sales then top = top + W.BAR_H.subtabs + 4 end
+    bars.breakdown:SetShown(breakdown and true or false)
+    if gold or gear or sales or breakdown then top = top + W.BAR_H.subtabs + 4 end
     local accuracy = Reports.view == "accuracy"
     local competition = onCompetition()
     filterRow:Place(top, 12, 12)
@@ -1918,7 +2007,8 @@ function draw()
     W.FitTables(f, shown, Reports.FitKey())
     keep()
     if competition then comp.drop:Update() end
-    for key, b in pairs(tabs) do b:SetSelected(key == Reports.view) end
+    for key, b in pairs(tabs) do b:SetSelected(key == Reports.view or (key == "accuracy" and BREAKDOWN[Reports.view])) end
+    for key, b in pairs(breakdownTabs) do b:SetSelected(key == Reports.view) end
     if popTab then ns.Odds.out = popTab == "odds" and oddsView or ns.Odds.out end
     rangeDrop:Update()
 end
@@ -1933,6 +2023,8 @@ local function loadState()
     if old and old[1] == "gear" then s.view, s.gearTab = old[1], old[2] end
     if old and old[1] == "materials" then s.view, s.salesTab = old[1], old[2] end
     if TITLES[s.view] then Reports.view, ownView = s.view, s.view end
+    if BREAKDOWN[s.breakdownTab] then Reports.breakdownTab = s.breakdownTab end
+    if BREAKDOWN[Reports.view] then Reports.breakdownTab = Reports.view end
     for _, t in ipairs(GEAR_TABS) do if t[1] == s.gearTab then Reports.gearTab = t[1] end end
     for _, t in ipairs(SALES_TABS) do if t[1] == s.salesTab then Reports.salesTab = t[1] end end
     for _, r in ipairs(RANGES) do if r[1] == s.range then Reports.range = r[1] end end
@@ -1960,6 +2052,7 @@ end
 local function build(host)
     loadState()
     tabs, filters, goldTabs, gearTabs, salesTabs, comp, bars, searchParts = {}, {}, {}, {}, {}, {}, {}, {}
+    breakdownTabs = {}
     popTab = host and host.tab or nil
     local me = inst.Current()
     local function on(fn) return inst.On(me, fn) end
@@ -1976,11 +2069,20 @@ local function build(host)
         for _, key in ipairs(ORDER) do
             local b = W.Tab(bars.tabs, TITLES[key], on(function()
                 keep()
-                Reports.view = key
-                saved().view = key
+                local view = key
+                -- (The Breakdown: its subtab of the last time; both popped out, a click puts that one back.)
+                if key == "accuracy" then
+                    view = Reports.breakdownTab or "accuracy"
+                    if Reports.pops.IsOut("accuracy") and Reports.pops.IsOut("odds") then
+                        Reports.pops.PutBack(view)
+                        return
+                    end
+                end
+                Reports.view = view
+                saved().view = view
                 oddsView.stack.offset = 0
                 Reports.Refresh()
-            end), HELP[key])
+            end), key == "accuracy" and BREAKDOWN_HELP or HELP[key])
             bars.tabs:Add(b, 90)
             tabs[key] = b
         end
@@ -2185,8 +2287,28 @@ local function build(host)
         bars.sales:Add(b, t[1] == "competition" and 84 or 70)
         salesTabs[t[1]] = b
     end
+    -- The Breakdown view's subtabs: Overview, then Odds (the user, 2026-12-02).
+    bars.breakdown = W.Bar(f, "subtabs"):Place(top0(), 12, 12)
+    for _, t in ipairs({ { "accuracy", "Overview" }, { "odds", "Odds" } }) do
+        local b = W.Subtab(bars.breakdown, t[2], on(function()
+            keep()
+            Reports.view, Reports.breakdownTab = t[1], t[1]
+            saved().view = t[1]
+            Reports.Save()
+            oddsView.stack.offset = 0
+            Reports.Refresh()
+        end), HELP[t[1]])
+        bars.breakdown:Add(b, 70)
+        breakdownTabs[t[1]] = b
+    end
     -- (The specs read them.)
-    if not host then Reports.bars, Reports.tabs, Reports.gearTabs, Reports.salesTabs = bars, tabs, gearTabs, salesTabs end
+    if not host then
+        Reports.bars, Reports.tabs, Reports.gearTabs, Reports.salesTabs = bars, tabs, gearTabs, salesTabs
+        Reports.breakdownTabs = breakdownTabs
+        -- (The button of each pop-out, by its key: the tabs, and the Breakdown's subtabs for its two.)
+        Reports.popTabs = { gold = tabs.gold, materials = tabs.materials, gear = tabs.gear,
+            accuracy = breakdownTabs.accuracy, odds = breakdownTabs.odds }
+    end
     -- The Odds view (OddsWindow.lua): its filter row in the place of the others, its stack of cards.
     oddsView = ns.Odds.NewView(f, W.Bar(f, "filters"), ODDS_TWO_ROWS and W.Bar(f, "filters") or nil)
     oddsView:SetShown(false)
@@ -2239,12 +2361,14 @@ local function ensure()
     if not inst.main then inst.New({}, function() build(nil) end, true) end
 end
 
--- Every tab pops out into a window of its own (SDD 138); the Odds' keeps the name and place it had.
+-- Every tab pops out into a window of its own (SDD 138); the Breakdown's two subtabs each on its own (Overview and
+-- Odds: the tabs they were, with their saved places), the Odds' with the name and place it had.
 Reports.pops = W.PopOuts({ name = "Reports", key = "reports", keys = { odds = "odds" },
     globals = { odds = "SalvagerOddsFrame" },
     tabs = (function()
         local t = {}
-        for _, key in ipairs(ORDER) do t[#t + 1] = { key, TITLES[key] } end
+        for _, key in ipairs(ORDER) do t[#t + 1] = { key, POP_TITLES[key] or TITLES[key] } end
+        t[#t + 1] = { "odds", POP_TITLES.odds }
         return t
     end)(),
     build = function(h) return inst.New({ tab = h.tab }, function() build(h) end).f end,
@@ -2262,7 +2386,42 @@ function Reports.Show()
     f.UserShow()
 end
 
---- Shows the window on a view ("odds": the Disenchant Odds tab); a tab in its own window comes to the front there.
+--- The view the window shows: `view` unless it is popped out; a Breakdown subtab popped out gives the other one
+--- (when it is in), else the first tab still in the window.
+function Reports.FirstIn(view)
+    local other = (view == "accuracy" and "odds") or (view == "odds" and "accuracy") or nil
+    if other and Reports.pops.IsOut(view) and not Reports.pops.IsOut(other) then return other end
+    return Reports.pops.FirstIn(view)
+end
+
+--- The tabs as the pop-outs leave them (Widgets.PopOuts.Dim): a Breakdown subtab popped out dims (a click puts it
+--- back); the Breakdown tab dims when both are out.
+function Reports.DimTabs()
+    local each = { accuracy = breakdownTabs.accuracy, odds = breakdownTabs.odds }
+    for key, b in pairs(tabs) do if key ~= "accuracy" then each[key] = b end end
+    Reports.pops.Dim(each)
+    local b = tabs.accuracy
+    if not b then return end
+    local out = Reports.pops.IsOut("accuracy") and Reports.pops.IsOut("odds")
+    b:SetAlpha(out and 0.45 or 1)
+    b.poppedOut = out or nil
+    if not rawget(b, "popHooked") then
+        b.popHooked = true
+        b:HookScript("OnEnter", function(self)
+            if not rawget(self, "poppedOut") then return end
+            if not GameTooltip:IsOwned(self) then
+                W.TipOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(TITLES.accuracy, 1, 1, 1)
+            end
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine("(popped out) Overview and Odds are in windows of their own: click to put one back here.",
+                0.5, 0.8, 1, true)
+            GameTooltip:Show()
+        end)
+    end
+end
+
+--- Shows the window on a view ("odds": the Breakdown's Odds); a tab in its own window comes to the front there.
 function Reports.ShowView(key)
     -- (A Competition tab before 0.4.22: the Sales tab's Competition subtab.)
     if key == "competition" then key, Reports.salesTab = "materials", "competition" end
@@ -2271,6 +2430,10 @@ function Reports.ShowView(key)
     ensure()
     Reports.view = key
     saved().view = key
+    if BREAKDOWN[key] then
+        Reports.breakdownTab = key
+        saved().breakdownTab = key
+    end
     if f:IsShown() then Reports.Refresh() else f.UserShow() end
 end
 

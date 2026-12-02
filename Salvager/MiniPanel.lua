@@ -26,8 +26,8 @@ local ROWS = {
         .. "Gear and Materials tabs with the scans; elsewhere what it can show (the lists of the last scan, your "
         .. "settings)." },
       { "Reports", function() ns.Reports.Toggle() end, "SalvagerReportsFrame", "Opens or closes the reports: your "
-        .. "gold, your materials, your competitors, the profit of your gear, the bands breakdown (how good the "
-        .. "values were when you bought) and the disenchant odds (on the tab you saw last)." } },
+        .. "gold, your materials, your competitors, the profit of your gear, the breakdown (how good the "
+        .. "values were when you bought, and the odds of each band; on the tab you saw last)." } },
     { { "Ledger", function() ns.LedgerWindow.Toggle() end, "SalvagerLedgerFrame", "Opens or closes the ledger: your "
         .. "sales, purchases and competition." },
       { "Charts", function() ns.Market.Toggle() end, "SalvagerMarketFrame", "Opens or closes the charts: the price of "

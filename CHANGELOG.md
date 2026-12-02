@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.80
+
+A /reload is enough for this update.
+
+- Reports: "Bands Breakdown" is now "Breakdown" with the subtabs Overview and Odds (was the Disenchant Odds tab); each band is a group of the gear seen in it (closed at first, one row per gear, each level indented) with a "?" for its odds; new Item level and Total actual profit (TAP) columns; EL and AL show their loss risk "(NN%)" under the money.
+
 ## Salvager 0.4.79
 
 A /reload is enough for this update.

@@ -330,6 +330,8 @@ local function tablesOf(win, ns)
                                 local textX, lead = rawget(obj, "textX"), rawget(obj, "titleLead") or 0
                                 local extra = i == 1 and (textX and (textX(d) - lead) or ((d.indent or 0)
                                     + (d.itemID and 22 or 0) + (d.open ~= nil and 22 or 0))) or 0
+                                -- (A row's "?" after its name, `d.ask`: in the column with it.)
+                                if i == 1 and d.ask then extra = extra + (rawget(obj, "askRoom") or 0) end
                                 texts[#texts + 1] = { w = wow.textWidth(short(d.cells[i]), d.bold and 12 or 10) + extra }
                             end
                         end
@@ -501,9 +503,10 @@ function M.rowCentres(win, where, out, seen, ns)
                         if stackCols[i] and not (type(rd) == "table" and rd.span) then
                             local text = fs.text
                             local _, lines = text:gsub("\n", "")
-                            if lines == 2 then seen[label .. " ranges"] = (seen[label .. " ranges"] or 0) + 1 end
+                            local want = stackCols[i] - 1
+                            if lines == want then seen[label .. " ranges"] = (seen[label .. " ranges"] or 0) + 1 end
                             local unknown = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "-"
-                            if text:find(" - ", 1, true) or not (lines == 2 or unknown
+                            if text:find(" - ", 1, true) or not (lines == want or unknown
                                 or (lines == 0 and text:find("MoneyFrame", 1, true))) then
                                 out[#out + 1] = string.format("%s row %d: a range not one value per line: %s",
                                     label, n, (text:gsub("|T.-|t", "#"):gsub("\n", " / ")))
@@ -519,12 +522,15 @@ function M.rowCentres(win, where, out, seen, ns)
         if not obj:IsVisible() then return end
         if isList(obj) and obj.headers[1]:IsShown() then
             local stackCols = {}
-            for i, col in ipairs(obj.columns) do if type(col) == "table" and rawget(col, "stack") then stackCols[i] = true end end
+            -- (Its lines: a range's three, or `col.lines`: a value with its share under it, two.)
+            for i, col in ipairs(obj.columns) do
+                if type(col) == "table" and rawget(col, "stack") then stackCols[i] = rawget(col, "lines") or 3 end
+            end
             check(where .. ": " .. tostring(obj.columns[1][1]), obj.rows, stackCols)
         elseif ns and ns.UI and obj == ns.UI.list then
             local stackCols = {}
             local view = ns.UI.VIEWS and ns.UI.VIEWS[ns.UI.view]
-            for i, sub in pairs(view and view.subs or {}) do if sub == "low - avg - high" then stackCols[i] = true end end
+            for i, sub in pairs(view and view.subs or {}) do if sub == "low - avg - high" then stackCols[i] = 3 end end
             check("main " .. tostring(ns.UI.view), ns.UI.rows, stackCols)
         end
         for _, c in ipairs(rawget(obj, "_children") or {}) do visit(c) end

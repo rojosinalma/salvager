@@ -448,7 +448,7 @@ function Odds.NewView(parent, bar, checkBar)
     view.salvagerDrop = view.controls[#view.controls]
     W.ReasonTip(view.salvagerDrop)
     -- The general "?" at the right end of the first filter row (the cards' "?" have their money only, 2026-12-02).
-    view.help = W.HelpButton(bar, "Disenchant Odds", Odds.HelpLines, { tooltip = { "Help",
+    view.help = W.HelpButton(bar, "Breakdown, Odds", Odds.HelpLines, { tooltip = { "Help",
         "Click to see what the cards show and how their rates learn. A card's \"?\" has its money." } })
     bar:AddRight(view.help, 22)
     local row = checkBar or bar

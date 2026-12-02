@@ -2162,7 +2162,11 @@ end
 --- by its sums, all its pieces when they lost together), `losers` (those pieces), `el` (the expected loss: `opts.lossOf(record, paid each,
 --- average value each)` per piece, 0 without it), `rn` (the pieces with a price over 0), `er` (the sum of their expected
 --- returns, (EDV - PP) / PP each), `rd` (the sum of their actual return minus the expected one, (ADV - EDV) / PP each;
---- a rolled-up day counts as `n` pieces of its average).
+--- a rolled-up day counts as `n` pieces of its average), `risk` (the sum of the pieces' expected loss risks, the
+--- second value of `opts.lossOf`: the chance one piece is worth less than its price; 0 without it).
+--- Each band has `items` too (the user, 2026-12-02: "they should contain the items of their respective bands that we
+--- have seen ... just one row per item"): { { itemID, link, ilvl, the same fields }, ... }, the most pieces first;
+--- itemID 0 = the pieces rolled up past Ledger.DAY_DAYS, which keep no item (last).
 --- `keep(record)` (optional): only the disenchants it says yes to count.
 function Ledger.Accuracy(state, keep, opts)
     opts = opts or {}
@@ -2181,20 +2185,29 @@ function Ledger.Accuracy(state, keep, opts)
         local b = extra or {}
         b.n, b.paid, b.promised, b.got, b.sold, b.units, b.soldUnits = 0, 0, 0, 0, 0, 0, 0
         b.lo, b.hi, b.loss, b.losers, b.el = 0, 0, 0, 0, 0
-        b.rn, b.er, b.rd = 0, 0, 0
+        b.rn, b.er, b.rd, b.risk = 0, 0, 0, 0
         return b
     end
     local out = { bands = {}, total = blank(), mats = {} }
-    local byBand, byMat = {}, {}
+    local byBand, byMat, byItem = {}, {}, {}
     -- (A disenchant with a known cost, or the known part of a rolled-up day: its materials as { [id] = { qty, at } }.)
     local function add(r, n, paid, promised, got, gave, lo, hi)
         local key = Ledger.BandKey(r.quality, r.classID, r.band)
         local b = byBand[key]
         if not b then
-            b = blank({ quality = r.quality, classID = r.classID, band = r.band })
+            b = blank({ quality = r.quality, classID = r.classID, band = r.band, items = {} })
             byBand[key] = b
             out.bands[#out.bands + 1] = b
         end
+        local itemKey = key .. "|" .. tostring(r.itemID or 0)
+        local item = byItem[itemKey]
+        if not item then
+            item = blank({ itemID = r.itemID or 0 })
+            byItem[itemKey] = item
+            b.items[#b.items + 1] = item
+        end
+        item.link = item.link or r.link
+        item.ilvl = item.ilvl or r.ilvl or (type(r.judged) == "table" and r.judged.ilvl) or nil
         local soldValue, units, soldUnits = 0, 0, 0
         for id, g in pairs(gave) do
             local qty, at = g[1], g[2]
@@ -2215,12 +2228,16 @@ function Ledger.Accuracy(state, keep, opts)
             end
         end
         local short = paid - soldValue
-        local el = opts.lossOf and n > 0 and n * (opts.lossOf(r, paid / n, promised / n) or 0) or 0
+        local el, risk = 0, 0
+        if opts.lossOf and n > 0 then
+            local lose, chance = opts.lossOf(r, paid / n, promised / n)
+            el, risk = n * (lose or 0), n * (chance or 0)
+        end
         -- The returns per piece (a rolled-up day: n pieces of its average): expected EP / PP, and the actual one
         -- minus it, (ADV - EDV) / PP; only pieces with a price (`rn`).
         local rn, er, rd = 0, 0, 0
         if n > 0 and paid > 0 then rn, er, rd = n, n * (promised - paid) / paid, n * (soldValue - promised) / paid end
-        for _, x in ipairs({ b, out.total }) do
+        for _, x in ipairs({ b, item, out.total }) do
             x.n = x.n + n
             x.paid = x.paid + paid
             x.promised = x.promised + promised
@@ -2229,7 +2246,7 @@ function Ledger.Accuracy(state, keep, opts)
             x.units, x.soldUnits = x.units + units, x.soldUnits + soldUnits
             x.lo, x.hi, x.el = x.lo + (lo or promised), x.hi + (hi or promised), x.el + el
             if short > 0 then x.loss, x.losers = x.loss + short, x.losers + n end
-            x.rn, x.er, x.rd = x.rn + rn, x.er + er, x.rd + rd
+            x.rn, x.er, x.rd, x.risk = x.rn + rn, x.er + er, x.rd + rd, x.risk + risk
         end
     end
     for _, r in ipairs(state.disenchants) do
@@ -2252,6 +2269,13 @@ function Ledger.Accuracy(state, keep, opts)
         if a.classID ~= b.classID then return (a.classID or 0) > (b.classID or 0) end
         return (a.band or 0) < (b.band or 0)
     end)
+    for _, b in ipairs(out.bands) do
+        table.sort(b.items, function(x, y)
+            if (x.itemID == 0) ~= (y.itemID == 0) then return y.itemID == 0 end
+            if x.n ~= y.n then return x.n > y.n end
+            return x.itemID < y.itemID
+        end)
+    end
     table.sort(out.mats, function(a, b) return a.valued > b.valued end)
     return out
 end

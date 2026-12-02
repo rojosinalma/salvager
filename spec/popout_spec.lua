@@ -45,7 +45,8 @@ local function windows(ns)
             pops = function() return ns.Reports.pops end,
             show = function(tab) ns.Reports.ShowView(tab) end,
             view = function() return ns.Reports.view end,
-            tabs = function() return ns.Reports.tabs end,
+            -- (The Breakdown's two subtabs pop out each on its own, the user 2026-12-02: their buttons dim.)
+            tabs = function() return ns.Reports.popTabs end,
             state = { tab = "gold", sub = "All", check = function() return ns.Reports.goldTab == "changes" end,
                 reset = function() ns.Reports.goldTab = "statement" end },
         },

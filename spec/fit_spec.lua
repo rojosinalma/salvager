@@ -726,7 +726,7 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         b.Reports:Click()
         assert.is_true(_G.SalvagerReportsFrame:IsShown())
         assert.are.equal("odds", ns.Reports.view)
-        assert.is_true(ns.Reports.tabs.odds.selected)
+        assert.is_true(ns.Reports.tabs.accuracy.selected and ns.Reports.breakdownTabs.odds.selected)
         ns.Reports.Toggle()
     end)
     it("drew the Disenchant panel with pieces and results", function()

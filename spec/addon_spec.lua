@@ -2146,15 +2146,15 @@ describe("Salvager listings", function()
         ns.Reports.pops.buttons.main:Click()                        -- the pop-out button in its title bar (SDD 138)
         assert.is_true(ns.Odds.PoppedOut())
         assert.is_true(ns.db.windows.odds.open)
-        assert.are.equal("gold", ns.Reports.view)                  -- the Reports show another view meanwhile
+        assert.are.equal("accuracy", ns.Reports.view)              -- the Reports show the Overview meanwhile
         assert.are.equal("odds", ns.db.windows.reports.view)       -- (not remembered)
         ns.Reports.pops.buttons.odds:Click()                       -- the pop-out's own button puts them back
         assert.is_false(ns.Odds.PoppedOut())
         assert.is_false(ns.db.windows.odds.open)
         assert.are.equal("odds", ns.Reports.view)
-        -- The Odds tab, while they are out: back in the tab.
+        -- The Odds subtab, while they are out: back in the Breakdown tab.
         ns.Odds.PopOut()
-        ns.Reports.tabs.odds:Click()
+        ns.Reports.breakdownTabs.odds:Click()
         assert.is_false(ns.Odds.PoppedOut())
         assert.are.equal("odds", ns.Reports.view)
         -- The Ledger has no Odds tab any more; an old saved view opens on Sales.
@@ -2714,18 +2714,18 @@ describe("Salvager column chooser", function()
         load(nil)
         local byBand = openAccuracy()
         -- (Each wrapped to its values, its abbreviation on the grey line under it, SDD 159.)
-        assert.are.same({ "Band", "Disenchanted", "Average purchase price", "Average expected disenchant value",
-            "Average actual disenchant value", "Average disenchant value deviation", "Average expected loss",
-            "Average actual loss", "Average loss deviation", "Average expected return", "Actual Return",
-            "Average return deviation", "Average expected profit", "Average actual profit",
-            "Average profit deviation" }, shownTitles(byBand))
+        assert.are.same({ "Band", "Item level", "Disenchanted", "Average purchase price",
+            "Average expected disenchant value", "Average actual disenchant value", "Average disenchant value deviation",
+            "Average expected loss", "Average actual loss", "Average loss deviation", "Average expected return",
+            "Actual Return", "Average return deviation", "Average expected profit", "Average actual profit",
+            "Average profit deviation", "Total actual profit" }, shownTitles(byBand))
         local wide = byBand.neededWidth
         assert.is_number(wide)
         local chooser = byBand.chooser
         chooser:Click()
         local n = 0
         for _, c in ipairs(chooser.checks) do if c:IsShown() then n = n + 1 end end
-        assert.are.equal(15, n)                                     -- one row per column
+        assert.are.equal(17, n)                                     -- one row per column
         -- The first column cannot be hidden.
         local first = check(chooser, "Band")
         assert.are.same({ true, false }, { first:GetChecked(), first:IsEnabled() })
@@ -2738,7 +2738,7 @@ describe("Salvager column chooser", function()
         for _, row in ipairs(byBand.rows) do
             local data = rawget(row, "data")
             if data then
-                assert.is_false(row.cells[6]:IsShown())
+                assert.is_false(row.cells[7]:IsShown())
                 if data.group or data.head or data.bold then headings = headings + 1 end
             end
         end
@@ -2758,7 +2758,7 @@ describe("Salvager column chooser", function()
         byBand = openAccuracy()
         assert.is_nil(hasTitle(byBand, "EDV/DV %"))
         assert.are.equal(1, hasTitle(byBand, "Band"))
-        assert.are.equal(14, #shownTitles(byBand))
+        assert.are.equal(16, #shownTitles(byBand))
         local listed
         wow.fire(ns, "PLAYER_LOGOUT")
         for _, info in pairs(_G.SalvagerDB.layout.windows.reports.lists) do
@@ -2769,7 +2769,7 @@ describe("Salvager column chooser", function()
         -- Show all brings every column back.
         byBand.chooser:Click()
         byBand.chooser.showAll:Click()
-        assert.are.equal(15, #shownTitles(byBand))
+        assert.are.equal(17, #shownTitles(byBand))
         assert.is_nil(_G.SalvagerDB.columns["reports.accuracy"])
         assert.is_true(byBand.chooser.menu:IsShown())
         for _, m in ipairs(env.chat) do assert.is_nil(m:find("error", 1, true), m) end
@@ -3249,13 +3249,16 @@ describe("Sessions and the statement in a simulated client", function()
         assert.are.equal(86, bars.filters.top)                            -- under the tabs (24-54) and the subtabs
         assert.are.equal(58, bars.gold.top)
         assert.are.equal(-116, ns.Reports.list.points[1][5])
+        -- The Breakdown: its subtabs Overview and Odds (the user, 2026-12-02), then the filter row.
         ns.Reports.view = "accuracy"
         ns.Reports.Refresh()
-        assert.are.equal(58, bars.filters.top)                            -- no subtabs: right under the tabs
+        assert.is_true(bars.breakdown:IsShown())
+        assert.are.equal(58, bars.breakdown.top)
+        assert.are.equal(86, bars.filters.top)
         assert.is_false(bars.gold:IsShown())
         assert.is_false(bars.gear:IsShown())
         assert.is_false(bars.sales:IsShown())
-        assert.are.equal(-88, ns.Reports.list.points[1][5])
+        assert.are.equal(-116, ns.Reports.list.points[1][5])
         -- Sales: its subtabs, then the filter row (Materials: one filter row; Gear, the first, has two).
         ns.Reports.view, ns.Reports.salesTab = "materials", "materials"
         ns.Reports.Refresh()
@@ -3682,14 +3685,14 @@ describe("Salvager gear, Gear details and headings that open and close (0.3.129)
         ns.Queue.Clear()
     end)
 
-    it("has the Reports tabs Gold, Sales, Purchases, Bands Breakdown, Disenchant Odds; Purchases has Gear (History "
+    it("has the Reports tabs Gold, Sales, Purchases, Breakdown; Purchases has Gear (History "
         .. "before) then Bands; an old Items view moves over", function()
         ns.db.windows.reports = { view = "items" }                           -- saved by 0.3.128: the Items tab
         ns.Reports.Show()
         assert.are.same({ "gear", "history" }, { ns.Reports.view, ns.Reports.gearTab })
         local names = {}
         for _, t in ipairs(ns.Reports.bars.tabs.items) do names[#names + 1] = t:GetText() end
-        assert.are.same({ "Gold", "Sales", "Purchases", "Bands Breakdown", "Disenchant Odds" }, names)
+        assert.are.same({ "Gold", "Sales", "Purchases", "Breakdown" }, names)
         names = {}
         for _, t in ipairs(ns.Reports.bars.gear.items) do names[#names + 1] = t:GetText() end
         assert.are.same({ "Gear", "Bands" }, names)

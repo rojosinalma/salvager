@@ -345,9 +345,9 @@ describe("Windows and columns as tight as their content, with typical data (SDD 
             for name, count in pairs(seen) do if name:find(pattern) then n = n + count end end
             return n
         end
-        -- The tables with ranges, each with ranges on three lines: Bands Breakdown (EDV and EP), Ledger Purchases (EP), the
-        -- main window's Scan list (EP); and one table without: the Materials window's.
-        assert.is_true(rows("^SalvagerReportsFrame/Bands Breakdown.*: Band ranges$") > 0, "Bands Breakdown")
+        -- The tables with ranges, each with ranges on three lines: Breakdown, Overview (EDV and EP; EL and AL on two),
+        -- Ledger Purchases (EP), the main window's Scan list (EP); and one table without: the Materials window's.
+        assert.is_true(rows("^SalvagerReportsFrame/Breakdown.*: Band ranges$") > 0, "Breakdown")
         assert.is_true(rows("^SalvagerLedgerFrame/Purchases.*: Gear ranges$") > 0, "Purchases")
         assert.is_true(rows("^main deals ranges$") > 0, "Scan")
         assert.is_true(rows("^SalvagerMaterialsFrame.*: Material$") > 0, "Materials")

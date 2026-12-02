@@ -1,5 +1,5 @@
--- The Reports of 2026-11-29, round 2 (SDD 152): the tabs (since 2026-11-30 Gold, Sales, Purchases, Bands Breakdown,
--- Disenchant Odds); Competition a
+-- The Reports of 2026-11-29, round 2 (SDD 152): the tabs (since 2026-12-02 Gold, Sales, Purchases, Breakdown with
+-- the subtabs Overview and Odds); Competition a
 -- subtab of Sales; Sessions a subtab of Gold; the saved tabs of before keep working; the Purchases tab as wide as
 -- its tables; the Odds' Disenchants as total / without / with.
 local wow = require("spec.wow")
@@ -19,11 +19,12 @@ local function texts(bar)
 end
 
 describe("The Reports' tabs and subtabs (SDD 152)", function()
-    it("are Gold, Sales, Purchases, Bands Breakdown, Disenchant Odds; Gold has Statement, Sessions, All; Sales Gear, "
-        .. "Materials, Auctions, Competition", function()
+    it("are Gold, Sales, Purchases, Breakdown; Gold has Statement, Sessions, All; Sales Gear, Materials, Auctions, "
+        .. "Competition; Breakdown Overview, Odds", function()
         local _, ns = load({})
         ns.Reports.Show()
-        assert.are.same({ "Gold", "Sales", "Purchases", "Bands Breakdown", "Disenchant Odds" }, texts(ns.Reports.bars.tabs))
+        assert.are.same({ "Gold", "Sales", "Purchases", "Breakdown" }, texts(ns.Reports.bars.tabs))
+        assert.are.same({ "Overview", "Odds" }, texts(ns.Reports.bars.breakdown))
         assert.are.same({ "Statement", "Sessions", "All" }, texts(ns.Reports.bars.gold))
         assert.are.same({ "Gear", "Bands" }, texts(ns.Reports.bars.gear))   -- (History before)
         -- (The user, 2026-12-01: "the subtab order: Gear, Materials, Competition. Add a subtab called Auctions before
@@ -82,42 +83,69 @@ describe("The Reports' tabs and subtabs (SDD 152)", function()
     end)
 end)
 
-describe("The Bands Breakdown tab (was Accuracy, the user, 2026-11-30)", function()
-    it("is named Bands Breakdown in its tab and its pop-out; a tab saved as Accuracy opens it", function()
+describe("The Breakdown tab (Accuracy, then Bands Breakdown; the user, 2026-12-02)", function()
+    it("holds Overview (\"accuracy\") and Odds (\"odds\", the Disenchant Odds tab before); saved views open them",
+        function()
         local _, ns = load({ windows = { reports = { view = "accuracy" } } })
         ns.Reports.Show()
         assert.are.equal("accuracy", ns.Reports.view)
+        assert.are.equal("Breakdown", ns.Reports.tabs.accuracy:GetText())
         assert.is_true(ns.Reports.tabs.accuracy.selected)
-        assert.are.equal("Bands Breakdown", ns.Reports.tabs.accuracy:GetText())
-        ns.Reports.pops.PopOut("accuracy")
+        assert.is_true(ns.Reports.breakdownTabs.accuracy.selected)
+        assert.is_true(ns.Reports.list:IsShown())
+        assert.is_nil(ns.Reports.tabs.odds)                                  -- no tab of its own
+        -- The Odds subtab: the odds' cards and filters, under the Breakdown's subtabs.
+        ns.Reports.breakdownTabs.odds:Click()
+        assert.are.equal("odds", ns.Reports.view)
+        assert.is_true(ns.Reports.tabs.accuracy.selected)
+        assert.is_true(ns.Reports.breakdownTabs.odds.selected)
+        assert.is_true(ns.Reports.oddsView.stack:IsShown())
+        assert.is_false(ns.Reports.list:IsShown())
+        assert.is_true(ns.Reports.oddsView.bar.top > ns.Reports.bars.breakdown.top)
+        -- Away and back by the tab: the subtab of the last time.
+        ns.Reports.tabs.gold:Click()
+        ns.Reports.tabs.accuracy:Click()
+        assert.are.equal("odds", ns.Reports.view)
+        assert.are.equal("odds", ns.db.windows.reports.breakdownTab)
+        -- A view saved as "odds" (the Disenchant Odds tab before) opens the Breakdown on Odds.
+        local _, ns2 = load({ windows = { reports = { view = "odds" } } })
+        ns2.Reports.Show()
+        assert.are.equal("odds", ns2.Reports.view)
+        assert.is_true(ns2.Reports.tabs.accuracy.selected and ns2.Reports.breakdownTabs.odds.selected)
+    end)
+
+    it("pops each subtab out on its own, with the names and places of before", function()
+        local env, ns = load({})
+        ns.Reports.Show()
+        ns.Reports.ShowView("accuracy")
+        ns.Reports.pops.buttons.main:Click()
         local pop = _G.SalvagerReportsAccuracyPopOut
         assert.are.equal(pop, ns.Reports.pops.frames.accuracy)
-        assert.are.equal("Salvager Reports – Bands Breakdown", pop.titleText:GetText())
-        ns.Reports.pops.PutBack("accuracy")
-    end)
-end)
-
-describe("The Disenchant Odds tab (the user, 2026-11-30)", function()
-    it("is named Disenchant Odds in its tab, its pop-out and the texts that name it; the saved keys stay", function()
-        local env, ns = load({ windows = { reports = { view = "odds" } } })
-        ns.Reports.Show()
-        -- The tab saved as "odds" before the rename opens, and its pop-out keeps its key and frame.
+        assert.are.equal("Salvager Reports – Breakdown Overview", pop.titleText:GetText())
+        -- The window shows the other subtab meanwhile; the popped one dims, the tab stays lit.
         assert.are.equal("odds", ns.Reports.view)
-        assert.are.equal("Disenchant Odds", ns.Reports.tabs.odds:GetText())
-        ns.Reports.ShowView("odds")
+        assert.is_true(rawget(ns.Reports.breakdownTabs.accuracy, "poppedOut"))
+        assert.is_nil(rawget(ns.Reports.tabs.accuracy, "poppedOut"))
+        -- The Odds too: its window of before (key and frame); now the Breakdown tab dims.
         ns.Reports.pops.buttons.main:Click()
         assert.is_true(ns.Odds.PoppedOut())
         assert.are.equal("odds", ns.Reports.pops.Host("odds").key)
         assert.are.equal(_G.SalvagerOddsFrame, ns.Reports.pops.frames.odds)
-        assert.are.equal("Salvager Reports – Disenchant Odds", _G.SalvagerOddsFrame.titleText:GetText())
-        ns.Odds.PutBack()
+        assert.are.equal("Salvager Reports – Breakdown Odds", _G.SalvagerOddsFrame.titleText:GetText())
+        assert.is_true(rawget(ns.Reports.tabs.accuracy, "poppedOut"))
+        -- A click on the dimmed Breakdown tab puts the subtab of the last time back (Overview, picked last).
+        ns.Reports.tabs.accuracy:Click()
+        assert.is_false(ns.Reports.pops.IsOut("accuracy"))
+        assert.are.equal("accuracy", ns.Reports.view)
+        ns.Reports.pops.PutBack("odds")
+        assert.are.equal("odds", ns.Reports.view)
         -- The slash help names it, in the tabs' order.
         env.chat = {}
         _G.SlashCmdList.SALVAGER("help")
         local line
         for _, m in ipairs(env.chat) do if m:find("/salv reports", 1, true) then line = m end end
         assert.is_truthy(line and line:find("gold; sales and competition; purchases by band and piece by piece; "
-            .. "bands breakdown; disenchant odds", 1, true), tostring(line))
+            .. "breakdown: overview and odds", 1, true), tostring(line))
     end)
 
     it("leaves no old tab name in a user-facing text", function()
@@ -126,8 +154,10 @@ describe("The Disenchant Odds tab (the user, 2026-11-30)", function()
             for line in fh:lines() do
                 local code = line:gsub("^%s*%-%-.*", "")
                 for text in code:gmatch('"([^"]*)"') do
-                    -- ("Odds" alone, as a word: only inside "Disenchant Odds".)
-                    assert.is_nil(text:gsub("Disenchant Odds", ""):find("%f[%a]Odds%f[%A]"), file .. ": " .. text)
+                    assert.is_nil(text:find("Bands Breakdown", 1, true), file .. ": " .. text)
+                    -- ("Disenchant Odds" only as the band window's name, "Salvager Disenchant Odds".)
+                    assert.is_nil(text:gsub("Salvager Disenchant Odds", ""):find("Disenchant Odds", 1, true),
+                        file .. ": " .. text)
                 end
             end
             fh:close()

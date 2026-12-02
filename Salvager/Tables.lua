@@ -466,7 +466,10 @@ end
 ---   col.sort = false                                      the column does not sort (Widgets.SortRows)
 ---   col.stack = true                                      a column of values on lines (a range: low, avg, high,
 ---                                                         ns.StackText): as wide as its widest value, each row as
----                                                         tall as its lines, every cell centred in its row
+---                                                         tall as its lines, every cell centred in its row;
+---                                                         `col.lines = 2`: a value with its share under it (the
+---                                                         Breakdown's EL and AL, the self-check's count of lines)
+---   row.ask = { tip = { title, line, ... }, onClick }     a small "?" right after the first cell's text
 ---   col.room = function(list) -> px                       a column of running text that wraps (centred as every
 ---                                                         column but the first, UI.md Tables 8):
 ---                                                         at most this wide, its cells on as many lines as they
@@ -610,11 +613,15 @@ function Widgets.List(parent, opts)
     opts = opts or {}
     local ROW_H = opts.rowHeight or 22
     local TOGGLE = math.min(ROW_H, 18)   -- the open / close sign
+    -- A row's small "?" right after its name (`data.ask` = { tip = { title, line, ... }, onClick }: the Breakdown's
+    -- bands, the user 2026-12-02: "add a small question button to the right of every band to open the window to its
+    -- odds"): its size, and the room it takes after the text (measured in the first column).
+    local ASK, ASK_ROOM = 16, 16 + 6
     local HEAD_H = opts.header == false and 0 or ROW_H
     -- The title band's height now: HEAD_H, and SUB_H more while a column on show has a second line (`col.sub`).
     local headH = HEAD_H
     -- MAX_COLS: the cells made per row; a table with more columns is refused (SetColumns), not cut.
-    local MAX_ROWS, MAX_COLS, BAR_W = 60, 15, 18
+    local MAX_ROWS, MAX_COLS, BAR_W = 60, 17, 18
     local MIN_FIRST = 90       -- the first column never gets narrower than this
     -- The buttons' column (opts.actionWidth set): the warning sign (22) and the button (64), right after the last
     -- column, then 4 px. Its width is the button's: a true constant.
@@ -766,6 +773,22 @@ function Widgets.List(parent, opts)
         row.toggle = row:CreateTexture(nil, "ARTWORK")
         row.toggle:SetSize(TOGGLE, TOGGLE)
         row.toggle:Hide()
+        row.ask = Widgets.Button(row, "?", ASK, function()
+            local a = row.data and row.data.ask
+            if a and a.onClick then a.onClick() end
+        end)
+        row.ask:SetHeight(ASK)
+        row.ask:SetScript("OnEnter", function(self)
+            local a = row.data and row.data.ask
+            if not (a and a.tip) then return end
+            Widgets.TipOwner(self, "ANCHOR_RIGHT")
+            local lines = {}
+            for i = 2, #a.tip do lines[#lines + 1] = a.tip[i] end
+            Widgets.AddHelp(GameTooltip, a.tip[1], lines)
+            GameTooltip:Show()
+        end)
+        row.ask:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row.ask:Hide()
         row.cells = {}
         for i = 1, MAX_COLS do
             local fs = row:CreateFontString(nil, "OVERLAY", CELL_FONT)
@@ -1024,7 +1047,7 @@ function Widgets.List(parent, opts)
             local depth = (hasHeads and (data.indent or 0) > 0) and STEP * (data.depth or 1) or 0
             return math.max(lead + depth, ownLead(data))
         end
-        self.textX, self.titleLead = textX, lead
+        self.textX, self.titleLead, self.askRoom = textX, lead, ASK_ROOM
         -- (Where the + / - goes: the arrow of the topmost heading in the rows, else the band's left end.)
         self.groupAllX = 4
         if not bandOpen then
@@ -1040,7 +1063,7 @@ function Widgets.List(parent, opts)
             local data = self.getRow(r)
             if not data or data.span then return nil end
             -- (A total's texts are in its larger font, measured in that font.)
-            return data.cells, textX(data), data.bold and BOLD_FONT or CELL_FONT
+            return data.cells, textX(data) + (data.ask and ASK_ROOM or 0), data.bold and BOLD_FONT or CELL_FONT
         end
         if opts.fit ~= false and HEAD_H > 0 then
             need, textNeed, titles, subTexts, lines = Widgets.FitTitled(cols, self.count, cellsOf, samples, sortedBy,
@@ -1400,7 +1423,8 @@ function Widgets.List(parent, opts)
                         else
                             fs:SetPoint("LEFT", row, "LEFT", xs[i] + extra, 0)
                         end
-                        fs:SetWidth(math.max(10, (data.span and spanW or ws[i]) - extra))
+                        local askW = (i == 1 and data.ask and not data.span) and ASK_ROOM or 0
+                        fs:SetWidth(math.max(10, (data.span and spanW or ws[i]) - extra - askW))
                         -- (A first cell may end with "...", its text on hover; a note must fit: the fit spec checks.)
                         if i == 1 then fs.canCut = not data.span end
                         fs:SetJustifyH(Widgets.ColumnJustify(i, cols))
@@ -1415,6 +1439,15 @@ function Widgets.List(parent, opts)
                     end
                 end
                 row.nameArea:SetShown(Widgets.RowLink(data) ~= nil and not data.tip and not data.span)
+                -- (The "?" 6 px after the first cell's text, inside the column: its room is measured with it.)
+                local ask = data.ask ~= nil and not data.span and fits[1] and true or false
+                row.ask:SetShown(ask)
+                if ask then
+                    local tw = math.min(tonumber((row.cells[1]:GetStringWidth())) or 0,
+                        math.max(0, ws[1] - textIndent - ASK_ROOM))
+                    row.ask:ClearAllPoints()
+                    row.ask:SetPoint("LEFT", row, "LEFT", xs[1] + textIndent + tw + 6, 0)
+                end
                 row:Show()
             end
         end
