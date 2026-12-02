@@ -21,7 +21,7 @@ local LAYOUT_EVERY = tonumber(os.getenv("MONKEY_LAYOUT_EVERY") or "") or 50
 local CLICK_ONLY = { SalvagerLedgerFrame = true, SalvagerOddsFrame = true, SalvagerMaterialsFrame = true,
     SalvagerMarketFrame = true, SalvagerReportsFrame = true, SalvagerLogFrame = true, SalvagerLimitsFrame = true,
     SalvagerOptionsFrame = true, SalvagerGearFrame = true, SalvagerBreakdownFrame = true, SalvagerTrackerFrame = true,
-    SalvagerGearBreakdownFrame = true, SalvagerBandOddsFrame = true }
+    SalvagerGearBreakdownFrame = true, SalvagerBandOddsFrame = true, SalvagerDayFrame = true }
 -- Windows a click opens a moment later (after the price of the material comes): Post, Stand.
 local LATE = { SalvagerPostFrame = true, SalvagerStandFrame = true }
 

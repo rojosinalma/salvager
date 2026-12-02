@@ -1656,7 +1656,10 @@ end
 ---   used (by crafts), left (no sale took yet), leftQty (units not sold), net, deposits, reinvested, unsold (the value
 ---   at the disenchant of the units left), full (every unit sold or used), adv (net - deposits + reinvested: the
 ---   actual disenchant value of the units taken; the whole ADV where `full`) } }
-function Ledger.Trace(state)
+--- `onTake(sale, d, units, of)` (optional): called for every part of a sale's tracked units: `units` of its `of`
+--- (lesser units) came from the disenchant entry `d` ({ r = its record or rolled-up day, n = pieces, ... }; nil: no
+--- disenchant had them, as opening stock). Ledger.Day reads the trace with it.
+function Ledger.Trace(state, onTake)
     local function fam(id)
         local p = Data.ESSENCE_PAIR[id]
         if not p then return id, 1 end
@@ -1689,7 +1692,7 @@ function Ledger.Trace(state)
         end
         d.slots = per
         for key, x in pairs(per) do
-            x.left, x.net, x.sold, x.used, x.t = x.units, 0, 0, 0, d.t
+            x.left, x.net, x.sold, x.used, x.t, x.d = x.units, 0, 0, 0, d.t, d
             queues[key] = queues[key] or {}
             table.insert(queues[key], x)
         end
@@ -1707,7 +1710,7 @@ function Ledger.Trace(state)
             a.units, a.net = a.units + s.count * w, a.net + (s.net or 0)
             if tracked > 0 then
                 events[#events + 1] = { t = t, key = key, units = tracked * w,
-                    each = (s.net or 0) / (s.count * w) }
+                    each = (s.net or 0) / (s.count * w), s = s }
             end
         end
     end
@@ -1729,8 +1732,10 @@ function Ledger.Trace(state)
             x.left, need = x.left - take, need - take
             if e.craft then x.used = x.used + take
             else x.sold, x.net = x.sold + take, x.net + take * e.each end
+            if onTake and not e.craft and take > 0 then onTake(e.s, x.d, take, e.units) end
             if x.left <= 0 then i = i + 1 end
         end
+        if onTake and not e.craft and need > 0 then onTake(e.s, nil, need, e.units) end
         head[e.key] = i
     end
     -- Per disenchant: its units, what took them, and what they brought.
@@ -1793,6 +1798,142 @@ function Ledger.GearSales(state, from, to, keep, dayOf, trace)
     end
     for _, r in ipairs(state.disenchants) do add(r, trace[r]) end
     for _, a in ipairs(archived(state, "d")) do add(a, trace[a]) end
+    return out
+end
+
+-- Makes the `field` of every entry whole so that they add up to `total` (largest remainder first).
+local function settle(list, field, total)
+    local order, sum = {}, 0
+    for i, x in ipairs(list) do
+        local whole = math.floor(x[field] + 1e-6)
+        order[i] = { x = x, i = i, rest = x[field] - whole }
+        x[field], sum = whole, sum + whole
+    end
+    table.sort(order, function(a, b)
+        if a.rest ~= b.rest then return a.rest > b.rest end
+        return a.i < b.i
+    end)
+    local left = total - sum
+    for i = 1, #order do
+        if left <= 0 then break end
+        local add = i == #order and left or 1
+        order[i].x[field], left = order[i].x[field] + add, left - add
+    end
+end
+
+--- One day of the Charts' Profit view (Salvager Day Details): what sold on it, by material and by the gear the
+--- units sold came from, whenever that gear was bought. `dayOf(t)`: the day of a time ("YYYY-MM-DD"); `day`: one.
+--- A sale counts with its units of a known cost (as the Profit view); a deposit lost is no sale, it only lowers the
+--- profit. The gear is the trace of Ledger.Trace (first in, first out: an estimate); each gear gets its share
+--- of every sale's net and booked cost by the units it gave to it, and of a material's deposits lost by its units of
+--- that material sold on the day, so the gear adds up to the materials and both to the day's profit; units no
+--- disenchant explains (opening stock, crafted) and deposits of a material with no sale are the entry `none`.
+--- A day with rolled-up sales (SDD 126) has its sums only: `rolled`, no `mats`, no `gear`.
+--- @return table { day, sales, lost (deposits lost, a count), units, net, cost, deposits, profit, rolled,
+---   mats = { { id, sales, units, net, cost, deposits, profit }, ... } (in no order),
+---   gear = { { itemID, link, ilvl, pieces, units, net, cost, deposits, profit, none }, ... } (most pieces first) }
+function Ledger.Day(state, day, dayOf)
+    local out = { day = day, sales = 0, lost = 0, units = 0, net = 0, cost = 0, deposits = 0, profit = 0,
+        rolled = false, mats = {}, gear = {} }
+    local mats, inDay = {}, {}
+    local function mat(id)
+        local m = mats[id]
+        if not m then
+            m = { id = id, sales = 0, units = 0, net = 0, cost = 0, deposits = 0, profit = 0 }
+            mats[id] = m
+            out.mats[#out.mats + 1] = m
+        end
+        return m
+    end
+    -- (`n`: the sale records of a rolled-up bucket.)
+    local function add(s, n)
+        local tracked = (s.count or 0) - (s.untracked or 0)
+        if not s.lost and tracked <= 0 then return false end
+        for _, x in ipairs({ out, mat(s.id) }) do
+            if s.lost then
+                x.deposits = x.deposits - (s.net or 0)
+                if x == out then out.lost = out.lost + n end
+            else
+                x.sales, x.units = x.sales + n, x.units + tracked
+                x.net, x.cost = x.net + (s.profit or 0) + (s.cost or 0), x.cost + (s.cost or 0)
+            end
+            x.profit = x.profit + (s.profit or 0)
+        end
+        return not s.lost
+    end
+    for _, s in ipairs(state.sales) do
+        if s.t and dayOf(s.t) == day and add(s, 1) then inDay[s] = true end
+    end
+    for _, b in ipairs(archived(state, "s")) do
+        if (b.n or 0) > 0 and dayOf(math.floor(b.ts / b.n)) == day then
+            add(b, b.n)
+            out.rolled = true
+        end
+    end
+    if out.rolled then
+        out.mats = {}
+        return out
+    end
+    -- The gear of the units sold: each part of a sale of the day goes to the gear of the disenchant it came from.
+    local gear, none = {}, nil
+    local function entry(d)
+        if not d then
+            none = none or { none = true, ds = {}, mats = {}, units = 0, net = 0, cost = 0, deposits = 0 }
+            return none
+        end
+        local key = d.r.itemID or d.r.link or 0
+        local g = gear[key]
+        if not g then
+            g = { itemID = d.r.itemID, link = d.r.link, ilvl = d.r.ilvl, ds = {}, mats = {}, units = 0, net = 0,
+                cost = 0, deposits = 0 }
+            gear[key] = g
+            out.gear[#out.gear + 1] = g
+        end
+        g.link, g.ilvl = g.link or d.r.link, g.ilvl or d.r.ilvl
+        return g
+    end
+    Ledger.Trace(state, function(s, d, units, of)
+        if not inDay[s] then return end
+        local g, part = entry(d), units / of
+        local sold = ((s.count or 0) - (s.untracked or 0)) * part
+        g.units, g.mats[s.id] = g.units + sold, (g.mats[s.id] or 0) + sold
+        g.net, g.cost = g.net + ((s.profit or 0) + (s.cost or 0)) * part, g.cost + (s.cost or 0) * part
+        if d then g.ds[d] = (g.ds[d] or 0) + units end
+    end)
+    -- The deposits lost of each material, by the units of it each gear sold on the day.
+    local all = {}
+    for _, g in ipairs(out.gear) do all[#all + 1] = g end
+    if none then all[#all + 1] = none end
+    for _, m in ipairs(out.mats) do
+        if m.deposits > 0 then
+            local units = 0
+            for _, g in ipairs(all) do units = units + (g.mats[m.id] or 0) end
+            if units > 0 then
+                for _, g in ipairs(all) do g.deposits = g.deposits + m.deposits * (g.mats[m.id] or 0) / units end
+            else
+                entry(nil).deposits = entry(nil).deposits + m.deposits
+                if all[#all] ~= none then all[#all + 1] = none end
+            end
+        end
+    end
+    for _, field in ipairs({ "units", "net", "cost", "deposits" }) do settle(all, field, out[field]) end
+    for _, g in ipairs(all) do
+        g.profit, g.pieces = g.net - g.cost - g.deposits, 0
+        -- (A rolled-up day of disenchants: its pieces by the part of its units that sold.)
+        for d, units in pairs(g.ds) do
+            local total = 0
+            for _, x in pairs(d.slots) do total = total + x.units end
+            local n = (d.r.n or 1)
+            g.pieces = g.pieces + math.max(1, math.min(n, math.ceil(n * units / math.max(total, 1))))
+        end
+        g.ds, g.mats = nil, nil
+    end
+    table.sort(out.gear, function(a, b)
+        if a.pieces ~= b.pieces then return a.pieces > b.pieces end
+        if a.units ~= b.units then return a.units > b.units end
+        return tostring(a.link or a.itemID) < tostring(b.link or b.itemID)
+    end)
+    if none then out.gear[#out.gear + 1] = none end
     return out
 end
 

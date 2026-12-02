@@ -716,7 +716,7 @@ end
 P.WINDOWS = { "SalvagerFrame", "SalvagerMiniFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
     "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLogFrame", "SalvagerLimitsFrame", "SalvagerOptionsFrame",
     "SalvagerPostFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerGearBreakdownFrame", "SalvagerBandOddsFrame",
-    "SalvagerStandFrame", "SalvagerDisenchantFrame",
+    "SalvagerDayFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame",
     "SalvagerTrackerFrame" }
 
 --- The Salvager windows on screen, by global name.

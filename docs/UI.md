@@ -338,7 +338,10 @@ reply must say so.
     `ns.GroupedRows`, the Limits, Gear Details' "Its band") the Salvager Disenchant Odds window of that band alone,
     Armor and Weapons where the row has no gear type. The row's hover says so. A row with a click of its own keeps
     it: a heading opens and closes, the Scan tab's auction opens its Gear Details (the gear's name there opens the
-    Gear Breakdown), an open auction is selected, a Charts row picks its series.
+    Gear Breakdown), an open auction is selected, a Charts row picks its series, a day's row of the Charts' Profit opens the Salvager
+    Day Details of that day (the user, 2026-12-02; SDD 186): what sold on it, in two subtabs, Materials and Gear (the
+    gear the units sold came from, whenever it was bought), each adding up to the day's profit; only real sales
+    count, a deposit lost only lowers the profit.
     Both breakdown windows hold three tables in one order: By gear (a material) or By material (a gear), By item
     level band, Auction house; they share the height, two bars move the borders, each keeps its titles and two rows.
 30. A table that shows gear has an "Item level" column right after the gear's name, its second column (the user,

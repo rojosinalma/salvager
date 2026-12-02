@@ -3609,7 +3609,7 @@ kind from all bands (118).
      ER + deviation = AR in every row (+28 - 4 = +24% on his data). The money columns (APP, EDV, ADV, EP, AP) and
      their deviations stay averages of gold and ratios of those averages. Purchases, Bands and Gear keep the
      pooled "Actual Return (AR %)" (AP / PP of the totals they show; here that is the Total actual profit over
-     what the pieces cost); the hover says which one it is. 0.4.NEXT.
+     what the pieces cost); the hover says which one it is. 0.4.82.
 180. **A range is made of saved data only** (the user, 2026-12-02: "If a band that should have multiple values doesnt
      have enough data, then show dashes to keep row height consistancy"; "Dont estimate, just show dashes as
      mentioned"; replaces 147c's "counts its average in all three parts"). 776 of his 1626 pieces were bought before
@@ -3626,7 +3626,7 @@ kind from all bands (118).
      the average value of those N (`rangeEv`), since they are not all the row (`Reports.RangeNote`; a gear's row:
      its `hover` line). The same in the Ledger's Pending and the Disenchant panel (`LedgerWindow.ProfitRange`): a
      purchase without a saved range shows "-", its average, "-" (the panel: "- / avg / -"), a disenchanted piece
-     its saved range. 0.4.NEXT.
+     its saved range. 0.4.82.
 181. **One actual disenchant value: the traced sales of the pieces sold in full** (the user, 2026-12-02: "Do a wide
      pass to check all values are well represented"; "Dont estimate, just show dashes as mentioned"; he approved
      the fix of audit finding 4; replaces 147's "a material not sold yet at its value when you disenchanted" and
@@ -3651,8 +3651,8 @@ kind from all bands (118).
      units taken. A rolled-up day (SDD 126) keeps no piece apart: it has an actual value only when all its units
      sold, so rolling up may move pieces in or out of the actual values (archive_spec checks them apart). On his data,
      All time: 1602 of 1626 pieces sold in full, ADV 1310g 92s 67c, actual profit +80g 20s 94c (was +111g 07s 67c).
-     A row's hover now shows on a band's row too (Tables: `row.hover` on any row). 0.4.NEXT.
-182. **One rule for units sold with no known cost** (the user, 2026-12-02: "Do a wide pass to check all values are well represented"; he approved the audit's fix of finding 7; 0.4.NEXT). A unit sold with no known cost has no profit (SDD 5) in every view. Reports > Sales > Materials: Net you got is the net of the units with a known cost, so Net you got - Cost total - Deposits lost total = Actual profit total on every row; the net of the others is on the row's hover ("N units sold with no known cost: net X"), and a material with no such unit sold shows "-". Gold > Statement: "Total sales of units with a known cost, after the cut" in the Net trading profit, and the line "Net of units sold with no known cost" in the Total, so the Total and the check against the gold do not change; Net trading profit plus the away line equals the Materials table's Actual profit total. Closed sessions' saved sums carry the rule's number (`Statement.SUMS_RULE`) and are made again when it changes. Rolled-up sale days keep no away part of that net: all of it comes off the sales line.
+     A row's hover now shows on a band's row too (Tables: `row.hover` on any row). 0.4.82.
+182. **One rule for units sold with no known cost** (the user, 2026-12-02: "Do a wide pass to check all values are well represented"; he approved the audit's fix of finding 7; 0.4.82). A unit sold with no known cost has no profit (SDD 5) in every view. Reports > Sales > Materials: Net you got is the net of the units with a known cost, so Net you got - Cost total - Deposits lost total = Actual profit total on every row; the net of the others is on the row's hover ("N units sold with no known cost: net X"), and a material with no such unit sold shows "-". Gold > Statement: "Total sales of units with a known cost, after the cut" in the Net trading profit, and the line "Net of units sold with no known cost" in the Total, so the Total and the check against the gold do not change; Net trading profit plus the away line equals the Materials table's Actual profit total. Closed sessions' saved sums carry the rule's number (`Statement.SUMS_RULE`) and are made again when it changes. Rolled-up sale days keep no away part of that net: all of it comes off the sales line.
 183. **Materials: a material's own median sell price ratio and time to sell** (the user, 2026-12-02: "Dont
      estimate, just show dashes as mentioned"; values audit finding 9, 20b). The Materials tab and window and the item
      tooltip show the material's own weighted median (`measured` of `Ledger.SellRatios` / `Ledger.TimesToSell`,
@@ -3675,7 +3675,7 @@ kind from all bands (118).
      been selected, the same material selection should persist in other windows of the charts"; "add a disenchanted
      column to all tables that refer to materials or gear ... Rename the bands tab to Gear. This tab groups by item
      type, quality, band and the bands group the respective items. Add filters for item type, quality, bands. The
-     columns there should be the ones already there, plus what I mentioned, current value and avg value"). 0.4.71 (a), the next version (b-e).
+     columns there should be the ones already there, plus what I mentioned, current value and avg value"). 0.4.71 (a), 0.4.82 (b-e).
     - a. Materials and Time of day keep one pick ("material", `Market.PickSlot`); a tab whose search hides it shows its
        first row and leaves the pick to the other tab.
     - b. Disenchanted (raw, all time, `Ledger.Counts`, the count Min disenchants filters on) right after the name:
@@ -3690,3 +3690,23 @@ kind from all bands (118).
        the same for every gear in the band, so on the band's row only).
     - e. Filters on a second filter row: Item type (the user's word; the Reports' same filter is "Gear"), Quality, Bands, dropdowns of check boxes as the
        Reports' (UI.md Controls 2), at least one ticked each; saved in `windows.market.gearFilter`.
+
+186. **Salvager Day Details: one day of the Charts' Profit** (the user, 2026-12-02: "In the profit tab of the charts,
+     when clicking on a day, open a window with the details of that particular day"; "The profit chart tracks the gold
+     that was actually gotten that day, regardless if the item was bought on a different day. The window we open shows
+     what was sold through auctions in materials and the gear they were obtained from. Give Gear and Materials subtabs
+     in that window."). `DayWindow.lua`, `Ledger.Day(state, day, dayOf)`.
+    - a. A click on a day's row of the Charts' Profit table opens it (`ns.Day.Open`, `/salv day [YYYY-MM-DD]`); the row
+       has the picked band while it shows. Days are cut on the Times option's clock (`Util.FormatDate`).
+    - b. Sales are real sales ("if a sale was cancelled then it wasnt sold"): a deposit lost is counted apart and only
+       lowers the profit. Units with no recorded cost are left out, as in the Profit view.
+    - c. Materials: per material its sales, units, net, booked cost, deposits lost and profit; the totals first.
+    - d. Gear: the trace of `Ledger.Trace` (first in, first out, an estimate; its `onTake` hook), each gear with
+       its share of every sale's net and booked cost by the units it gave to it, and of a material's deposits lost by
+       its units of it sold on the day. The cost is the one the sale was booked with (the band's average), not the
+       piece's own price, so Gear, Materials and the Charts' row show one profit, to the copper (largest remainder).
+       Units no disenchant explains, and deposits of a material with no sale, are one last row, "No gear on record".
+       Flat, the most pieces first. No traced gear: a note in its place.
+    - e. A day with rolled-up sales (126; Options, Days kept in full) shows its sums and a note: the single sales and
+       their gear are gone.
+    - f. `spec/day_spec.lua`; the window is in the fit, tight and monkey gates and in the sim (`day`).

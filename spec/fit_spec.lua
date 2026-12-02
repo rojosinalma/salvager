@@ -7,7 +7,7 @@ local wow = require("spec.wow")
 local WINDOWS = { "SalvagerFrame", "SalvagerMiniFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
     "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLogFrame", "SalvagerLimitsFrame", "SalvagerOptionsFrame",
     "SalvagerAuctionFrame", "SalvagerGearFrame", "SalvagerBreakdownFrame", "SalvagerGearBreakdownFrame", "SalvagerBandOddsFrame",
-    "SalvagerStandFrame", "SalvagerDisenchantFrame",
+    "SalvagerDayFrame", "SalvagerStandFrame", "SalvagerDisenchantFrame",
     "SalvagerTrackerFrame" }
 local layoutcheck = require("spec.layoutcheck")
 local moneycheck = require("spec.moneycheck")
@@ -224,6 +224,11 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
                 local r = ns.db.ledger.disenchants[1]
                 if not r then return false end
                 ns.GearBreakdown.Open(r.itemID, r.link)
+            end,
+            SalvagerDayFrame = function()
+                local day = ns.Day.Latest()
+                if not day then return false end
+                ns.Day.Open(day)
             end,
             SalvagerBandOddsFrame = function()
                 local r = ns.db.ledger.disenchants[1]
@@ -822,6 +827,11 @@ describe("Every window fits its texts with no data at all (an empty table says w
                 local r = ns.db.ledger.disenchants[1]
                 if not r then return false end
                 ns.GearBreakdown.Open(r.itemID, r.link)
+            end,
+            SalvagerDayFrame = function()
+                local day = ns.Day.Latest()
+                if not day then return false end
+                ns.Day.Open(day)
             end,
             SalvagerBandOddsFrame = function()
                 local r = ns.db.ledger.disenchants[1]

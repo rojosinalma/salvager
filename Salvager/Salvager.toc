@@ -52,6 +52,7 @@ LedgerWindow.lua
 StandWindow.lua
 BreakdownWindow.lua
 GearBreakdownWindow.lua
+DayWindow.lua
 GearWindow.lua
 MarketWindow.lua
 OddsWindow.lua

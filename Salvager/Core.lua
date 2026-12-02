@@ -1466,6 +1466,7 @@ local HELP = {
     "/salv disenchant - the Disenchant panel: each click on its Disenchant button (or the key bound to it) is one cast",
     "/salv breakdown <material> - where a material came from, e.g. /salv breakdown 11083",
     "/salv gearbreakdown <gear> - what a gear gave you, by material and band",
+    "/salv day [YYYY-MM-DD] - what sold on a day, by material and by gear (no day: the last one with a sale)",
     "/salv bandodds <quality> <band> [armor|weapons] - the disenchant odds of one band, e.g. /salv bandodds 2 30 armor",
     "/salv log - the log window; /salv log 20 prints the last 20 lines in chat; /salv log export writes the log as "
         .. "text to the saved data (on /reload)",
@@ -1591,6 +1592,10 @@ SlashCmdList.SALVAGER = function(msg)
         local id = parseItem(args[2])
         if not (id and ns.GearBreakdown.Is(id)) then ns.Print("usage: /salv gearbreakdown <gear id or link>") return end
         ns.GearBreakdown.Open(id)
+    elseif cmd == "day" then
+        local day = args[2] or ns.Day.Latest()
+        if not (day and day:match("^%d%d%d%d%-%d%d%-%d%d$")) then ns.Print("usage: /salv day [YYYY-MM-DD]") return end
+        ns.Day.Open(day)
     elseif cmd == "bandodds" then
         -- /salv bandodds <quality 2-4> <band's top item level> [armor|weapons]
         local kind = (args[4] or ""):lower()

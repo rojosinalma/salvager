@@ -434,7 +434,7 @@ end
 ------------------------------------------------------------------ Profit
 
 local Profit = { title = "Profit", columns = { { "Day", 110, kind = "raw", help = ns.TimeHelp("Day", "The day of the "
-    .. "sales.") },
+    .. "sales. Click one: what sold on it, by material and by gear (Salvager Day Details).") },
     { "Sales", 50, kind = "raw", help = { "Sales", "The day's sales. A deposit lost is not a sale: it counts only "
         .. "as a loss in the profit." } }, { "Total actual profit", 90, key = "Profit", kind = "calculated", formula = "the "
         .. "day's sales added up: each sale's amount after the cut - its units' avg cost; deposits lost count as a loss",
@@ -474,8 +474,14 @@ function Profit.Rows()
     local rows = {}
     for i = #order, 1, -1 do
         local d = days[order[i]]
-        rows[#rows + 1] = { sort = { order[i], d.n, d.profit },
-            cells = { order[i], tostring(d.n), signed(d.profit) } }
+        local day = order[i]
+        -- (A click opens the day's details; its row has the picked band while they show.)
+        rows[#rows + 1] = { sort = { day, d.n, d.profit }, picked = ns.Day.Shown() == day,
+            cells = { day, tostring(d.n), signed(d.profit) }, notes = { "Click: the details of this day." },
+            onClick = function()
+                ns.Day.Open(day)
+                Market.Refresh()
+            end }
     end
     return rows
 end

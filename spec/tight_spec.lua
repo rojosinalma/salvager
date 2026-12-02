@@ -16,13 +16,13 @@ local popouts = require("spec.popouts")
 
 local WINDOWS = { "SalvagerFrame", "SalvagerLedgerFrame", "SalvagerOddsFrame", "SalvagerMaterialsFrame",
     "SalvagerMarketFrame", "SalvagerReportsFrame", "SalvagerLimitsFrame", "SalvagerAuctionFrame", "SalvagerGearFrame",
-    "SalvagerBreakdownFrame", "SalvagerGearBreakdownFrame", "SalvagerBandOddsFrame",
+    "SalvagerBreakdownFrame", "SalvagerGearBreakdownFrame", "SalvagerBandOddsFrame", "SalvagerDayFrame",
     "SalvagerStandFrame", "SalvagerDisenchantFrame", "SalvagerTrackerFrame" }
 local SHORT = { SalvagerFrame = "main", SalvagerLedgerFrame = "ledger", SalvagerOddsFrame = "odds",
     SalvagerMaterialsFrame = "materials", SalvagerMarketFrame = "market", SalvagerReportsFrame = "reports",
     SalvagerLimitsFrame = "limits", SalvagerAuctionFrame = "auction", SalvagerGearFrame = "gear",
     SalvagerBreakdownFrame = "breakdown", SalvagerGearBreakdownFrame = "gearbreakdown",
-    SalvagerBandOddsFrame = "bandodds", SalvagerStandFrame = "stand", SalvagerDisenchantFrame = "disenchant",
+    SalvagerBandOddsFrame = "bandodds", SalvagerDayFrame = "day", SalvagerStandFrame = "stand", SalvagerDisenchantFrame = "disenchant",
     SalvagerTrackerFrame = "tracker" }
 -- Every tab's pop-out (SDD 138): a window of its own, with its subtabs.
 popouts.Add(nil, WINDOWS, SHORT)
@@ -170,6 +170,11 @@ local function openers(ns)
             local r = ns.db.ledger.disenchants[1]
             if not r then return false end
             ns.GearBreakdown.Open(r.itemID, r.link)
+        end,
+        SalvagerDayFrame = function()
+            local day = ns.Day.Latest()
+            if not day then return false end
+            ns.Day.Open(day)
         end,
         SalvagerBandOddsFrame = function()
             local r = ns.db.ledger.disenchants[1]
