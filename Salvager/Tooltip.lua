@@ -17,10 +17,9 @@ local function addLines(tooltip, link)
     local id = ns.ItemID(link)
     if not id then return end
     if Data.MATERIAL_BY_ID[id] then
-        local e = ns.db.prices[id]
         local info = ns.PriceInfo(id)
         local price = info and info.p
-        local age = e and e.t and math.floor((time() - e.t) / 60)
+        local age = info and info.t and math.floor((time() - info.t) / 60)   -- (of the price shown)
         local mark = ns.PriceMark(info)
         local when = string.format("%s min ago", age or "?")
         tooltip:AddDoubleLine(COLOR .. "Salvager average price|r",
@@ -69,7 +68,11 @@ local function addLines(tooltip, link)
     tooltip:AddDoubleLine(label, text, 1, 1, 1, 1, 1, 1)
     -- The range of one disenchant: two real outcomes in whole units (SDD 116).
     local sp = outcomes and ns.Spread(outcomes)
-    if sp and sp.low and sp.high then
+    if sp and sp.low and sp.high and sp.low.id == sp.high.id and sp.low.qty == sp.high.qty then
+        -- (One possible outcome, one material in one count: one value, not a range of two equal ones, UI.md Tables 1.)
+        tooltip:AddDoubleLine(COLOR .. "Salvager only outcome|r", string.format("%s %s%s", ns.OutcomeWhat(sp.low),
+            ns.Money(sp.low.value, "estimate"), sp.unproven and (" (" .. ns.NOT_PROVEN .. ")") or ""), 1, 1, 1, 1, 1, 1)
+    elseif sp and sp.low and sp.high then
         tooltip:AddDoubleLine(COLOR .. "Salvager pessimistic - optimistic|r", string.format("%s %s - %s %s%s",
             ns.OutcomeWhat(sp.low), ns.Money(sp.low.value, "estimate"), ns.OutcomeWhat(sp.high),
             ns.Money(sp.high.value, "estimate"),

@@ -35,8 +35,9 @@ Tab.HELP = {
         .. "commodities: the average of the cheapest units (20 by default, Options), without your own listings, as in "
         .. "the Materials tab. The Blueprint is sold as single auctions: the cheapest buyout.\n\n* = none listed now: "
         .. "the last price seen.\n\n~ = worked out from the other essence form "
-        .. "(3 lesser = 1 greater)." },
-    [3] = { "Age of the price", "How long ago this price was scanned. Orange = older than twice your rescan setting.\n\n"
+        .. "(3 lesser = 1 greater).\n\n^ = held at its calculated ceiling: the scan's price was far over its prices of "
+        .. "the last 24 hours.\n\nm = a thin market: the median of the cheapest units, not their average." },
+    [3] = { "Age of the price", "How long ago the price shown was scanned. Orange = older than twice your rescan setting.\n\n"
         .. "Scan (above the table) searches these items again." },
     [4] = ns.Materials.HELP[13],
     [5] = ns.Materials.HELP[14],
@@ -58,7 +59,7 @@ function Tab.Rows()
         local e = ns.db.prices[x.id]
         local info = ns.PriceInfo(x.id)
         local price = info and info.p
-        local age = e and e.t and (time() - e.t)
+        local age = info and info.t and (time() - info.t) or (e and e.t and (time() - e.t))   -- (of the price shown)
         -- (As the Materials' cells, SDD 139: the one mark of ns.PriceMark, each cell its own colour code.)
         local priceText = ns.Materials.PriceCell(info, e and "none listed" or "not scanned")
         local ageText = ns.Materials.AgeCell(age, maxAge)
@@ -68,6 +69,11 @@ function Tab.Rows()
         row.sort = { nil, price or false, age or false,
             highAt or false, lowAt or false }
         row.notes[#row.notes + 1] = ns.PriceNote(info)
+        if x.commodity == false and price then
+            -- (Its price is one listing's: the title says "Average", the row says what it is.)
+            row.notes[#row.notes + 1] = "Average price now of the Blueprint: its cheapest buyout (one listing), not "
+                .. "an average."
+        end
         row.notes[#row.notes + 1] = highNote
         row.notes[#row.notes + 1] = lowNote
         out[#out + 1] = row
@@ -99,9 +105,11 @@ local NOT_SCANNED = grey("not scanned")
 -- What a price's mark says, in words, for a statement line that uses it (one mark rule, UI.md Tables 2, SDD 139a: the
 -- table marks the price, the statement's label says it; an amount column has no marks).
 local MARK_WORDS = { last = "the last price seen", pair = "from the other essence form" }
-function Tab.MarkWords(id)
+--- `raw`: the line shows the price before its ceiling (the Blueprint's cheapest buyout), so no ceiling words.
+function Tab.MarkWords(id, raw)
     local info = ns.PriceInfo(id)
-    local w = info and MARK_WORDS[info.src]
+    local w = info and (MARK_WORDS[info.src] or (info.capped and not raw and "held at its ceiling")
+        or (info.thin and "a thin market's median"))
     return w and (" (" .. w .. ")") or ""
 end
 local SOURCE = { stock = "at your Avg cost", price = "at the average price now" }
@@ -195,7 +203,7 @@ function Tab.Statement(s)
     if not s.known then
         rows[#rows + 1] = heading("Blueprint: Arcane Salvager", { "Blueprint: Arcane Salvager", "You do not know the "
             .. "recipe: the Blueprint teaches it." })
-        rows[#rows + 1] = line("Cheapest buyout now" .. Tab.MarkWords(Data.SALVAGER_BLUEPRINT),
+        rows[#rows + 1] = line("Cheapest buyout now" .. Tab.MarkWords(Data.SALVAGER_BLUEPRINT, true),
             s.blueprint and flow(-s.blueprint) or NOT_SCANNED, { "Blueprint",
             "Its cheapest buyout on the auction house now." })
         local back = s.payback and tostring(s.payback) or grey(s.never and "never at these prices" or "not known")

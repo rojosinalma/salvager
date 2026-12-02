@@ -432,13 +432,18 @@ local function ownPrice(id)
     return p, how, t, raw
 end
 
---- Where a material's price comes from (SDD 3, 67b): { p, src, ours, raw, t, pair } or nil.
+--- Where a material's price comes from (SDD 3, 67b): { p, src, ours, raw, t, pair, capped, thin } or nil.
 --- src: "scan" (a scan's), "last" (the last one seen, `*`), "pair" (the other essence form, `~`; `pair` = the other
---- form's info).
+--- form's info). capped: held at its ceiling (`raw` the price before it, `^`); thin: the scan's median of a thin
+--- market, not the average of its cheapest units (`m`).
 local function priceInfo(id, staleToo)
     local p, how, t, raw = ownPrice(id)
     if p and (staleToo or (t and time() - t <= FRESH_AGE)) then
-        return { p = p, src = how, ours = p, raw = raw, t = t }
+        local e = ns.db.prices[id]
+        local x = Data.SALVAGER_ITEM_BY_ID[id]
+        return { p = p, src = how, ours = p, raw = raw, t = t, capped = raw > p or nil,
+            thin = (how == "scan" and e.thin) and true or nil, units = how == "scan" and e.units or nil,
+            one = not (Data.MATERIAL_BY_ID[id] or (x and x.commodity)) or nil }
     end
     return nil
 end
@@ -461,24 +466,46 @@ function ns.PriceOf(id)
     return info and info.p
 end
 
---- The mark a table puts before a price (UI.md Tables 2): "*" the last one seen, "~" the other essence form. nil for
---- a scan's own price.
+--- The mark a table puts before a price (UI.md Tables 2): "*" the last one seen, "~" the other essence form, "^" held
+--- at its ceiling, "m" a thin market's median. nil for a scan's own average (one mark: the first that applies).
 function ns.PriceMark(info)
     if not info then return nil end
     if info.src == "last" then return "*" end
     if info.src == "pair" then return "~" end
+    if info.capped then return "^" end
+    if info.thin then return "m" end
     return nil
 end
 
---- What a price mark means, for its tooltip; nil for a scan's own price.
+--- What a price mark means, for its tooltip; nil for a scan's own average.
 function ns.PriceNote(info)
     if not info then return nil end
     if info.src == "last" then
-        return "The last price seen: the last scan found none listed"
+        return "* The last price seen: the last scan found none listed"
     elseif info.src == "pair" then
-        return "From the other essence form (3 lesser = 1 greater)"
+        return "~ From the other essence form (3 lesser = 1 greater)"
+    elseif info.capped then
+        return "^ Held at its calculated ceiling: the scan's price " .. ns.Money(info.raw, "raw") .. " was far over "
+            .. "its prices of the last 24 hours"
+    elseif info.thin then
+        return "m A thin market: the median of the cheapest units, not their average (they spread over "
+            .. ns.Prices.THIN_SPAN .. " x the cheapest)"
     end
     return nil
+end
+
+--- Where the price shown comes from, in words, for a line that says it ("avg of the cheapest 20, scanned 5 min ago";
+--- the last price seen, the other essence form, a ceiling or a median say so): nil without a price.
+function ns.PriceSource(info)
+    if not (info and info.p) then return nil end
+    local what
+    if info.src == "last" then what = "the last price seen"
+    elseif info.src == "pair" then what = "from the other essence form"
+    elseif info.capped then what = "held at its calculated ceiling"
+    elseif info.thin then what = "the median of a thin market"
+    elseif info.one then what = "the cheapest buyout"
+    else what = info.units and string.format("avg of the cheapest %d", info.units) or "the scan's average" end
+    return what .. (info.t and (", scanned " .. ns.LastScan.AgoText(math.max(0, time() - info.t))) or "")
 end
 
 function ns.PriceEntry(id) return ns.db.prices[id] end

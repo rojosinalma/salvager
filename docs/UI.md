@@ -157,8 +157,12 @@ reply must say so.
    names the ones left out (no note at the titles: it took room, the user 2026-11-28). Money shows in full everywhere: gold, silver and copper (SDD 162); a value that
    rests on few results or sales is grey with "*", the column's help and the row's hover say what it means.
    A material price has one mark before it, and its hover says what it means (SDD 139a, 166): "*" the last price seen
-   (the last scan found none), "~" from the other essence form (3 lesser = 1 greater). The mark is the one of
-   `ns.PriceMark` in every table (Materials tab and window, Arcane Salvager tab); a statement line that uses such a
+   (the last scan found none), "~" from the other essence form (3 lesser = 1 greater), "^" held at its calculated
+   ceiling, "m" a thin market's median (values audit 21, 2026-12-02). The mark is the one of
+   `ns.PriceMark` in every table (Materials tab and window, Arcane Salvager tab, Materials Breakdown, Charts; an EDV
+   now: "?" when a material has no price, else its materials' first mark); a line that names the price's source says
+   it with `ns.PriceSource` (the Auction window's Buy, the Breakdown's heading); an age is the age of the price
+   shown, and "Cheapest at" is a grey "-" when the price is not from the material's own scan; a statement line that uses such a
    price says it in its label ("at the price now (from the other essence form)"), its amount has no mark. A price is
    no signed number: white, never red (the Profit next to it is red with its "-"); an age is white, orange only when
    older than twice the rescan setting, grey "-" when not known. Every cell carries its own colour code (SDD 139c): a

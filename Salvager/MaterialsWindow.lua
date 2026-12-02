@@ -12,20 +12,24 @@ ns.Materials = Materials
 -- Shown when the mouse is over a column title, in the tab and in the window.
 Materials.HELP = {
     [2] = { "Cheapest at", "The price of the cheapest unit on the auction house at the last scan, without your own "
-        .. "listings: one listing's price, as it was listed.\n\n\"-\" when the last scan found none of it." },
+        .. "listings: one listing's price, as it was listed.\n\n\"-\" when the last scan found none of it, or when the "
+        .. "price shown is not from that scan (* or ~)." },
     [3] = { "Average Price Each", "The average price of one of the cheapest units on the auction house (20 by default, "
         .. "Options), without your own listings: an average, not one listing's price (Cheapest at is that).\n\n"
         .. "* = none listed now, the last price seen.\n\n"
         .. "~ = worked out from the other essence form (3 lesser = 1 greater).\n\n"
+        .. "^ = held at its calculated ceiling: the scan's average was far over its prices of the last 24 hours.\n\n"
+        .. "m = a thin market: the median of the cheapest units, not their average.\n\n"
         .. "Hover the row for what its mark means." },
-    [4] = { "Age", "How long ago this price was scanned. Orange = older than twice your rescan setting." },
+    [4] = { "Age", "How long ago the price shown was scanned (with * or ~: that price's own scan). Orange = older "
+        .. "than twice your rescan setting." },
     [5] = { "Bags", "How many you carry now. AH opens the Salvager Auction window: Sell posts these." },
     [6] = { "Listed", "How many you have on the auction house that are not sold yet, as of the last time the addon "
         .. "read your auctions (the Ledger's Sales view shows when)." },
     [7] = { "Sold", "How many are sold and waiting for their money. The game pays about an hour after the sale. "
         .. "The sale is booked, and these leave the list, when you take that mail." },
     [8] = { "Avg cost each", "What one cost you on average: the price of the gear you disenchanted, shared out over the "
-        .. "materials they gave. It covers what you carry, what is listed and what is sold but not paid yet. "
+        .. "materials they gave. It covers what you carry and what is listed; units sold, paid or not, are not in it. "
         .. "+2? = 2 more units with no recorded purchase." },
     [9] = { "Calculated break-even", "The lowest price each at which a sale does not lose money: average cost with "
         .. "the 5% auction house cut added." },
@@ -65,13 +69,14 @@ Materials.COLUMNS = {
     { "Material", 160, kind = "raw" },
     { "Cheapest at", 80, kind = "raw" },
     { "Average Price Each", 80, kind = "average", formula = function() local n = ns.db.settings.priceUnits
-        return string.format("the sum of the prices of the cheapest %d units others list (Options, Scanning) / %d. "
-            .. "Held at a ceiling from its prices of the last 24 hours (3 or more): their median when fewer than %d "
-            .. "units are listed, 1.25 x their median otherwise.", n, n, n) end },
+        return string.format("the sum of the prices of the cheapest %d units others list (Options, Scanning) / %d; "
+            .. "m: their median instead when the dearest of them is over %s x the cheapest. ^: held at a ceiling from "
+            .. "its prices of the last 24 hours (3 or more): their median when fewer than %d units are listed, 1.25 x "
+            .. "their median otherwise.", n, n, ns.Prices.THIN_SPAN, n) end },
     { "Age", 36, sample = "00m", kind = "raw" },
     { "Bags", 40, kind = "raw" }, { "Listed", 46, kind = "raw" }, { "Sold", 46, kind = "raw" },
-    { "Avg cost each", 85, kind = "average", formula = "the purchase prices' shares that went to the units you hold, "
-        .. "list or sold unpaid / those units (units with no recorded purchase not counted)." },
+    { "Avg cost each", 85, kind = "average", formula = "the purchase prices' shares that went to the units you hold "
+        .. "or list / those units (units with no recorded purchase not counted)." },
     { "Calculated break-even", 85, kind = "calculated", formula = "Avg cost each / (1 - 5% cut) = Avg cost each / 0.95, "
         .. "rounded up to the copper." },
     { "Expected profit each", 85, kind = "estimate", formula = "Average Price Each x 0.95 (the 5% cut) - Avg cost each." },
@@ -209,16 +214,18 @@ function Materials.Rows()
         local e = ns.db.prices[m.id]
         local info = ns.PriceInfo(m.id)
         local price = info and info.p
-        local age = e and e.t and (time() - e.t)
-        -- Cheapest at: the lowest listing not yours at the last scan (Prices.ReadCommodity's `lo`), a raw price.
-        local cheapest = e and e.lo
+        -- Age: of the price shown (the last price seen and the other form's price have their own scan time).
+        local age = info and info.t and (time() - info.t) or (e and e.t and (time() - e.t))
+        -- Cheapest at: the lowest listing not yours at the last scan (Prices.ReadCommodity's `lo`), a raw price; "-"
+        -- when the price shown is not from that scan.
+        local cheapest = e and e.lo and not (info and info.src ~= "scan") and e.lo or nil
         local s = ns.db.ledger.stock[m.id]
         local avg = Ledger.AvgCost(ns.db.ledger, m.id)
         local unknown = s and (s.unknown or 0) or 0
         local bags = ns.Post.BagCount(m.id)
         local suggest = bags > 0 and ns.Post.Suggest(m.id) or nil
         local be = Ledger.BreakEven(ns.db.ledger, m.id, ns.Cut())
-        -- One mark before the price (ns.PriceMark): "*" or "~"; each part with its own colour.
+        -- One mark before the price (ns.PriceMark): "*", "~", "^" or "m"; each part with its own colour.
         local priceText, ageText = Materials.PriceCell(info), Materials.AgeCell(age, maxAge)
         local gain = (price and avg) and (math.floor(price * (1 - ns.Cut()) + 0.5) - math.floor(avg + 0.5)) or 0
         local ratio = ns.SellRatioText(m.id)

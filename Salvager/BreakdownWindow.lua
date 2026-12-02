@@ -25,7 +25,9 @@ local SHARED = {
     { "Average price each", 84, kind = "average", formula = "the price of your last material scan (the average of the "
         .. "cheapest units) x (1 - the 5% cut)",
         help = help("Average price each", "What one unit brings if you sell it at the price of your last "
-        .. "material scan, after the 5% cut. That price is the average of the cheapest units listed.") },
+        .. "material scan, after the 5% cut. That price is the average of the cheapest units listed.\n\nA mark before it "
+        .. "(* the last price seen, ~ the other essence form, ^ held at its ceiling, m a thin market's median) says "
+        .. "where else it comes from: hover the row.") },
     { "Expected profit each", 84, key = "Profit each", kind = "estimate",
         formula = "Average price each - Average cost each",
         help = help("Expected profit each", "Average price each minus Average cost each: expected, "
@@ -174,7 +176,9 @@ end
 --- @param label function(source) -> text, itemID or nil
 --- @param gear boolean  the table of gear ("By gear"): the item level is its second cell (UI.md Tables 30)
 function Breakdown.Rows(sources, matID, label, gear)
-    local price = ns.PriceOf(matID)
+    local info = ns.PriceInfo(matID)
+    local price = info and info.p
+    local mark, note = ns.PriceMark(info) or "", ns.PriceNote(info)   -- (the price's one mark, UI.md Tables 2)
     local nowEach = price and math.floor(price * (1 - ns.Cut()) + 0.5) or nil
     local list = {}
     for _, s in ipairs(sources) do
@@ -194,11 +198,11 @@ function Breakdown.Rows(sources, matID, label, gear)
             itemID = itemID, link = link,
             cells = { text, white(tostring(s.all)), white(tostring(s.gave)), white(tostring(s.units)),
                 x.costEach and white(ns.Money(x.costEach, "column")) or (GREY .. "not known|r"),
-                nowEach and white(ns.Money(nowEach, "column")) or (GREY .. "no price|r"),
+                nowEach and white(mark .. ns.Money(nowEach, "column")) or (GREY .. "no price|r"),
                 signed(x.perUnit),
                 s.known > 0 and signed(s.got - s.paid) or (GREY .. "not known|r") },
             notes = { string.format("Its profit rests on %d %s with a recorded purchase.", s.known,
-                s.known == 1 and "disenchant" or "disenchants") },
+                s.known == 1 and "disenchant" or "disenchants"), note },
         }
         if gear then table.insert(rows[#rows].cells, 2, ns.GearLevelText({ itemID = itemID, link = link })) end
     end
@@ -244,15 +248,20 @@ function Breakdown.Summary(matID)
         line1 = line1 .. string.format("    %sAverage cost|r %s each (over %s with a recorded purchase)", GOLD,
             ns.Money(b.cost / b.knownUnits, "average"), units(b.knownUnits))
     end
-    local price = ns.PriceOf(matID)
+    local info = ns.PriceInfo(matID)
+    local price = info and info.p
     local sold, net = 0, 0
     for _, list in ipairs({ l.sales, l.archive and l.archive.s or {} }) do
         for _, s in ipairs(list) do
             if s.id == matID and not s.lost then sold, net = sold + s.count, net + s.net end
         end
     end
-    local line2 = string.format("%sAverage price now|r %s", GOLD, price and (ns.Money(price, "average") .. " each, "
-        .. ns.Money(math.floor(price * (1 - ns.Cut()) + 0.5), "average") .. " after the cut") or "not scanned")
+    -- (The price's mark before it; after it what it is and when it was scanned, UI.md Tables 2: the Auction house
+    -- table under it can be of a later search.)
+    local mark = ns.PriceMark(info)
+    local line2 = string.format("%sAverage price now|r %s", GOLD, price and ((mark or "") .. ns.Money(price, "average")
+        .. " each, " .. ns.Money(math.floor(price * (1 - ns.Cut()) + 0.5), "average") .. " after the cut"
+        .. GREY .. " (" .. ns.PriceSource(info) .. ")|r") or "not scanned")
     if sold > 0 then
         line2 = line2 .. string.format("    %sSold|r %d for an average of %s each after the cut", GOLD, sold,
             ns.Money(net / sold, "average"))
