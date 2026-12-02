@@ -707,20 +707,34 @@ function Reports.SpanText(from, name, to)
 end
 
 --- The Sessions subtab (SDD 152): one row per session of the period, newest first, with its trading profit and its
---- Total (how much richer it made you); the totals first (UI.md Tables 13). A click shows its statement.
+--- Total (how much richer it made you), under a heading per year, month and day of its start, each with the sums of
+--- its sessions (UI.md Tables 27; always on, as Gold > All); the totals first (UI.md Tables 13). A click on a session
+--- shows its statement.
 function Reports.SessionRows()
     local from, _, to = Reports.From()
     local list = sessionsIn(from, to)
     if #list == 0 then
         return { note("No session recorded in this time: a session runs from login to logout.") }
     end
-    local rows, trading, total = { false }, 0, 0
+    local entries, trading, total = {}, 0, 0
     for _, s in ipairs(list) do
         local sum = ns.Gold.SessionSums(s)
+        trading, total = trading + sum.trading, total + sum.total
+        entries[#entries + 1] = { s = s, sum = sum, day = dayOf(s.start) }
+    end
+    local rows = { { rule = "under", bold = true, pinned = true, cells = { "Total", real(trading), real(total) },
+        tip = { "Total", string.format("The %d sessions of this period.", #list) } } }
+    dateRows(rows, entries, "reports.sessions.date", function(of, label)
+        local t, x = 0, 0
+        for _, e in ipairs(of) do t, x = t + e.sum.trading, x + e.sum.total end
+        return { cells = { label, real(t), real(x) } }
+    end, function(e)
+        local s, sum = e.s, e.sum
         local open = not s.stop
         local name = Reports.SessionName(s)
-        trading, total = trading + sum.trading, total + sum.total
-        rows[#rows + 1] = { cells = { name .. (open and (GREY .. " (now)|r") or ""), real(sum.trading), real(sum.total) },
+        -- (Under its day: the time of day and the length; the full name on hover.)
+        local short = ns.Clock(s.start) .. ", " .. Reports.Length((s.stop or time()) - s.start)
+        return { cells = { short .. (open and (GREY .. " (now)|r") or ""), real(sum.trading), real(sum.total) },
             sort = { s.start, sum.trading, sum.total }, showsView = true,
             tip = { name, "Net trading profit: " .. real(sum.trading), "Total: " .. real(sum.total),
                 "Click: show its statement." },
@@ -730,9 +744,7 @@ function Reports.SessionRows()
                 Reports.Save()
                 Reports.Refresh()
             end }
-    end
-    rows[1] = { rule = "under", bold = true, pinned = true, cells = { "Total", real(trading), real(total) },
-        tip = { "Total", string.format("The %d sessions of this period.", #list) } }
+    end)
     return rows
 end
 
@@ -1819,7 +1831,8 @@ local GOLD_TABS = {
     { "statement", "Statement", "What the trading made, what the records explain, other sources and the Total, then "
         .. "the check against your gold." },
     { "sessions", "Sessions", "Each session of the period, from login to logout, newest first, with its trading profit "
-        .. "and its Total: how much richer it made you. Click one: its statement." },
+        .. "and its Total: how much richer it made you; under a heading per year, month and day with their sums. Click "
+        .. "one: its statement." },
     { "changes", "All", "Every change of your gold, newest first, with its kind." },
 }
 -- The Sales view's subtabs (the user, 2026-12-01): Gear, Materials, Auctions, Competition (a tab of its own before
@@ -2050,7 +2063,8 @@ function draw()
     for _, x in ipairs(bars.groupControls) do x:SetShown(groupKey ~= nil) end
     if groupKey then bars.groupDrop:Update() end
     local groupId = (byDate and GROUPED[groupKey])
-        or (gold and ({ changes = "reports.goldLog", statement = "reports.statement" })[Reports.goldTab])
+        or (gold and ({ changes = "reports.goldLog", statement = "reports.statement",
+            sessions = "reports.sessions.date" })[Reports.goldTab])
         or (gear and Reports.gearTab ~= "history" and "reports.bands") or (accuracy and "reports.accuracy")
         or (sales and Reports.salesTab == "gear" and "reports.gearSales") or nil
     if not competition and not odds then list:SetGroupAll(bars.groupAll, groups(groupId), Reports.Refresh) end
