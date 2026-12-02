@@ -906,7 +906,8 @@ end
 --- @return table rows
 --- `opts.collapsed` = { [key] = true } closes a heading (key "<classID>" or "<classID>:<quality>"): its rows
 --- are left out; with it the headings open and close (ns.HeadingToggle: `open`, `onClick`, then `opts.changed()`).
---- Pass ns.GroupState(<table>) so the state is remembered.
+--- Pass ns.GroupState(<table>) so the state is remembered. `opts.children(e)`: rows under a band's row (key
+--- "<classID>:<quality>:<band>").
 function ns.GroupedRows(entries, row, head, indent, opts)
     indent = indent or 22
     opts = opts or {}
@@ -944,6 +945,20 @@ function ns.GroupedRows(entries, row, head, indent, opts)
                         r.bandRef = r.bandRef or { quality = e.quality, classID = e.classID, band = e.band }
                         r.indent, r.section = 2 * indent, section
                         rows[#rows + 1] = r
+                        -- `opts.children(e)`: rows under the band (the Charts' gear in it). With some, the band is a
+                        -- heading that sorts with the other bands (`group`, `item`) and opens and closes.
+                        local kids = opts.children and opts.children(e)
+                        if kids and #kids > 0 then
+                            r.group, r.item = true, true
+                            local open = true
+                            if collapsed then open = ns.HeadingToggle(r, collapsed, qKey .. ":" .. tostring(e.band), opts.changed) end
+                            if open then
+                                for _, k in ipairs(kids) do
+                                    k.indent, k.section = 3 * indent, section
+                                    rows[#rows + 1] = k
+                                end
+                            end
+                        end
                     end
                 end
             end
@@ -1444,7 +1459,7 @@ local HELP = {
     "/salv materials - the materials list in its own window (again: put it back)",
     "/salv popout <window> <tab> - a tab in its own window (again: back); main, ledger, reports, charts",
     "/salv ledger - the ledger window (sales, purchases)",
-    "/salv charts - the charts window (profit, materials, bands, time of day); /salv market works too",
+    "/salv charts - the charts window (profit, materials, gear, time of day); /salv market works too",
     "/salv limits - the buy limits window",
     "/salv tracker - the gold on its way in the mail (the Tracker window)",
     "/salv macros - create the Salvager Buy and Salvager DE macros again (a deleted one)",

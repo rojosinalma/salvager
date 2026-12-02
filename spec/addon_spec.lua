@@ -2229,7 +2229,7 @@ describe("Salvager listings", function()
         for _, r in ipairs(ns.Market.Rows()) do if r.itemID == DUST then row = r end end
         assert.is_true(row.picked)                                 -- the picked one: a band, not a heading
         assert.is_falsy(row.group)
-        assert.is_truthy(row.cells[3]:find("+10%", 1, true))
+        assert.is_truthy(row.cells[4]:find("+10%", 1, true))
         -- Every view draws, with and without data.
         for _, view in ipairs({ "value", "profit", "hour", "material" }) do
             ns.Market.view = view
@@ -2264,12 +2264,12 @@ describe("Salvager listings", function()
         end
         ns.Market.range = "24h"
         ns.db.history[DUST] = points
-        -- "Salvager Charts" (the Market until 0.4.0): Profit, Materials, Bands, Time of day; no Essences.
+        -- "Salvager Charts" (the Market until 0.4.0): Profit, Materials, Gear (Bands until 0.4.81), Time of day; no Essences.
         local titles = {}
         for _, c in ipairs(ns.Market.bars.tabs._children) do
             if rawget(c, "uiKind") == "tab" then titles[#titles + 1] = tostring(c.text) end
         end
-        assert.are.same({ "Profit", "Materials", "Bands", "Time of day" }, titles)
+        assert.are.same({ "Profit", "Materials", "Gear", "Time of day" }, titles)
         assert.are.equal("Salvager Charts", _G.SalvagerMarketFrame.titleText:GetText())
         assert.is_nil(ns.Market.VIEWS.essence)
         ns.Market.Toggle()

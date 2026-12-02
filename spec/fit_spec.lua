@@ -398,13 +398,13 @@ describe("Every window fits its texts at its smallest and its default size (UI.m
         tab(reports, "Gold")
         tab(reports, "Sales") sub(reports, "Competition")
         assert.are.equal(compW, reports:GetWidth())
-        -- The Charts: Bands has a width of its own; back on Materials it is Materials' again.
+        -- The Charts: Gear has a width of its own; back on Materials it is Materials' again.
         if not _G.SalvagerMarketFrame or not _G.SalvagerMarketFrame:IsShown() then ns.Market.Toggle() end
         local market = _G.SalvagerMarketFrame
         rawset(market, "userW", nil)
         tab(market, "Materials")
         local mw = market:GetWidth()
-        tab(market, "Bands")
+        tab(market, "Gear")
         assert.is_true(market:GetWidth() ~= mw, mw .. " both")
         tab(market, "Materials")
         assert.are.equal(mw, market:GetWidth())

@@ -37,7 +37,10 @@ function Widgets.Chart(parent)
     -- label (the labels went past the chart's left edge, 0.4.0, the user: nothing outside its window).
     local plotTop, plotLeft = TOP, LEFT
     local empty = chart:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    empty:SetPoint("CENTER", plot, "CENTER", 0, 0)
+    -- (Across the plot, wrapped: a chart narrower than its note keeps the note inside it.)
+    empty:SetPoint("LEFT", plot, "LEFT", 8, 0)
+    empty:SetPoint("RIGHT", plot, "RIGHT", -8, 0)
+    empty:SetWordWrap(true)
     local scale, times, grid = {}, {}, {}
     for i = 1, 3 do
         local fs = chart:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

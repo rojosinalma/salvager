@@ -3671,3 +3671,22 @@ kind from all bands (118).
      Charts > Time of day: an hour with fewer than `History.HOUR_MIN_POINTS` = 3 prices is no lowest or highest hour
      (fewer than 2 such hours: "few data"); each hour's count is a bar under the line, on the hover
      (`History.ByHour` gives it as the third value).
+185. **The Charts: one picked material, a Disenchanted column, the Gear tab** (the user, 2026-12-02: "if a material has
+     been selected, the same material selection should persist in other windows of the charts"; "add a disenchanted
+     column to all tables that refer to materials or gear ... Rename the bands tab to Gear. This tab groups by item
+     type, quality, band and the bands group the respective items. Add filters for item type, quality, bands. The
+     columns there should be the ones already there, plus what I mentioned, current value and avg value"). 0.4.71 (a), the next version (b-e).
+    - a. Materials and Time of day keep one pick ("material", `Market.PickSlot`); a tab whose search hides it shows its
+       first row and leaves the pick to the other tab.
+    - b. Disenchanted (raw, all time, `Ledger.Counts`, the count Min disenchants filters on) right after the name:
+       Materials and Time of day (the disenchants that gave the material), Gear (after Item level, UI.md Tables 30).
+    - c. Gear (view key "value"): gear type > quality > band (`ns.GroupedRows`, `opts.children`); a band with gear you
+       disenchanted is a sortable heading of it (`group`, `item`), one row per gear (`Ledger.Counts().gear`), the most
+       disenchanted first; a band without gear is a row that picks its chart. A gear's row picks its band's chart,
+       under the gear's name.
+    - d. Read of "current value and avg value": the gear's own, per disenchant, on the gear's and the band's rows:
+       Average materials value now each (the units its disenchants gave at the prices now, after the cut) and Average
+       expected materials value each (EMV at the prices then). EDV now and its change are the band's (UI.md Tables 3:
+       the same for every gear in the band, so on the band's row only).
+    - e. Filters on a second filter row: Gear (the item type), Quality, Bands, dropdowns of check boxes as the
+       Reports' (UI.md Controls 2), at least one ticked each; saved in `windows.market.gearFilter`.

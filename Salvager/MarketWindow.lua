@@ -2,7 +2,8 @@
 -- name). Charts from the addon's own data, its tabs in this order (the user, 2026-11-28):
 --   Profit           the profit of your sales, added up over time, and per day
 --   Materials        the price of a material over time, its lowest listing, your break-even, units listed
---   Bands            what one disenchant of an item level band was worth over time, against its buy limit
+--   Gear             what one disenchant of an item level band was worth over time, against its buy limit; by gear
+--                    type, quality and band, the gear you disenchanted under its band (Bands until 0.4.81)
 --   Time of day      the average price of a material per hour of the day
 -- (The Essences tab, three lesser against one greater, left in 0.4.0; the Post window's convert advice has its own.)
 local _, ns = ...
@@ -26,6 +27,8 @@ local f, list, chart, title, facts, rangeDrop, tabs = nil, nil, nil, nil, nil, n
 local searchBox, searchParts, timeLabel = nil, {}, nil   -- the filter row's search, and the Time label after it
 local filterBar   -- the filter row
 local minDe       -- the Min disenchants filter after the Time
+local gearBar     -- the Gear tab's second filter row: Gear, Quality, Bands
+local gearDrops   -- its dropdowns
 
 -- The window and its pop-outs (SDD 138): each an instance of the widgets above (Widgets.Instances). `popTab`: the
 -- tab of the pop-out whose widgets are loaded (nil: the window itself); `ownView`: the window's own tab meanwhile.
@@ -33,12 +36,12 @@ local popTab, ownView
 local inst = W.Instances(function(t)
     t.f, t.list, t.chart, t.title, t.facts, t.rangeDrop, t.tabs = f, list, chart, title, facts, rangeDrop, tabs
     t.searchBox, t.searchParts, t.timeLabel, t.filterBar = searchBox, searchParts, timeLabel, filterBar
-    t.minDe = minDe
+    t.minDe, t.gearBar, t.gearDrops = minDe, gearBar, gearDrops
     if not t.tab then ownView = Market.view end
 end, function(t)
     f, list, chart, title, facts, rangeDrop, tabs = t.f, t.list, t.chart, t.title, t.facts, t.rangeDrop, t.tabs
     searchBox, searchParts, timeLabel, filterBar = t.searchBox, t.searchParts, t.timeLabel, t.filterBar
-    minDe = t.minDe
+    minDe, gearBar, gearDrops = t.minDe, t.gearBar, t.gearDrops
     popTab = t.tab
     Market.view = t.tab or ownView or Market.view
 end)
@@ -139,7 +142,12 @@ end
 
 ------------------------------------------------------------------ Materials
 
-local Material = { title = "Materials", columns = { { "Material", 150, kind = "raw" },
+-- Disenchanted (the user, 2026-12-02: "add a disenchanted column to all tables that refer to materials or gear, shows
+-- total processed add it after the material or gear name column"): your disenchants, all time, as Min disenchants
+-- counts them.
+local DISENCHANTED_MAT = { "Disenchanted", 60, kind = "raw", help = { "Disenchanted", "Your disenchants that gave this "
+    .. "material, all time (the count Min disenchants filters on)." } }
+local Material = { title = "Materials", columns = { { "Material", 150, kind = "raw" }, DISENCHANTED_MAT,
     { "Average price now", 70, key = "Now", kind = "average", formula = "the stored price of the material: the "
         .. "average price each of its cheapest units at its last scan", help = { "Average price now", "The "
         .. "material's price now: the average of its cheapest units at its last scan.\n\nA mark before it (* the last "
@@ -159,12 +167,13 @@ function Material.Rows()
             -- (The price's one mark before it, its meaning on the row's hover: UI.md Tables 2.)
             local info = ns.PriceInfo(m.id)
             local price = info and info.p
-            rows[#rows + 1] = pickRow(m.id, { ns.MaterialName(m.id), ns.Materials.PriceCell(info),
+            rows[#rows + 1] = pickRow(m.id, { ns.MaterialName(m.id), tostring(gave[m.id] or 0),
+                ns.Materials.PriceCell(info),
                 percent((History.Change(History.Points(ns.db.history, m.id, from, to)))) }, m.id)
             rows[#rows].key, rows[#rows].notes = m.id, { ns.PriceNote(info) }
             -- (The rows come in the materials' order, Data.MATERIALS; a click on Material sorts by the name, the
             -- third click brings that order back: Widgets.SortClick.)
-            rows[#rows].sort = { nil, price or -1,
+            rows[#rows].sort = { nil, gave[m.id] or 0, price or -1,
                 (History.Change(History.Points(ns.db.history, m.id, from, to))) or -math.huge }
         end
     end
@@ -212,18 +221,59 @@ end
 
 ------------------------------------------------------------------ Disenchant value
 
-local Value = { title = "Bands", columns = { { "Band", 190, kind = "raw" }, { "Expected disenchant value now (EDV)", 76,
+-- The Gear tab (Bands until 0.4.81; the user, 2026-12-02: "Rename the bands tab to Gear. This tab groups by item
+-- type, quality, band and the bands group the respective items. Add filters for item type, quality, bands. The
+-- columns there should be the ones already there, plus what I mentioned, current value and avg value"). Its key stays
+-- "value" (saved data). A band's row is a heading of the gear you disenchanted in it; a band without such gear is a
+-- row that picks its chart. The band's values (EDV now, its change) are the same for every gear in it: on the band's
+-- row only (UI.md Tables 3). Current value and avg value are the gear's own: what the materials your disenchants of
+-- it gave are worth now, and were worth then (EMV), each per disenchant.
+local Value = { title = "Gear", columns = { { "Gear", 190, kind = "raw", help = { "Gear", "Each item level band under "
+        .. "its gear type and quality, and under a band each gear you disenchanted in it.", "A click on a gear (or on a "
+        .. "band without gear) shows its band's chart; a click on a band with gear opens or closes it." } },
+    W.ItemLevelColumn("The gear's item level, as it was when you last disenchanted it; none on a band's row (its range "
+        .. "is in its name)."),
+    { "Disenchanted", 60, kind = "raw", help = { "Disenchanted", "Your disenchants of this gear, all time; on a "
+        .. "band's row, of every gear in the band (the count Min disenchants filters on)." } },
+    { "Expected disenchant value now (EDV)", 76,
     key = "Avg value now", kind = "estimate", formula = "every outcome of one disenchant of the band: its chance x its "
         .. "avg units x the material's average price now x its median sell price ratio x 0.95 (the cut), less the "
         .. "deposits lost per unit sold, added up (an average over many pieces)",
     help = { "Expected disenchant value now (EDV)",
     "Expected disenchant value (EDV) now: what one disenchant of the band is worth on average over many pieces at today's prices, "
         .. "times the sell price ratio, after the cut, less the deposits lost. One "
-        .. "disenchant gives one of its outcomes (the Scan List's profit shows them).\n\n? = a material has no price: "
-        .. "left out of the sum. *, ~, ^ or m = a material's price has that mark: hover the row." } },
+        .. "disenchant gives one of its outcomes (the Scan List's profit shows them).", "On the band's row: it is the "
+        .. "same for every gear in the band.\n\n? = a material has no price: left out of the sum. *, ~, ^ or m = a "
+        .. "material's price has that mark: hover the row." } },
     { "Calculated value change", 54, key = "Change", kind = "calculated", formula = "(the last EDV in the time "
         .. "picked - the first one) / the first one", help = { "Calculated value change", "How much the Expected "
-        .. "disenchant value (EDV) of one disenchant moved over the time picked (Time)." } } } }
+        .. "disenchant value (EDV) of one disenchant moved over the time picked (Time)." } },
+    { "Average materials value now each", 76, key = "Value now each", kind = "average", formula = "the units of each "
+        .. "material your disenchants of it gave x the material's average price now, added up, after the cut / "
+        .. "Disenchanted (all time)", help = { "Average materials value now each", "Current value: what the materials "
+        .. "your disenchants of this gear (a band: of every gear in it) gave are worth at today's prices, after the "
+        .. "cut, per disenchant, on average.", "Grey \"-\": a material of them has no price now." } },
+    { "Average expected materials value each (EMV)", 76, key = "EMV each", kind = "average", formula = "the expected "
+        .. "materials value (EMV) of your disenchants of it, each at the prices when you disenchanted, after the cut, "
+        .. "added up / Disenchanted (all time)", help = { "Average expected materials value each (EMV)", "Avg value: "
+        .. "what the materials your disenchants of this gear (a band: of every gear in it) gave were worth at their "
+        .. "prices then, after the cut, per disenchant, on average." } } } }
+
+-- The Gear tab's filters (one saved set): gear types, qualities, item level bands (Data.GREEN's tops: every band of
+-- every quality ends at one of them).
+Market.gearFilter = { classes = { [Data.CLASS_ARMOR] = true, [Data.CLASS_WEAPON] = true },
+    qualities = { [2] = true, [3] = true, [4] = true }, bandsOff = {} }
+function Market.GearPasses(quality, classID, up)
+    local x = Market.gearFilter
+    return x.classes[classID] and x.qualities[quality] and not x.bandsOff[up] and true or false
+end
+--- Are the Gear tab's filters other than all?
+function Market.GearFiltered()
+    local x = Market.gearFilter
+    for _, c in ipairs({ Data.CLASS_ARMOR, Data.CLASS_WEAPON }) do if not x.classes[c] then return true end end
+    for _, q in ipairs({ 2, 3, 4 }) do if not x.qualities[q] then return true end end
+    return next(x.bandsOff) ~= nil
+end
 
 local function valueOptions()
     return ns.ValueOptions()
@@ -266,44 +316,104 @@ function Market.ValueMark(outcomes, v)
     return mark, notes
 end
 
---- By gear type, quality under it, and each band by its range (ns.GroupedRows).
+--- A gear's name: its link, else the game's name, else its id.
+local function gearName(g)
+    return g.link or (g.itemID and ns.GetItemInfo(g.itemID)) or ("item " .. tostring(g.itemID))
+end
+
+--- Per disenchant: the materials of `sums` (Ledger.Counts: n, value, units) at the prices now, after the cut (nil
+--- while a material has no price), and at their prices then (EMV).
+local function perDisenchant(sums)
+    if not sums or (sums.n or 0) <= 0 then return nil, nil end
+    local now = 0
+    for id, u in pairs(sums.units) do
+        local p = ns.PriceOf(id)
+        if not p then now = nil break end
+        now = now + p * u
+    end
+    return now and now * (1 - (ns.Cut() or 0)) / sums.n, sums.value / sums.n
+end
+local function moneyOr(v) return v and ns.Money(math.floor(v + 0.5), "column") or (GREY .. "-|r") end
+
+--- By gear type, quality under it, each band by its range (ns.GroupedRows), and under a band the gear disenchanted
+--- in it.
 function Value.Rows()
     local entries, from, to = {}, since()
     local opts = valueOptions()
+    local counts, min = ns.DisenchantCounts(), ns.MinDisenchants()
+    local hidden = 0
     for _, q in ipairs({ { 2, Data.GREEN }, { 3, Data.BLUE }, { 4, Data.PURPLE } }) do
         for _, classID in ipairs({ Data.CLASS_ARMOR, Data.CLASS_WEAPON }) do
             for _, band in ipairs(q[2]) do
-                local series = matches(ns.BandShort(q[1], classID, band.up))
-                    and Market.ValueSeries(q[1], classID, band.up, from, to) or {}
-                if #series > 0 then
-                    local outcomes = ns.Outcomes(q[1], classID, band.up, opts.salvager)
-                    local v = Model.Value(outcomes, ns.PriceOf, opts)
-                    local mark, notes = Market.ValueMark(outcomes, v)
-                    entries[#entries + 1] = { quality = q[1], classID = classID, band = band.up, net = v.net,
-                        change = (History.Change(series)), mark = mark, notes = notes }
+                local key = Ledger.BandKey(q[1], classID, band.up)
+                if Market.GearPasses(q[1], classID, band.up) then
+                    -- The search: the band's name, or one of its gear's (then only the gear that matches).
+                    local bandHit, gear = matches(ns.BandShort(q[1], classID, band.up)), {}
+                    for _, g in pairs(counts.gear[key] or {}) do
+                        if bandHit or matches(gearName(g)) then gear[#gear + 1] = g end
+                    end
+                    local series = (bandHit or #gear > 0) and Market.ValueSeries(q[1], classID, band.up, from, to) or {}
+                    if #series > 0 or #gear > 0 then
+                        -- Min disenchants (SDD 171): the band's disenchants, and each gear's own.
+                        if not ns.MinDe.Passes(counts.bands[key] or 0, min) then
+                            hidden = hidden + 1
+                        else
+                            local kept = {}
+                            for _, g in ipairs(gear) do
+                                if ns.MinDe.Passes(g.n, min) then kept[#kept + 1] = g else hidden = hidden + 1 end
+                            end
+                            table.sort(kept, function(a, b)
+                                if a.n ~= b.n then return a.n > b.n end
+                                return a.itemID < b.itemID
+                            end)
+                            local outcomes = ns.Outcomes(q[1], classID, band.up, opts.salvager)
+                            local v = Model.Value(outcomes, ns.PriceOf, opts)
+                            local mark, notes = Market.ValueMark(outcomes, v)
+                            entries[#entries + 1] = { quality = q[1], classID = classID, band = band.up, key = key,
+                                net = v.net, change = (History.Change(series)), gear = kept, mark = mark, notes = notes,
+                                n = counts.bands[key] or 0, sums = counts.bandSums[key] }
+                        end
+                    end
                 end
             end
         end
     end
-    -- Min disenchants (SDD 171): your disenchants of the band, all time (the list has no column of it).
-    local ofBand = ns.DisenchantCounts().bands
-    local hidden
-    entries, hidden = ns.MinDe.Keep(entries, ns.MinDisenchants(), function(e)
-        return ofBand[Ledger.BandKey(e.quality, e.classID, e.band)] or 0
-    end)
     ns.MinDe.SetHidden("market.value", hidden)
+    local blank = {}
+    for i = 1, #Value.columns do blank[i] = "" end
+    local function cells(t) for i = 1, #Value.columns do t[i] = t[i] or "" end return t end
     return ns.GroupedRows(entries, function(e)
-        local key = Ledger.BandKey(e.quality, e.classID, e.band)
-        local r = pickRow(key, { "", (e.mark or "") .. ns.Money(e.net, "column"), percent(e.change) })
-        r.key, r.notes = key, e.notes
-        r.sort = { e.band, e.net, e.change or -math.huge }
+        local now, emv = perDisenchant(e.sums)
+        local r = pickRow(e.key, cells({ "", "", tostring(e.n), (e.mark or "") .. moneyOr(e.net), percent(e.change),
+            moneyOr(now), moneyOr(emv) }))
+        r.notes = e.notes
+        r.sort = { e.band, nil, e.n, e.net or -math.huge, e.change or -math.huge, now or -math.huge, emv or -math.huge }
+        -- (A band with gear is their heading, ns.GroupedRows: its click opens and closes it; it picks no chart.)
+        if #e.gear > 0 then r.picked, r.onClick = nil, nil else r.key = e.key end
         return r
-    end, function(_, label) return { cells = { label, "", "" } } end, nil,
-        { collapsed = ns.GroupState("market.value"), changed = function() Market.Refresh() end })
+    end, function(_, label) local h = { cells = {} } for i, c in ipairs(blank) do h.cells[i] = c end h.cells[1] = label
+        return h end, nil,
+        { collapsed = ns.GroupState("market.value"), changed = function() Market.Refresh() end,
+          children = function(e)
+            local kids = {}
+            for _, g in ipairs(e.gear) do
+                local key = e.key .. "|" .. g.itemID
+                local now, emv = perDisenchant(g)
+                local r = pickRow(key, cells({ gearName(g), ns.GearLevelText(g), tostring(g.n), "", "", moneyOr(now),
+                    moneyOr(emv) }), g.itemID)
+                r.key, r.link = key, g.link
+                r.sort = { ns.GearLevel(g) or -1, ns.GearLevel(g) or -1, g.n, nil, nil, now or -math.huge,
+                    emv or -math.huge }
+                kids[#kids + 1] = r
+            end
+            return kids
+          end })
 end
 
 function Value.Chart(key)
-    local quality, classID, up = Ledger.BandOf(key)
+    -- (A gear's row: "<band key>|<itemID>": its band's chart, under the gear's name.)
+    local bandKey, itemID = tostring(key):match("^(.-)|(%d+)$")
+    local quality, classID, up = Ledger.BandOf(bandKey or key)
     local from, to = since()
     local series = Market.ValueSeries(quality, classID, up, from, to)
     local line = {}
@@ -317,7 +427,8 @@ function Value.Chart(key)
         lines = { { points = line, color = { 1, 0.82, 0 }, label = "Expected disenchant value (EDV, an average, after the cut)" } },
         levels = limit > 0 and { { value = limit, color = { 0.3, 1, 0.3 }, label = "Calculated buy limit now" } } or {},
         empty = "No value in this time: a material of this band has no price yet. Pick a longer time.",
-    }), ns.BandShort(quality, classID, up), Market.Facts(series)
+    }), itemID and (ns.GetItemInfo(tonumber(itemID)) or ("item " .. itemID)) or ns.BandShort(quality, classID, up),
+        Market.Facts(series)
 end
 
 ------------------------------------------------------------------ Profit
@@ -551,6 +662,16 @@ function draw()
     local need = rawget(list, "neededWidth")
     local lw = type(need) == "number" and math.ceil(need) or list:GetWidth()
     lw = math.min(lw, math.floor(W.ScreenWidth()) - 24 - 10 - CHART_MIN)
+    -- The Gear tab's filters on a row of their own under the first (as the Reports' Purchases): the list under it.
+    local gearRow = Market.view == "value"
+    gearBar:SetShown(gearRow)
+    local listTop = filterBar.top + W.BAR_H.filters + 4
+    if gearRow then
+        gearBar:Place(filterBar.top + W.BAR_H.filters + 2, 12, 12)
+        listTop = listTop + W.BAR_H.filters + 2
+        for _, d in ipairs(gearDrops) do d:Update() end
+    end
+    list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -listTop)
     -- The search first, where the view has one; the Time filter first where it has none. (Before the room for
     -- the filters is measured: from Profit, which has none, the Time filter moves back right; monkey seed 505.)
     local searchable = not NO_SEARCH[Market.view]
@@ -617,6 +738,12 @@ local function loadState()
     end
     for key, value in pairs(s.sort or {}) do Market.sort[key] = value end
     if type(s.search) == "table" then Market.search = s.search end
+    -- The Gear tab's filters (after 0.4.81), each set with at least one ticked.
+    local g = type(s.gearFilter) == "table" and s.gearFilter or nil
+    if g and type(g.classes) == "table" and type(g.qualities) == "table" and type(g.bandsOff) == "table"
+        and next(g.classes) and next(g.qualities) then
+        Market.gearFilter = g
+    end
     s.search = Market.search
 end
 
@@ -654,7 +781,8 @@ local function build(host)
         material = "The average price of one material over time, its lowest listing, your calculated break-even, and "
             .. "how many units were listed.",
         value = "The Expected disenchant value (EDV) of an item level band over time, against its calculated buy limit: "
-            .. "is gear worth buying now?",
+            .. "is gear worth buying now? By gear type, quality and band; under each band the gear you disenchanted in "
+            .. "it, with what its materials are worth.",
         profit = "The total actual profit of your sales (units with a known cost, less deposits lost), added up over time, and per day.",
         hour = "The average price of a material at each time of day, over the time picked: when to post, and when to buy.",
     }
@@ -670,7 +798,7 @@ local function build(host)
     end
     -- The search first (UI.md Controls 6), then the time the charts cover.
     local SEARCH_HELP = "Shows the rows whose name has this text, in any case: the material's (Materials, Time of day), "
-        .. "the band's (Bands, \"Uncommon Armor 26-30\"). Each view keeps its own."
+        .. "the band's or the gear's (Gear, \"Uncommon Armor 26-30\"). Each view keeps its own."
     searchBox = W.Search(filters, 110, on(function() return Market.SearchText() end), on(function(text)
         if NO_SEARCH[Market.view] then return end
         Market.search[Market.view] = text ~= "" and text or nil
@@ -697,9 +825,60 @@ local function build(host)
     timeLabel = filters:AddFilter("Time", rangeDrop, Market.TIME_W, TIME_HELP)
     -- Min disenchants (SDD 171), after the Time: the lists of materials and of bands; Profit's days have none.
     minDe = ns.MinDeBox(filters, { view = function() return "market." .. Market.view end, count = function()
-        return Market.view == "value" and "your disenchants of the band, all time (the list has no column of it)."
-            or "your disenchants that gave the material, all time (the list has no column of it)."
+        return Market.view == "value" and "your disenchants of the band, and of each gear under it, all time (the "
+            .. "Disenchanted column)." or "your disenchants that gave the material, all time (the Disenchanted column)."
     end })
+    -- The Gear tab's filters (UI.md Controls 2: a dropdown of check boxes each; at least one stays ticked).
+    gearBar = W.Bar(f, "filters")
+    gearBar:Place(top + W.BAR_H.filters + 2, 12, 12)
+    gearBar:Hide()
+    if not host then Market.gearBar = gearBar end   -- (the specs)
+    local gearChanged = on(function()
+        saved().gearFilter = Market.gearFilter
+        list.offset = 0
+        Market.Refresh()
+    end)
+    local function setOf(name, invert, all)
+        return function(key)
+            local tbl = Market.gearFilter[name]
+            if invert then return not tbl[key] end
+            return tbl[key] and true or false
+        end, function(key, ticked)
+            local tbl = Market.gearFilter[name]
+            if invert then tbl[key] = (not ticked) or nil else tbl[key] = ticked or nil end
+            local any = false
+            for _, k in ipairs(all) do if (invert and not tbl[k]) or (not invert and tbl[k]) then any = true end end
+            if not any then
+                if invert then tbl[key] = nil else tbl[key] = true end
+                ns.Print("at least one must stay ticked")
+            end
+            gearChanged()
+        end
+    end
+    local function allOr(names, total) return #names == total and "All" or table.concat(names, ", ") end
+    gearDrops = {}
+    local function addGear(label, drop, tip)
+        gearBar:AddFilter(label, drop, drop.maxWidth, tip)
+        gearDrops[#gearDrops + 1] = drop
+    end
+    local cGet, cSet = setOf("classes", false, { Data.CLASS_ARMOR, Data.CLASS_WEAPON })
+    addGear("Gear", W.Dropdown(gearBar, 100, { { Data.CLASS_ARMOR, "Armor" }, { Data.CLASS_WEAPON, "Weapons" } }, cGet,
+        cSet, "Which gear types (item types) show.", "Gear", allOr), "Gear types: armor, weapons, or both.")
+    local qGet, qSet = setOf("qualities", false, { 2, 3, 4 })
+    addGear("Quality", W.Dropdown(gearBar, 140, { { 2, ns.QualityText(2) }, { 3, ns.QualityText(3) },
+        { 4, ns.QualityText(4) } }, qGet, qSet, "Which qualities show.", "Quality", allOr), "Uncommon, Rare, Epic.")
+    local bandOptions, bandKeys = {}, {}
+    for _, b in ipairs(ns.LevelBands()) do
+        bandOptions[#bandOptions + 1] = { b.up, b.label }
+        bandKeys[#bandKeys + 1] = b.up
+    end
+    local bGet, bSet = setOf("bandsOff", true, bandKeys)
+    addGear("Bands", W.Dropdown(gearBar, 120, bandOptions, bGet, bSet, "Which item level bands show.", "Bands",
+        function(names, total)
+            if #names == total then return "All" end
+            if #names > 2 then return #names .. " bands" end
+            return table.concat(names, ", ")
+        end), "Item level bands: a band is a range of item levels that disenchants into the same materials.")
     list = W.List(f, { rowHeight = 22 })
     if not host then Market.list = list end   -- (the specs scroll it)
     list:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -(top + 30))

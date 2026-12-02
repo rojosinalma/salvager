@@ -1308,15 +1308,36 @@ end
 --- How many of your disenchants stand behind a band, a gear and a material (the Min disenchants filter, SDD 171):
 --- raw counts, no weights. `from`, `to` (optional): only the disenchants of that time (a rolled-up day by its
 --- average time, as Ledger.Profits).
---- @return table { bands = { [bandKey] = n }, items = { [itemID] = n }, mats = { [matID] = disenchants that gave it } }
+--- `gear`: per band, the gear disenchanted in it (the Charts' Gear tab), and `bandSums` the band's own: n, `value`
+--- (the materials at their prices then, after the cut: EMV, added up), `units` ({ [matID] = units }), and for a gear
+--- its `link` and `ilvl` (its newest record's).
+--- @return table { bands = { [bandKey] = n }, items = { [itemID] = n }, mats = { [matID] = disenchants that gave it },
+---   gear = { [bandKey] = { [itemID] = { itemID, link, ilvl, n, value, units, t } } },
+---   bandSums = { [bandKey] = { n, value, units } } }
 function Ledger.Counts(state, from, to)
     from = from or 0
     local function inTime(t) t = t or 0 return t >= from and (not to or t <= to) end
-    local out = { bands = {}, items = {}, mats = {} }
-    local function add(r, n, gave)
+    local out = { bands = {}, items = {}, mats = {}, gear = {}, bandSums = {} }
+    local function sum(into, n, value, units)
+        into.n, into.value = into.n + n, into.value + (value or 0)
+        for id, u in pairs(units) do into.units[id] = (into.units[id] or 0) + u end
+    end
+    local function add(r, n, gave, units, t)
         if r.quality and r.classID and r.band then
             local key = Ledger.BandKey(r.quality, r.classID, r.band)
             out.bands[key] = (out.bands[key] or 0) + n
+            out.bandSums[key] = out.bandSums[key] or { n = 0, value = 0, units = {} }
+            sum(out.bandSums[key], n, r.value, units)
+            if r.itemID then
+                out.gear[key] = out.gear[key] or {}
+                local g = out.gear[key][r.itemID]
+                if not g then
+                    g = { itemID = r.itemID, n = 0, value = 0, units = {}, t = -math.huge }
+                    out.gear[key][r.itemID] = g
+                end
+                sum(g, n, r.value, units)
+                if (t or 0) >= g.t then g.t, g.link, g.ilvl = t or 0, r.link or g.link, r.ilvl or g.ilvl end
+            end
         end
         if r.itemID then out.items[r.itemID] = (out.items[r.itemID] or 0) + n end
         for id, hits in pairs(gave) do out.mats[id] = (out.mats[id] or 0) + hits end
@@ -1325,14 +1346,14 @@ function Ledger.Counts(state, from, to)
         if inTime(r.t) then
             local gave = {}
             for id in pairs(r.got or {}) do gave[id] = 1 end
-            add(r, 1, gave)
+            add(r, 1, gave, r.got or {}, r.t)
         end
     end
     for _, a in ipairs(archived(state, "d")) do
         if (a.n or 0) > 0 and inTime(a.ts / a.n) then
-            local gave = {}
-            for id, m in pairs(a.mats or {}) do gave[id] = m.h or 0 end
-            add(a, a.n, gave)
+            local gave, units = {}, {}
+            for id, m in pairs(a.mats or {}) do gave[id], units[id] = m.h or 0, m.u or 0 end
+            add(a, a.n, gave, units, a.ts / a.n)
         end
     end
     return out

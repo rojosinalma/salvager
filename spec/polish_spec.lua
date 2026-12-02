@@ -98,8 +98,8 @@ describe("The Charts' and Reports' signs (findings 4, 10)", function()
         ns.Market.view = "material"
         local row
         for _, r in ipairs(ns.Market.Rows()) do if r.key == DUST then row = r end end
-        assert.are.equal(WHITE .. "0%|r", row.cells[3])
-        assert.are.equal("Calculated price change", ns.Market.VIEWS.material.columns[3][1])
+        assert.are.equal(WHITE .. "0%|r", row.cells[4])
+        assert.are.equal("Calculated price change", ns.Market.VIEWS.material.columns[4][1])
         assert.are.equal(WHITE .. "0%|r", ns.Reports.Pct(0, 100))
         assert.are.equal(GREEN .. "+5%|r", ns.Reports.Pct(5, 100))
     end)
