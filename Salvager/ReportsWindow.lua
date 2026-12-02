@@ -764,11 +764,15 @@ function Reports.StatementRows()
     -- What the records explain of the change of gold and mail (a part of the check below; with no gold recorded in
     -- this time, nothing to explain).
     local c = st.check
+    -- (When this time starts before the first record of your gold, the check starts at that record: values audit 12.)
+    local SINCE = c.since and ("From " .. when(c.since) .. ", when your gold was first recorded: before it there is no "
+        .. "gold to check against.") or nil
     if c.g0 then
         rows[#rows + 1] = GAP_ROW
         local parts = {
-            { "Total sales, after the cut", c.sales, "Every sale in this time (also those made while you were away): its money "
-                .. "went into your gold or your mail." },
+            { c.since and ("Total sales, after the cut, since " .. when(c.since)) or "Total sales, after the cut", c.sales,
+                "Every sale in this time (also those made while you were away): its money went into your gold or your "
+                    .. "mail." },
             { "Total deposits given back with sales", c.back, "The deposit the auction house gave back in the mail of a sale." },
             { "Total gear bought", c.buy, "What you paid for gear, from the record of your gold." },
             { "Total deposits paid", c.deposit, "Deposits paid when you posted, from the record of your gold." },
@@ -780,12 +784,12 @@ function Reports.StatementRows()
         lines = {}
         for i, x in ipairs(parts) do
             if x[2] ~= 0 or i == 1 or i == 3 or i == 7 then
-                lines[#lines + 1] = line(x[1], flow(x[2]), { x[1], x[3] })
+                lines[#lines + 1] = line(x[1], flow(x[2]), { x[1], x[3], SINCE })
             end
         end
-        section(rows, state, "explained", "Summary total", flow(c.explained), { "Summary total",
-            "Each change of gold and mail that has its record: sales, purchases, deposits, fees and other sources. The "
-                .. "sum of the lines under it." }, lines)
+        section(rows, state, "explained", c.since and ("Summary total since " .. when(c.since)) or "Summary total",
+            flow(c.explained), { "Summary total", "Each change of gold and mail that has its record: sales, purchases, "
+                .. "deposits, fees and other sources. The sum of the lines under it.", SINCE }, lines)
     end
     -- Other sources: gold not from trading.
     rows[#rows + 1] = GAP_ROW
@@ -870,14 +874,16 @@ function Reports.StatementRows()
         for _, x in ipairs({
             { live and "Gold now" or "Gold at the end", c.g1, "Your gold at the end of this time." },
             { live and "Total money in the mail now" or "Total money in the mail at the end", c.m1, MAIL },
-            { "Less gold at the start", -c.g0, "Your gold when this time started, taken off." },
-            { "Less total money in the mail at the start", -c.m0, MAIL .. " At the start of this time, taken off." },
+            { c.since and ("Less gold at its first record, " .. when(c.since)) or "Less gold at the start", -c.g0,
+                c.since and "Your gold when it was first recorded, taken off." or "Your gold when this time started, taken off." },
+            { c.since and ("Less total money in the mail at " .. when(c.since)) or "Less total money in the mail at the start",
+                -c.m0, MAIL .. (c.since and " When your gold was first recorded, taken off." or " At the start of this time, taken off.") },
         }) do
             lines[#lines + 1] = line(x[1], flow(x[2]), { x[1], x[3] })
         end
         section(rows, state, "check", "Check against your gold: net change in gold and mail", real(c.change), {
             "Check against your gold", "Your gold and the money in your mail must change by what the records explain. "
-                .. "This total: gold and mail at the end, minus gold and mail at the start." }, lines)
+                .. "This total: gold and mail at the end, minus gold and mail at the start.", SINCE }, lines)
         rows[#rows + 1] = GAP_ROW
         lines = {
             line("Net change in gold and mail, from above", flow(c.change), { "Net change in gold and mail",
@@ -887,13 +893,13 @@ function Reports.StatementRows()
         if c.ok then
             section(rows, state, "missing", "Not explained (difference): none", GREY .. flow(c.missing) .. "|r", {
                 "Not explained (difference)", "Net change in gold and mail, minus the Summary total. Near 0 (1s 00c "
-                    .. "or less): every change of your gold has its record." }, lines)
+                    .. "or less): every change of your gold has its record.", SINCE }, lines)
         else
             section(rows, state, "missing", WARN .. "Not explained (difference): a record is missing|r",
                 WARN .. flow(c.missing) .. " !|r", { "Not explained (difference)", string.format("Net change in gold and "
                     .. "mail, minus the Summary total, is %s: a record is probably missing. A sale or a purchase the "
                     .. "addon did not see (another addon, another character), or money taken from the mail that was "
-                    .. "not booked.", flow(c.missing)) }, lines)
+                    .. "not booked.", flow(c.missing)), SINCE }, lines)
         end
     end
     -- The books' check (SDD 125): over every record, whatever the time picked.

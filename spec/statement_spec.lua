@@ -48,6 +48,22 @@ describe("Statement", function()
         assert.is_true(c.ok)
     end)
 
+    it("starts the check at the first record of the gold when the time starts before it (values audit 12)", function()
+        Ledger.SetStock(L, DUST, 3, 300)
+        Ledger.SalePaid(L, DUST, 1, 600, 30, 50)                          -- 570, sold and paid before any gold record
+        session()
+        local st = compute(0, 200)
+        local c = st.check
+        assert.are.equal(100, c.since)
+        assert.are.same({ 1140, 0, 0 }, { c.sales, c.m0, c.missing })   -- the sale at 50 is not in the check
+        assert.are.equal(c.sales + c.back + c.buy + c.deposit + c.cancel + c.auction + c.other, c.explained)
+        assert.are.equal(1140 + 570, st.sales)                            -- the trading still counts it
+        assert.is_nil(compute(100, 200).check.since)                      -- from the first record on: as before
+        assert.is_nil(compute(90, 200).check.since)                       -- nothing before the record: not named
+        assert.are.equal(compute(100, 200).check.explained, c.explained)
+        assert.is_nil(compute(0, 90, 200).check.g0)                       -- before any gold record: no check
+    end)
+
     it("counts the money in the mail: a sale seen sold and not collected yet", function()
         session()
         local c = compute(100, 145, 200).check
