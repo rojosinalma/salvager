@@ -40,13 +40,24 @@ local PROFIT_TOTAL = { "Actual profit total", 76, key = "Profit total", kind = "
     .. "what you get after the cut minus what "
     .. "the materials cost you, for every unit of the row with a known cost.", "\"+3?\" in Cost total = 3 units with no "
     .. "recorded cost, left out.", "An auction that expired or was cancelled shows the deposit the auction house kept, "
-    .. "as a loss.", "An auction not sold yet: grey, what it is expected to make." } }
+    .. "as a loss." } }
 local PROFIT_EACH = { "Avg actual profit each", 64, key = "Profit each", kind = "average",
     formula = "Actual profit total / the units of the row with a known cost.",
     help = { "Avg actual profit each", "Actual profit total divided "
     .. "by the units with a "
     .. "known cost: what one unit made, on average over the row.", "Empty for an auction that expired or was "
     .. "cancelled: no unit sold." } }
+-- The Open auctions table's own profit columns: not sold yet, so expected, never "actual" (values audit 14). The
+-- keys of the Actual ones, so a saved column choice and sort of the table stay.
+local EXP_PROFIT_TOTAL = { "Expected profit total", 76, key = "Profit total", kind = "estimate",
+    formula = "Net you get - Cost total: Price total × (1 - the auction house cut) - Avg cost each of the material × "
+        .. "the units, if it all sells at its price.",
+    help = { "Expected profit total", "What the auction is expected to make if it all sells at its price: Net you get "
+    .. "minus Cost total. Grey: not sold yet.", "Empty where the material has no known cost." } }
+local EXP_PROFIT_EACH = { "Avg expected profit each", 64, key = "Profit each", kind = "estimate",
+    formula = "Expected profit total / the units of the auction.",
+    help = { "Avg expected profit each", "Expected profit total divided by the units of the auction: what one unit "
+    .. "is expected to make, on average over the auction." } }
 local INDENT = 22
 -- The longest countdown (an auction runs up to 48 hours): the Time columns keep this width while they count.
 local COUNTDOWN_MAX = "00:00:00"
@@ -146,7 +157,7 @@ local COLUMNS = {
             "A sold auction: the time until its money arrives by mail. "
             .. "An auction still for sale: the time until it ends. It counts down from the last time the addon read "
             .. "your auctions (see \"as of\" above).", "Where the game gives no seconds: its band (\"2 h - 12 h\")." } },
-        PRICE_EACH, PRICE_TOTAL, YOU_GET, COST, PROFIT_TOTAL, PROFIT_EACH },
+        PRICE_EACH, PRICE_TOTAL, YOU_GET, COST, EXP_PROFIT_TOTAL, EXP_PROFIT_EACH },
     history = { { "Material", 150, kind = "raw" },
         { "Sold", 110, kind = "raw", help = ns.TimeHelp("Sold", "When it sold (an auction that expired or was "
             .. "cancelled: when that was). Grouped by date: the time of day.") },
