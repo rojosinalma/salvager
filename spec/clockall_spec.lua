@@ -22,10 +22,11 @@ describe("Times follow the option everywhere (0.4.32)", function()
     after_each(function() _G.C_DateAndTime = nil end)
 
     local MAT = 11083
-    -- Prices at 22:13 UTC (23:13 on the realm) and 02:13 UTC (03:13): low late, high early.
+    -- Prices at 22:13 UTC (23:13 on the realm) and 02:13 UTC (03:13): low late, high early; 3 prices in each hour
+    -- (an hour with fewer is no lowest or highest hour, History.HOUR_MIN_POINTS).
     local function prices()
-        ns.History.Add(ns.db.history, MAT, T - 24 * H, 500, 500, 10)
-        ns.History.Add(ns.db.history, MAT, T - 20 * H, 900, 900, 10)
+        for k = 0, 2 do ns.History.Add(ns.db.history, MAT, T - 24 * H + k * 600, 500, 500, 10) end
+        for k = 0, 2 do ns.History.Add(ns.db.history, MAT, T - 20 * H + k * 600, 900, 900, 10) end
     end
 
     it("the Charts' Time of day: Lowest at / Highest at, the axis and the hover in 24 or 12 hours", function()
@@ -37,6 +38,7 @@ describe("Times follow the option everywhere (0.4.32)", function()
         assert.are.equal("03:00", chart.xTicks[4][2])
         assert.are.equal("21:00", chart.xTicks[22][2])
         assert.are.equal("23:00", chart.xFormat(23))                 -- the hover and the axis ends
+        assert.is_truthy(text:find("(" .. ns.Money(500, "average") .. ", 3 prices)", 1, true), text)
         env.cvars.timeMgrUseMilitaryTime = false                     -- the game clock: 12 hours
         chart, _, text = ns.Market.VIEWS.hour.Chart(MAT)
         assert.is_truthy(text:find("Lowest avg at|r 11 PM", 1, true), text)
@@ -50,6 +52,29 @@ describe("Times follow the option everywhere (0.4.32)", function()
         local lowH = tonumber(os.date("%H", T - 24 * H))
         assert.is_truthy(text:find(string.format("Lowest avg at|r %02d:00", lowH), 1, true), text)
         assert.are.equal("00:00", chart.xTicks[1][2])
+    end)
+
+    -- SDD NEXT: one price at an hour made it the "Lowest avg at".
+    it("the Charts' Time of day: an hour with fewer than 3 prices is no lowest or highest hour; its count on the hover",
+        function()
+        -- (In time order: History.Add appends.) One low price at 00:13 UTC, between the two hours of 3.
+        for k = 0, 2 do ns.History.Add(ns.db.history, MAT, T - 24 * H + k * 600, 500, 500, 10) end
+        ns.History.Add(ns.db.history, MAT, T - 22 * H, 100, 100, 10)
+        for k = 0, 2 do ns.History.Add(ns.db.history, MAT, T - 20 * H + k * 600, 900, 900, 10) end
+        ns.Market.range = "all"
+        local chart, _, text = ns.Market.VIEWS.hour.Chart(MAT)
+        assert.is_truthy(text:find("Lowest avg at|r 23:00", 1, true), text)
+        assert.is_truthy(text:find("Hours with a price|r 3 of 24, 2 with 3 or more", 1, true), text)
+        local hover = chart.bars and chart.bars.points
+        assert.are.same({ { 1, 1 }, { 3, 3 }, { 23, 3 } }, hover)
+        assert.are.equal("Prices seen at this hour", chart.bars.label)
+        -- Only one hour with 3 prices: few data, no hour picked.
+        ns.db.history[MAT] = nil
+        for k = 0, 2 do ns.History.Add(ns.db.history, MAT, T - 24 * H + k * 600, 500, 500, 10) end
+        ns.History.Add(ns.db.history, MAT, T - 20 * H, 900, 900, 10)
+        _, _, text = ns.Market.VIEWS.hour.Chart(MAT)
+        assert.is_truthy(text:find("Lowest avg at|r |cff808080few data|r", 1, true), text)
+        assert.is_truthy(text:find("Highest avg at|r |cff808080few data|r", 1, true), text)
     end)
 
     it("the Reports' Active hours of a competitor", function()

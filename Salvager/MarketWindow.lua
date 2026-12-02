@@ -365,16 +365,25 @@ function Hour.Chart(matID)
     local hourText = ns.Util.FormatHour
     local points = History.Points(ns.db.history, matID, since())
     local byHour = History.ByHour(points, function(t) return tonumber(ns.Date("%H", t)) end)
-    local low, high
+    -- (Only an hour with History.HOUR_MIN_POINTS prices or more can be the lowest or the highest; each hour's count
+    -- is a bar under the line, so the hover shows it.)
+    local low, high, counted, counts = nil, nil, 0, {}
     for _, p in ipairs(byHour) do
-        if not low or p[2] < low[2] then low = p end
-        if not high or p[2] > high[2] then high = p end
+        counts[#counts + 1] = { p[1], p[3] }
+        if p[3] >= History.HOUR_MIN_POINTS then
+            counted = counted + 1
+            if not low or p[2] < low[2] then low = p end
+            if not high or p[2] > high[2] then high = p end
+        end
     end
+    local function at(p) return string.format("%s (%s, %d prices)", hourText(p[1]), ns.Money(p[2], "average"), p[3]) end
+    local hours = string.format("%sHours with a price|r %d of 24, %d with %d or more", GOLD, #byHour, counted,
+        History.HOUR_MIN_POINTS)
     local text = #byHour < 2 and (GREY .. "Prices from one hour of the day only so far. This chart needs scans at "
         .. "different hours, best over several days.|r")
-        or string.format("%sLowest avg at|r %s (%s)    %sHighest avg at|r %s (%s)    %sHours with a price|r %d of 24",
-            GOLD, hourText(low[1]), ns.Money(low[2], "average"), GOLD, hourText(high[1]), ns.Money(high[2], "average"),
-            GOLD, #byHour)
+        or counted < 2 and string.format("%sLowest avg at|r %sfew data|r    %sHighest avg at|r %sfew data|r    %s",
+            GOLD, GREY, GOLD, GREY, hours)
+        or string.format("%sLowest avg at|r %s    %sHighest avg at|r %s    %s", GOLD, at(low), GOLD, at(high), hours)
     return {
         -- (The hours on the Times option's clock, as it shows them: "04:00", or "4 AM" on a 12-hour clock.)
         from = 0, to = 23, xFormat = hourText,
@@ -385,6 +394,7 @@ function Hour.Chart(matID)
             return ticks
         end)(),
         lines = { { points = byHour, color = { 1, 0.82, 0 }, label = "Average price at each hour of the day" } },
+        bars = { points = counts, label = "Prices seen at this hour" },
         empty = "No price seen for this material in this time.",
     }, ns.MaterialName(matID) .. ": average price by time of day", text
 end

@@ -47,14 +47,16 @@ Materials.HELP = {
     -- (Which clock, read when the help shows: the Times option, UI.md Data 3.)
     [13] = { "Highest avg at", function() return "The 3 hours of the day when its average price is highest: the time "
         .. "to sell.\n\nFrom its prices of the last 14 days, each against its own day's average, so a price that rose "
-        .. "over the days does not count.\n\nGrey \"few data\": fewer than 3 days, or fewer than 12 hours of the day, "
-        .. "with a price. Grey \"no clear time\": no 3 hours stand out by 3% or more.\n\nHover the row for how much "
-        .. "higher than the day's average, and on how many prices.\n\n" .. ns.TimesNote() end },
+        .. "over the days does not count. 3 hours count only with 8 prices on 3 days or more of their own.\n\nGrey \"few "
+        .. "data\": fewer than 3 days, or fewer than 12 hours of the day, with a price, or no 3 hours with 8 prices on "
+        .. "3 days. Grey \"no clear time\": no 3 hours stand out by 3% or more.\n\nHover the row for how much higher "
+        .. "than the day's average, and on how many prices and days in those 3 hours.\n\n" .. ns.TimesNote() end },
     [14] = { "Lowest avg at", function() return "The 3 hours of the day when its average price is lowest: the time to "
-        .. "buy.\n\nFrom its prices of the last 14 days, each against its own day's average.\n\nGrey \"few data\": "
-        .. "fewer than 3 days, or fewer than 12 hours of the day, with a price. Grey \"no clear time\": no 3 hours "
-        .. "stand out by 3% or more.\n\nHover the row for how much lower than the day's average, and on how many "
-        .. "prices.\n\n" .. ns.TimesNote() end },
+        .. "buy.\n\nFrom its prices of the last 14 days, each against its own day's average. 3 hours count only with 8 "
+        .. "prices on 3 days or more of their own.\n\nGrey \"few data\": fewer than 3 days, or fewer than 12 hours "
+        .. "of the day, with a price, or no 3 hours with 8 prices on 3 days. Grey \"no clear time\": no 3 hours stand "
+        .. "out by 3% or more.\n\nHover the row for how much lower than the day's average, and on how many prices and "
+        .. "days in those 3 hours.\n\n" .. ns.TimesNote() end },
 }
 
 -- (Age grows while it shows: its column is as wide as "00m" with the widest digit, so it does not change width.)
@@ -78,10 +80,10 @@ Materials.COLUMNS = {
         .. "x 0.5^(its age in whole days / 30)." },
     { "Median time to sell", 80, kind = "average", formula = "the weighted median of (sale time - post time) over your "
         .. "sales of this material only, each sale weighing its units x 0.5^(its age in whole days / 30)." },
-    { "Highest avg at", 80, kind = "average", formula = "each price of the last 14 days / the average of its day; the "
-        .. "3 hours of the day whose average of that is highest." },
-    { "Lowest avg at", 80, kind = "average", formula = "each price of the last 14 days / the average of its day; the "
-        .. "3 hours of the day whose average of that is lowest." },
+    { "Highest avg at", 80, kind = "average", formula = "each price of the last 14 days / the average of its day; of "
+        .. "the 3 hours of the day with 8 prices on 3 days or more, the ones whose average of that is highest." },
+    { "Lowest avg at", 80, kind = "average", formula = "each price of the last 14 days / the average of its day; of "
+        .. "the 3 hours of the day with 8 prices on 3 days or more, the ones whose average of that is lowest." },
 }
 for i, help in pairs(Materials.HELP) do Materials.COLUMNS[i].help = help end
 
@@ -119,13 +121,22 @@ ns.On("SALVAGER_PRICES", function() bestCache = {} end)
 function Materials.BestCell(id, mode)
     local r = bestTime(id, mode)
     local title = mode == "low" and "Lowest avg at" or "Highest avg at"
+    local H = ns.History
+    local function days(n) return n .. (n == 1 and " day" or " days") end
+    if r and r.status == "few" and r.thin then
+        return GREY .. "few data|r", nil, string.format("%s: few data (no %d hours of the day with %d prices on %s; "
+            .. "%d prices on %s of the last 14 days).", title, H.BEST_WINDOW, H.BEST_MIN_POINTS,
+            days(H.BEST_MIN_WINDOW_DAYS), r.points, days(r.days))
+    end
     if not r or r.status == "few" then
-        return GREY .. "few data|r", nil, string.format("%s: few data (prices on %d %s of the last 14 days).", title,
-            r and r.days or 0, (r and r.days == 1) and "day" or "days")
+        return GREY .. "few data|r", nil, string.format("%s: few data (prices on %s of the last 14 days).", title,
+            days(r and r.days or 0))
     end
     local pct = math.floor(math.abs(r.diff or 0) * 100 + 0.5)
     local how = string.format("%d%% %s than the day's average", pct, (r.diff or 0) < 0 and "lower" or "higher")
-    local rests = string.format("%d prices on %d days, %s", r.points, r.days, ns.TimesName())
+    -- (The window's own prices and days, then all the 14 days': SDD NEXT.)
+    local rests = string.format("%d prices on %s in these %d hours, of %d on %s; %s", r.winPoints, days(r.winDays),
+        H.BEST_WINDOW, r.points, days(r.days), ns.TimesName())
     if r.status == "none" then
         return GREY .. "no clear time|r", nil, string.format("%s: no clear time (the best 3 hours, %s, are only %s; %s).",
             title, ns.History.WindowText(r) or "-", how, rests)
