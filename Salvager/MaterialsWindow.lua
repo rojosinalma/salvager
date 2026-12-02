@@ -188,8 +188,8 @@ function Materials.Rows()
         for _, b in ipairs(a.d or {}) do for id in pairs(b.mats) do seen[id] = true end end
         for _, b in ipairs(a.s or {}) do seen[b.id] = true end
     end
-    -- Min disenchants (SDD 171): your disenchants that gave the material, all time (the table has no column of it).
-    local min, gave, hidden = ns.MinDisenchants(), ns.DisenchantCounts().mats, 0
+    -- (No Min disenchants: the main window has none, its Materials tab and that tab's pop-out alike; the user,
+    -- 2026-12-02, SDD 171i.)
     for _, m in ipairs(Data.MATERIALS) do
         local e = ns.db.prices[m.id]
         local info = ns.PriceInfo(m.id)
@@ -215,7 +215,6 @@ function Materials.Rows()
         local priceNote = ns.PriceNote(info)
         if priceNote then table.insert(notes, 1, priceNote) end
         local show = not only or mine
-        if show and not ns.MinDe.Passes(gave[m.id] or 0, min) then show, hidden = false, hidden + 1 end
         if show then out[#out + 1] = {
             cells = Materials.OwnColours({ ns.MaterialName(m.id), cheapest and ns.Money(cheapest, "column") or "-",
                 priceText, ageText, bags > 0 and tostring(bags) or "-",
@@ -236,10 +235,9 @@ function Materials.Rows()
             notes = notes,
         } end
     end
-    ns.MinDe.SetHidden("materials", hidden)
     if #out == 0 then
-        out[1] = { cells = { "|cff808080" .. (hidden > 0 and ns.MinDe.Empty("material", min)
-            or "No material with your data yet. Untick \"Only materials with my data\" to see all.") .. "|r" } }
+        out[1] = { cells = { "|cff808080No material with your data yet. Untick \"Only materials with my data\" to see "
+            .. "all.|r" } }
     end
     return out
 end
@@ -308,12 +306,6 @@ function Materials.DataOnlyCheck(parent)
             ns.Log("INFO", "options", "materials: only with data " .. (on and "on" or "off"))
             ns.Fire("SALVAGER_SETTINGS")
         end)
-end
-
---- The Min disenchants filter of the list (the tab and the window each have one).
-function Materials.MinDeBox(bar)
-    return ns.MinDeBox(bar, { view = "materials", count = "your disenchants that gave the material, all time (the "
-        .. "table has no column of it)." })
 end
 
 --- What the list's marks mean, one line each (for the "?" button).
@@ -395,7 +387,6 @@ function Materials.Refresh()
     f:SetHeight(TOP + ROW_H * fit + head + BOTTOM)
     list:SetSource(#rows, function(i) return rows[i] end)
     dataOnly:SetChecked(ns.db.settings.materialsDataOnly)
-    Materials.minDe:Update()
     status:SetText(Materials.StatusText())
     list:Refresh()
     -- As wide as its columns (the AH column ends with its button) or its footer need, no wider (SDD 120).
@@ -423,7 +414,6 @@ local function build(host)
     local filters = W.Bar(f, "filters"):Place(28, 12, 12)
     dataOnly = Materials.DataOnlyCheck(filters)
     filters:AddCheck(dataOnly)
-    Materials.minDe = Materials.MinDeBox(filters)
     filters:AddRight(W.HelpButton(filters, "Materials", Materials.HelpLines), 22)
     local footer = W.Bar(f, "footer"):PlaceBottom(8, 12, 12)
     footer:AddRight(Materials.ScanAllButton(footer), 115)

@@ -3469,6 +3469,10 @@ kind from all bands (118).
     - h. Code: `MinDe.lua` (pure: Parse, Keep, State, Empty, TotalNote, Mark), `MinDeBox.lua` (the value, the control,
        `ns.DisenchantCounts()` = `Ledger.Counts` over all time, kept until the ledger changes). Specs:
        `spec/minde_spec.lua`.
+    - i. Not in the main window, on any tab (the user, 2026-12-02: "The main window doesnt get affected by the min
+       disenchants filter, remove it from every tab there currently its still in the materials tab"). The
+       Materials tab and its pop-out ("Salvager – Materials", the same view) lost the box and their rows are never
+       hidden; the Limits tab lost its "(<N)" marks (e and f before). Every other window keeps it.
 
 172. **The Disenchant panel keeps its size** (the user, 2026-12-01: "The disenchant window should also not resize
      after every disenchant, calculate column width to make it so, since this window is freely sizeable by the user,

@@ -201,12 +201,8 @@ describe("The Min disenchants filter in the windows", function()
         assert.is_false(has(titles, "Disenchants"))
     end)
 
-    it("filters the Materials list, the Charts' lists and the Disenchant Odds' cards", function()
+    it("filters the Charts' lists and the Disenchant Odds' cards", function()
         load(2)
-        local mats = {}
-        for _, r in ipairs(ns.Materials.Rows()) do mats[#mats + 1] = r.itemID end
-        assert.are.same({ DUST }, mats)
-        assert.is_true(ns.MinDe.Hidden("materials") > 0)
         local cards, headings = 0, 0
         for _, c in ipairs(ns.Odds.Cards()) do
             if c.heading then
@@ -243,17 +239,8 @@ describe("The Min disenchants filter in the windows", function()
             names(ns.GearBreakdown.BandRows(b)))
     end)
 
-    it("only marks in grey where rows are settings or one gear's facts (Limits, Gear Details)", function()
+    it("only marks in grey where rows are one gear's facts (Gear Details)", function()
         load(5)
-        local marked, total = 0, 0
-        for _, r in ipairs(ns.LimitsWindow.Rows()) do
-            if not r.head then
-                total = total + 1
-                if plain(r.cells[2]):find("(<5)", 1, true) then marked = marked + 1 end
-            end
-        end
-        assert.is_true(total > 0)
-        assert.are.equal(total, marked)                                      -- no row hidden, each one marked
         local rows = ns.GearWindow.HistoryRows({ itemID = 1, quality = 2, classID = 4, ilvl = 30, buyout = 100 })
         assert.are.equal(2, #rows)
         assert.are.equal("3 (<5)", plain(rows[1].cells[3]))
@@ -265,8 +252,16 @@ describe("The Min disenchants filter in the windows", function()
 
     it("is one value for every window: typed in one box, shown in the others; the X and Escape clear it", function()
         local R = load(nil)
-        ns.Materials.PopOut()
-        local box, other = R.bars.minDeGear, ns.Materials.minDe
+        -- (The other box: the Disenchant Odds pop-out's; until 2026-12-02 the Materials pop-out's, the main window has
+        -- none now.)
+        ns.Odds.PopOut()
+        local box, other = R.bars.minDeGear, nil
+        local function find(fr)
+            if rawget(fr, "isMinDe") then other = { edit = fr } end
+            for _, c in ipairs(fr._children or {}) do find(c) end
+        end
+        find(ns.Reports.pops.frames.odds)
+        assert.is_truthy(other)
         local function type_(edit, text)
             edit:SetText(text)
             edit.scripts.OnTextChanged(edit, true)
@@ -285,17 +280,33 @@ describe("The Min disenchants filter in the windows", function()
         assert.are.equal(0, ns.MinDisenchants())
     end)
 
-    it("leaves the Scan tab's deals alone: no box on its rows of controls", function()
+    it("is not in the main window: no box on any tab or its pop-outs, no row hidden, no mark (the user, 2026-12-02)",
+        function()
         load(3)
         ns.UI.Show()
-        local onScan = false
+        local boxes = 0
         local function walk(fr)
-            if rawget(fr, "isMinDe") and fr:IsVisible() then onScan = true end
+            if rawget(fr, "isMinDe") then boxes = boxes + 1 end
             for _, c in ipairs(fr._children or {}) do walk(c) end
         end
-        ns.UI.view = "deals"
-        ns.UI.Refresh()
+        for _, view in ipairs({ "deals", "materials", "limits" }) do
+            ns.UI.view = view
+            ns.UI.Refresh()
+        end
         walk(_G.SalvagerFrame)
-        assert.is_false(onScan)
+        ns.Materials.PopOut()
+        walk(_G.SalvagerMaterialsFrame)
+        assert.are.equal(0, boxes)
+        -- The Materials list keeps the materials under the minimum (Lesser Magic: 1 disenchant, Dust: 5).
+        ns.db.settings.materialsDataOnly = true
+        local mats = {}
+        for _, r in ipairs(ns.Materials.Rows()) do mats[r.itemID] = true end
+        assert.is_true(mats[DUST] and mats[LMAGIC])
+        for _, r in ipairs(ns.LimitsWindow.Rows()) do
+            if not r.head then
+                assert.is_nil(plain(r.cells[2]):find("(<", 1, true))
+                assert.is_nil(plain(r.cells[4]):find("(<", 1, true))
+            end
+        end
     end)
 end)

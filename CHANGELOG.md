@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.77
+
+A /reload is enough for this update.
+
+- Fix: the main window has no Min disenchants on any tab: the Materials tab and its pop-out ("Salvager – Materials") lost the box and hide no material, the Limits tab lost its "(<N)" marks. Every other window keeps it.
+
 ## Salvager 0.4.76
 
 A /reload is enough for this update.

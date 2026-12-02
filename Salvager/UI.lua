@@ -1078,7 +1078,6 @@ function draw()
     -- (Texts the width is measured from, before the fit.)
     P.UpdateTypeRows()
     local data = limits and {} or SOURCES[UI.view]()   -- (the Limits tab fills its own table)
-    P.materialsMinDe:Update()   -- (after the rows: its "N hidden")
     if gear then
         local any, open = W.HeadingsOf(data)
         P.gearAll:Sync(any, open, { ns.GroupState("main.gear") }, UI.Refresh)
@@ -2058,7 +2057,6 @@ local function build(host)
     UI.materialsBar = P.materialsBar
     materialsOnly = ns.Materials.DataOnlyCheck(P.materialsBar)
     P.materialsBar:AddCheck(materialsOnly)
-    P.materialsMinDe = ns.Materials.MinDeBox(P.materialsBar)
     -- (Its pop-out button is in the title bar, as every tab's (SDD 138). The help at the filter row's right end, and
     -- Scan owned in the footer, as in the Materials window.)
     P.materialsHelp = W.HelpButton(P.materialsBar, "Materials", ns.Materials.HelpLines)

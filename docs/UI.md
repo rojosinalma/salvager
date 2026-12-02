@@ -100,8 +100,10 @@ reply must say so.
     gear, bands or materials (`ns.MinDeBox`): the rows with at least that many of your disenchants show (the raw
     count the row shows, in the view's Period and filters), "N hidden" in orange next to the box, grey "All" while
     it is off (empty or 0, the default); the X or Escape clears it. Totals and headings sum only the rows shown and
-    say so ("Total shown", the hover). Limits, Gear Details and the item tooltips only mark in grey ("(<N)"); the
-    Scan tab's deals have neither.
+    say so ("Total shown", the hover). Gear Details and the item tooltips only mark in grey ("(<N)"). The main
+    window has neither, on every tab (the user, 2026-12-02: "The main window doesnt get affected by the min disenchants
+    filter, remove it from every tab there"): Scan, Materials (and its pop-out "Salvager – Materials"), Arcane
+    Salvager, Limits.
 
 ## Tables
 
