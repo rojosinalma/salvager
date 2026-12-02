@@ -33,6 +33,7 @@ Restart the game for this update: it adds a file (a /reload does not load it).
 - A price held at its ceiling shows "^" and a thin market's median shows "m", in every window that shows a material price; the Age is the age of the price shown; the Blueprint line shows its real cheapest buyout.
 - Small value fixes: both weights on the Odds card, one tooltip value for one-outcome gear, "not known" in place of a 0c stand-in, and the time of the Breakdown's price.
 - Fix: the main window comes to the front when you click it, as every other Salvager window does.
+- Material names show in their item quality's colour in every table, as gear names do (dust white, essences green, shards blue, Nexus Crystal purple): Materials tab and window, Reports, Ledger, Charts, Day Details, Disenchant Odds, the breakdowns and the Auction window.
 - Dev: make quick creates .ratchet/ before its lint starts, so its first run in a fresh worktree no longer fails.
 
 ## Salvager 0.4.81
