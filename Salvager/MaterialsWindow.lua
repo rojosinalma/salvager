@@ -25,7 +25,7 @@ Materials.HELP = {
     [7] = { "Sold", "How many are sold and waiting for their money. The game pays about an hour after the sale. "
         .. "The sale is booked, and these leave the list, when you take that mail." },
     [8] = { "Avg cost each", "What one cost you on average: the price of the gear you disenchanted, shared out over the "
-        .. "materials they gave. It covers what you carry, what is listed and what is sold but not paid yet. "
+        .. "materials they gave. It covers what you carry and what is listed; units sold, paid or not, are not in it. "
         .. "+2? = 2 more units with no recorded purchase." },
     [9] = { "Calculated break-even", "The lowest price each at which a sale does not lose money: average cost with "
         .. "the 5% auction house cut added." },
@@ -65,8 +65,8 @@ Materials.COLUMNS = {
             .. "units are listed, 1.25 x their median otherwise.", n, n, n) end },
     { "Age", 36, sample = "00m", kind = "raw" },
     { "Bags", 40, kind = "raw" }, { "Listed", 46, kind = "raw" }, { "Sold", 46, kind = "raw" },
-    { "Avg cost each", 85, kind = "average", formula = "the purchase prices' shares that went to the units you hold, "
-        .. "list or sold unpaid / those units (units with no recorded purchase not counted)." },
+    { "Avg cost each", 85, kind = "average", formula = "the purchase prices' shares that went to the units you hold "
+        .. "or list / those units (units with no recorded purchase not counted)." },
     { "Calculated break-even", 85, kind = "calculated", formula = "Avg cost each / (1 - 5% cut) = Avg cost each / 0.95, "
         .. "rounded up to the copper." },
     { "Expected profit each", 85, kind = "estimate", formula = "Average Price Each x 0.95 (the 5% cut) - Avg cost each." },

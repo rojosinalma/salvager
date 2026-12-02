@@ -125,6 +125,16 @@ describe("The Charts' and Reports' signs (findings 4, 10)", function()
         ns.db.ledger.archive, ns.db.ledger.sales = nil, {}
     end)
 
+    it("says in the EDV formulas and Avg cost each what the code does (audit 20)", function()
+        for _, f in ipairs({ ns.Market.VIEWS.value.columns[2].formula, ns.GearBreakdown.COLUMNS.auction[3].formula }) do
+            assert.is_truthy(f:find("sell price ratio", 1, true) and f:find("deposits lost", 1, true), f)
+        end
+        local cost = ns.Materials.COLUMNS[8]
+        assert.are.equal("Avg cost each", cost[1])
+        assert.is_nil(cost.formula:find("unpaid", 1, true))
+        assert.is_nil(ns.Materials.HELP[8][2]:find("not paid yet", 1, true))
+    end)
+
     it("scrolls the picked row into view on opening and when it changes, never on a tab change", function()
         for _, m in ipairs(ns.Data.MATERIALS) do
             ns.db.prices[m.id] = { p = 1000, t = env.clock }

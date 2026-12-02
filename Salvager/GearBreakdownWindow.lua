@@ -78,8 +78,10 @@ local AUCTION_COLUMNS = {
         .. "gear in the Scan list. Click the row: its Gear Details." } },
     { "Item level", 60, kind = "raw", help = { "Item level", "The item level of that auction's piece." } },
     { "Expected disenchant value (EDV)", 90, kind = "estimate", formula = "the sum over the materials of the band of "
-        .. "(rate x average units x price now), after the cut", help = { "Expected disenchant value (EDV)", "What one "
-        .. "disenchant of it is worth on average over many pieces at today's prices, after the cut; one disenchant "
+        .. "(rate x average units x price now x median sell price ratio x 0.95 (the cut) - the deposits lost per unit "
+        .. "sold)", help = { "Expected disenchant value (EDV)", "What one "
+        .. "disenchant of it is worth on average over many pieces at today's prices, times the sell price ratio, after "
+        .. "the cut, less the deposits lost; one disenchant "
         .. "gives one of its outcomes." } },
     { "Expected profit (EP)", 90, kind = "estimate", formula = "EDV - PP", help = { "Expected profit (EP)",
         "EDV - PP: the expected disenchant value minus the buyout, an average over many pieces." } },

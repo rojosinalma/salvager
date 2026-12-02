@@ -210,10 +210,11 @@ end
 
 local Value = { title = "Bands", columns = { { "Band", 190, kind = "raw" }, { "Expected disenchant value now (EDV)", 76,
     key = "Avg value now", kind = "estimate", formula = "every outcome of one disenchant of the band: its chance x its "
-        .. "avg units x each material's average price now, added up, after the cut (an average over many pieces)",
+        .. "avg units x the material's average price now x its median sell price ratio x 0.95 (the cut), less the "
+        .. "deposits lost per unit sold, added up (an average over many pieces)",
     help = { "Expected disenchant value now (EDV)",
     "Expected disenchant value (EDV) now: what one disenchant of the band is worth on average over many pieces at today's prices, "
-        .. "after the cut. One "
+        .. "times the sell price ratio, after the cut, less the deposits lost. One "
         .. "disenchant gives one of its outcomes (the Scan List's profit shows them)." } },
     { "Calculated value change", 54, key = "Change", kind = "calculated", formula = "(the last EDV in the time "
         .. "picked - the first one) / the first one", help = { "Calculated value change", "How much the Expected "
