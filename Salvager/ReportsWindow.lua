@@ -450,14 +450,16 @@ local COLUMNS = {
         { "Average purchase price (APP)", 70, kind = "average", formula = "the sum of the purchase prices / Disenchanted",
             help = { "Average purchase price (APP)", "What you paid for one piece, on average." } },
         { "Average expected disenchant value (EDV)", 120, sub = "low - avg - high", stack = true, kind = "average",
-            formula = "the average: the sum of the pieces' EDV when bought / Disenchanted; low and high: the sums of "
+            formula = "the average: the sum of the pieces' EDV saved when bought / those pieces; low and high: the sums of "
                 .. "the pessimistic and the optimistic EDV of the pieces with a saved range / those pieces",
             help = { "Average expected disenchant value (EDV)",
             "What one piece's materials were worth at the material prices when you bought it, after the auction house "
                 .. "cut, the sell price ratio and the deposits lost (the Scan tab's value). The materials were not known "
                 .. "then, so it is a range: pessimistic (9 in 10 disenchants give this or more), the average over many "
                 .. "pieces, optimistic (1 in 10 gives this or more).",
-            "The average is of all the pieces of the row. Low and high are of the pieces that had a range saved "
+            "The average is of the pieces of the row that had a value saved when you bought them (the value at the "
+                .. "disenchant does not stand in; the row's hover says how many, \"-\" where none). Low and high are of "
+                .. "the pieces that had a range saved "
                 .. "when you bought them (since 0.4.0; gear with one possible outcome needs none: its value is its "
                 .. "range); the row's hover says how many. Where none had one they show \"-\": no estimate stands in.",
             "Sorted by the average." } },
@@ -473,21 +475,23 @@ local COLUMNS = {
             "Units used in Arcane Salvager crafts count at that material's average sale: reinvested, not lost. Grey "
                 .. "with * = fewer than 20 pieces sold in full, or less than half of the row's units sold." } },
         { "Average disenchant value deviation (EDV/ADV %)", 50, key = "EDV/DV %", kind = "average",
-            formula = "(Average ADV - their Average EDV) / their Average EDV x 100, over the pieces sold in full",
+            formula = "(Average ADV - their Average EDV) / their Average EDV x 100, over the pieces sold in full with "
+                .. "a saved EDV",
             help = { "Average disenchant value deviation (EDV/ADV %)",
             "(ADV - EDV) / EDV: the difference between the average actual disenchant value (ADV) and "
             .. "the average expected disenchant value (EDV) of the same pieces, the ones sold in full, in percent of "
             .. "their EDV. + = the materials sold for more than the value shown when you bought.", "Grey with * = fewer "
             .. "than 20 pieces sold in full, or less than half of the row's units sold: too few to judge." } },
         { "Average expected loss (EL)", 70, kind = "average", stack = true, lines = 2,
-            formula = "EL = the sum over the pieces of (each outcome's shortfall under the price x its chance) / "
-                .. "Disenchanted. Risk = the sum over the pieces of (the chances of its outcomes under its price) / "
-                .. "Disenchanted x 100",
+            formula = "EL = the sum over the pieces with a saved EDV of (each outcome's shortfall under the price x its "
+                .. "chance) / those pieces. Risk = the sum over them of (the chances of its outcomes under its price) / "
+                .. "those pieces x 100",
             help = { "Average expected loss (EL)", "What one piece was expected to lose when you "
             .. "bought it: every outcome of its disenchant that is worth less than its price, its shortfall (price "
             .. "minus value) times its chance, added up. Outcomes and chances: the band's disenchants as the forecast "
             .. "counts them now (with the Salvager where the piece had it), their values scaled to the piece's "
-            .. "expected disenchant value (EDV) when bought. Averaged over the pieces of the row.",
+            .. "expected disenchant value (EDV) when bought. Averaged over the pieces with a value saved when bought "
+            .. "(\"-\" where none had one).",
             "Second line, in parentheses: the average expected loss risk. The chance that one piece of the row would "
                 .. "be worth less than its price, from the same outcomes (green under 30%, yellow from 30%, red from "
                 .. "60%)." } },
@@ -501,41 +505,43 @@ local COLUMNS = {
                 .. "their price (green under 30%, yellow from 30%, red from 60%).",
             "\"-\": no piece sold in full. A day rolled up after the days kept in full counts by its sums." } },
         { "Average loss deviation (EL/AL %)", 50, key = "EL/AL %", kind = "average",
-            formula = "(AL - their EL) / their EL x 100, over the pieces sold in full",
+            formula = "(AL - their EL) / their EL x 100, over the pieces sold in full with a saved EDV",
             help = { "Average loss deviation (EL/AL %)", "(AL - EL) / EL: "
             .. "the difference between the "
             .. "average actual loss (AL) and the average expected loss (EL) of the same pieces, the ones sold in full, in "
             .. "percent of their EL. + (red) = more lost than expected; - (green) = less.", "Grey with * = fewer than 20 "
             .. "pieces sold in full, or less than half of the row's units sold: too few to judge." } },
         { "Average expected return (ER %)", 50, kind = "average",
-            formula = "the sum over the pieces of EP / PP x 100 / the pieces with a price",
+            formula = "the sum over the pieces with a saved EDV of EP / PP x 100 / those pieces with a price",
             help = { "Average expected return (ER %)", "EP / PP: the expected "
-            .. "profit when you bought as a share of the purchase price, for each piece, averaged over the pieces of the "
-            .. "row.", "A piece bought for nothing has no return and is left out. A day rolled up after the days kept in "
-            .. "full counts as its average piece." } },
+            .. "profit when you bought as a share of the purchase price, for each piece, averaged over the pieces with a "
+            .. "value saved when bought.", "A piece bought for nothing has no return and is left out. A day rolled up "
+            .. "after the days kept in full counts as its average piece." } },
         -- (Per piece, as the ER % and the deviation next to it, so ER + deviation = AR: the user, 2026-12-02. Until
         -- then it was (Average ADV - APP) / APP, which weighs each piece by its price.)
         { "Average actual return (AR %)", 50, key = "Actual return (AR %)", kind = "average",
             formula = "the sum over the pieces sold in full of AP / PP x 100 / those pieces with a price",
             help = { "Average actual return (AR %)", "AP / PP: the actual profit as a share of the purchase price, "
-            .. "for each piece, averaged over the pieces sold in full (as the ADV). Their expected return + Average "
-            .. "return deviation = this.",
+            .. "for each piece, averaged over the pieces sold in full (as the ADV). Where they all had a value saved "
+            .. "when bought, their expected return + Average return deviation = this.",
             "A cheap piece counts as much as a costly one. All the pieces' profit over all they cost is another "
             .. "number: Actual Return in Purchases, Bands (the Total actual profit here over what the pieces cost).",
             "A piece bought for nothing has no return and is left out. Grey with * = fewer than 20 pieces sold in "
             .. "full, or less than half of the row's units sold." } },
         { "Average return deviation (ER/AR %)", 50, kind = "average",
-            formula = "the sum over the pieces sold in full of (AR - ER) / those pieces with a price",
+            formula = "the sum over the pieces sold in full with a saved EDV of (AR - ER) / those pieces with a price",
             help = { "Average return deviation (ER/AR %)", "AR - ER: the "
             .. "actual return of each piece minus its expected return, in percentage points, averaged over the pieces "
-            .. "sold in full (as the ADV). + = the gear returned more than the Scan tab said when you bought it.",
+            .. "sold in full that had a value saved when bought. + = the gear returned more than the Scan tab said when "
+            .. "you bought it.",
             "Grey with * = fewer than 20 pieces sold in full, or less than half of the row's units sold." } },
         { "Average expected profit (EP)", 120, sub = "low - avg - high", stack = true, kind = "average",
-            formula = "the average: Average EDV - APP; low and high: the sums of (pessimistic or optimistic EDV - "
+            formula = "the average: the sum over the pieces with a saved EDV of (EDV - PP) / those pieces; low and "
+                .. "high: the sums of (pessimistic or optimistic EDV - "
                 .. "price) of the pieces with a saved range / those pieces",
             help = { "Average expected profit (EP)", "The average expected "
             .. "disenchant value minus the price, part by part: pessimistic, average, optimistic, as the Scan tab "
-            .. "showed it when you bought. The average is of all the pieces of the row.",
+            .. "showed it when you bought. The average is of the pieces with a saved value, as the EDV.",
             "Low and high are of the pieces that had a range saved when you bought them, as in the EDV; \"-\" where "
             .. "none had one.", "Sorted by the average." } },
         { "Average actual profit (AP)", 70, kind = "average",
@@ -545,7 +551,8 @@ local COLUMNS = {
             .. "APP of all the row's pieces.", "Grey with * = fewer than 20 pieces sold in full, or less than half of "
             .. "the row's units sold." } },
         { "Average profit deviation (EP/AP %)", 50, key = "EP/AP %", kind = "average",
-            formula = "(Average AP - their Average EP) / |their Average EP| x 100, over the pieces sold in full",
+            formula = "(Average AP - their Average EP) / |their Average EP| x 100, over the pieces sold in full with a "
+                .. "saved EDV",
             help = { "Average profit deviation (EP/AP %)", "(AP - EP) / "
             .. "|EP|: the difference between the "
             .. "average actual profit (AP) and the average expected profit (EP, its average) of the same pieces, the "
@@ -1533,13 +1540,14 @@ Reports.RiskLine = riskLine   -- (the specs read it)
 --- pieces of one possible outcome alone do not speak for the others.
 function Reports.HasRange(b)
     local ranged = b.rangeN or 0
-    return ranged > 0 and (ranged == b.n or ranged > (b.rangeOne or 0))
+    return ranged > 0 and (ranged == (b.en or b.n) or ranged > (b.rangeOne or 0))
 end
 
 --- What a row's hover says about its ranges (SDD NEXT): how many of its `n` pieces had a range saved when bought
 --- (`ranged` have one in all, `one` of them by their one possible outcome); `own`: the average value of those pieces
 --- (copper), said where the row's low and high are theirs and not of all its pieces.
-function Reports.RangeNote(ranged, one, n, own)
+function Reports.RangeNote(ranged, one, n, own, valued)
+    valued = valued or n
     local saved = ranged - one
     local text = string.format("Low and high of the expected value and profit: %d of %d %s had a saved range", saved, n,
         n == 1 and "piece" or "pieces")
@@ -1547,33 +1555,50 @@ function Reports.RangeNote(ranged, one, n, own)
         text = text .. string.format("; %d more %s", one, one == 1 and "has one possible outcome, so its value is "
             .. "its range" or "have one possible outcome, so their value is their range")
     end
-    if ranged == n then return text .. "." end
+    if ranged == valued then return text .. "." end
     if saved == 0 then
         return text .. ". No range for the row: low and high show \"-\" (a range is saved with a purchase since 0.4.0; "
             .. "no estimate stands in)."
     end
     return text .. string.format(". Low and high are the average of those %d, whose own average value is %s; the "
-        .. "average in the middle is of all %d.", ranged, ns.Money(math.floor((own or 0) + 0.5), "average"), n)
+        .. "average in the middle is of %s.", ranged, ns.Money(math.floor((own or 0) + 0.5), "average"),
+        valued == n and ("all " .. n) or ("the " .. valued .. " with a saved value"))
+end
+
+--- What a row's hover says of its expected values (SDD NEXT), where not all its `n` pieces had a value saved when
+--- bought (`en` had); nil where all had one.
+function Reports.SavedNote(en, n)
+    if en >= n then return nil end
+    local text = string.format("Expected values (EDV, EL, ER, EP and the deviations): %d of %d %s had a saved value "
+        .. "when bought; the others are left out (the value at the disenchant does not stand in).", en, n,
+        n == 1 and "piece" or "pieces")
+    if en == 0 then text = text .. " None had one: \"-\"." end
+    return text
 end
 
 -- The cells of one row: every value the average of one piece (SDD 147b), and its sort values. `ilvl`: the gear's
 -- item level (a gear's row), nil on a band or a heading.
 local function accuracyRow(b, name, ilvl)
     local n = b.n
-    local function avg(x) return n > 0 and x / n or 0 end
-    local paid, ev = avg(b.paid), avg(b.promised)
-    local el = avg(b.el)
-    -- The actual values (SDD NEXT): of the `an` pieces whose every unit sold or went into a craft, each compared with
-    -- those pieces' own expected values; nil (a grey "-") where no piece has one; grey with "*" where too few.
-    local an, arn = b.an or 0, b.arn or 0
+    local paid = n > 0 and b.paid / n or 0
+    -- The expected values (SDD NEXT): of the `en` pieces with a value saved when bought, against what those cost; nil
+    -- (a grey "-") where none had one: the value at the disenchant does not stand in.
+    local en = b.en or 0
+    local function eavg(x) return en > 0 and x / en or nil end
+    local ev, epaid, el, risk = eavg(b.promised), eavg(b.epaid), eavg(b.el), eavg(b.risk or 0)
+    -- The actual values (SDD NEXT): of the `an` pieces whose every unit sold or went into a craft; nil where none;
+    -- grey with "*" where too few. The deviations compare the `aen` pieces that have both, with their own values.
+    local an, arn, aen = b.an or 0, b.arn or 0, b.aen or 0
     local few = Reports.ActualFew(b)
-    local function aavg(x) return an > 0 and x / an or nil end
-    local dv, apaid, aev, ael, al = aavg(b.adv), aavg(b.apaid), aavg(b.aev), aavg(b.ael), aavg(b.loss)
-    local ap, aep = dv and dv - apaid, dv and aev - apaid
+    local dv, apaid, al = an > 0 and b.adv / an or nil, an > 0 and b.apaid / an or nil, an > 0 and b.loss / an or nil
+    local ap = dv and dv - apaid
+    local function both(x) return aen > 0 and x / aen or nil end
+    local bdv, bev, bpaid, bel, bal = both(b.aeadv), both(b.aev), both(b.aepaid), both(b.ael), both(b.aeloss)
     local soldNote = n > 0 and Reports.SoldNote(b) or nil
+    local savedNote = n > 0 and Reports.SavedNote(en, n) or nil
     -- The range (SDD NEXT): its low and high are the averages of the pieces that have a range (`rangeN` of them:
     -- saved when bought, or one possible outcome), their profit against what those pieces cost. No piece had one
-    -- saved (Reports.HasRange): no value, a dash on its line. The average is of all the pieces, as every other column.
+    -- saved (Reports.HasRange): no value, a dash on its line. The average is of the pieces with a saved value.
     local rangeN = b.rangeN or 0
     local lo, hi, loEP, hiEP
     if Reports.HasRange(b) then
@@ -1581,12 +1606,13 @@ local function accuracyRow(b, name, ilvl)
         loEP, hiEP = math.floor(lo - b.rangePaid / rangeN + 0.5), math.floor(hi - b.rangePaid / rangeN + 0.5)
     end
     local rangeNote = n > 0 and Reports.RangeNote(rangeN, b.rangeOne or 0, n, rangeN > 0 and (b.rangeEv or 0) / rangeN
-        or nil) or nil
+        or nil, en) or nil
     -- (Each line its own colour: a white one around both kept the risk white in the sim, 0.4.72.)
     local function lossLines(c, share)
         return "|cffffffff" .. money(math.floor(c + 0.5)) .. "|r\n" .. riskLine(share)
     end
-    -- (AL keeps its two lines: a dash on each where no piece has an actual value, so the row keeps its height.)
+    -- (EL and AL keep their two lines: a dash on each where no piece has the value, so the row keeps its height.)
+    local elText = el and lossLines(el, risk) or (DASH .. "\n" .. DASH)
     local alText = DASH .. "\n" .. DASH
     if al then
         alText = few and (actualMoney(al, true) .. "\n" .. GREY .. "(" .. math.floor(b.losers / an * 100 + 0.5) .. "%)*|r")
@@ -1595,19 +1621,26 @@ local function accuracyRow(b, name, ilvl)
     local lost = an > 0 and string.format("%d of the %d pieces with an actual value lost: their actual disenchant value "
         .. "(ADV) was under their price. Average actual loss (AL) is what they lost, spread over all %d.", b.losers, an,
         an) or nil
-    return { cells = { name, ilvl and tostring(ilvl) or "", count(n), money(math.floor(paid + 0.5)), valueRange(lo, ev, hi),
-        actualMoney(dv, few), dv and diffPct(dv, aev, true, few) or DASH,
-        lossLines(el, avg(b.risk or 0)), alText, al and diffPct(al, ael, false, few) or DASH,
-        pct(b.rn > 0 and b.er or 0, b.rn), actualPct(arn > 0 and (b.aer + b.rd) or 0, arn, few),
-        points(arn > 0 and b.rd / arn or nil, few),
-        ns.RangeText(loEP, math.floor(ev - paid + 0.5), hiEP, nil, true),
-        actualSigned(ap, few), dv and diffPct(ap, aep, true, few) or DASH,
+    local edvText = ev and valueRange(lo, ev, hi) or ns.StackText(nil, DASH, nil)
+    local tip
+    if n > 0 then
+        tip = { "Actual values" }
+        for _, text in ipairs({ soldNote, lost or false, savedNote or false, rangeNote }) do
+            if text then tip[#tip + 1] = text end
+        end
+    end
+    return { cells = { name, ilvl and tostring(ilvl) or "", count(n), money(math.floor(paid + 0.5)), edvText,
+        actualMoney(dv, few), bdv and diffPct(bdv, bev, true, few) or DASH,
+        elText, alText, bal and diffPct(bal, bel, false, few) or DASH,
+        pct(b.rn > 0 and b.er or 0, b.rn), actualPct(arn > 0 and b.aar or 0, arn, few),
+        points((b.aern or 0) > 0 and b.rd / b.aern or nil, few),
+        ns.RangeText(loEP, ev and math.floor(ev - epaid + 0.5), hiEP, nil, true),
+        actualSigned(ap, few), bdv and diffPct(bdv - bpaid, bev - bpaid, true, few) or DASH,
         actualSigned(dv and (b.adv - b.apaid), few) },
         sort = { [2] = ilvl, [5] = ev, [6] = dv, [8] = el, [9] = al, [11] = b.rn > 0 and b.er / b.rn or nil,
-            [12] = arn > 0 and (b.aer + b.rd) / arn or nil, [13] = arn > 0 and b.rd / arn or nil, [14] = ev - paid,
-            [15] = ap, [17] = dv and (b.adv - b.apaid) },
-        tip = n > 0 and { "Actual values", soldNote, lost or rangeNote, lost and rangeNote or nil } or nil,
-        rangeNote = rangeNote, soldNote = soldNote }
+            [12] = arn > 0 and b.aar / arn or nil, [13] = (b.aern or 0) > 0 and b.rd / b.aern or nil,
+            [14] = ev and ev - epaid, [15] = ap, [17] = dv and (b.adv - b.apaid) },
+        tip = tip, rangeNote = rangeNote, soldNote = soldNote, savedNote = savedNote }
 end
 
 --- The Accuracy view (SDD 147): its totals first (UI.md Tables 13), then gear type, quality and item level band
@@ -1624,7 +1657,8 @@ function Reports.AccuracyRows()
             .. (Reports.filter.accSalvager == false and ", without the Arcane Salvager." or ".")) }
     end
     local FIELDS = { "n", "paid", "promised", "lo", "hi", "units", "soldUnits", "el", "loss", "losers", "rn",
-        "er", "rd", "risk", "rangeN", "rangeOne", "rangePaid", "rangeEv", "an", "apaid", "aev", "adv", "ael", "arn", "aer" }
+        "er", "rd", "risk", "rangeN", "rangeOne", "rangePaid", "rangeEv", "an", "apaid", "aev", "adv", "ael", "arn", "aer",
+        "en", "epaid", "aen", "aepaid", "aeadv", "aeloss", "aern", "aar" }
     local function sum(of)
         local t = {}
         for _, k in ipairs(FIELDS) do t[k] = 0 end
@@ -1667,8 +1701,10 @@ function Reports.AccuracyRows()
                 if it.itemID == 0 then
                     row = accuracyRow(it, GREY .. "older gear, not kept by name|r")
                     row.tip = { "Older gear, not kept by name", "The pieces of this band rolled up after "
-                        .. Ledger.DAY_DAYS .. " days: their records keep the band, not the gear.", row.soldNote,
-                        row.rangeNote }
+                        .. Ledger.DAY_DAYS .. " days: their records keep the band, not the gear.", row.soldNote }
+                    for _, text in ipairs({ row.savedNote or false, row.rangeNote }) do
+                        if text then row.tip[#row.tip + 1] = text end
+                    end
                 else
                     local gname, glink = ns.GetItemInfo(it.itemID)
                     local name = it.link or glink or gname or ("gear " .. it.itemID)
@@ -1678,7 +1714,7 @@ function Reports.AccuracyRows()
                     -- (A click: its Gear Breakdown, ns.RowClick; the item's tooltip on its name.)
                     row.itemID, row.link, row.tip = it.itemID, it.link, nil
                     -- (How many of its pieces have an actual value, and had a saved range: SDD NEXT.)
-                    row.hover = row.soldNote .. "\n" .. row.rangeNote
+                    row.hover = row.soldNote .. (row.savedNote and ("\n" .. row.savedNote) or "") .. "\n" .. row.rangeNote
                 end
                 row.indent, row.depth, row.section = 3 * INDENT, 3, r.section
                 rows[#rows + 1] = row

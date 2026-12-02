@@ -385,10 +385,12 @@ function Panel.Rows(pieces, batch)
         top[1] = note("No gear you bought is in your bags. Take its \"Auction won\" mail: it shows here.", #BAG_COLS)
     end
     local bottom = { false }   -- (the totals first: set below)
-    local d = { n = 0, paid = 0, ev = 0, got = 0 }
+    -- (EDV, EP and EDV/EMV % of the pieces with a value saved when bought: `valued`, SDD NEXT.)
+    local d = { n = 0, paid = 0, ev = 0, got = 0, valued = 0, evPaid = 0, evGot = 0 }
     for _, x in ipairs(batch.done) do
         local row = LW.BatchDoneRow(x)
         d.n, d.paid, d.ev, d.got = d.n + 1, d.paid + row.paid, d.ev + row.ev, d.got + row.got
+        d.valued, d.evPaid, d.evGot = d.valued + row.valued, d.evPaid + row.evPaid, d.evGot + row.evGot
         row.indent = nil
         row.cells = pick(row.cells, RESULT_KEYS)
         widenCells(keep.results, RESULT_KEYS, row.cells, nil, ICON_W)
@@ -415,7 +417,7 @@ function Panel.Rows(pieces, batch)
         bottom[1] = { bold = true, rule = "under", pinned = true, cells = cells, tip = { "Total", "The disenchants "
             .. "of the pending purchases (their materials not all posted yet): PP, EMV and EMP added up over all of them, "
             .. "and EDV/EMV % of the sums. The "
-                .. "Ledger's Purchases, Pending has the rest." } }
+                .. "Ledger's Purchases, Pending has the rest.", LW.SavedNote(d.valued, d.n) } }
     end
     return top, bottom, pieces
 end

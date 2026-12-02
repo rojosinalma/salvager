@@ -365,7 +365,8 @@ reply must say so.
 2. Trading terms, the same everywhere (the user, 2026-11-30, SDD 159). "Expected" = not realized yet (a forecast,
    materials not sold); "Actual" = realized (sold); prices paid, costs and counts have no prefix. Purchase price (PP:
    the buyout or what you paid), Expected disenchant value (EDV: what one disenchant is worth on average when you
-   buy), Expected materials value (EMV: the materials you got, at their prices then), Actual disenchant value (ADV:
+   buy; only the value saved with the purchase: none saved is a grey "-", the piece left out of the sums and
+   averages made from it, never the value at the disenchant in its place), Expected materials value (EMV: the materials you got, at their prices then), Actual disenchant value (ADV:
    what they really sold for: each unit at the net of the sale that took it, first in, first out, less its part of
    the deposits lost; only a piece whose every unit sold or went into a craft has one, a unit not sold has no actual
    value and no stand-in: the other pieces are left out, the row's hover says "N of M pieces", a row with none a grey

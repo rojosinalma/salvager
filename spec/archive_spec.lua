@@ -52,7 +52,8 @@ local function totals(ns, state, from)
     -- (The actual values are of the pieces sold in full, SDD NEXT: a rolled-up day keeps no piece apart, so it has
     -- one only when all its units sold, and the trace takes its units at its average time.)
     local ACTUAL = { an = true, apaid = true, aev = true, adv = true, ael = true, arn = true, aer = true, rd = true,
-        loss = true, losers = true, soldUnits = true }
+        loss = true, losers = true, soldUnits = true,
+        aen = true, aepaid = true, aeadv = true, aeloss = true, aern = true, aar = true }
     local function put(prefix, t)
         for k, v in pairs(t) do
             -- (Sold values are averages: their sums to a millionth of a copper, whatever the order they were added.)

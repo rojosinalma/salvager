@@ -381,10 +381,11 @@ end
 --- Totals of a list of History entries: count, paid (known), expected, and for the disenchanted ones what they
 --- gave and the result.
 local function totalsOf(entries)
-    local t = { n = #entries, paid = 0, known = 0, expected = 0, got = 0, done = 0, result = 0, resultKnown = 0 }
+    local t = { n = #entries, paid = 0, known = 0, expected = 0, valued = 0, got = 0, done = 0, result = 0,
+        resultKnown = 0 }
     for _, e in ipairs(entries) do
         if e.paid then t.paid, t.known = t.paid + e.paid, t.known + 1 end
-        t.expected = t.expected + (e.expected or 0)
+        if e.expected then t.expected, t.valued = t.expected + e.expected, t.valued + 1 end
         if e.done then t.got, t.done = t.got + (e.got or 0), t.done + 1 end
         if e.result then t.result, t.resultKnown = t.result + e.result, t.resultKnown + 1 end
     end
@@ -392,6 +393,17 @@ local function totalsOf(entries)
 end
 
 local function pieces(n) return n .. (n == 1 and " piece" or " pieces") end
+
+--- An expected disenchant value when bought (SDD NEXT): nil (none was saved) is a grey "-"; no stand-in.
+local function edv(c) return c and ns.Money(c, "column") or (GREY .. "-|r") end
+--- The EDV of a sum of `n` pieces, `valued` of them with a saved value: their sum, a grey "-" where none.
+local function edvSum(sum, valued) return valued > 0 and ns.Money(sum, "column") or (GREY .. "-|r") end
+--- What a heading's hover says where not all its `n` pieces had a value saved when bought (SDD NEXT); nil else.
+function Window.SavedNote(valued, n)
+    if valued >= n then return nil end
+    return string.format("Expected disenchant value (EDV): %d of %s had a value saved when bought; the sum is of "
+        .. "those, the others show \"-\" (the value at the disenchant does not stand in).", valued, pieces(n))
+end
 
 --- Is a filter of the Purchases view narrowing the list (the search, Gear, Quality, Bands)?
 local function narrowed(x, search)
@@ -408,14 +420,14 @@ local function itemRows(rows, entries, x, scope, indent)
         local key = tostring(e.itemID)
         local g = groups[key]
         if not g then
-            g = { itemID = e.itemID, link = e.link, entries = {}, paid = 0, known = 0, expected = 0, got = 0, done = 0,
-                result = 0, salvager = 0, last = e.boughtAt or e.t }
+            g = { itemID = e.itemID, link = e.link, entries = {}, paid = 0, known = 0, expected = 0, valued = 0, got = 0,
+                done = 0, result = 0, salvager = 0, last = e.boughtAt or e.t }
             groups[key] = g
             order[#order + 1] = g
         end
         g.entries[#g.entries + 1] = e
         if e.paid then g.paid, g.known = g.paid + e.paid, g.known + 1 end
-        g.expected = g.expected + (e.expected or 0)
+        if e.expected then g.expected, g.valued = g.expected + e.expected, g.valued + 1 end
         if e.done then g.got, g.done = g.got + (e.got or 0), g.done + 1 end
         if e.result then g.result = g.result + e.result end
         if e.salvager then g.salvager = g.salvager + 1 end
@@ -431,7 +443,7 @@ local function itemRows(rows, entries, x, scope, indent)
         function(g) return g.ilvl or -math.huge end,
         function(g) return g.last or 0 end,
         function(g) return g.known > 0 and g.paid or -math.huge end,
-        function(g) return g.expected end,
+        function(g) return g.valued > 0 and g.expected or -math.huge end,
         function(g) return g.done > 0 and g.got or -math.huge end,
         function(g) return g.known > 0 and g.result or -math.huge end,
     }
@@ -451,9 +463,10 @@ local function itemRows(rows, entries, x, scope, indent)
                 itemName(g.itemID, g.link) .. GREY .. "  x" .. n .. "|r"
                     .. (g.salvager > 0 and ("  |cff9370db[Salvager " .. g.salvager .. "]|r") or ""),
                 g.ilvl and tostring(g.ilvl) or "", when(g.last),
-                g.known > 0 and ns.Money(g.paid, "column") or (GREY .. "not recorded|r"), money(g.expected),
+                g.known > 0 and ns.Money(g.paid, "column") or (GREY .. "not recorded|r"), edvSum(g.expected, g.valued),
                 g.done > 0 and money(g.got) or (GREY .. "not disenchanted|r"), g.known > 0 and signed(g.result) or "",
             },
+            hover = Window.SavedNote(g.valued, n),
         }
         rows[#rows + 1] = head
         -- A heading that opens and closes (ns.HeadingToggle); it starts closed.
@@ -467,7 +480,7 @@ local function itemRows(rows, entries, x, scope, indent)
                     indent = indent + INDENT, link = e.link,
                     cells = { what .. (e.salvager and "  |cff9370db[Salvager]|r" or ""), ns.GearLevelText(e),
                         when(e.boughtAt or (not e.done and e.t) or nil),
-                        e.paid and ns.Money(e.paid, "column") or (GREY .. "not recorded|r"), money(e.expected),
+                        e.paid and ns.Money(e.paid, "column") or (GREY .. "not recorded|r"), edv(e.expected),
                         e.done and money(e.got) or "", signed(e.result) },
                 }
             end
@@ -512,12 +525,13 @@ function Window.PurchaseRows()
     for _, d in ipairs(order) do
         local t = totalsOf(d.all)
         local head = { group = true, cells = { GOLD .. ns.Util.FormatDate(d.t) .. "|r" .. GREY .. "  " .. pieces(t.n) .. "|r",
-            "", "", t.known > 0 and ns.Money(t.paid, "column") or (GREY .. "not recorded|r"), money(t.expected),
+            "", "", t.known > 0 and ns.Money(t.paid, "column") or (GREY .. "not recorded|r"), edvSum(t.expected, t.valued),
             t.done > 0 and money(t.got) or "", t.resultKnown > 0 and signed(t.result) or "" },
             tip = { ns.Util.FormatDate(d.t), "The gear you bought this day: how many pieces, their purchase price (PP) and expected "
                 .. "disenchant value (EDV); the expected materials value (EMV) and profit (EMP) for the pieces disenchanted so "
                     .. "far. Click to open or close. Days in "
                 .. ns.TimesName() .. "." } }
+        head.tip[#head.tip + 1] = Window.SavedNote(t.valued, t.n)
         ns.MinDe.NoteRow(head, nil, min, hidden)
         rows[#rows + 1] = head
         if ns.HeadingToggle(head, x.collapsed, "d" .. d.key, refresh) then
@@ -526,9 +540,12 @@ function Window.PurchaseRows()
                 if #group > 0 then
                     local s = totalsOf(group)
                     local sh = { group = true, indent = INDENT, cells = { st[2] .. GREY .. "  " .. pieces(s.n) .. "|r",
-                        "", "", s.known > 0 and ns.Money(s.paid, "column") or (GREY .. "not recorded|r"), money(s.expected),
+                        "", "", s.known > 0 and ns.Money(s.paid, "column") or (GREY .. "not recorded|r"),
+                        edvSum(s.expected, s.valued),
                         st[1] == "done" and money(s.got) or "", (st[1] == "done" and s.resultKnown > 0) and signed(s.result)
                         or "" } }
+                    local saved = Window.SavedNote(s.valued, s.n)
+                    if saved then sh.tip = { st[2], saved } end
                     ns.MinDe.NoteRow(sh, st[2], min, hidden)
                     rows[#rows + 1] = sh
                     if ns.HeadingToggle(sh, x.collapsed, "s" .. d.key .. ":" .. st[1], refresh) then
@@ -638,25 +655,33 @@ end
 --- COLUMNS.batch, and its numbers (paid, ev, got = its Disenchant value, units not posted, now = their value now).
 function Window.BatchDoneRow(x)
     local r = x.rec
-    local ev, paid = r.evAtBuy or r.planned or 0, r.cost or 0
+    -- (The value when bought only: none saved is a grey "-", the piece left out of the EDV sums, SDD NEXT.)
+    local ev, paid = r.evAtBuy, r.cost or 0
     local now = 0
     for id, n in pairs(x.left) do now = now + n * (ns.UnitValue(id) or 0) end
     now = math.floor(now + 0.5)
-    return { itemID = r.itemID, link = r.link, indent = INDENT, paid = paid, ev = ev, got = r.value or 0,
+    return { itemID = r.itemID, link = r.link, indent = INDENT, paid = paid, ev = ev or 0, got = r.value or 0,
         units = x.units, now = now,
+        -- (The sums of EDV, EP and EDV/EMV % read these: the pieces with a value saved when bought only.)
+        valued = ev and 1 or 0, evPaid = ev and paid or 0, evGot = ev and (r.value or 0) or 0,
         cells = { itemName(r.itemID, r.link) .. (r.salvager and "  |cff9370db[Salvager]|r" or ""),
-            ilvlText(r.ilvl or r.band), money(paid), money(ev), profitRange(ev, paid, r.judged, r),
+            ilvlText(r.ilvl or r.band), money(paid), edv(ev), profitRange(ev, paid, r.judged, r),
             matsText(r.got or {}),
             money(r.value or 0), share(r.value or 0, ev), signed((r.value or 0) - paid), matsText(x.left),
             ns.Money(now, "column") } }
 end
 
 --- The cells of a batch total in COLUMNS.batch's order (Paid, EV, EP; DV, DV/EV %, Profit so far where `d.n` > 0).
+--- The disenchanted pieces' EDV, EP and EDV/EMV % are of those with a value saved when bought (`d.valued`, `d.evPaid`,
+--- `d.evGot`, SDD NEXT); without those fields every piece counts.
 function Window.BatchTotals(label, w, d)
     local function units(n) return n .. (n == 1 and " unit" or " units") end
     local paid, ev = w.paid + d.paid, w.ev + d.ev
-    return { label, "", ns.Money(paid, "column"), ns.Money(ev, "column"), gap(ev - paid), "", d.n > 0 and ns.Money(d.got, "column") or NONE,
-        d.n > 0 and share(d.got, d.ev) or NONE, d.n > 0 and signed(d.got - d.paid) or NONE, units(d.units or 0),
+    local evPaid = w.paid + (d.evPaid or d.paid)
+    local none = (w.n or 0) == 0 and d.valued == 0
+    return { label, "", ns.Money(paid, "column"), none and NONE or ns.Money(ev, "column"), none and NONE or gap(ev - evPaid),
+        "", d.n > 0 and ns.Money(d.got, "column") or NONE,
+        d.n > 0 and share(d.evGot or d.got, d.ev) or NONE, d.n > 0 and signed(d.got - d.paid) or NONE, units(d.units or 0),
         ns.Money(d.now or 0, "column") }
 end
 
@@ -681,14 +706,16 @@ function Window.BatchRows()
         w.paid, w.ev = w.paid + row.paid, w.ev + row.ev
         wRows[#wRows + 1] = row
     end
-    local d = { n = #b.done, paid = 0, ev = 0, got = 0, units = 0, now = 0 }
+    local d = { n = #b.done, paid = 0, ev = 0, got = 0, units = 0, now = 0, valued = 0, evPaid = 0, evGot = 0 }
     local dRows = {}
     for _, x in ipairs(b.done) do
         local row = Window.BatchDoneRow(x)
         d.paid, d.ev, d.got, d.units, d.now = d.paid + row.paid, d.ev + row.ev, d.got + row.got, d.units + row.units,
             d.now + row.now
+        d.valued, d.evPaid, d.evGot = d.valued + row.valued, d.evPaid + row.evPaid, d.evGot + row.evGot
         dRows[#dRows + 1] = row
     end
+    local saved = Window.SavedNote(d.valued, d.n)
     local state = ns.GroupState("ledger.batch")
     local function refresh() Window.Refresh() end
     local function units(n) return n .. (n == 1 and " unit" or " units") end
@@ -713,8 +740,9 @@ function Window.BatchRows()
     end
     if d.n > 0 then
         local h = { group = true, cells = { "Disenchanted, not posted" .. GREY .. "  " .. pieces(d.n) .. "|r", "",
-            ns.Money(d.paid, "column"), ns.Money(d.ev, "column"), gap(d.ev - d.paid), "", ns.Money(d.got, "column"), share(d.got, d.ev),
-            signed(d.got - d.paid), units(d.units), ns.Money(d.now, "column") } }
+            ns.Money(d.paid, "column"), edvSum(d.ev, d.valued), d.valued > 0 and gap(d.ev - d.evPaid) or NONE, "",
+            ns.Money(d.got, "column"), share(d.evGot, d.ev), signed(d.got - d.paid), units(d.units), ns.Money(d.now, "column") },
+            tip = saved and { "Disenchanted, not posted", saved } or nil }
         rows[#rows + 1] = h
         if ns.HeadingToggle(h, state, "done", refresh) then
             for _, r in ipairs(dRows) do rows[#rows + 1] = r end
@@ -733,7 +761,7 @@ function Window.BatchRows()
             .. "averages too). EMV, EDV/EMV % and EMP: the pieces disenchanted so far, against their "
             .. "EDV. "
             .. "Not posted yet and Expected value: their materials still to post, at what they are worth now. Post them "
-            .. "from the Materials window (the main window's Materials tab)." } }
+            .. "from the Materials window (the main window's Materials tab).", saved } }
     return rows
 end
 

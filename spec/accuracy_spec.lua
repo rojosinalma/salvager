@@ -412,6 +412,34 @@ describe("The Reports' Accuracy tab", function()
         assert.is_truthy(gear.hover:find("1 of 2 pieces had every unit", 1, true))
     end)
 
+    it("leaves a piece with no value saved when bought out of the expected values, no value of its disenchant "
+        .. "standing in (SDD NEXT)", function()
+        local t = time()
+        local D = "|cff808080-|r"
+        local L = ns.db.ledger
+        L.disenchants = { rec(t - 60, 1000, 1500, 1700), rec(t - 120, 1000, nil, 1700, { planned = 1900 }) }
+        L.sales = salesOf(L.disenchants)
+        local band = ns.Reports.AccuracyRows()[4]
+        -- EDV and EP: of the one saved (1500), not (1500 + 1900) / 2; the dashes of its range on their lines.
+        assert.are.equal(D .. "\n|cffffffff" .. ns.Money(1500) .. "|r\n" .. D, band.cells[5])
+        assert.are.equal(D .. "\n" .. ns.SignedProfit(500) .. "\n" .. D, band.cells[14])
+        assert.are.equal("+50%", plain(band.cells[11]))                    -- ER: the one piece
+        -- ADV and AR: both pieces (sold in full); the deviation: the one with both, (1700 - 1500) / 1500.
+        assert.are.equal("|cff808080" .. ns.MoneyColumn(1700) .. "*|r", band.cells[6])
+        assert.are.equal("|cff808080+70%*|r", band.cells[12])
+        assert.are.equal("|cff808080+13%*|r", band.cells[7])
+        assert.is_truthy(table.concat(band.tip, " "):find("1 of 2 pieces had a saved value when bought", 1, true))
+        -- None saved: the expected values are dashes, their row keeps its lines.
+        L.disenchants = { rec(t - 120, 1000, nil, 1700, { planned = 1900 }) }
+        L.sales = salesOf(L.disenchants)
+        band = ns.Reports.AccuracyRows()[4]
+        assert.are.equal(D .. "\n" .. D .. "\n" .. D, band.cells[5])
+        assert.are.equal(D .. "\n" .. D .. "\n" .. D, band.cells[14])
+        assert.are.equal(D .. "\n" .. D, band.cells[8])
+        assert.are.same({ D, D, D, D }, { band.cells[7], band.cells[10], band.cells[11], band.cells[16] })
+        assert.are.equal("|cff808080" .. ns.MoneyColumn(1700) .. "*|r", band.cells[6])   -- the ADV stays
+    end)
+
     it("draws the deviation in points, green over 0, red under", function()
         local p = ns.Reports.Points
         assert.are.same({ "|cff40ff40+5%|r", "|cffff4040-5%|r", "|cffffffff0%|r", "|cff808080+5%*|r", "|cff808080-|r" },

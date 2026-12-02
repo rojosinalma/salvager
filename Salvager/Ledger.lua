@@ -1992,7 +1992,7 @@ function Ledger.History(state)
         local paid = r.costKnown and r.cost or nil
         out[#out + 1] = {
             t = r.t or 0, boughtAt = r.boughtAt, itemID = r.itemID, link = r.link, paid = paid,
-            expected = r.evAtBuy or r.planned, done = true, got = r.value, result = paid and ((r.value or 0) - paid) or nil,
+            expected = r.evAtBuy, done = true, got = r.value, result = paid and ((r.value or 0) - paid) or nil,
             salvager = r.salvager, mats = mats, quality = r.quality, classID = r.classID, ilvl = r.ilvl, band = r.band,
         }
     end
@@ -2178,12 +2178,17 @@ end
 --- pieces with a price over 0), `er` (the sum of their expected returns, (EDV - PP) / PP each), `risk` (the sum of the
 --- pieces' expected loss risks, the second value of `opts.lossOf`: the chance one piece is worth less than its price;
 --- 0 without it). A rolled-up day counts as `n` pieces of its average.
+--- The expected values (SDD NEXT) are of the pieces with a value saved when bought (`evAtBuy`; a rolled-up day: its
+--- `promised`): `en` of the `n`, `epaid` what they cost; `promised`, `el`, `risk`, `rn`, `er` and the range are
+--- summed over those only. `planned` (the value at the disenchant) stands in for none.
 --- The actual values (SDD NEXT) are of the pieces whose every unit a sale or a craft took (Ledger.Trace: first in,
 --- first out); a unit not sold yet has no actual value, so the other pieces are left out of them: `an` of the `n`
---- pieces, `apaid` what they cost, `aev` their value when bought, `adv` their actual disenchant value, `ael` their
---- expected loss, `loss` (what those whose ADV was under their price lost: paid - ADV; a rolled-up day by its sums, all
---- its pieces when they lost together), `losers` (those pieces), `arn` (those with a price over 0), `aer` (their
---- expected returns), `rd` (the sum of their actual return minus the expected one, (ADV - EDV) / PP each).
+--- pieces, `apaid` what they cost, `adv` their actual disenchant value, `loss` (what those whose ADV was under their
+--- price lost: paid - ADV; a rolled-up day by its sums, all its pieces when they lost together), `losers` (those
+--- pieces), `arn` (those with a price over 0), `aar` (the sum of their actual returns, (ADV - PP) / PP each).
+--- The deviations compare the pieces that have both (sold in full, a value saved): `aen` of them, `aepaid`, `aeadv`,
+--- `aev` (their value when bought), `ael` (their expected loss), `aeloss` (their actual loss), `aern` (with a price),
+--- `aer` (their expected returns), `rd` (the sum of their actual return minus the expected one, (ADV - EDV) / PP).
 --- Each band has `items` too (the user, 2026-12-02: "they should contain the items of their respective bands that we
 --- have seen ... just one row per item"): { { itemID, link, ilvl, the same fields }, ... }, the most pieces first;
 --- itemID 0 = the pieces rolled up past Ledger.DAY_DAYS, which keep no item (last).
@@ -2210,6 +2215,7 @@ function Ledger.Accuracy(state, keep, opts)
         b.n, b.paid, b.promised, b.got, b.units, b.soldUnits = 0, 0, 0, 0, 0, 0
         b.lo, b.hi, b.loss, b.losers, b.el = 0, 0, 0, 0, 0
         b.an, b.apaid, b.aev, b.adv, b.ael, b.arn, b.aer = 0, 0, 0, 0, 0, 0, 0
+        b.en, b.epaid, b.aen, b.aepaid, b.aeadv, b.aeloss, b.aern, b.aar = 0, 0, 0, 0, 0, 0, 0, 0
         b.rangeN, b.rangeOne, b.rangePaid, b.rangeEv = 0, 0, 0, 0
         b.rn, b.er, b.rd, b.risk = 0, 0, 0, 0
         return b
@@ -2250,46 +2256,59 @@ function Ledger.Accuracy(state, keep, opts)
         local tr = trace[r] or { units = 0, sold = 0, used = 0 }
         local units, soldUnits, full, adv = tr.units, tr.sold + tr.used, tr.full, tr.adv
         local short = full and paid - adv or 0
+        -- The value when bought (`promised`): nil where none was saved (SDD NEXT): no stand-in, the piece is left out
+        -- of every value made from it (`en` of the `n` have one).
+        local has = promised ~= nil
         local el, risk = 0, 0
-        if opts.lossOf and n > 0 then
+        if has and opts.lossOf and n > 0 then
             local lose, chance = opts.lossOf(r, paid / n, promised / n)
             el, risk = n * (lose or 0), n * (chance or 0)
         end
-        -- The returns per piece (a rolled-up day: n pieces of its average): expected EP / PP, and the actual one
-        -- minus it, (ADV - EDV) / PP; only pieces with a price (`rn`), the actual one only where `full`.
-        local rn, er, rd = 0, 0, 0
-        if n > 0 and paid > 0 then rn, er = n, n * (promised - paid) / paid end
-        if full and rn > 0 then rd = n * (adv - promised) / paid end
+        -- The returns per piece (a rolled-up day: n pieces of its average): expected EP / PP (`rn` pieces with a price
+        -- and a value), the actual one AP / PP (`arn`: with a price, sold in full), and the actual minus the expected,
+        -- (ADV - EDV) / PP (`aern`: both).
+        local rn, er, arn, ar, rd = 0, 0, 0, 0, 0
+        if has and n > 0 and paid > 0 then rn, er = n, n * (promised - paid) / paid end
+        if full and n > 0 and paid > 0 then arn, ar = n, n * (adv - paid) / paid end
+        if rn > 0 and arn > 0 then rd = n * (adv - promised) / paid end
         -- The range when bought: saved, or the value itself where the band has one possible outcome; else none.
-        local ranged, one = lo ~= nil and hi ~= nil, 0
-        if not ranged and n > 0 and Ledger.OneOutcome(r.quality, r.classID, r.band, r.salvager) then
+        local ranged, one = has and lo ~= nil and hi ~= nil, 0
+        if has and not ranged and n > 0 and Ledger.OneOutcome(r.quality, r.classID, r.band, r.salvager) then
             ranged, one, lo, hi = true, n, promised, promised
         end
         for _, x in ipairs({ b, item, out.total }) do
             x.n = x.n + n
             x.paid = x.paid + paid
-            x.promised = x.promised + promised
             x.got = x.got + got
             x.units, x.soldUnits = x.units + units, x.soldUnits + soldUnits
-            x.el = x.el + el
+            if has then
+                x.en, x.epaid, x.promised, x.el, x.risk = x.en + n, x.epaid + paid, x.promised + promised, x.el + el,
+                    x.risk + risk
+                x.rn, x.er = x.rn + rn, x.er + er
+            end
             if full then
-                x.an, x.apaid, x.aev, x.adv, x.ael = x.an + n, x.apaid + paid, x.aev + promised, x.adv + adv, x.ael + el
-                x.arn, x.aer, x.rd = x.arn + rn, x.aer + er, x.rd + rd
+                x.an, x.apaid, x.adv, x.arn, x.aar = x.an + n, x.apaid + paid, x.adv + adv, x.arn + arn, x.aar + ar
                 if short > 0 then x.loss, x.losers = x.loss + short, x.losers + n end
+            end
+            if full and has then
+                x.aen, x.aepaid, x.aeadv, x.aev, x.ael = x.aen + n, x.aepaid + paid, x.aeadv + adv, x.aev + promised,
+                    x.ael + el
+                x.aeloss = x.aeloss + math.max(0, short)
+                x.aern, x.aer, x.rd = x.aern + (arn > 0 and rn or 0), x.aer + (arn > 0 and er or 0), x.rd + rd
             end
             if ranged then
                 x.rangeN, x.rangeOne, x.rangePaid = x.rangeN + n, x.rangeOne + one, x.rangePaid + paid
                 x.lo, x.hi, x.rangeEv = x.lo + lo, x.hi + hi, x.rangeEv + promised
             end
-            x.rn, x.er, x.risk = x.rn + rn, x.er + er, x.risk + risk
         end
     end
     for _, r in ipairs(state.disenchants) do
         if r.costKnown and (not keep or keep(r)) then
             local gave = {}
             for id, qty in pairs(r.got or {}) do gave[id] = { qty, r.vals and r.vals[id] or 0 } end
-            local j, ev = r.judged, r.evAtBuy or r.planned or 0
-            add(r, 1, r.cost or 0, ev, r.value or 0, gave, j and j.lo and j.hi and j.lo, j and j.lo and j.hi and j.hi)
+            -- (The value when bought only: `planned`, the value at the disenchant, stands in for none, SDD NEXT.)
+            local j = r.judged
+            add(r, 1, r.cost or 0, r.evAtBuy, r.value or 0, gave, j and j.lo and j.hi and j.lo, j and j.lo and j.hi and j.hi)
         end
     end
     for _, a in ipairs(archived(state, "d")) do
