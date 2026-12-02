@@ -3688,5 +3688,5 @@ kind from all bands (118).
        Average materials value now each (the units its disenchants gave at the prices now, after the cut) and Average
        expected materials value each (EMV at the prices then). EDV now and its change are the band's (UI.md Tables 3:
        the same for every gear in the band, so on the band's row only).
-    - e. Filters on a second filter row: Gear (the item type), Quality, Bands, dropdowns of check boxes as the
+    - e. Filters on a second filter row: Item type (the user's word; the Reports' same filter is "Gear"), Quality, Bands, dropdowns of check boxes as the
        Reports' (UI.md Controls 2), at least one ticked each; saved in `windows.market.gearFilter`.

@@ -112,9 +112,18 @@ describe("The Charts' Gear tab", function()
         assert.is_not_nil(by["[Alpha Boots]"])
         assert.is_nil(by["[Beta Hood]"])
         ns.db.settings.minDisenchants = 0
-        -- The filters show on a row of their own on the Gear tab only.
+        -- The filters show on a row of their own on the Gear tab only: Item type, Quality, Bands.
         ns.Market.Refresh()
         assert.is_true(ns.Market.gearBar:IsShown())
+        local labels = {}
+        for _, c in ipairs({ ns.Market.gearBar:GetRegions() }) do
+            if c.GetText and c:GetText() then labels[#labels + 1] = (tostring(c:GetText()):gsub(":$", "")) end
+        end
+        for _, want in ipairs({ "Item type", "Quality", "Bands" }) do
+            local found = false
+            for _, l in ipairs(labels) do if l == want then found = true end end
+            assert.is_true(found, want .. " in " .. table.concat(labels, ", "))
+        end
         ns.Market.ShowView("material")
         assert.is_false(ns.Market.gearBar:IsShown())
     end)

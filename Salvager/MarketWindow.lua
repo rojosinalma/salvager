@@ -862,8 +862,10 @@ local function build(host)
         gearDrops[#gearDrops + 1] = drop
     end
     local cGet, cSet = setOf("classes", false, { Data.CLASS_ARMOR, Data.CLASS_WEAPON })
-    addGear("Gear", W.Dropdown(gearBar, 100, { { Data.CLASS_ARMOR, "Armor" }, { Data.CLASS_WEAPON, "Weapons" } }, cGet,
-        cSet, "Which gear types (item types) show.", "Gear", allOr), "Gear types: armor, weapons, or both.")
+    -- ("Item type": the user's word, 2026-12-02; the Reports' and the Ledger's same filter is "Gear".)
+    addGear("Item type", W.Dropdown(gearBar, 100, { { Data.CLASS_ARMOR, "Armor" }, { Data.CLASS_WEAPON, "Weapons" } },
+        cGet, cSet, "Which item types show: armor, weapons, or both.", "Item type", allOr),
+        "Item types: armor, weapons, or both.")
     local qGet, qSet = setOf("qualities", false, { 2, 3, 4 })
     addGear("Quality", W.Dropdown(gearBar, 140, { { 2, ns.QualityText(2) }, { 3, ns.QualityText(3) },
         { 4, ns.QualityText(4) } }, qGet, qSet, "Which qualities show.", "Quality", allOr), "Uncommon, Rare, Epic.")
