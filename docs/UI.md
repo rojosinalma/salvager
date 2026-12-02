@@ -396,7 +396,9 @@ reply must say so.
    "Rename \"Calculated actual return\" to \"Actual Return\"": "return" is a word of the calculated kind), Expected materials
    deviation (EDV/EMV %), and in the Reports' Bands Breakdown (SDD 147c) Average purchase price (APP), Average expected
    disenchant value (EDV), Average actual disenchant value (ADV), Average disenchant value deviation (EDV/ADV %),
-   Average loss deviation (EL/AL %), Average profit deviation (EP/AP %). Never "Diff" or a nickname. Where the
+   Average loss deviation (EL/AL %), Average profit deviation (EP/AP %), and its three returns, each the average of
+   the pieces' own returns so that ER + deviation = AR (SDD NEXT): Average expected return (ER %), Average actual
+   return (AR %), Average return deviation (ER/AR %). Never "Diff" or a nickname. Where the
    title wraps, the abbreviation is its grey line (Tables 12). The help's first line is the full name; a percent's
    help gives the formula ("Expected return (ER %)": "EP / PP: ...").
 3. A title says what the column holds ("Price now", not "Price"). No verbs as titles ("Got",

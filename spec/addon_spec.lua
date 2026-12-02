@@ -2717,7 +2717,7 @@ describe("Salvager column chooser", function()
         assert.are.same({ "Band", "Item level", "Disenchanted", "Average purchase price",
             "Average expected disenchant value", "Average actual disenchant value", "Average disenchant value deviation",
             "Average expected loss", "Average actual loss", "Average loss deviation", "Average expected return",
-            "Actual Return", "Average return deviation", "Average expected profit", "Average actual profit",
+            "Average actual return", "Average return deviation", "Average expected profit", "Average actual profit",
             "Average profit deviation", "Total actual profit" }, shownTitles(byBand))
         local wide = byBand.neededWidth
         assert.is_number(wide)

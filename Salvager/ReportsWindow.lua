@@ -448,11 +448,17 @@ local COLUMNS = {
             .. "profit when you bought as a share of the purchase price, for each piece, averaged over the pieces of the "
             .. "row.", "A piece bought for nothing has no return and is left out. A day rolled up after the days kept in "
             .. "full counts as its average piece." } },
-        { "Actual Return (AR %)", 50, key = "Actual return (AR %)", kind = "calculated",
-            formula = "(Average ADV - APP) / APP x 100",
-            help = { "Actual Return (AR %)", "AP / APP: the average actual profit as a "
-            .. "share of the average purchase price, so the actual profit of all the row's pieces over all they cost.",
-            "Materials not sold yet count at their value when you disenchanted, as in the ADV." } },
+        -- (Per piece, as the ER % and the deviation next to it, so ER + deviation = AR: the user, 2026-12-02. Until
+        -- then it was (Average ADV - APP) / APP, which weighs each piece by its price.)
+        { "Average actual return (AR %)", 50, key = "Actual return (AR %)", kind = "average",
+            formula = "the sum over the pieces of AP / PP x 100 / the pieces with a price",
+            help = { "Average actual return (AR %)", "AP / PP: the actual profit as a share of the purchase price, "
+            .. "for each piece, averaged over the pieces of the row. Average expected return + Average return deviation "
+            .. "= this.",
+            "A cheap piece counts as much as a costly one. All the pieces' profit over all they cost is another "
+            .. "number: Actual Return in Purchases, Bands (the Total actual profit here over what the pieces cost).",
+            "Materials not sold yet count at their value when you disenchanted, as in the ADV. A piece bought for "
+            .. "nothing has no return and is left out." } },
         { "Average return deviation (ER/AR %)", 50, kind = "average",
             formula = "the sum over the pieces of (AR - ER) / the pieces with a price",
             help = { "Average return deviation (ER/AR %)", "AR - ER: the "
@@ -1443,11 +1449,12 @@ local function accuracyRow(b, name, ilvl)
     return { cells = { name, ilvl and tostring(ilvl) or "", count(n), money(math.floor(paid + 0.5)), valueRange(lo, ev, hi),
         money(math.floor(dv + 0.5)), diffPct(dv, ev, true, few or unsold),
         lossLines(el, b.risk), lossLines(al, b.losers), diffPct(al, el, false, few),
-        pct(b.rn > 0 and b.er or 0, b.rn), pct(dv - paid, paid), points(b.rn > 0 and b.rd / b.rn or nil, few or unsold),
+        pct(b.rn > 0 and b.er or 0, b.rn), pct(b.rn > 0 and (b.er + b.rd) or 0, b.rn),
+        points(b.rn > 0 and b.rd / b.rn or nil, few or unsold),
         ns.RangeText(math.floor(lo - paid + 0.5), math.floor(ev - paid + 0.5), math.floor(hi - paid + 0.5)),
         signed(dv - paid), diffPct(dv - paid, ev - paid, true, few or unsold), signed(b.sold - b.paid) },
         sort = { [2] = ilvl, [5] = ev, [8] = el, [9] = al, [11] = b.rn > 0 and b.er / b.rn or nil,
-            [12] = paid > 0 and (dv - paid) / paid or nil, [13] = b.rn > 0 and b.rd / b.rn or nil, [14] = ev - paid,
+            [12] = b.rn > 0 and (b.er + b.rd) / b.rn or nil, [13] = b.rn > 0 and b.rd / b.rn or nil, [14] = ev - paid,
             [17] = b.sold - b.paid },
         tip = n > 0 and { "Pieces that lost", string.format("%d of %d pieces lost: their actual disenchant value (ADV) was "
             .. "under their price. Average actual loss (AL) is what they lost, spread over all %d.", b.losers, n, n) } or nil }

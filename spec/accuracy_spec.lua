@@ -115,7 +115,7 @@ describe("The Reports' Accuracy tab", function()
             "Average expected disenchant value (EDV)",
             "Average actual disenchant value (ADV)", "Average disenchant value deviation (EDV/ADV %)", "Average expected loss (EL)",
             "Average actual loss (AL)", "Average loss deviation (EL/AL %)", "Average expected return (ER %)",
-            "Actual Return (AR %)", "Average return deviation (ER/AR %)", "Average expected profit (EP)",
+            "Average actual return (AR %)", "Average return deviation (ER/AR %)", "Average expected profit (EP)",
             "Average actual profit (AP)", "Average profit deviation (EP/AP %)", "Total actual profit (TAP)" }, titles(cols))
         for i = 2, #cols do
             assert.is_table(cols[i].help, tostring(cols[i][1]))
@@ -125,7 +125,7 @@ describe("The Reports' Accuracy tab", function()
         assert.are.same({ "low - avg - high", "low - avg - high" }, { cols[5].sub, cols[14].sub })
         assert.is_truthy(cols[9].help[2]:find("under its price", 1, true))   -- the loss, defined
         -- The returns, each help with its formula (UI.md Words 2).
-        assert.are.same({ "EP / PP:", "AP / APP:", "AR - ER:" }, { cols[11].help[2]:match("^%S+ / %S+:"),
+        assert.are.same({ "EP / PP:", "AP / PP:", "AR - ER:" }, { cols[11].help[2]:match("^%S+ / %S+:"),
             cols[12].help[2]:match("^%S+ / %S+:"), cols[13].help[2]:match("^%S+ %- %S+:") })
     end)
 
@@ -256,7 +256,7 @@ describe("The Reports' Accuracy tab", function()
         assert.are.same({ 249, 149 }, { band.sort[5], band.sort[14] })               -- sorts by its value
     end)
 
-    it("averages the expected return and its deviation per piece; the actual return is AP / APP", function()
+    it("averages the expected return, the actual return and their deviation per piece: ER + deviation = AR", function()
         local t = time()
         ns.db.ledger.disenchants = {
             rec(t - 60, 1000, 1500, 1700),     -- ER +50%, AR +70%: RD +20 points
@@ -267,11 +267,11 @@ describe("The Reports' Accuracy tab", function()
         for _, r in ipairs({ rows[1], rows[4] }) do   -- the totals and the band: computed the same way
             local c = r.cells
             assert.are.equal("+30%", plain(c[11]))   -- (50 + 10) / 2 over the two with a price, not EP / APP
-            assert.are.equal("+32%", plain(c[12]))   -- (1700 + 3180 + 400 - 4000) / 4000
+            assert.are.equal("+38%", plain(c[12]))   -- (70 + 6) / 2 = 30 + 8, not AP / APP (+32%: weighed by price)
             assert.are.equal("|cff808080+8%*|r", c[13])   -- (20 - 4) / 2; grey with "*": 3 pieces
         end
         -- Sorted by their values, not their texts.
-        for i, want in pairs({ [11] = 0.3, [12] = 0.32, [13] = 0.08 }) do
+        for i, want in pairs({ [11] = 0.3, [12] = 0.38, [13] = 0.08 }) do
             assert.is_true(math.abs(rows[4].sort[i] - want) < 1e-9, i .. ": " .. tostring(rows[4].sort[i]))
         end
         -- Nothing with a price: no expected return, no deviation.
