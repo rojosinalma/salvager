@@ -566,6 +566,9 @@ function M.measure(win, ns)
                     if sr then right = math.max(right or sr.r, sr.r) end
                     if right then
                         local tail = (card.more and card.more:IsShown()) and (18 + 5 + 8) or 8
+                        -- (The stack's chooser in this card's title band: 20 px more, Widgets.CardList.)
+                        local ch = rawget(obj, "chooser")
+                        if ch and ch:GetParent() == card and ch:IsShown() then tail = tail + 16 + 4 end
                         rows[#rows + 1] = { kind = "facts", name = tostring(rawget(card.title, "text") or ""):sub(1, 20),
                             slack = cr.r - tail - right }
                     end

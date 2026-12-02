@@ -307,10 +307,34 @@ describe("Salvager in a simulated client", function()
         assert.are.same({ 1, 0, 1 }, { cards[2].results, cards[2].dWithout, cards[2].dWith })
         assert.is_truthy(cards[1].summary:find("Materials", 1, true))
         assert.is_truthy(cards[1].help[1]:find("All the bands", 1, true))
-        local more = table.concat(card.more(), "\n")
-        for _, word in ipairs({ "EDV now", "Range now", "Rule: ", "Buy below", "Your average", "Rates used from", "Average price now",
-            "Learning: ", "Recent results weigh more", "Salvager shape, " }) do
+        -- The "?" has the money only (the user, 2026-12-02): its title names the band; the rule and the rates used
+        -- are on the Weighted fact's hover, the Salvager shape on its material's row, the rest in the general "?".
+        local moreT = card.more()
+        assert.is_truthy(moreT[1]:find("26-30: money", 1, true))
+        local more = table.concat(moreT, "\n")
+        for _, word in ipairs({ "EDV now", "Range now", "Buy below", "Your average", "Average price now" }) do
             assert.is_truthy(more:find(word, 1, true), word)
+        end
+        for _, word in ipairs({ "Rule: ", "Rates used from", "Learning: ", "Recent results weigh more", "Salvager shape",
+            "Band " }) do
+            assert.is_nil(more:find(word, 1, true), word)
+        end
+        local weighted = table.concat(card.facts[3].help, "\n")
+        assert.is_truthy(weighted:find("This band: ", 1, true))
+        assert.is_truthy(weighted:find("as buying counts it", 1, true))
+        assert.is_truthy(weighted:find("Rule: ", 1, true))
+        local shaped = 0
+        for _, r in ipairs(card.rows) do
+            for _, line in ipairs(r.lines) do
+                if line:find("Estimated Salvager shape, " .. ns.MaterialName(r.itemID), 1, true) then shaped = shaped + 1 end
+            end
+        end
+        assert.is_true(shaped >= 1)                                -- (the dust at least; never the shard)
+        assert.is_nil(table.concat(card.rows[3].lines, " "):find("Salvager shape", 1, true))
+        local general = table.concat(ns.Odds.HelpLines(), "\n")
+        for _, word in ipairs({ "Learning: ", "Recent results weigh more", "observed = ", "documented = ", "inferred = ",
+            "Estimated Salvager shape", "Game rates: by the game's disenchant table", "grey with *", "light blue" }) do
+            assert.is_truthy(general:find(word, 1, true), word)
         end
         -- Every column title has its help; a line after Material and between the groups; each group has its heading.
         for _, col in ipairs(ns.Odds.Columns()) do assert.is_table(col.help, col[1]) end
@@ -386,6 +410,19 @@ describe("Salvager in a simulated client", function()
         ns.Odds.Filter().both = nil
         ns.Reports.Refresh()
         assert.is_true(ns.Reports.oddsView.salvagerDrop:IsEnabled())
+        -- The general "?" at the right end of the first filter row; the cards' one ⋮ at the right end of the second
+        -- (the user, 2026-12-02), none over the scroll bar.
+        local ov = ns.Reports.oddsView
+        assert.are.equal(ov.bar, ov.help:GetParent())
+        local hp = ov.help.points[#ov.help.points]
+        assert.are.same({ "RIGHT", ov.bar, "RIGHT" }, { hp[1], hp[2], hp[3] })
+        assert.are.equal(ov.checkBar, ov.stack.chooser:GetParent())
+        local cp = ov.stack.chooser.points[#ov.stack.chooser.points]
+        assert.are.same({ "RIGHT", ov.checkBar, "RIGHT" }, { cp[1], cp[2], cp[3] })
+        assert.is_true(ov.stack.chooser:IsShown())
+        ov.help:Click()
+        assert.is_truthy(ov.help.body:GetText():find("Learning: ", 1, true))
+        ov.help:Click()
         ns.Reports.Toggle()
         des[#des] = nil
         -- Only the bands with data: the one band, its table rows.

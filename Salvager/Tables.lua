@@ -1470,6 +1470,10 @@ end
 --- stack.fitWidth: the width two cards per row need (one where there are no pairs); stack.leastWidth: one per row;
 --- stack.perRow: the cards per row now. stack.widthOf = function() -> the stack's width, from its window's (a constant
 --- margin): read instead of the stack's own width, which lags its window's for a frame while the window is sized.
+--- The column chooser: in the corner over the scroll bar; stack:ChooserOn(bar) at the right end of a row of controls;
+--- stack:ChooserInCard() in the title band of the first row's last card, right of its "?" (no column kept for it).
+--- stack.barOff = true: no scroll bar and no room kept for it (a window that fits its cards; it sets it false when
+--- they do not fit the screen). stack.contentHeight: the height the cards need.
 function Widgets.CardList(parent)
     -- (The title band has two lines: the title, and under it the card's facts.)
     local TITLE_H, HEAD_H, ROW_H, GAP, BAR_W, STEP, MAX_COLS = 40, 18, 22, 8, 18, 22, 10
@@ -1506,8 +1510,25 @@ function Widgets.CardList(parent)
     chooser:SetPoint("TOPRIGHT", stack, "TOPRIGHT", -1, -2)
     chooser:Hide()
     stack.chooser = chooser
-    bar:SetPoint("TOPRIGHT", stack, "TOPRIGHT", 0, -20)
-    bar:SetPoint("BOTTOMRIGHT", stack, "BOTTOMRIGHT", 0, 0)
+    -- The scroll bar under the chooser (`top` 20), or the whole height where the chooser is elsewhere (0).
+    local function placeBar(top)
+        bar:ClearAllPoints()
+        bar:SetPoint("TOPRIGHT", stack, "TOPRIGHT", 0, -top)
+        bar:SetPoint("BOTTOMRIGHT", stack, "BOTTOMRIGHT", 0, 0)
+    end
+    placeBar(20)
+    function stack:ChooserOn(row)
+        chooser:SetParent(row)
+        row:AddRight(chooser, 16)
+        self.chooserAt = "bar"
+        placeBar(0)
+    end
+    function stack:ChooserInCard()
+        self.chooserAt = "card"
+        placeBar(0)
+    end
+    -- The scroll bar's width now: none while `barOff`.
+    local function barW() return rawget(stack, "barOff") and 0 or BAR_W end
     local function wheel(_, delta)
         stack.offset = math.max(0, stack.offset - delta * 3)
         stack:Refresh()
@@ -1669,6 +1690,7 @@ function Widgets.CardList(parent)
     local function titleWidth(text)
         return math.ceil(Widgets.TextWidth(text or "", "GameFontNormal") or Widgets.EstimateWidth(text or "")) + 2
     end
+    local CHOOSER_W = 16 + 4   -- (the chooser in a card: right of its "?", 4 px apart)
     local function factsNeed(data)
         local parts = type(data.facts) == "table" and data.facts or {}
         local tx = data.open ~= nil and (6 + TOGGLE + 4) or 8   -- (as drawCard places them)
@@ -1676,7 +1698,8 @@ function Widgets.CardList(parent)
         if #parts == 0 then return 0 end
         local w = tx
         for n, part in ipairs(parts) do w = w + factWidth(part[1]) + (n > 1 and 16 or 0) end
-        return w + (data.more and (MORE + 5 + 8) or 8)
+        local inCard = rawget(stack, "chooserAt") == "card" and CHOOSER_W or 0
+        return w + (data.more and (MORE + 5 + 8) or 8) + inCard
     end
     local function factParts(card, parts, x)
         for n, part in ipairs(parts) do
@@ -1853,6 +1876,8 @@ function Widgets.CardList(parent)
         card.factsHelp:SetShown(type(data.facts) == "string" and data.factsHelp ~= nil)
         factParts(card, parts, tx)
         card.more:SetShown(data.more ~= nil)
+        card.more:ClearAllPoints()
+        card.more:SetPoint("TOPRIGHT", card, "TOPRIGHT", -5, -4)   -- (Refresh moves it left of a chooser in the card)
         -- The room the columns leave in this card: the first column takes it.
         local extra = measured and math.max(0, math.floor(width - used)) or 0
         card.heads:SetShown(#rows > 0)
@@ -1986,8 +2011,10 @@ function Widgets.CardList(parent)
             end
         end
         chooser:SetShown(setId ~= nil)
+        local bw = barW()
+        scroll:SetPoint("BOTTOMRIGHT", stack, "BOTTOMRIGHT", -bw, 0)
         local widthOf = rawget(self, "widthOf")
-        local room = widthOf and (tonumber((widthOf())) or 0) - BAR_W or tonumber((scroll:GetWidth())) or 0
+        local room = widthOf and (tonumber((widthOf())) or 0) - bw or tonumber((scroll:GetWidth())) or 0
         content:SetWidth(math.max(10, room))
         -- What one card's columns take (the icon, the gaps, the separators), and the widest indent.
         -- (The icon's 30 px, the columns their gaps apart, 8 px after the last one.)
@@ -2007,6 +2034,7 @@ function Widgets.CardList(parent)
         local perRow = (pairs_ and room - indent >= 2 * least + GAP - 1) and 2 or 1
         self.perRow = perRow
         local y, n, rowH, col = 0, 0, 0, 0
+        local corner   -- the first row's last card: where a chooser in a card goes
         for k, data in ipairs(self.data) do
             n = n + 1
             local card = self.cards[n]
@@ -2024,6 +2052,7 @@ function Widgets.CardList(parent)
                 y, rowH, col = y + rowH + GAP, 0, 0
             end
             local h = drawCard(card, data, x, y, width, used, need ~= nil, rowsOf[k])
+            if y == 0 then corner = card end
             if data.pair and perRow == 2 and col == 0 then
                 col, rowH = 1, h
             else
@@ -2033,10 +2062,21 @@ function Widgets.CardList(parent)
         end
         if col > 0 then y = y + rowH + GAP end
         for k = n + 1, #self.cards do self.cards[k]:Hide() end
+        -- A chooser in a card: in the title band of the first row's last card, top right; its "?" left of it.
+        if rawget(self, "chooserAt") == "card" and corner then
+            chooser:SetParent(corner)
+            chooser:SetFrameLevel((tonumber((corner:GetFrameLevel())) or 0) + 5)
+            chooser:ClearAllPoints()
+            chooser:SetPoint("TOPRIGHT", corner, "TOPRIGHT", -5, -5)
+            if corner.more:IsShown() then
+                corner.more:ClearAllPoints()
+                corner.more:SetPoint("TOPRIGHT", corner, "TOPRIGHT", -5 - CHOOSER_W, -4)
+            end
+        end
         -- The width the cards need (a window that fits its tables reads it): two per row where there are pairs, one.
         if need then
-            self.leastWidth = math.ceil(least + indent + BAR_W)
-            self.fitWidth = math.ceil((pairs_ and (2 * least + GAP) or least) + indent + BAR_W)
+            self.leastWidth = math.ceil(least + indent + bw)
+            self.fitWidth = math.ceil((pairs_ and (2 * least + GAP) or least) + indent + bw)
         end
         content:SetHeight(math.max(10, y))
         self.contentHeight = math.max(0, y - GAP)   -- what the cards need, for a window that fits them
@@ -2044,7 +2084,7 @@ function Widgets.CardList(parent)
         local max = math.max(0, math.ceil((y - GAP - (scroll:GetHeight() or 0)) / STEP))
         self.offset = math.max(0, math.min(self.offset, max))
         scroll:SetVerticalScroll(self.offset * STEP)
-        bar:Update(self.offset, max)
+        bar:Update(self.offset, bw > 0 and max or 0)
     end
 
     stack:SetScript("OnSizeChanged", function() stack:Refresh() end)

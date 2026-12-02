@@ -58,6 +58,18 @@ local function newMethods()
         end,
         ClearAllPoints = function(self) rawset(self, "points", nil) end,
         GetParent = function(self) return self.parent end,
+        -- (A frame moved to another parent: the tree walks it there, as the client's does.)
+        SetParent = function(self, p)
+            local old = rawget(self, "parent")
+            if old == p then return end
+            if type(old) == "table" and rawget(old, "_children") then
+                for i, c in ipairs(old._children) do if c == self then table.remove(old._children, i) break end end
+            end
+            self.parent = p
+            if type(p) == "table" and rawget(p, "_children") and rawget(self, "_children") then
+                table.insert(p._children, self)
+            end
+        end,
         CreateFontString = function(self, _, layer, template)
             local fs = widget("FontString") fs.parent = self fs.layer = layer fs.template = template
             table.insert(self._regions, fs)

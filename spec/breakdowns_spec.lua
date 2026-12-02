@@ -148,6 +148,32 @@ describe("The breakdown windows (the user, 2026-12-01)", function()
         local both = ns.Odds.BandCards({ quality = 2, band = 30 })
         assert.are.equal(2, #both)
         x.qualities[2] = true
+        -- Sized to its card both ways, no strip left empty (the user, 2026-12-02); the ⋮ and the "?" in the card's
+        -- title band, top right, the ⋮ right of the "?"; no scroll bar and no room kept for one: it fits the screen.
+        local stack = ns.Odds.bandWin.stack
+        assert.is_true(stack.barOff)
+        assert.are.equal(32 + stack.contentHeight + 14, win:GetHeight())
+        assert.are.equal(stack.fitWidth + 24, win:GetWidth())
+        local card = stack.cards[1]
+        assert.are.equal(card, stack.chooser:GetParent())
+        assert.is_true(stack.chooser:IsShown())
+        local function point(region)
+            local p = region.points[#region.points]
+            return { p[1], p[2], p[4], p[5] }
+        end
+        assert.are.same({ "TOPRIGHT", card, -5, -5 }, point(stack.chooser))
+        assert.are.same({ "TOPRIGHT", card, -25, -4 }, point(card.more))
+        -- Its "?" box: the money only. The band window has no general "?".
+        assert.is_truthy(table.concat(cards[1].more(), " "):find("EDV now", 1, true))
+        assert.is_nil(table.concat(cards[1].more(), " "):find("Learning: ", 1, true))
+        local function helps(frame, out)
+            for _, c in ipairs(frame._children) do
+                if rawget(c, "panel") and rawget(c, "Refit") then out[#out + 1] = c end
+                helps(c, out)
+            end
+            return out
+        end
+        assert.are.equal(0, #helps(win, {}))
         -- Every table of bands grouped the one way carries the band on its rows (ns.GroupedRows).
         local rows = ns.GroupedRows({ { quality = 3, classID = 2, band = 35 } }, function() return { cells = { "" } } end)
         assert.are.same({ quality = 3, classID = 2, band = 35 }, rows[#rows].bandRef)

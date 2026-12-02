@@ -1,5 +1,11 @@
 # Changelog
 
+## Salvager 0.4.72
+
+A /reload is enough for this update.
+
+- Odds: a band's "?" shows only its money; the rule and the rates used are on the Weighted hover, a material's Salvager shape on its row, the general text in a new "?" at the right of the Odds tab's first filter row; the ⋮ is once, at the right of the second row; the band window has its "?" and ⋮ inside the card and fits its content.
+
 ## Salvager 0.4.71
 
 A /reload is enough for this update.

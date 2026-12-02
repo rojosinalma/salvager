@@ -55,6 +55,20 @@ end
 Odds.FEW_NOTE = "* = few results: the weight of your disenchants of this band is under " .. Model.FEW_RESULTS
     .. ", so one lucky result moves the rate a lot."
 
+--- The learned Salvager shape a material of the band starts from with the Salvager (SDD 118): dust and essence. On
+--- that material's row hover (it left the card's "?", the user 2026-12-02). nil for a material without one.
+local function shapeLine(r)
+    if not (r and r.bonus and not r.unexpected) then return nil end
+    local dist, shape = ns.SalvagerShape(r)
+    if not dist then return nil end
+    local parts = {}
+    for q = r.min, r.max + 1 do
+        if (dist[q] or 0) > 0 then parts[#parts + 1] = q .. ": " .. pct(dist[q]) end
+    end
+    return "Estimated Salvager shape, " .. ns.MaterialName(r.id) .. ": " .. table.concat(parts, ", ")
+        .. " (its kind in all bands: " .. ns.WeightedResultsText(shape.n, shape.few) .. "; the band's own results refine it)"
+end
+
 --- Every item level band of every quality and gear type that the filters show: the game's table and what your
 --- disenchants gave. With "Show with and without the Salvager" on, the observed columns are the disenchants
 --- without it, and the materials it adds to (dust, essence) have the rate and quantity with it too.
@@ -157,6 +171,7 @@ function Odds.Bands(x)
                                 .. nWith .. "."
                         end
                         if entry.few or (both and entry.fewWith) then lines[#lines + 1] = Odds.FEW_NOTE end
+                        lines[#lines + 1] = shapeLine(r)
                         entry.rows[#entry.rows + 1] = { itemID = id, cells = cells, price = ns.PriceOf(id), sort = sort,
                             hits = hits, lines = lines }
                     end
@@ -293,41 +308,21 @@ local function rangeLine(band)
         sp.unproven and (", " .. ns.NOT_PROVEN) or "")
 end
 
---- The "?" of a band's card: the rest of its facts, one line each.
+--- The "?" of a band's card: its money, one line each (the user, 2026-12-02: "the odds tab should only show money
+--- related info"). Its rule and the rates it rests on are on the hover of its Weighted fact, a material's Salvager
+--- shape on that material's row, the rest in the general "?" of the Odds tab (Odds.HelpLines).
 local function moreLines(band)
-    local o, v = band.outcomes, band.value
-    local lines = { "Band " .. ns.QualityText(band.quality) .. " " .. (ns.CLASS_LABEL[band.classID] or "") .. " "
-        .. ns.BandRange(band.quality, band.band),
+    local v = band.value
+    local lines = { ns.QualityText(band.quality) .. " " .. (ns.CLASS_LABEL[band.classID] or "") .. " "
+        .. ns.BandRange(band.quality, band.band) .. ": money",
         "EDV now: " .. ns.Money(v.net, "estimate") .. (#v.missing > 0 and grey(" (a material has no price)") or "")
             .. ". What one disenchant is worth on average over many pieces at today's prices, after the cut; one "
             .. "disenchant gives one of its outcomes.",
         rangeLine(band),
-        "Rule: " .. ns.EVIDENCE_TEXT[Model.Evidence(o)] .. ".",
         "Buy below (calculated): " .. ns.Money(band.limit, "calculated") .. ". EDV now minus your minimum profit (the pessimistic value "
             .. "for a rule not measured on Forever), or the limit you set in the Limits window.",
         "Your average: " .. (band.average and ns.Money(band.average, "average") or "-") .. ". What your " .. band.allN
-            .. " disenchants of this band gave on average, at the prices of the moment.",
-        "Rates used from: " .. ns.WeightedResultsText(o.n, o.few) .. " (" .. (o.count or 0)
-            .. (o.salvager and " disenchants with the Salvager" or " disenchants without the Salvager")
-            .. ", as buying counts it): EDV now, Buy below and Estimated loss risk rest on the table blended with them.",
-        ns.LEARNING_LINES[1], ns.LEARNING_LINES[2] }
-    -- The learned Salvager shape each material of the band starts from with the Salvager (SDD 118): dust and essence.
-    do
-        for _, r in ipairs(o.results) do
-            if r.bonus and not r.unexpected then
-                local dist, shape = ns.SalvagerShape(r)
-                if dist then
-                    local parts = {}
-                    for q = r.min, r.max + 1 do
-                        if (dist[q] or 0) > 0 then parts[#parts + 1] = q .. ": " .. pct(dist[q]) end
-                    end
-                    lines[#lines + 1] = "Estimated Salvager shape, " .. ns.MaterialName(r.id) .. ": " .. table.concat(parts, ", ")
-                        .. " (its kind in all bands: " .. ns.WeightedResultsText(shape.n, shape.few) .. "; the band's "
-                        .. "own results refine it)"
-                end
-            end
-        end
-    end
+            .. " disenchants of this band gave on average, at the prices of the moment." }
     for _, r in ipairs(band.rows) do
         lines[#lines + 1] = "Average price now, " .. tostring(r.cells[1]) .. ": "
             .. (r.price and ns.Money(r.price, "average") or "no price")
@@ -335,14 +330,47 @@ local function moreLines(band)
     return lines
 end
 
---- One band's card: its title, its facts with their help, its material rows, the rest behind its "?".
+--- The help of a band's Weighted fact: what the weight is, then this band's: the rates it rests on and its rule.
+local function weightHelp(band)
+    local o = band.outcomes
+    local help = {}
+    for i, line in ipairs(WEIGHT_HELP) do help[i] = line end
+    help[#help + 1] = "This band: " .. ns.WeightedResultsText(o.n, o.few) .. " from " .. (o.count or 0)
+        .. (o.salvager and " disenchants with the Salvager" or " disenchants without the Salvager")
+        .. ", as buying counts it. EDV now, Buy below and Estimated loss risk rest on the table blended with them."
+    help[#help + 1] = "Rule: " .. ns.EVIDENCE_TEXT[Model.Evidence(o)] .. "."
+    return help
+end
+
+--- One band's card: its title, its facts with their help, its material rows, its money behind its "?".
 function Odds.BandCard(band, title, indent)
     return { title = title, indent = indent, pair = true, rows = band.rows, band = band,
         facts = { { Odds.ResultsText(band.results), help = RESULTS_HELP },
             { DOT .. Odds.DisenchantsText(band.dWithout, band.dWith), help = DISENCHANTS_HELP },
-            { DOT .. Odds.WeightedText(band.outcomes), help = WEIGHT_HELP },
+            { DOT .. Odds.WeightedText(band.outcomes), help = weightHelp(band) },
             { DOT .. factLabel("Estimated loss risk") .. " " .. value(band.lose and pct(band.lose) or "-"), help = LOSS_HELP } },
         more = function() return moreLines(band) end }
+end
+
+--- The general "?" of the Odds tab (at the right end of its first filter row): what the cards show and how the
+--- rates learn, said once for every card (the card's "?" has its money only). The band window has none.
+function Odds.HelpLines()
+    local E = ns.EVIDENCE_TEXT
+    local function rule(key) return (E[key]:gsub(": ", " = ", 1)) end
+    return {
+        "Per gear type, quality and item level band: what the game's table says a disenchant gives (Game rates), what "
+            .. "your disenchants gave (Your rates), and what they gave with the Arcane Salvager (Salvager rates, light "
+            .. "blue, observed only).",
+        "Game rates: " .. (TABLE_HELP:gsub("^By", "by")),
+        ns.LEARNING_LINES[1], ns.LEARNING_LINES[2],
+        "Weighted: the weight of your disenchants of a band. \"(few)\" under " .. Model.FEW_RESULTS .. ": too few, the "
+            .. "game's table weighs more, and your rates show grey with *.",
+        "Rule (on the hover of a card's Weighted): " .. rule("observed") .. "; " .. rule("documented") .. "; "
+            .. rule("inferred") .. ".",
+        "Estimated Salvager shape (on the hover of a dust or essence row): how the Salvager's extra unit falls, learned "
+            .. "per material kind from all your bands; the band's own results refine it.",
+        "Money: the \"?\" on a band's card has its EDV now, range, Buy below, your average and the prices used.",
+        "Click a material: where yours came from. Click a heading: open or close it." }
 end
 
 --- The cards: a heading per gear type, a heading per quality under it (both open and close, remembered), and a
@@ -419,6 +447,10 @@ function Odds.NewView(parent, bar, checkBar)
     view.controls = ns.LedgerWindow.FilterRow(bar, x, changed, true)
     view.salvagerDrop = view.controls[#view.controls]
     W.ReasonTip(view.salvagerDrop)
+    -- The general "?" at the right end of the first filter row (the cards' "?" have their money only, 2026-12-02).
+    view.help = W.HelpButton(bar, "Disenchant Odds", Odds.HelpLines, { tooltip = { "Help",
+        "Click to see what the cards show and how their rates learn. A card's \"?\" has its money." } })
+    bar:AddRight(view.help, 22)
     local row = checkBar or bar
     view.dataOnly = W.Check(row, "Only bands with my data",
         "Lists only the item level bands you have disenchanted in. Untick it to see the table of every band.",
@@ -437,10 +469,13 @@ function Odds.NewView(parent, bar, checkBar)
     row:AddCheck(view.both)
     view.minDe = ns.MinDeBox(row, { view = "odds", count = "the band card's Disenchants, its first number (all of "
         .. "them; with or without the Salvager as the Salvager filter says)." })
+    view.stack = W.CardList(parent)
+    -- The cards' column chooser once, at the right end of the second filter row: the cards share their columns (the
+    -- user, 2026-12-02).
+    view.stack:ChooserOn(row)
     -- The cards' Collapse all / Expand all at the right end of the row over them (SDD 149).
     view.groupAll = W.GroupAllButton(row)
     row:AddRight(view.groupAll, view.groupAll:GetWidth())
-    view.stack = W.CardList(parent)
     view.stack.onColumnsChanged = function() Odds.Refresh() end
     view.stack.sortId = "odds"   -- (one order with and without the Salvager columns)
     function view:SetShown(on)
@@ -515,33 +550,60 @@ function Odds.BandCards(ref)
     return cards
 end
 
+-- The band window's room around its cards: the title bar over them, the margin under them and at the sides.
+local BAND_TOP, BAND_BOTTOM, BAND_SIDE = 32, 14, 12
+
+--- Draws the band window, sized to its cards both ways (the user, 2026-12-02: "the window should be sized to fit"):
+--- as wide as they need and as tall, no strip left empty; a scroll bar only when they are taller than the screen.
 function Odds.RefreshBand()
     local f = bandWin.f
-    if not (f and f:IsShown() and bandWin.ref) then return end
+    if not (f and f:IsShown() and bandWin.ref) or bandWin.fitting then return end
+    bandWin.fitting = true   -- (its own size change comes back here: once is enough)
     local cols = {}
     for _, c in ipairs(COLUMNS) do cols[#cols + 1] = c end
     for _, c in ipairs(SALVAGER_COLUMNS) do cols[#cols + 1] = c end
-    bandWin.stack:SetColumns(cols, "odds.salvager")
-    bandWin.stack:SetCards(Odds.BandCards(bandWin.ref))
-    bandWin.stack:Refresh()
-    local ref = bandWin.ref
-    W.FitTables(f, { bandWin.stack }, ref.quality .. ":" .. tostring(ref.classID) .. ":" .. ref.band)
+    local stack, ref = bandWin.stack, bandWin.ref
+    local view = ref.quality .. ":" .. tostring(ref.classID) .. ":" .. ref.band
+    stack:SetColumns(cols, "odds.salvager")
+    stack:SetCards(Odds.BandCards(ref))
+    local maxH = math.floor((tonumber((UIParent:GetHeight())) or 768) - 40)
+    -- (Twice at most: without a scroll bar first, then with one where the cards are taller than the screen.)
+    stack.barOff = true
+    for _ = 1, 2 do
+        stack:Refresh()
+        W.FitTables(f, { stack }, view)
+        local h = BAND_TOP + (stack.contentHeight or 0) + BAND_BOTTOM
+        if h <= maxH or not stack.barOff then
+            f:SetHeight(math.min(h, maxH))
+            break
+        end
+        stack.barOff = false
+    end
+    stack:Refresh()
+    bandWin.fitting = nil
+    W.CheckLayout(f, { stack }, view)
 end
 
 --- Opens the Band Odds window on one band.
 function Odds.OpenBand(ref)
     if not Odds.IsBand(ref) then return end
     if not bandWin.f then
-        local f = W.Window("SalvagerBandOddsFrame", "Salvager Disenchant Odds", "bandodds", 560, 260, 300, 200)
+        -- (Fixed: its size is its cards', Odds.RefreshBand; the player does not size it.)
+        local f = W.Window("SalvagerBandOddsFrame", "Salvager Disenchant Odds", "bandodds", 560, 260, 300, 200, true)
         f.layoutName = "bandodds"
+        f.checkLater = true   -- (the self-check after the height too, Odds.RefreshBand)
         bandWin.f = f
-        bandWin.stack = W.CardList(f)
-        bandWin.stack:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -32)
-        bandWin.stack:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 14)
-        bandWin.stack.widthOf = function() return (tonumber((f:GetWidth())) or 0) - 24 end
-        bandWin.stack.sortId = "odds"
-        bandWin.stack.onColumnsChanged = Odds.RefreshBand
-        f.onResize = Odds.RefreshBand
+        local stack = W.CardList(f)
+        bandWin.stack = stack
+        stack:SetPoint("TOPLEFT", f, "TOPLEFT", BAND_SIDE, -BAND_TOP)
+        stack:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -BAND_SIDE, BAND_BOTTOM)
+        stack.widthOf = function() return (tonumber((f:GetWidth())) or 0) - 2 * BAND_SIDE end
+        stack.margin = 2 * BAND_SIDE
+        stack.sortId = "odds"
+        -- The ⋮ and the "?" in the card's title band (the user, 2026-12-02): no column kept right of the card for them.
+        stack:ChooserInCard()
+        stack.onColumnsChanged = Odds.RefreshBand
+        f.onResize = Odds.RefreshBand   -- (a size set from outside, a saved layout: fitted again)
         f:HookScript("OnShow", Odds.RefreshBand)
     end
     bandWin.ref = { quality = ref.quality, classID = ref.classID, band = ref.band }
