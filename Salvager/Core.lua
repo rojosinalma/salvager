@@ -35,6 +35,7 @@ local DEFAULTS = {
         -- old `salvager` setting ("auto" | "on" | "off", the Options until 0.4.0) is settled (ns.SettleSalvager).
         salvagerChance = 0.5,      -- the prior of the Salvager shape: one extra dust or essence half of the time (SDD 118)
         cut = 0.05,                -- auction house cut on sales
+        ahPricesOnly = false,      -- skip the personal sell price multiplier when valuing materials
         priceUnits = 20,           -- material price = average of the cheapest N units
         priceMaxAge = 6 * 3600,    -- seconds before a material price counts as old (when priceRescan is 0)
         priceRescan = 10,          -- minutes: Play scans the material prices again when they are older (0 = never)
@@ -724,7 +725,10 @@ function ns.SellRatioText(id)
     return text
 end
 
-local function ratioOf(id) return ns.SellRatio(id).ratio end
+local function ratioOf(id)
+    if ns.db.settings.ahPricesOnly then return 1 end
+    return ns.SellRatio(id).ratio
+end
 local function depositOf(id) return (ns.DepositPerUnit(id)) end
 
 --- The options of the forecast (Model.Value, Model.LossChance): the Salvager bonus, the cut, the sell price
@@ -1398,6 +1402,16 @@ ns.On("ADDON_LOADED", function(name)
                 ns.Money(r.profitBefore, "calculated"), ns.Money(r.profitAfter, "calculated")), { restored = r.restored, cost = r.cost,
                 costed = r.costed, sales = r.sales, shifted = r.shifted, gone = r.gone, profitBefore = r.profitBefore,
                 profitAfter = r.profitAfter })
+        end
+    end
+    -- Keep this flag outside the ledger so /salv restore survives a reload.
+    if not ns.db.stackPricesChecked then
+        local fixed, duplicates = Ledger.RepairStackPrices(ns.db.ledger, ns.Cut(), ns.Backup.Save)
+        ns.db.stackPricesChecked = true
+        if fixed + duplicates > 0 then
+            ns.ForecastChanged()
+            ns.Log("INFO", "ledger", "repaired old stack sales", { fixed = fixed, duplicates = duplicates })
+            ns.Print("Corrected %d stack prices and removed %d duplicates. Use /salv restore to undo.", fixed, duplicates)
         end
     end
     -- The craft records from before 0.4.28 get the reagents' value at the craft, once (SDD 157).

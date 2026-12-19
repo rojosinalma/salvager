@@ -611,6 +611,7 @@ function World:sell(n)
             sold = sold + 1
             local name = env.items[a.itemKey.itemID] and env.items[a.itemKey.itemID].name or "?"
             local total = a.buyoutAmount * a.quantity
+            a.buyoutAmount = total   -- sold rows report the total for this portion
             local cut = math.floor(total * 0.05)
             env.inbox[#env.inbox + 1] = { sender = "Auction House",
                 subject = "Auction successful: " .. name .. " (" .. a.quantity .. ")", money = total - cut,

@@ -262,6 +262,13 @@ local function scanningTab(page, s, refit)
     page:Row("Price from the cheapest", units, SLIDER_W, { "A material's price: the average of these cheapest units." },
         "More units = a price that one cheap listing moves less.", units.valueText)
 
+    local ahOnly = checkBox(page, "Use AH prices only",
+        "Forecasts use scanned material prices without adjusting them for your sales. The auction cut and deposit "
+            .. "costs still apply. Materials still shows your actual sale ratios.",
+        function(on) s.ahPricesOnly = on changed("ahPricesOnly", on) end)
+    page:Row("Use AH prices only", ahOnly, 24, { "Ignore personal sell price ratios in forecasts and buy limits." })
+    page.controls[#page.controls + 1] = { refresh = function() ahOnly:SetChecked(s.ahPricesOnly) end }
+
     page:Heading("Arcane Salvager Default Odds")
     local chance = W.Slider(page, SLIDER_W, steps(0, 100, 5), function() return math.floor(s.salvagerChance * 100 + 0.5) end,
         function(v) s.salvagerChance = v / 100 changed("salvagerChance", s.salvagerChance) end,

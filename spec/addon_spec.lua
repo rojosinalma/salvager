@@ -2066,7 +2066,7 @@ describe("Salvager listings", function()
         env.ah.owned = {
             { auctionID = 1, itemKey = { itemID = DUST }, status = 0, quantity = 20, timeLeftSeconds = 40000, buyoutAmount = 500 },
             { auctionID = 2, itemKey = { itemID = VISION }, status = 0, quantity = 10, timeLeftSeconds = 40000, buyoutAmount = 900 },
-            { auctionID = 3, itemKey = { itemID = DUST }, status = 1, quantity = 5, timeLeftSeconds = 2400, buyoutAmount = 480 },
+            { auctionID = 3, itemKey = { itemID = DUST }, status = 1, quantity = 5, timeLeftSeconds = 2400, buyoutAmount = 2400 },
         }
         -- Soul Dust: someone else is cheaper. Vision Dust: only your own listing.
         env.ah.commodities[DUST] = { { unitPrice = 430, quantity = 50, numOwnerItems = 0 },

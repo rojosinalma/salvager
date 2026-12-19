@@ -500,6 +500,71 @@ function Ledger.SaleSeen(state, matID, count, each, cutRate, t)
     return rec
 end
 
+-- 0.4.82 could book the whole sold portion as the unit price. Only an AH row has
+-- a due time. A post made here already had a unit price, as does a paid invoice.
+-- Only back up the ledger if there are changes. Leave new, normalized sales alone.
+function Ledger.RepairStackPrices(state, cutRate, backup)
+    if state.stackPricesFixed then return 0, 0 end
+    local fix, drop, groups = {}, {}, {}
+    local function key(id, each) return id .. ":" .. each end
+    for _, s in ipairs(state.sales) do
+        if s.due and not (s.auctionID or s.lost or s.paidAt or s.paidCut or s.postedAt)
+            and (s.count or 0) > 1 and (s.each or 0) > 0 and s.each % s.count == 0
+            and s.gross == s.each * s.count and (s.unpaid == s.count or s.goneAt or s.unpaidExpired) then
+            local unit = s.each / s.count
+            -- Keep ambiguous prices. Require agreement with the historical unit
+            -- value within 10%, never an assumption based on today's market.
+            if (s.val or 0) > 0 and math.abs(unit - s.val) <= s.val * 0.10 then
+                fix[s] = unit
+            end
+            if s.goneAt and s.untracked == s.count and s.cost == 0 then
+                local k = key(s.id, unit)
+                groups[k] = groups[k] or {}
+                table.insert(groups[k], s)
+            end
+        end
+    end
+    -- The wrong unit price also blocked mail matching. Keep the actual invoice
+    -- when its exact quantity and gross cover all the missing parts collected
+    -- together. Only retire zero-cost, fully untracked duplicates.
+    for _, mail in ipairs(state.sales) do
+        local group = not mail.due and mail.paidAt and mail.each and not mail.lost
+            and mail.untracked == mail.count and mail.cost == 0 and groups[key(mail.id, mail.each)]
+        if group then
+            local matching, units, gross = {}, 0, 0
+            for _, s in ipairs(group) do
+                if not drop[s] and s.due <= mail.paidAt and math.abs(s.goneAt - mail.paidAt) <= 5 then
+                    matching[#matching + 1] = s
+                    units, gross = units + s.count, gross + s.each
+                end
+            end
+            if units == mail.count and gross == mail.gross then
+                for _, s in ipairs(matching) do drop[s] = true end
+            end
+        end
+    end
+    local fixed, removed = 0, 0
+    for s in pairs(fix) do if not drop[s] then fixed = fixed + 1 end end
+    for _ in pairs(drop) do removed = removed + 1 end
+    if fixed + removed == 0 then return 0, 0 end
+    backup("before correcting stack sale prices")
+    local kept = {}
+    for _, s in ipairs(state.sales) do
+        if not drop[s] then
+            if fix[s] then
+                s.gross, s.each = s.each, fix[s]
+                s.cut = math.floor(s.gross * (cutRate or 0.05) + 0.5)
+                s.net = s.gross - s.cut
+                splitNet(s)
+            end
+            kept[#kept + 1] = s
+        end
+    end
+    if removed > 0 then state.sales = kept end
+    state.stackPricesFixed = true
+    return fixed, removed
+end
+
 --- An "Auction successful" mail was taken: `count` units for `gross`, `cutPaid` kept by the house.
 --- One mail can cover several part sales of a listing. Units already booked when they were seen as sold
 --- (same material, same price each) are marked paid; only the rest is booked as a new sale.

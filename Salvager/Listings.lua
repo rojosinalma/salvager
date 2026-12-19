@@ -102,20 +102,23 @@ function Listings.Read()
     local prev, prevT = l.rows, l.t
     for i = 1, (AH.GetNumOwnedAuctions() or 0) do
         local info = AH.GetOwnedAuctionInfo(i)
-        if info and info.itemKey then
+        if info and info.itemKey and (info.quantity or 1) > 0 then
             local qty = info.quantity or 1
-            local price = info.buyoutAmount or info.bidAmount or 0
-            -- The game gives the price of one. A post of ours tells if this client gives the total instead.
+            local price = (info.buyoutAmount or 0) > 0 and info.buyoutAmount or info.bidAmount or 0
+            local sold = info.status == Enum.AuctionStatus.Sold
+            local commodity = isCommodity(info.itemKey.itemID)
+            -- Forever reports the total for a sold portion of a commodity auction, even if
+            -- the active listing showed a unit price. A Salvager post already has the unit price.
             local known = postedPrice(info.auctionID)
-            if known and qty > 1 and price ~= known and price == known * qty and not l.priceIsTotal then
-                l.priceIsTotal = true
-                ns.Log("INFO", "post", "this client reports the total price of a listing, not the price each")
+            if not sold and commodity and known and qty > 1 and price > 0 then
+                if price == known * qty then l.openPriceIsTotal = true
+                elseif price == known then l.openPriceIsTotal = false end
             end
-            local each = known or (l.priceIsTotal and math.floor(price / qty + 0.5)) or price
+            local total = commodity and (sold or l.openPriceIsTotal)
+            local each = known or (total and price / qty) or price
             rows[#rows + 1] = {
                 auctionID = info.auctionID, itemID = info.itemKey.itemID, link = info.itemLink, qty = qty, each = each,
-                sold = info.status == Enum.AuctionStatus.Sold, left = info.timeLeftSeconds, band = info.timeLeft,
-                commodity = isCommodity(info.itemKey.itemID),
+                sold = sold, left = info.timeLeftSeconds, band = info.timeLeft, commodity = commodity,
             }
         end
     end
@@ -125,7 +128,7 @@ function Listings.Read()
     -- A sale is known as soon as its listing shows as sold: book it now, not when the mail is taken.
     local sold = {}
     for _, r in ipairs(rows) do
-        if r.sold and Data.MATERIAL_BY_ID[r.itemID] then
+        if r.sold and r.each > 0 and Data.MATERIAL_BY_ID[r.itemID] then
             sold[#sold + 1] = { auctionID = r.auctionID, qty = r.qty, due = l.t + (r.left or ns.Ledger.MAIL_DELAY), itemID = r.itemID,
                 each = r.each, left = r.left }
         end
@@ -133,6 +136,7 @@ function Listings.Read()
     local booked = false
     for _, r in ipairs(ns.Ledger.NewSold(ns.db.ledger, sold, l.t)) do
         local rec = ns.Ledger.SaleSeen(ns.db.ledger, r.itemID, r.qty, r.each, ns.Cut(), l.t)
+        rec.auctionID = r.auctionID   -- distinguishes normalized sales from legacy rows during repair
         ns.Competition.NoteSale(ns.db.competition, r.auctionID, r.qty, r.each, l.t)
         rec.due = r.due   -- when its money arrives, for the countdown in the Ledger
         rec.c = ns.Gold.Char(true)   -- whose mailbox its money goes to (the mailbox check, SDD 146)
